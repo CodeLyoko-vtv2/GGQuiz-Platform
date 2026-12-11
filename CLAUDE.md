@@ -70,7 +70,7 @@ Frontend: `VITE_API_URL` (includes the `/api` suffix) and, for web, `VITE_PIXABA
 
 - "Thi thử" (practice) is graded and returned on the spot; answers are never stored and it creates no live session, participant or grading rows. Only the counter `ExamPracticeStat` (per user and exam) and `Exam.attemptCount` go up. The exam card shows the viewer's own `myPracticeCount`.
 - `GET /api/exams?filter=` takes `all|created|saved|recent|taken|hosted` (`services/examListService.js`). A taken exam the viewer can no longer open (`canView: false`) links to its results page.
-- An exam an admin hid (`Exam.hidden`) stays listed only for its owner: public lists use `listableExamWhere` / `isHiddenFrom` (`services/visibility.js`). The "taken" filter keeps it so candidates can reach their results. `GET /api/exams/:id` does not check `hidden`, so a direct link still opens it.
+- An exam an admin hid (`Exam.hidden`) stays listed only for its owner: public lists use `listableExamWhere` / `isHiddenFrom` (`services/visibility.js`). The "taken" filter keeps it. Opening its content (detail, practice, download) goes through `assertCanOpenExam` (`services/examAccess.js`): only the owner and people who took it for real. Use that helper for any new route that returns questions or answers. A hidden exam also gets no new live room, even from its owner (`createOrReuse` in `services/examSessionService.js`); a room already open before it was hidden is reused and can still be joined by code.
 - The "saved" colour shared by the card bookmark and the `⋯` menu is `SAVED_CLASS` in `components/common/savedStyle.js`.
 
 ## Dictionary ("Từ điển")

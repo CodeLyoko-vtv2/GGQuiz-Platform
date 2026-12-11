@@ -2,6 +2,7 @@
 const prisma = require("./prisma");
 const { HttpError } = require("./httpError");
 const { listableExamWhere, isHiddenFrom } = require("./visibility");
+const { TAKEN_WHERE } = require("./examAccess");
 
 // taken: đã từng dự thi thật; hosted: đã mở phòng thi cho đề đó
 const FILTERS = ["all", "created", "saved", "recent", "taken", "hosted"];
@@ -40,11 +41,10 @@ const FINDERS = {
     });
     return rows.map((row) => row.exam).filter((exam) => !isHiddenFrom(exam, userId));
   },
-  // Vào phòng chờ rồi bỏ, chưa làm câu nào thì không tính là đã thi.
   // "taken" và "hosted" là lịch sử của chính người xem nên giữ cả đề đã bị ẩn
   taken: async (userId) => {
     const rows = await prisma.liveExamParticipant.findMany({
-      where: { userId, OR: [{ startedAt: { not: null } }, { status: "submitted" }] },
+      where: { userId, ...TAKEN_WHERE },
       select: { session: { select: WITH_EXAM } },
       orderBy: { createdAt: "desc" },
     });

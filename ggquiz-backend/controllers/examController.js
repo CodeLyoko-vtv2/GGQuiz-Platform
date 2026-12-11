@@ -1,7 +1,7 @@
 const { PrismaClient } = require("@prisma/client");
 const { gradePractice } = require("../services/practiceService");
 const examList = require("../services/examListService");
-const { isHiddenFrom } = require("../services/visibility");
+const { assertCanOpenExam } = require("../services/examAccess");
 const { sendError, parseId } = require("../services/httpError");
 
 const prisma = new PrismaClient();
@@ -149,8 +149,8 @@ exports.listExams = async (req, res) => {
       exams: items.map(({ exam, isSaved, myPracticeCount }) => ({
         ...formatExam(exam, { isSaved }),
         myPracticeCount,
-        // Đề riêng tư hoặc bị ẩn của người khác (từng dự thi): web dẫn thẳng tới trang kết quả
-        canView: canViewExam(exam, viewerId) && !isHiddenFrom(exam, viewerId),
+        // Đề riêng tư của người khác (từng dự thi): web dẫn thẳng tới trang kết quả
+        canView: canViewExam(exam, viewerId),
       })),
       filter,
     });
@@ -181,9 +181,7 @@ exports.getExamById = async (req, res) => {
     }
 
     const viewerId = req.user?.id;
-    if (!canViewExam(exam, viewerId)) {
-      return res.status(403).json({ message: "Đề thi này ở chế độ riêng tư" });
-    }
+    await assertCanOpenExam(exam, viewerId);
 
     await prisma.exam.update({
       where: { id },
@@ -207,8 +205,7 @@ exports.getExamById = async (req, res) => {
       exam: formatExam(exam, { includeQuestions: true, isSaved }),
     });
   } catch (error) {
-    console.error("Get exam by id error:", error);
-    return res.status(500).json({ message: "Lỗi máy chủ" });
+    return sendError(res, error, "Lỗi máy chủ", "Get exam by id error");
   }
 };
 
@@ -399,14 +396,12 @@ exports.recordExamDownload = async (req, res) => {
 
     const exam = await prisma.exam.findUnique({
       where: { id },
-      select: { id: true, userId: true, visibility: true },
+      select: { id: true, userId: true, visibility: true, hidden: true },
     });
     if (!exam) {
       return res.status(404).json({ message: "Không tìm thấy đề thi" });
     }
-    if (!canViewExam(exam, req.user?.id)) {
-      return res.status(403).json({ message: "Đề thi này ở chế độ riêng tư" });
-    }
+    await assertCanOpenExam(exam, req.user?.id);
 
     const updated = await prisma.exam.update({
       where: { id },
@@ -418,8 +413,7 @@ exports.recordExamDownload = async (req, res) => {
       downloadCount: updated.downloadCount || 0,
     });
   } catch (error) {
-    console.error("Record exam download error:", error);
-    return res.status(500).json({ message: "Lỗi máy chủ" });
+    return sendError(res, error, "Lỗi máy chủ", "Record exam download error");
   }
 };
 

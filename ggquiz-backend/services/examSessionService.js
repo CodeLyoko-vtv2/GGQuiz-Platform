@@ -273,6 +273,11 @@ async function createOrReuse(examId, hostId) {
     }
   }
 
+  // Kiểm tra sau khi tìm phòng cũ: phòng đã mở trước khi đề bị ẩn vẫn vào lại được để kết thúc, chấm
+  if (exam.hidden) {
+    throw new HttpError(403, "Đề thi này đã bị quản trị viên ẩn nên không mở được phòng thi mới");
+  }
+
   const row = await prisma.liveExamSession.create({
     data: {
       code: await createUniqueCode(),

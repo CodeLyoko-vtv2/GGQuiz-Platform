@@ -1,7 +1,7 @@
 // Chấm bài thi thử: câu có đáp án chấm máy, câu tự luận do Trợ thủ chấm ngay
 const prisma = require("./prisma");
 const { HttpError } = require("./httpError");
-const { canView } = require("./visibility");
+const { assertCanOpenExam } = require("./examAccess");
 const { essayItemsFrom, gradeEssays } = require("./essayGradingService");
 const { normalizeAnswers } = require("../domain/examAnswers");
 const {
@@ -29,7 +29,7 @@ async function gradePractice({ examId, userId, answers, regrade = false }) {
     include: { questions: { orderBy: { sortOrder: "asc" } } },
   });
   if (!exam) throw new HttpError(404, "Không tìm thấy đề thi");
-  if (!canView(exam, userId)) throw new HttpError(403, "Đề thi này ở chế độ riêng tư");
+  await assertCanOpenExam(exam, userId);
 
   // Thi thử không lưu bài làm vào đâu cả (không vào Chấm thi / Kết quả thi), chỉ đếm lượt.
   // Mỗi lần nộp tính một lượt; bấm chấm lại không tính thêm.
