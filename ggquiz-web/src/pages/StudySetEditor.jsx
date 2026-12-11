@@ -1,27 +1,66 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
-import { GripVertical, Import, Plus, Trash2, X } from "lucide-react";
+import { ArrowLeft, GripVertical, Import, Lock, Plus, Trash2 } from "lucide-react";
 import CardImageField, {
   createImageObjectUrl,
   normalizeImageSrc,
   resolveImageForSave,
 } from "../components/CardImageField";
 import ImageSuggestPanel from "../components/ImageSuggestPanel";
-import LanguagePairBar from "../components/LanguagePairBar";
-import { resolveBrowserLanguage } from "../data/languages";
+import ImportCardsModal from "../components/studyset/ImportCardsModal";
+import SetLanguageSteps from "../components/studyset/SetLanguageSteps";
+import VisibilityModal from "../components/VisibilityModal";
+import { STUDY_SET_VISIBILITY_OPTIONS, visibilityLabel } from "../utils/visibility";
+import {
+  defaultLanguages,
+  definitionLabel,
+  definitionsOf,
+  languageName,
+  targetLanguagesOf,
+} from "../domain/cardLanguages";
 import api, { getApiErrorMessage } from "../api/client";
+import DraftDialog from "../components/drafts/DraftDialog";
+import DraftNotice from "../components/drafts/DraftNotice";
+import useFormDraft from "../hooks/useFormDraft";
+import useSetLanguages from "../hooks/useSetLanguages";
+
+const OLD_SERVER_MESSAGE =
+  "Máy chủ đang chạy bản cũ nên chưa lưu được nhiều định nghĩa. Hãy khởi động lại backend rồi lưu lại.";
 
 function createEmptyCard(entering = false) {
   return {
     localId: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     id: null,
     term: "",
-    definition: "",
+    // Một ô cho mỗi ngôn ngữ đích; ô của ngôn ngữ đã bỏ vẫn giữ đến khi lưu
+    definitions: [""],
     image: null,
     termImage: null,
     entering,
   };
+}
+
+const withDefinition = (definitions, column, value) =>
+  Array.from({ length: Math.max(definitions.length, column + 1) }, (_, i) =>
+    i === column ? value : definitions[i] || ""
+  );
+
+const hasCardContent = (card) =>
+  Boolean(
+    card.term.trim() ||
+      card.definitions.some((value) => value.trim()) ||
+      card.image ||
+      card.termImage
+  );
+
+function initialLanguages(studySet) {
+  if (studySet) {
+    // Học phần cũ chưa khai báo ngôn ngữ thì để trống cho người dùng tự chọn
+    return { source: studySet.sourceLanguage || "", targets: targetLanguagesOf(studySet) };
+  }
+  const { sourceLanguage, targetLanguages } = defaultLanguages();
+  return { source: sourceLanguage, targets: targetLanguages };
 }
 
 function cardsFromSet(studySet) {
@@ -34,49 +73,10 @@ function cardsFromSet(studySet) {
       : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     id: card.id || null,
     term: card.term || "",
-    definition: card.definition || "",
+    definitions: definitionsOf(card),
     image: card.image || null,
     termImage: card.termImage || null,
   }));
-}
-
-function parseImportText(text, termSeparator, cardSeparator) {
-  const raw = String(text || "").trim();
-  if (!raw) return [];
-
-  let chunks = [];
-  if (cardSeparator === "semicolon") {
-    chunks = raw.split(";").map((chunk) => chunk.trim()).filter(Boolean);
-  } else {
-    chunks = raw.split(/\r?\n/).map((chunk) => chunk.trim()).filter(Boolean);
-  }
-
-  return chunks
-    .map((chunk) => {
-      let term = "";
-      let definition = "";
-
-      if (termSeparator === "comma") {
-        const idx = chunk.indexOf(",");
-        if (idx === -1) {
-          term = chunk;
-        } else {
-          term = chunk.slice(0, idx).trim();
-          definition = chunk.slice(idx + 1).trim();
-        }
-      } else {
-        const parts = chunk.split("\t");
-        if (parts.length === 1) {
-          term = parts[0].trim();
-        } else {
-          term = parts[0].trim();
-          definition = parts.slice(1).join("\t").trim();
-        }
-      }
-
-      return { term, definition };
-    })
-    .filter((card) => card.term || card.definition);
 }
 
 function highlightMatch(text, query) {
@@ -141,10 +141,14 @@ function SuggestionList({
   emptyText,
   errorText,
   highlightQuery = "",
+  // Nhiều ô định nghĩa xếp dọc: gợi ý đẩy nội dung xuống thay vì che mất ô bên dưới
+  inline = false,
 }) {
+  const position = inline ? "relative mt-1.5" : "absolute top-full right-0 left-0 z-20 mt-1.5";
+
   if (loading) {
     return (
-      <div className="absolute top-full right-0 left-0 z-20 mt-1.5 space-y-1.5">
+      <div className={`${position} space-y-1.5`}>
         <div className="rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-500 shadow-md">
           Đang gợi ý...
         </div>
@@ -154,7 +158,7 @@ function SuggestionList({
 
   if (errorText) {
     return (
-      <div className="absolute top-full right-0 left-0 z-20 mt-1.5">
+      <div className={position}>
         <div className="rounded-xl border border-red-200 bg-white px-3 py-2.5 text-sm text-red-500 shadow-md">
           {errorText}
         </div>
@@ -165,7 +169,7 @@ function SuggestionList({
   if (!items?.length) {
     if (!emptyText) return null;
     return (
-      <div className="absolute top-full right-0 left-0 z-20 mt-1.5">
+      <div className={position}>
         <div className="rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-400 shadow-md">
           {emptyText}
         </div>
@@ -174,7 +178,7 @@ function SuggestionList({
   }
 
   return (
-    <ul className="absolute top-full right-0 left-0 z-20 mt-1.5 space-y-1.5">
+    <ul className={`${position} space-y-1.5`}>
       {items.map((item) => (
         <li key={item}>
           <button
@@ -193,196 +197,27 @@ function SuggestionList({
   );
 }
 
-function ImportModal({ open, onClose, onImport }) {
-  const [text, setText] = useState("");
-  const [termSeparator, setTermSeparator] = useState("tab");
-  const [cardSeparator, setCardSeparator] = useState("newline");
-
-  const preview = useMemo(
-    () => parseImportText(text, termSeparator, cardSeparator),
-    [text, termSeparator, cardSeparator]
-  );
-
-  useEffect(() => {
-    if (!open) {
-      setText("");
-      setTermSeparator("tab");
-      setCardSeparator("newline");
-    }
-  }, [open]);
-
-  if (!open) return null;
-
-  return (
-    <div className="flex min-h-[calc(100vh-8rem)] flex-col rounded-2xl border border-gray-200 bg-white shadow-sm">
-      <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
-        <div>
-          <h2 className="text-xl font-extrabold text-gray-900">Nhập thẻ ghi nhớ</h2>
-          <p className="mt-0.5 text-sm text-gray-500">
-            Dán danh sách từ theo định dạng đã chọn bên dưới
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          className="rounded-lg p-2 text-gray-500 transition hover:bg-gray-100"
-          aria-label="Đóng"
-        >
-          <X className="h-5 w-5" />
-        </button>
-      </div>
-
-      <div className="grid min-h-0 flex-1 gap-6 overflow-hidden p-6 lg:grid-cols-2">
-        <div className="flex min-h-0 flex-col">
-          <label className="mb-2 text-sm font-semibold text-gray-700">
-            Dán dữ liệu của bạn
-          </label>
-          <textarea
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(event) => {
-              if (event.key !== "Tab") return;
-              event.preventDefault();
-              event.stopPropagation();
-              const el = event.currentTarget;
-              const start = el.selectionStart ?? text.length;
-              const end = el.selectionEnd ?? text.length;
-              const next = `${text.slice(0, start)}\t${text.slice(end)}`;
-              setText(next);
-              const caret = start + 1;
-              requestAnimationFrame(() => {
-                el.focus();
-                el.setSelectionRange(caret, caret);
-              });
-            }}
-            placeholder={"Thuật ngữ 1\tĐịnh nghĩa 1\nThuật ngữ 2\tĐịnh nghĩa 2"}
-            autoComplete="off"
-            name="flashcard-import-text"
-            className="min-h-[280px] flex-1 resize-none rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3 font-mono text-sm text-gray-900 outline-none focus:border-purple-500 focus:bg-white focus:ring-2 focus:ring-purple-200"
-          />
-
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <fieldset>
-              <legend className="mb-2 text-xs font-bold tracking-wide text-gray-500 uppercase">
-                Giữa thuật ngữ và định nghĩa
-              </legend>
-              <label className="mb-2 flex items-center gap-2 text-sm text-gray-700">
-                <input
-                  type="radio"
-                  name="termSeparator"
-                  checked={termSeparator === "tab"}
-                  onChange={() => setTermSeparator("tab")}
-                />
-                Tab
-              </label>
-              <label className="flex items-center gap-2 text-sm text-gray-700">
-                <input
-                  type="radio"
-                  name="termSeparator"
-                  checked={termSeparator === "comma"}
-                  onChange={() => setTermSeparator("comma")}
-                />
-                Dấu phẩy
-              </label>
-            </fieldset>
-
-            <fieldset>
-              <legend className="mb-2 text-xs font-bold tracking-wide text-gray-500 uppercase">
-                Giữa các thẻ
-              </legend>
-              <label className="mb-2 flex items-center gap-2 text-sm text-gray-700">
-                <input
-                  type="radio"
-                  name="cardSeparator"
-                  checked={cardSeparator === "newline"}
-                  onChange={() => setCardSeparator("newline")}
-                />
-                Dòng mới
-              </label>
-              <label className="flex items-center gap-2 text-sm text-gray-700">
-                <input
-                  type="radio"
-                  name="cardSeparator"
-                  checked={cardSeparator === "semicolon"}
-                  onChange={() => setCardSeparator("semicolon")}
-                />
-                Dấu chấm phẩy
-              </label>
-            </fieldset>
-          </div>
-        </div>
-
-        <div className="flex min-h-0 flex-col">
-          <p className="mb-2 text-sm font-semibold text-gray-700">
-            Xem trước ({preview.length} thẻ)
-          </p>
-          <div className="min-h-0 flex-1 overflow-auto rounded-2xl border border-gray-200">
-            <table className="w-full text-left text-sm">
-              <thead className="sticky top-0 bg-gray-50 text-xs font-bold tracking-wide text-gray-500 uppercase">
-                <tr>
-                  <th className="px-4 py-3">Thuật ngữ</th>
-                  <th className="px-4 py-3">Định nghĩa</th>
-                </tr>
-              </thead>
-              <tbody>
-                {preview.length === 0 ? (
-                  <tr>
-                    <td colSpan={2} className="px-4 py-8 text-center text-gray-400">
-                      Chưa có dữ liệu để xem trước
-                    </td>
-                  </tr>
-                ) : (
-                  preview.map((card, index) => (
-                    <tr key={`${card.term}-${index}`} className="border-t border-gray-100">
-                      <td className="px-4 py-3 align-top font-medium text-gray-900">
-                        {card.term || "—"}
-                      </td>
-                      <td className="px-4 py-3 align-top text-gray-700">
-                        {card.definition || "—"}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      <div className="flex items-center justify-end gap-3 border-t border-gray-200 px-6 py-4">
-        <button
-          type="button"
-          onClick={onClose}
-          className="rounded-xl border border-gray-200 px-5 py-2.5 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"
-        >
-          Hủy nhập
-        </button>
-        <button
-          type="button"
-          disabled={preview.length === 0}
-          onClick={() => onImport(preview)}
-          className="rounded-xl bg-purple-600 px-6 py-2.5 text-sm font-bold text-white transition hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          Nhập
-        </button>
-      </div>
-    </div>
-  );
-}
-
 function StudySetEditor({ mode = "create", studySetId = null, initialSet = null }) {
   const isEdit = mode === "edit";
   const navigate = useNavigate();
   const [title, setTitle] = useState(initialSet?.title || "");
   const [description, setDescription] = useState(initialSet?.description || "");
-  const [termLang, setTermLang] = useState(initialSet?.termLang || "auto");
-  const [defLang, setDefLang] = useState(
-    () => initialSet?.defLang || resolveBrowserLanguage("vi")
-  );
+  const {
+    source,
+    targets,
+    setSource,
+    setCount,
+    setTarget,
+    reset: resetLanguages,
+  } = useSetLanguages(initialLanguages(initialSet));
   const [cards, setCards] = useState(() =>
     isEdit ? cardsFromSet(initialSet) : [createEmptyCard(), createEmptyCard()]
   );
   const [loading, setLoading] = useState(false);
+  // Tạo mới thì bắt buộc người dùng tự chọn, không gán sẵn
+  const [visibility, setVisibility] = useState(initialSet?.visibility || null);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
+  const closePrivacy = useCallback(() => setPrivacyOpen(false), []);
   const [importOpen, setImportOpen] = useState(false);
   const [activeSuggest, setActiveSuggest] = useState(null);
   const [termSuggestions, setTermSuggestions] = useState([]);
@@ -395,19 +230,9 @@ function StudySetEditor({ mode = "create", studySetId = null, initialSet = null 
   const defDebounceRef = useRef(null);
   const termRequestIdRef = useRef(0);
   const defRequestIdRef = useRef(0);
-  const termLangRef = useRef(termLang);
-  const defLangRef = useRef(defLang);
   const dragIndexRef = useRef(null);
   const [dragOverIndex, setDragOverIndex] = useState(null);
   const [imagePicker, setImagePicker] = useState(null); // { index, field }
-
-  useEffect(() => {
-    termLangRef.current = termLang;
-  }, [termLang]);
-
-  useEffect(() => {
-    defLangRef.current = defLang;
-  }, [defLang]);
 
   useEffect(() => {
     return () => {
@@ -423,6 +248,16 @@ function StudySetEditor({ mode = "create", studySetId = null, initialSet = null 
   const handleCardChange = (index, field, value) => {
     setCards((prev) =>
       prev.map((card, i) => (i === index ? { ...card, [field]: value } : card))
+    );
+  };
+
+  const handleDefinitionChange = (index, column, value) => {
+    setCards((prev) =>
+      prev.map((card, i) =>
+        i === index
+          ? { ...card, definitions: withDefinition(card.definitions, column, value) }
+          : card
+      )
     );
   };
 
@@ -484,14 +319,11 @@ function StudySetEditor({ mode = "create", studySetId = null, initialSet = null 
     const mapped = importedCards.map((card) => ({
       ...createEmptyCard(),
       term: card.term,
-      definition: card.definition,
+      definitions: card.definitions,
     }));
 
     setCards((prev) => {
-      const kept = prev.filter(
-        (card) =>
-          card.term.trim() || card.definition.trim() || card.image || card.termImage
-      );
+      const kept = prev.filter(hasCardContent);
       const next = [...kept, ...mapped];
       return next.length > 0 ? next : [createEmptyCard()];
     });
@@ -538,6 +370,8 @@ function StudySetEditor({ mode = "create", studySetId = null, initialSet = null 
 
   const moveCard = (fromIndex, toIndex) => {
     if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0) return;
+    // Bảng chọn ảnh gắn theo vị trí, đổi chỗ thẻ thì đóng để ảnh không vào nhầm thẻ
+    setImagePicker(null);
     setCards((prev) => {
       if (fromIndex >= prev.length || toIndex >= prev.length) return prev;
       const next = [...prev];
@@ -551,7 +385,7 @@ function StudySetEditor({ mode = "create", studySetId = null, initialSet = null 
     if (termDebounceRef.current) clearTimeout(termDebounceRef.current);
 
     const q = String(query || "").trim();
-    if (q.length < 1) {
+    if (q.length < 1 || !source) {
       termRequestIdRef.current += 1;
       setTermSuggestions([]);
       setTermSuggestError("");
@@ -565,11 +399,10 @@ function StudySetEditor({ mode = "create", studySetId = null, initialSet = null 
 
     termDebounceRef.current = setTimeout(async () => {
       const requestId = ++termRequestIdRef.current;
-      const lang = termLangRef.current || "auto";
       try {
         const { data } = await api.post(
           "/ai/suggest-term",
-          { query: q, lang },
+          { query: q, lang: source },
           { timeout: 20000 }
         );
         if (requestId !== termRequestIdRef.current) return;
@@ -592,23 +425,16 @@ function StudySetEditor({ mode = "create", studySetId = null, initialSet = null 
     }, 280);
   };
 
-  const fetchDefSuggestions = (index, termValue) => {
+  const fetchDefSuggestions = (index, termValue, column) => {
     if (defDebounceRef.current) clearTimeout(defDebounceRef.current);
 
     const term = String(termValue ?? cards[index]?.term ?? "").trim();
-    const targetLang = defLangRef.current || resolveBrowserLanguage("vi");
+    const targetLang = targets[column];
 
-    setActiveSuggest({ index, field: "definition" });
+    setActiveSuggest({ index, field: "definition", column });
     setDefSuggestError("");
 
-    if (!term) {
-      defRequestIdRef.current += 1;
-      setDefSuggestions([]);
-      setDefSuggestLoading(false);
-      return;
-    }
-
-    if (!targetLang) {
+    if (!term || !targetLang) {
       defRequestIdRef.current += 1;
       setDefSuggestions([]);
       setDefSuggestLoading(false);
@@ -620,7 +446,7 @@ function StudySetEditor({ mode = "create", studySetId = null, initialSet = null 
 
     defDebounceRef.current = setTimeout(async () => {
       const requestId = ++defRequestIdRef.current;
-      const sourceLang = termLangRef.current || "auto";
+      const sourceLang = source || "auto";
       try {
         const { data } = await api.post(
           "/ai/suggest-def",
@@ -649,47 +475,186 @@ function StudySetEditor({ mode = "create", studySetId = null, initialSet = null 
     }, 200);
   };
 
+  const [draftDialogOpen, setDraftDialogOpen] = useState(false);
+  const [draftBusy, setDraftBusy] = useState(false);
+
+  // Bản nháp chỉ dành cho trang tạo mới
+  const draft = useFormDraft(isEdit ? null : "studyset", (data) => {
+    setTitle(data.title || "");
+    setDescription(data.description || "");
+    // Bản nháp cũ chỉ có termLang / defLang và một định nghĩa
+    resetLanguages({
+      source: data.sourceLanguage ?? (data.termLang === "auto" ? "" : data.termLang),
+      targets: data.targetLanguages ?? [data.defLang],
+    });
+    setVisibility(data.visibility || null);
+    if (data.cards?.length) {
+      setCards(
+        data.cards.map((card) => ({
+          ...createEmptyCard(),
+          ...card,
+          definitions: definitionsOf(card),
+        }))
+      );
+    }
+  });
+
+  const hasContent =
+    Boolean(title.trim() || description.trim()) ||
+    cards.some((card) => !card.exiting && hasCardContent(card));
+
+  const goBack = () => {
+    // idx = 0 nghĩa là mở thẳng trang này, không có trang trước trong ứng dụng
+    if (window.history.state?.idx > 0) {
+      navigate(-1);
+    } else {
+      navigate(isEdit && studySetId ? `/set/${studySetId}` : "/flashcards");
+    }
+  };
+
+  const handleBack = () => {
+    if (isEdit) {
+      goBack();
+      return;
+    }
+    if (hasContent) {
+      setDraftDialogOpen(true);
+      return;
+    }
+    // Người dùng đã xóa hết nội dung vừa khôi phục: bản nháp cũ không còn ý nghĩa
+    if (draft.restored) draft.clear().catch(() => {});
+    goBack();
+  };
+
+  const discardDraft = async () => {
+    try {
+      await draft.clear();
+      goBack();
+    } catch {
+      toast.error("Không xóa được bản nháp. Hãy thử lại.");
+    }
+  };
+
+  const saveDraft = async () => {
+    setDraftBusy(true);
+    try {
+      // Ảnh tải từ máy đang là blob: URL, mất sau khi tải lại trang nên phải đổi sang data URL
+      const savedCards = await Promise.all(
+        cards
+          .filter((card) => !card.exiting)
+          .map(async ({ term, definitions, image, termImage }) => ({
+            term,
+            definitions,
+            image: await resolveImageForSave(image),
+            termImage: await resolveImageForSave(termImage),
+          }))
+      );
+      await draft.save({
+        title,
+        description,
+        sourceLanguage: source,
+        targetLanguages: targets,
+        visibility,
+        cards: savedCards,
+      });
+      toast.success("Đã lưu bản nháp.");
+      goBack();
+    } catch (err) {
+      console.error(err);
+      toast.error("Không lưu được bản nháp trong trình duyệt. Nội dung vẫn còn trên trang.");
+      setDraftBusy(false);
+    }
+  };
+
+  const resetForm = async () => {
+    try {
+      await draft.clear();
+    } catch {
+      toast.error("Không xóa được bản nháp. Hãy thử lại.");
+      return;
+    }
+    clearSuggestions();
+    setImagePicker(null);
+    setActiveSuggest(null);
+    setTitle("");
+    setDescription("");
+    resetLanguages(initialLanguages(null));
+    setVisibility(null);
+    setCards([createEmptyCard(), createEmptyCard()]);
+  };
+
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (loading) return;
+    if (!visibility) {
+      toast.error("Hãy chọn quyền riêng tư trước khi tạo học phần.");
+      setPrivacyOpen(true);
+      return;
+    }
+    if (!isEdit && !source) {
+      toast.error("Hãy chọn Ngôn ngữ nguồn.");
+      return;
+    }
+    // Học phần cũ 1 cột được lưu mà không cần khai báo ngôn ngữ
+    if ((!isEdit || targets.length > 1) && targets.some((code) => !code)) {
+      toast.error("Hãy chọn đủ ngôn ngữ đích cho các cột định nghĩa.");
+      return;
+    }
     setLoading(true);
 
     try {
       const payloadCards = await Promise.all(
         cards
           .filter((card) => !card.exiting)
-          .map(async ({ id, term, definition, image, termImage }) => ({
-            id: isEdit && id ? id : undefined,
-            term,
-            definition,
-            image: (await resolveImageForSave(image)) || null,
-            termImage: (await resolveImageForSave(termImage)) || null,
-          }))
+          .map(async ({ id, term, definitions, image, termImage }) => {
+            const columns = targets.map((_, column) => definitions[column] || "");
+            return {
+              id: isEdit && id ? id : undefined,
+              term,
+              definition: columns[0],
+              definitions: columns,
+              image: (await resolveImageForSave(image)) || null,
+              termImage: (await resolveImageForSave(termImage)) || null,
+            };
+          })
       );
+      const payload = {
+        title,
+        description,
+        sourceLanguage: source,
+        targetLanguages: targets,
+        visibility,
+        cards: payloadCards,
+      };
+      // Máy chủ bản cũ trả học phần không có targetLanguages và chỉ lưu định nghĩa đầu
+      const lostColumns = (data) =>
+        targets.length > 1 && !Array.isArray(data?.studySet?.targetLanguages);
 
       if (isEdit) {
         if (!studySetId) {
           throw new Error("Thiếu mã học phần để cập nhật.");
         }
-        await api.put(`/studysets/${studySetId}`, {
-          title,
-          description,
-          termLang,
-          defLang,
-          cards: payloadCards,
-        });
+        const { data } = await api.put(`/studysets/${studySetId}`, payload);
+        if (lostColumns(data)) {
+          toast.error(OLD_SERVER_MESSAGE, { duration: 10000 });
+          return;
+        }
         toast.success("Đã lưu thay đổi học phần!");
         navigate(`/set/${studySetId}`);
         return;
       }
 
-      const { data } = await api.post("/studysets", {
-        title,
-        description,
-        termLang,
-        defLang,
-        cards: payloadCards,
-      });
+      const { data } = await api.post("/studysets", payload);
+      if (lostColumns(data)) {
+        // Xóa bản thiếu cột vừa tạo để bấm lưu lại không bị trùng; nội dung vẫn trên trang
+        await api.delete(`/studysets/${data?.studySet?.id}`).catch(() => {});
+        toast.error(OLD_SERVER_MESSAGE, { duration: 10000 });
+        return;
+      }
       toast.success("Tạo học phần thành công!");
+      await draft
+        .clear()
+        .catch(() => toast.error("Học phần đã tạo nhưng chưa xóa được bản nháp cũ."));
       const createdId = data?.studySet?.id;
       navigate(createdId ? `/set/${createdId}` : "/flashcards");
     } catch (err) {
@@ -699,14 +664,30 @@ function StudySetEditor({ mode = "create", studySetId = null, initialSet = null 
     }
   };
 
+  const privacyButton = (
+    <button
+      type="button"
+      onClick={() => setPrivacyOpen(true)}
+      className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700 shadow-sm transition hover:bg-slate-50"
+    >
+      <Lock className="h-4 w-4" />
+      {visibility ? visibilityLabel(visibility) : "Quyền riêng tư"}
+    </button>
+  );
+
+  if (!draft.ready) {
+    return <p className="px-8 py-12 text-center text-sm text-gray-500">Đang tải...</p>;
+  }
+
   return (
-    <div className="relative z-0 min-h-[calc(100vh-4rem)] bg-gray-50 px-8 py-8">
+    <div className="relative z-0 min-h-[calc(100vh-4rem)] bg-gg-bg px-8 py-8 text-gg-text">
       {importOpen ? (
         <div className="mx-auto max-w-5xl">
-          <ImportModal
-            open
+          <ImportCardsModal
             onClose={() => setImportOpen(false)}
             onImport={handleImport}
+            sourceLanguage={source}
+            targetLanguages={targets}
           />
         </div>
       ) : (
@@ -715,6 +696,17 @@ function StudySetEditor({ mode = "create", studySetId = null, initialSet = null 
         autoComplete="off"
         className="mx-auto max-w-4xl"
       >
+        <button
+          type="button"
+          onClick={handleBack}
+          className="mb-4 inline-flex items-center gap-2 text-sm font-bold text-slate-700 hover:text-slate-900"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Quay lại
+        </button>
+
+        {draft.restored ? <DraftNotice onClear={resetForm} /> : null}
+
         <div className="mb-6 flex items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-extrabold text-gray-900">
@@ -735,9 +727,11 @@ function StudySetEditor({ mode = "create", studySetId = null, initialSet = null 
               <Import className="h-4 w-4" />
               Nhập
             </button>
+            {privacyButton}
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || !visibility}
+              title={!visibility ? "Hãy chọn quyền riêng tư trước" : undefined}
               className="rounded-xl bg-purple-600 px-6 py-3 text-sm font-bold tracking-wide text-white uppercase shadow-md transition hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-70"
             >
               {loading
@@ -776,18 +770,23 @@ function StudySetEditor({ mode = "create", studySetId = null, initialSet = null 
           />
         </section>
 
-        <LanguagePairBar
-          termLang={termLang}
-          defLang={defLang}
-          onTermLangChange={setTermLang}
-          onDefLangChange={setDefLang}
+        <SetLanguageSteps
+          source={source}
+          targets={targets}
+          onSourceChange={setSource}
+          onCountChange={setCount}
+          onTargetChange={setTarget}
+          hasHiddenDefinitions={cards.some((card) =>
+            card.definitions.slice(targets.length).some((value) => value.trim())
+          )}
         />
 
         <section className="space-y-3">
           {cards.map((card, index) => (
             <div
               key={card.localId}
-              className={`relative ${
+              // Nâng thẻ đang gõ lên trên để danh sách gợi ý không bị thẻ bên dưới che
+              className={`relative ${activeSuggest?.index === index ? "z-30" : ""} ${
                 card.exiting
                   ? "flashcard-row-exit"
                   : card.entering
@@ -918,6 +917,7 @@ function StudySetEditor({ mode = "create", studySetId = null, initialSet = null 
                             }, 150);
                           }}
                           placeholder="Thuật ngữ"
+                          aria-label={`Thuật ngữ thẻ ${index + 1}`}
                           className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-gray-900 outline-none transition focus:border-purple-500 focus:bg-white focus:ring-2 focus:ring-purple-200"
                           required
                           autoComplete="off"
@@ -928,7 +928,7 @@ function StudySetEditor({ mode = "create", studySetId = null, initialSet = null 
                           data-1p-ignore="true"
                         />
                         <p className="mt-1.5 text-xs font-medium tracking-wide text-gray-400 uppercase">
-                          Thuật ngữ
+                          {source ? `Thuật ngữ · ${languageName(source)}` : "Thuật ngữ"}
                         </p>
                         {activeSuggest?.index === index &&
                         activeSuggest?.field === "term" &&
@@ -938,6 +938,9 @@ function StudySetEditor({ mode = "create", studySetId = null, initialSet = null 
                             loading={termSuggestLoading}
                             errorText={termSuggestError}
                             highlightQuery={card.term}
+                            emptyText={
+                              source ? undefined : "Chọn Ngôn ngữ nguồn ở trên để nhận gợi ý"
+                            }
                             onPick={(value) => {
                               handleCardChange(index, "term", value);
                               setTermSuggestions([]);
@@ -952,66 +955,78 @@ function StudySetEditor({ mode = "create", studySetId = null, initialSet = null 
 
                   <div className="relative">
                     <div className="flex items-start gap-3">
-                      <div className="relative min-w-0 flex-1">
-                        <input
-                          type="text"
-                          name={`flashcard-definition-${card.localId}`}
-                          value={card.definition}
-                          onChange={(e) =>
-                            handleCardChange(index, "definition", e.target.value)
-                          }
-                          onFocus={() => {
-                            setActiveSuggest({ index, field: "definition" });
-                            if (card.term.trim()) {
-                              fetchDefSuggestions(index, card.term);
-                            } else {
-                              clearSuggestions();
-                            }
-                          }}
-                          onBlur={() => {
-                            setTimeout(() => {
-                              setActiveSuggest((prev) =>
-                                prev?.index === index && prev?.field === "definition"
-                                  ? null
-                                  : prev
-                              );
-                            }, 150);
-                          }}
-                          placeholder="Định nghĩa"
-                          className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-gray-900 outline-none transition focus:border-purple-500 focus:bg-white focus:ring-2 focus:ring-purple-200"
-                          required
-                          autoComplete="off"
-                          autoCorrect="off"
-                          autoCapitalize="off"
-                          spellCheck={false}
-                          data-lpignore="true"
-                          data-1p-ignore="true"
-                        />
-                        <p className="mt-1.5 text-xs font-medium tracking-wide text-gray-400 uppercase">
-                          Định nghĩa
-                        </p>
-                        {activeSuggest?.index === index &&
-                        activeSuggest?.field === "definition" &&
-                        card.term.trim() ? (
-                          <SuggestionList
-                            items={defSuggestions}
-                            loading={defSuggestLoading}
-                            errorText={defSuggestError}
-                            onPick={(value) => {
-                              handleCardChange(index, "definition", value);
-                              setDefSuggestions([]);
-                              setDefSuggestError("");
-                              setActiveSuggest(null);
-                            }}
-                            emptyText={
-                              !card.term.trim()
-                                ? "Nhập thuật ngữ trước để nhận gợi ý nghĩa"
-                                : !defLang
-                                  ? "Hãy chọn ngôn ngữ Định nghĩa ở thanh phía trên"
-                                  : undefined
-                            }
-                          />
-                        ) : null}
+                      <div className="min-w-0 flex-1 space-y-3">
+                        {targets.map((code, column) => {
+                          const label = definitionLabel(code, column, targets.length);
+                          const open =
+                            activeSuggest?.index === index &&
+                            activeSuggest?.field === "definition" &&
+                            activeSuggest?.column === column;
+                          return (
+                            <div key={column} className="relative">
+                              <input
+                                type="text"
+                                name={`flashcard-definition-${card.localId}-${column}`}
+                                value={card.definitions[column] || ""}
+                                onChange={(e) =>
+                                  handleDefinitionChange(index, column, e.target.value)
+                                }
+                                onFocus={() => {
+                                  clearSuggestions();
+                                  setActiveSuggest({ index, field: "definition", column });
+                                  if (card.term.trim()) {
+                                    fetchDefSuggestions(index, card.term, column);
+                                  }
+                                }}
+                                onBlur={() => {
+                                  setTimeout(() => {
+                                    setActiveSuggest((prev) =>
+                                      prev?.index === index &&
+                                      prev?.field === "definition" &&
+                                      prev?.column === column
+                                        ? null
+                                        : prev
+                                    );
+                                  }, 150);
+                                }}
+                                placeholder={
+                                  targets.length > 1 && code
+                                    ? `Định nghĩa (${languageName(code)})`
+                                    : "Định nghĩa"
+                                }
+                                aria-label={`${label} thẻ ${index + 1}`}
+                                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-gray-900 outline-none transition focus:border-purple-500 focus:bg-white focus:ring-2 focus:ring-purple-200"
+                                required
+                                autoComplete="off"
+                                autoCorrect="off"
+                                autoCapitalize="off"
+                                spellCheck={false}
+                                data-lpignore="true"
+                                data-1p-ignore="true"
+                              />
+                              <p className="mt-1.5 text-xs font-medium tracking-wide text-gray-400 uppercase">
+                                {label}
+                              </p>
+                              {open && card.term.trim() ? (
+                                <SuggestionList
+                                  inline={targets.length > 1}
+                                  items={defSuggestions}
+                                  loading={defSuggestLoading}
+                                  errorText={defSuggestError}
+                                  onPick={(value) => {
+                                    handleDefinitionChange(index, column, value);
+                                    setDefSuggestions([]);
+                                    setDefSuggestError("");
+                                    setActiveSuggest(null);
+                                  }}
+                                  emptyText={
+                                    code ? undefined : "Chọn ngôn ngữ cho cột này ở trên để nhận gợi ý"
+                                  }
+                                />
+                              ) : null}
+                            </div>
+                          );
+                        })}
                       </div>
                       <CardImageField
                         image={card.image}
@@ -1030,7 +1045,7 @@ function StudySetEditor({ mode = "create", studySetId = null, initialSet = null 
                     initialQuery={
                       imagePicker.field === "termImage"
                         ? card.term
-                        : card.term || card.definition
+                        : card.term || card.definitions[0] || ""
                     }
                     onSelect={(url) => applyPickedImage(url)}
                     onUploadFile={(file) => applyPickedImage(file)}
@@ -1052,22 +1067,53 @@ function StudySetEditor({ mode = "create", studySetId = null, initialSet = null 
             Thêm thẻ
           </button>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="rounded-xl bg-purple-600 px-8 py-4 text-base font-bold tracking-wide text-white uppercase shadow-lg transition hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-70"
-          >
-            {loading
-              ? isEdit
-                ? "Đang lưu..."
-                : "Đang tạo..."
-              : isEdit
-                ? "LƯU THAY ĐỔI"
-                : "Tạo học phần"}
-          </button>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {privacyButton}
+            <button
+              type="submit"
+              disabled={loading || !visibility}
+              title={!visibility ? "Hãy chọn quyền riêng tư trước" : undefined}
+              className="rounded-xl bg-purple-600 px-8 py-4 text-base font-bold tracking-wide text-white uppercase shadow-lg transition hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-70"
+            >
+              {loading
+                ? isEdit
+                  ? "Đang lưu..."
+                  : "Đang tạo..."
+                : isEdit
+                  ? "LƯU THAY ĐỔI"
+                  : "Tạo học phần"}
+            </button>
+          </div>
         </div>
+        {!visibility ? (
+          <p className="mt-3 text-right text-xs font-semibold text-amber-600">
+            Chọn quyền riêng tư trước khi tạo học phần. Hệ thống không tự gán Công khai hay Riêng tư.
+          </p>
+        ) : null}
       </form>
       )}
+      <VisibilityModal
+        open={privacyOpen}
+        value={visibility}
+        options={STUDY_SET_VISIBILITY_OPTIONS}
+        description={
+          isEdit
+            ? "Chọn ai được xem học phần này. Thay đổi có hiệu lực khi bạn lưu."
+            : "Chọn rõ trước khi tạo học phần. Hệ thống không tự gán Công khai hay Riêng tư giúp bạn."
+        }
+        onClose={closePrivacy}
+        onConfirm={setVisibility}
+        shareUrl={isEdit && studySetId ? `${window.location.origin}/set/${studySetId}` : ""}
+        noLinkMessage="Liên kết đầy đủ sẽ có sau khi bạn tạo học phần."
+      />
+      <DraftDialog
+        open={draftDialogOpen}
+        subject="học phần"
+        busy={draftBusy}
+        onClose={() => setDraftDialogOpen(false)}
+        onDiscard={discardDraft}
+        onSave={saveDraft}
+      />
     </div>
   );
 }

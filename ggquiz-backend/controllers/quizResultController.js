@@ -1,4 +1,5 @@
 const { PrismaClient } = require("@prisma/client");
+const { canView } = require("../services/visibility");
 
 const prisma = new PrismaClient();
 
@@ -32,11 +33,15 @@ exports.saveResult = async (req, res) => {
 
     const studySet = await prisma.studySet.findUnique({
       where: { id: studySetId },
-      select: { id: true },
+      select: { id: true, userId: true, visibility: true },
     });
 
     if (!studySet) {
       return res.status(404).json({ message: "Không tìm thấy học phần" });
+    }
+
+    if (!canView(studySet, userId)) {
+      return res.status(403).json({ message: "Bạn không có quyền truy cập học phần này" });
     }
 
     const result = await prisma.quizResult.create({
@@ -76,11 +81,15 @@ exports.getLeaderboard = async (req, res) => {
 
     const studySet = await prisma.studySet.findUnique({
       where: { id: studySetId },
-      select: { id: true },
+      select: { id: true, userId: true, visibility: true },
     });
 
     if (!studySet) {
       return res.status(404).json({ message: "Không tìm thấy học phần" });
+    }
+
+    if (!canView(studySet, req.user?.id)) {
+      return res.status(403).json({ message: "Bạn không có quyền truy cập học phần này" });
     }
 
     const results = await prisma.quizResult.findMany({

@@ -143,48 +143,97 @@ export function recurrenceLabel(recurrence, startIso) {
   return presets.find((item) => item.id === rec.preset)?.label || "Không lặp lại";
 }
 
+/** Khóa ngày theo giờ địa phương (YYYY-MM-DD), dùng để đánh dấu từng buổi của chuỗi. */
+export function dateKey(value) {
+  const d = new Date(value);
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  return `${d.getFullYear()}-${month}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+export function isRepeating(recurrence) {
+  return presetToRule(recurrence, new Date()) !== null;
+}
+
+/**
+ * Duyệt các ngày xảy ra của một chuỗi lặp, từ ngày bắt đầu đến `lastDate`,
+ * kể cả những buổi đã bị loại bằng `exdates`. `visit` trả về false để dừng.
+ */
+export function forEachSlot(event, lastDate, visit) {
+  const start = new Date(event.start);
+  const rec = event.recurrence;
+  const rule = presetToRule(rec, start);
+  if (!rule) return;
+
+  let end = startOfDay(lastDate);
+  if (rec.endType === "until" && rec.until) {
+    const until = new Date(`${rec.until}T00:00:00`);
+    if (until < end) end = until;
+  }
+  const maxCount = rec.endType === "count" ? Math.max(1, Number(rec.count) || 1) : Infinity;
+
+  let count = 0;
+  let cursor = startOfDay(start);
+  while (cursor <= end && count < maxCount) {
+    if (matchesRule(cursor, start, rule)) {
+      count += 1;
+      if (visit(cursor) === false) return;
+    }
+    cursor = addDays(cursor, 1);
+  }
+}
+
+/** Ngày đầu tiên từ `fromDay` khớp kiểu lặp suy ra từ ngày mẫu `anchor`. */
+export function firstDayOfPattern(fromDay, anchor, recurrence) {
+  const pattern = new Date(anchor);
+  const rule = presetToRule(recurrence, pattern);
+  const matches = (day) => {
+    if (!rule || rule.freq === "day") return true;
+    if (rule.freq === "week") return rule.weekdays.includes(day.getDay());
+    if (rule.freq === "month") return day.getDate() === pattern.getDate();
+    if (rule.freq === "month_last") {
+      return day.getDay() === pattern.getDay() && isLastWeekdayOfMonth(day);
+    }
+    return day.getDate() === pattern.getDate() && day.getMonth() === pattern.getMonth();
+  };
+
+  let cursor = startOfDay(fromDay);
+  // 8 năm đủ cho cả trường hợp hằng năm vào ngày 29/2
+  for (let i = 0; i < 366 * 8; i += 1) {
+    if (matches(cursor)) return cursor;
+    cursor = addDays(cursor, 1);
+  }
+  return startOfDay(anchor);
+}
+
 export function expandEvent(event, rangeStart, rangeEnd) {
   const start = new Date(event.start);
   const end = new Date(event.end || event.start);
-  const duration = Math.max(end - start, event.allDay ? 86400000 : 60 * 60 * 1000);
-  const rec = event.recurrence;
-  const rule = presetToRule(rec, start);
 
-  if (!rule) {
+  if (!isRepeating(event.recurrence)) {
     if (end < rangeStart || start > rangeEnd) return [];
     return [event];
   }
 
-  let hardEnd = rangeEnd;
-  if (rec.endType === "until" && rec.until) {
-    const until = new Date(`${rec.until}T23:59:59`);
-    if (until < hardEnd) hardEnd = until;
-  }
-  const maxCount = rec.endType === "count" ? Math.max(1, Number(rec.count) || 1) : 400;
+  const duration = end > start ? end - start : event.allDay ? 86400000 : 60 * 60 * 1000;
+  const excluded = new Set(event.exdates || []);
   const occurrences = [];
-  let cursor = startOfDay(start);
-  let count = 0;
-  const walkEnd = addDays(hardEnd, 1);
 
-  while (cursor <= walkEnd && count < maxCount) {
-    if (matchesRule(cursor, start, rule)) {
-      const occStart = event.allDay ? startOfDay(cursor) : applyTime(cursor, start);
-      const occEnd = new Date(occStart.getTime() + duration);
-      if (occEnd >= rangeStart && occStart <= rangeEnd) {
-        occurrences.push({
-          ...event,
-          id: `${event.id}::${occStart.toISOString()}`,
-          sourceId: event.id,
-          start: event.allDay
-            ? occStart.toISOString()
-            : occStart.toISOString(),
-          end: occEnd.toISOString(),
-        });
-      }
-      count += 1;
+  forEachSlot(event, rangeEnd, (day) => {
+    const slotDate = dateKey(day);
+    if (excluded.has(slotDate)) return;
+    const occStart = event.allDay ? startOfDay(day) : applyTime(day, start);
+    const occEnd = new Date(occStart.getTime() + duration);
+    if (occEnd >= rangeStart && occStart <= rangeEnd) {
+      occurrences.push({
+        ...event,
+        id: `${event.id}::${occStart.toISOString()}`,
+        sourceId: event.id,
+        slotDate,
+        start: occStart.toISOString(),
+        end: occEnd.toISOString(),
+      });
     }
-    cursor = addDays(cursor, 1);
-  }
+  });
   return occurrences;
 }
 

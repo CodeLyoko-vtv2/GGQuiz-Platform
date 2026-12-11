@@ -25,7 +25,6 @@
     "jszip": "^3.10.2",
     "multer": "^2.0.2",
     "nodemailer": "^10.0.14",
-    "pdf-lib": "^1.17.1",
     "puppeteer": "^25.16.0"
   },
   "devDependencies": {

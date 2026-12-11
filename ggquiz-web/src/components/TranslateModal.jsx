@@ -1,13 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import {
   ArrowLeftRight,
   ArrowRight,
   Check,
   ChevronDown,
+  ClipboardPaste,
   CloudUpload,
   Copy,
-  ExternalLink,
   FileText,
   Globe,
   Image as ImageIcon,
@@ -17,12 +17,19 @@ import {
   MicOff,
   Type,
   Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 import api, { getApiErrorMessage } from "../api/client";
-import { ALL_LANGUAGES, DETECT_LANG, getLanguageLabel } from "../data/languages";
+import { DETECT_LANG, getLanguageLabel, speechLocale } from "../data/languages";
+import useDictionarySlots, { isDictionaryLanguage } from "../hooks/useDictionarySlots";
 import { speakText, stopSpeaking } from "../utils/speech";
-import { fileToAttachment } from "./ai/aiAttachments";
+import { prepareImage } from "../utils/imageTranslation";
+import { classifyFile, fileToAttachment } from "./ai/aiAttachments";
+import DocumentTranslateView from "./translate/DocumentTranslateView";
+import ImageTranslateView from "./translate/ImageTranslateView";
+import LanguageSlots from "./translate/LanguageSlots";
+import useTranslatedPdf from "./translate/useTranslatedPdf";
 
 const TABS = [
   { id: "text", label: "Văn bản", icon: Type },
@@ -31,17 +38,23 @@ const TABS = [
   { id: "web", label: "Trang web", icon: Globe },
 ];
 
-const IMAGE_ACCEPT = "image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif";
-const DOC_ACCEPT =
-  ".docx,.pdf,.pptx,.xlsx,.txt,.doc,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain";
+// Nội dung dài được dịch theo nhiều đoạn nên phải chờ lâu hơn
+const TEXT_TIMEOUT = 60000;
+const CONTENT_TIMEOUT = 180000;
+const NEED_TARGET = "Hãy chọn ngôn ngữ đích ở thanh phía trên.";
 
-function chipClass(active) {
-  return `shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold transition ${
-    active
-      ? "bg-blue-50 text-blue-700 ring-1 ring-blue-200"
-      : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
-  }`;
+const IMAGE_ACCEPT = "image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp";
+const IMAGE_TYPES = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp"]);
+
+// Kéo thả và dán không đi qua `accept` nên phải kiểm tra lại ở đây
+function isSupportedImage(file) {
+  const type = String(file?.type || "").toLowerCase();
+  return type ? IMAGE_TYPES.has(type) : /\.(jpe?g|png|webp)$/i.test(file?.name || "");
 }
+// Ảnh được thu nhỏ trước khi gửi nên chỉ chặn tệp quá khổ
+const IMAGE_MAX_BYTES = 20 * 1024 * 1024;
+const DOC_ACCEPT =
+  ".docx,.pdf,.pptx,.xlsx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain";
 
 function normalizeTranslateSuggestions(payload) {
   const list = Array.isArray(payload)
@@ -62,151 +75,82 @@ function normalizeTranslateSuggestions(payload) {
     .slice(0, 6);
 }
 
-/** Thanh ngôn ngữ gọn: [Phát hiện?] + 1 nút ngôn ngữ + dropdown */
-function LangChipBar({
-  value,
-  chipLang,
-  onSelectDetect,
-  onSelectChip,
-  onPickLanguage,
-  allowDetect = false,
-  align = "left",
-}) {
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const rootRef = useRef(null);
-
-  useEffect(() => {
-    if (!open) {
-      setQuery("");
-      return undefined;
-    }
-    const onPointerDown = (event) => {
-      if (rootRef.current && !rootRef.current.contains(event.target)) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    return () => document.removeEventListener("mousedown", onPointerDown);
-  }, [open]);
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return ALL_LANGUAGES;
-    return ALL_LANGUAGES.filter(
-      (lang) =>
-        lang.name.toLowerCase().includes(q) || lang.code.toLowerCase().includes(q)
-    );
-  }, [query]);
-
-  const chipActive = value === chipLang;
-  const detectActive = allowDetect && value === "auto";
-
-  return (
-    <div
-      className="relative flex min-w-0 flex-1 flex-nowrap items-center gap-1"
-      ref={rootRef}
-    >
-      {allowDetect ? (
-        <button
-          type="button"
-          onClick={() => onSelectDetect?.()}
-          className={chipClass(detectActive)}
-        >
-          <span className="inline-flex items-center gap-1">
-            <Languages className="h-3.5 w-3.5 shrink-0" />
-            {DETECT_LANG.name}
-          </span>
-        </button>
-      ) : null}
-
-      <button
-        type="button"
-        onClick={() => onSelectChip?.(chipLang)}
-        className={chipClass(chipActive)}
-      >
-        {getLanguageLabel(chipLang)}
-      </button>
-
-      <button
-        type="button"
-        onClick={() => setOpen((prev) => !prev)}
-        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-gray-500 transition hover:bg-gray-100 hover:text-gray-800"
-        aria-label="Chọn ngôn ngữ khác"
-        title="Thay đổi ngôn ngữ"
-      >
-        <ChevronDown className={`h-4 w-4 transition ${open ? "rotate-180" : ""}`} />
-      </button>
-
-      {open ? (
-        <div
-          className={`absolute top-full z-30 mt-2 w-72 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl ${
-            align === "right" ? "right-0" : "left-0"
-          }`}
-        >
-          <div className="border-b border-gray-100 p-2">
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Tìm ngôn ngữ..."
-              className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm outline-none focus:border-blue-400 focus:bg-white"
-              autoFocus
-            />
-          </div>
-          <ul className="max-h-64 overflow-y-auto py-1">
-            {allowDetect ? (
-              <li>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onSelectDetect?.();
-                    setOpen(false);
-                  }}
-                  className={`flex w-full items-center justify-between px-3 py-2.5 text-left text-sm transition hover:bg-blue-50 ${
-                    detectActive ? "bg-blue-50 font-semibold text-blue-700" : "text-gray-700"
-                  }`}
-                >
-                  {DETECT_LANG.name}
-                  {detectActive ? <Check className="h-4 w-4" /> : null}
-                </button>
-              </li>
-            ) : null}
-            {filtered.map((lang) => (
-              <li key={lang.code}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onPickLanguage?.(lang.code);
-                    setOpen(false);
-                  }}
-                  className={`flex w-full items-center justify-between px-3 py-2.5 text-left text-sm transition hover:bg-blue-50 ${
-                    chipLang === lang.code && !detectActive
-                      ? "bg-blue-50 font-semibold text-blue-700"
-                      : "text-gray-700"
-                  }`}
-                >
-                  {lang.name}
-                  {chipLang === lang.code && !detectActive ? (
-                    <Check className="h-4 w-4" />
-                  ) : null}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-    </div>
-  );
+/** Địa chỉ web hợp lệ (tự thêm https:// khi chỉ gõ tên miền), nếu không thì chuỗi rỗng. */
+function toWebUrl(value) {
+  const raw = String(value || "").trim();
+  if (!raw || /\s/.test(raw)) return "";
+  try {
+    const url = new URL(/^[a-z][a-z\d+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`);
+    return /^https?:$/.test(url.protocol) && url.hostname.includes(".") && !url.username
+      ? url.href
+      : "";
+  } catch {
+    return "";
+  }
 }
 
-function TranslateDropzone({
-  accept,
-  formats,
-  onFile,
-  loading,
-  leftLabel = "Kéo và thả",
-}) {
+// Google Dịch dùng mã khác ở vài ngôn ngữ
+const GOOGLE_LANG_CODES = { zh: "zh-CN", he: "iw" };
+
+/** Đường dẫn mở `url` đã được Google Dịch dịch theo cặp ngôn ngữ đang chọn. */
+function googleTranslatePageUrl(url, sourceLang, targetLang) {
+  const params = new URLSearchParams({
+    sl: GOOGLE_LANG_CODES[sourceLang] || sourceLang,
+    tl: GOOGLE_LANG_CODES[targetLang] || targetLang,
+    hl: "vi",
+    u: url,
+  });
+  return `https://translate.google.com/translate?${params}`;
+}
+
+function warnIncomplete(data) {
+  if (data.truncated) {
+    toast("Nội dung quá dài nên chỉ dịch được phần đầu.", { id: "translate-truncated", icon: "⚠️" });
+  }
+  if (data.partial) {
+    toast("Một số đoạn chưa dịch được, đang giữ nguyên bản gốc.", { id: "translate-partial", icon: "⚠️" });
+  }
+}
+
+/**
+ * Gửi `request` ({ endpoint, body }) mỗi khi nó đổi, tức là khi có nội dung mới hoặc đổi
+ * cặp ngôn ngữ. Yêu cầu cũ bị hủy nên không bao giờ ghi đè kết quả mới.
+ */
+function useTranslateRequest(request) {
+  const [done, setDone] = useState(null);
+
+  useEffect(() => {
+    if (!request) return undefined;
+    const controller = new AbortController();
+    api
+      .post(request.endpoint, request.body, {
+        timeout: CONTENT_TIMEOUT,
+        signal: controller.signal,
+      })
+      .then(({ data }) => {
+        if (controller.signal.aborted) return;
+        setDone({ request, data });
+        warnIncomplete(data);
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) return;
+        const message = getApiErrorMessage(error);
+        toast.error(message);
+        setDone({ request, error: message });
+      });
+    return () => controller.abort();
+  }, [request]);
+
+  const current = request && done?.request === request ? done : null;
+  return {
+    loading: Boolean(request) && !current,
+    data: current?.data || null,
+    error: current?.error || "",
+    translatedText: String(current?.data?.translatedText || ""),
+  };
+}
+
+function TranslateDropzone({ accept, formats, onFile, onPasteClick, leftLabel = "Kéo và thả" }) {
   const inputRef = useRef(null);
   const [dragging, setDragging] = useState(false);
   const dragCount = useRef(0);
@@ -218,7 +162,7 @@ function TranslateDropzone({
   };
 
   return (
-    <div className="grid min-h-[320px] flex-1 gap-0 md:grid-cols-2">
+    <div className="grid min-h-0 flex-1 gap-0 overflow-y-auto md:min-h-[320px] md:grid-cols-2">
       <button
         type="button"
         onClick={() => inputRef.current?.click()}
@@ -239,7 +183,7 @@ function TranslateDropzone({
           setDragging(false);
           handleFiles(event.dataTransfer?.files);
         }}
-        className={`flex min-h-[280px] flex-col items-center justify-center gap-4 border-b border-gray-100 px-6 py-10 text-center transition md:border-r md:border-b-0 ${
+        className={`flex min-h-[200px] flex-col items-center justify-center gap-4 border-b border-gray-100 px-6 py-6 text-center transition md:min-h-[280px] md:border-r md:border-b-0 md:py-10 ${
           dragging ? "bg-blue-50" : "bg-white hover:bg-slate-50"
         }`}
       >
@@ -249,17 +193,27 @@ function TranslateDropzone({
         <p className="text-lg font-medium text-slate-500">{leftLabel}</p>
       </button>
 
-      <div className="flex min-h-[280px] flex-col items-center justify-center gap-4 px-6 py-10 text-center">
+      <div className="flex min-h-[200px] flex-col items-center justify-center gap-4 px-6 py-6 text-center md:min-h-[280px] md:py-10">
         <p className="text-lg font-medium text-slate-600">Hoặc chọn một tệp</p>
         <button
           type="button"
-          disabled={loading}
           onClick={() => inputRef.current?.click()}
-          className="inline-flex items-center rounded-md bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:opacity-60"
+          className="inline-flex items-center rounded-md bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
         >
-          {loading ? "Đang xử lý..." : "Duyệt qua các tệp"}
+          Duyệt qua các tệp
         </button>
-        <p className="max-w-xs text-xs leading-relaxed text-slate-400">{formats}</p>
+        {onPasteClick ? (
+          <button
+            type="button"
+            onClick={onPasteClick}
+            className="inline-flex items-center gap-2 rounded-md border border-blue-200 px-5 py-2.5 text-sm font-semibold text-blue-700 transition hover:bg-blue-50"
+            title="Dán ảnh đã sao chép hoặc vừa chụp màn hình (Ctrl + V)"
+          >
+            <ClipboardPaste className="h-4 w-4" />
+            Dán tệp từ bảng nhớ tạm
+          </button>
+        ) : null}
+        {formats ? <p className="max-w-xs text-center text-xs leading-relaxed text-slate-400">{formats}</p> : null}
       </div>
 
       <input
@@ -276,16 +230,27 @@ function TranslateDropzone({
   );
 }
 
-function ResultActions({ text, lang, onCopy, copied }) {
-  const speak = async () => {
-    if (!text?.trim()) return;
-    try {
-      await speakText(text, { lang });
-    } catch {
-      toast.error("Không phát âm được lúc này");
-    }
-  };
+/** Nút loa bật/tắt: bấm để đọc, bấm lần nữa để dừng. */
+function SpeakToggle({ speaking, disabled, onClick, label, idleClass }) {
+  const title = speaking ? "Dừng phát âm" : label;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled && !speaking}
+      className={`inline-flex h-10 w-10 items-center justify-center rounded-full transition disabled:cursor-not-allowed disabled:opacity-40 ${
+        speaking ? "bg-blue-600 text-white shadow-md shadow-blue-200" : idleClass
+      }`}
+      title={title}
+      aria-label={title}
+      aria-pressed={speaking}
+    >
+      {speaking ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
+    </button>
+  );
+}
 
+function ResultActions({ text, onCopy, copied, speaking, onToggleSpeak }) {
   return (
     <div className="flex items-center justify-end gap-1 px-3 pb-3 sm:px-4">
       <button
@@ -298,25 +263,21 @@ function ResultActions({ text, lang, onCopy, copied }) {
       >
         {copied ? <Check className="h-5 w-5 text-green-600" /> : <Copy className="h-5 w-5" />}
       </button>
-      <button
-        type="button"
-        onClick={speak}
+      <SpeakToggle
+        speaking={speaking}
         disabled={!text?.trim()}
-        className="inline-flex h-10 w-10 items-center justify-center rounded-full text-gray-500 transition hover:bg-white hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
-        title="Phát âm"
-        aria-label="Phát âm bản dịch"
-      >
-        <Volume2 className="h-5 w-5" />
-      </button>
+        onClick={onToggleSpeak}
+        label="Phát âm bản dịch"
+        idleClass="text-gray-500 hover:bg-white hover:text-blue-700"
+      />
     </div>
   );
 }
 
 function TranslateModal({ open, onClose }) {
   const [tab, setTab] = useState("text");
-  const [sourceLang, setSourceLang] = useState("auto");
-  const [sourceChipLang, setSourceChipLang] = useState("en");
-  const [targetLang, setTargetLang] = useState("vi");
+  const languages = useDictionarySlots();
+  const { sourceLang, targetLang } = languages;
   const [sourceText, setSourceText] = useState("");
   const [translatedText, setTranslatedText] = useState("");
   const [detectedLang, setDetectedLang] = useState(null);
@@ -324,22 +285,67 @@ function TranslateModal({ open, onClose }) {
   const [listening, setListening] = useState(false);
   const [copied, setCopied] = useState(false);
   const [suggestions, setSuggestions] = useState([]);
-  const [suggestOpen, setSuggestOpen] = useState(false);
+  // Hidden: tự ẩn khi bấm ra ngoài hoặc đã chọn gợi ý. Collapsed: người dùng tự thu gọn
+  const [suggestHidden, setSuggestHidden] = useState(false);
+  const [suggestCollapsed, setSuggestCollapsed] = useState(false);
+  const [speakingKey, setSpeakingKey] = useState(null);
   const [mediaFile, setMediaFile] = useState(null);
-  const [mediaPreview, setMediaPreview] = useState("");
-  const [extractedText, setExtractedText] = useState("");
   const [webUrl, setWebUrl] = useState("");
-  const [webResult, setWebResult] = useState(null);
 
-  const requestIdRef = useRef(0);
+  const mediaPickRef = useRef(0);
   const suggestIdRef = useRef(0);
   const recognitionRef = useRef(null);
   const textareaRef = useRef(null);
-  const suggestRef = useRef(null);
+  const sourcePaneRef = useRef(null);
+  const speakRunRef = useRef(0);
+
+  const mediaRequest = useMemo(
+    () =>
+      mediaFile && targetLang
+        ? {
+            endpoint: "/ai/translate-media",
+            body: {
+              sourceLang,
+              targetLang,
+              attachment: {
+                name: mediaFile.name,
+                mimeType: mediaFile.mimeType,
+                kind: mediaFile.kind,
+                data: mediaFile.data || null,
+                text: mediaFile.text || null,
+              },
+            },
+          }
+        : null,
+    [mediaFile, sourceLang, targetLang]
+  );
+  const media = useTranslateRequest(mediaRequest);
+
+  // Tài liệu dịch xong thì dựng luôn PDF để hai nút tải / mở bấm được ngay
+  const pdfSource = useMemo(
+    () =>
+      mediaFile && mediaFile.kind !== "image" && media.data?.translatedText
+        ? {
+            text: media.data.translatedText,
+            title: `${mediaFile.name.replace(/\.[^.]+$/, "")} (${getLanguageLabel(media.data.targetLang)})`,
+            targetLang: media.data.targetLang,
+          }
+        : null,
+    [mediaFile, media.data]
+  );
+  const pdf = useTranslatedPdf(pdfSource);
+
+  const stopAudio = useCallback(() => {
+    speakRunRef.current += 1;
+    stopSpeaking();
+    setSpeakingKey(null);
+  }, []);
+
+  // Đóng cửa sổ hoặc đổi tab thì dừng đọc, vì nút dừng không còn trên màn hình
+  useEffect(() => stopAudio, [open, tab, stopAudio]);
 
   useEffect(() => {
     if (!open) {
-      stopSpeaking();
       if (recognitionRef.current) {
         try {
           recognitionRef.current.stop();
@@ -367,8 +373,7 @@ function TranslateModal({ open, onClose }) {
     if (!open || tab !== "text") return undefined;
 
     const text = sourceText.trim();
-    if (!text) {
-      requestIdRef.current += 1;
+    if (!text || !targetLang) {
       setTranslatedText("");
       setDetectedLang(null);
       setLoading(false);
@@ -376,44 +381,45 @@ function TranslateModal({ open, onClose }) {
     }
 
     setLoading(true);
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
-      const requestId = ++requestIdRef.current;
       try {
         const { data } = await api.post(
           "/ai/translate",
           { text, sourceLang, targetLang },
-          { timeout: 25000 }
+          { timeout: TEXT_TIMEOUT, signal: controller.signal }
         );
-        if (requestId !== requestIdRef.current) return;
+        if (controller.signal.aborted) return;
         setTranslatedText(String(data.translatedText || ""));
         setDetectedLang(data.detectedSourceLang || null);
+        setLoading(false);
+        warnIncomplete(data);
       } catch (error) {
-        if (requestId !== requestIdRef.current) return;
+        if (controller.signal.aborted) return;
         setTranslatedText("");
+        setLoading(false);
         toast.error(getApiErrorMessage(error));
-      } finally {
-        if (requestId === requestIdRef.current) {
-          setLoading(false);
-        }
       }
     }, 450);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [sourceText, sourceLang, targetLang, open, tab]);
 
   useEffect(() => {
     if (!open || tab !== "text") {
       setSuggestions([]);
-      setSuggestOpen(false);
       return undefined;
     }
 
     const text = sourceText.trim();
-    const shouldSuggest = text.length >= 1 && text.length <= 60 && !sourceText.includes("\n");
+    const shouldSuggest =
+      Boolean(targetLang) && text.length >= 1 && text.length <= 60 && !sourceText.includes("\n");
     if (!shouldSuggest) {
       suggestIdRef.current += 1;
       setSuggestions([]);
-      setSuggestOpen(false);
       return undefined;
     }
 
@@ -426,46 +432,84 @@ function TranslateModal({ open, onClose }) {
           { timeout: 12000 }
         );
         if (requestId !== suggestIdRef.current) return;
-        const next = normalizeTranslateSuggestions(data);
-        setSuggestions(next);
-        setSuggestOpen(next.length > 0);
+        setSuggestions(normalizeTranslateSuggestions(data));
       } catch {
         if (requestId !== suggestIdRef.current) return;
         setSuggestions([]);
-        setSuggestOpen(false);
       }
     }, 220);
 
     return () => clearTimeout(timer);
   }, [sourceText, sourceLang, targetLang, open, tab]);
 
+  // Dùng "click" thay vì "mousedown": ẩn gợi ý làm cửa sổ co lại, nếu ẩn ngay khi
+  // vừa nhấn chuột thì nút đang bấm bị dời chỗ và cú bấm bị mất
   useEffect(() => {
-    const onPointerDown = (event) => {
-      if (suggestRef.current && !suggestRef.current.contains(event.target)) {
-        setSuggestOpen(false);
+    const onOutsideClick = (event) => {
+      if (sourcePaneRef.current && !sourcePaneRef.current.contains(event.target)) {
+        setSuggestHidden(true);
       }
     };
-    document.addEventListener("mousedown", onPointerDown);
-    return () => document.removeEventListener("mousedown", onPointerDown);
+    document.addEventListener("click", onOutsideClick, true);
+    return () => document.removeEventListener("click", onOutsideClick, true);
   }, []);
 
+  const suggestExpanded = suggestions.length > 0 && !suggestHidden && !suggestCollapsed;
+
+  const toggleSuggestions = () => {
+    setSuggestCollapsed(suggestExpanded);
+    setSuggestHidden(false);
+  };
+
+  // Mọi cách đổi ngôn ngữ đều đi qua đây. Văn bản, ảnh và tài liệu đang mở tự dịch lại
+  // vì ngôn ngữ nằm trong yêu cầu của chúng. Tab Trang web dùng cặp mới ở lần mở kế tiếp.
+  const changeLanguage = (current, next, apply) => {
+    if (next !== current) {
+      stopAudio();
+      setDetectedLang(null);
+    }
+    apply();
+  };
+
   const swapLanguages = () => {
-    const nextSource = sourceLang === "auto" ? sourceChipLang : sourceLang;
-    const nextTarget = targetLang;
-    setSourceChipLang(nextTarget);
-    setSourceLang(nextTarget);
-    setTargetLang(nextSource);
-    if (tab === "text") {
-      setSourceText(translatedText);
+    if (!targetLang) return;
+    let nextTarget = sourceLang;
+    // Đang "Phát hiện ngôn ngữ": lấy ngôn ngữ vừa nhận ra, không thì ô nguồn khác đích
+    if (sourceLang === DETECT_LANG.code) {
+      const detected = tab === "text" ? detectedLang : media.data?.detectedSourceLang;
+      nextTarget =
+        isDictionaryLanguage(detected) && detected !== targetLang
+          ? detected
+          : languages.source.slots.find((code) => code && code !== targetLang) ||
+            (targetLang === "vi" ? "en" : "vi");
+    }
+    const nextSource = targetLang;
+    // Chỉ đưa bản dịch lên ô nguồn khi đã dịch xong, nếu không sẽ mất chữ đang nhập
+    if (tab === "text" && translatedText && !loading) {
+      setSourceText(translatedText.slice(0, 5000));
       setTranslatedText(sourceText);
     }
-    setDetectedLang(null);
+    changeLanguage(sourceLang, nextSource, () => languages.exchange(nextSource, nextTarget));
   };
 
   const clearSource = () => {
+    // Tắt micro đang thu, nếu không kết quả đến sau sẽ ghi lại chữ vừa xóa
+    const recognition = recognitionRef.current;
+    if (recognition) {
+      recognition.onresult = null;
+      recognition.onerror = null;
+      recognition.onend = null;
+      recognition.abort();
+      recognitionRef.current = null;
+      setListening(false);
+    }
+    stopAudio();
+    // Bỏ qua gợi ý còn đang trên đường về (yêu cầu dịch tự hủy khi chữ đổi)
+    suggestIdRef.current += 1;
     setSourceText("");
     setTranslatedText("");
     setDetectedLang(null);
+    setLoading(false);
     setSuggestions([]);
     textareaRef.current?.focus();
   };
@@ -482,14 +526,34 @@ function TranslateModal({ open, onClose }) {
     }
   };
 
-  const speakSource = async () => {
-    if (!sourceText.trim()) return;
+  const toggleSpeak = async (key, text, lang) => {
+    if (speakingKey === key) {
+      stopAudio();
+      return;
+    }
+    if (!text?.trim()) return;
+
+    const run = ++speakRunRef.current;
+    setSpeakingKey(key);
     try {
-      await speakText(sourceText, { lang: sourceLang === "auto" ? detectedLang || "auto" : sourceLang });
+      const ok = await speakText(text, { lang });
+      if (!ok) toast.error("Không phát âm được lúc này");
     } catch {
       toast.error("Không phát âm được lúc này");
+    } finally {
+      // Lượt cũ kết thúc muộn không được tắt trạng thái của lượt mới
+      if (run === speakRunRef.current) setSpeakingKey(null);
     }
   };
+
+  /** Props cho nút Sao chép và Phát âm dưới khung kết quả. */
+  const resultActions = (text) => ({
+    text,
+    copied,
+    onCopy: () => copyText(text),
+    speaking: speakingKey === "result",
+    onToggleSpeak: () => toggleSpeak("result", text, targetLang),
+  });
 
   const toggleMic = () => {
     const SpeechRecognition =
@@ -508,15 +572,8 @@ function TranslateModal({ open, onClose }) {
     const recognition = new SpeechRecognition();
     recognition.continuous = true;
     recognition.interimResults = true;
-    const langCode = sourceLang === "auto" ? "vi-VN" : `${sourceLang}-${sourceLang.toUpperCase()}`;
     recognition.lang =
-      sourceLang === "en"
-        ? "en-US"
-        : sourceLang === "vi"
-          ? "vi-VN"
-          : sourceLang === "auto"
-            ? navigator.language || "vi-VN"
-            : langCode;
+      sourceLang === DETECT_LANG.code ? navigator.language || "vi-VN" : speechLocale(sourceLang);
 
     let finalChunk = sourceText;
 
@@ -542,6 +599,7 @@ function TranslateModal({ open, onClose }) {
           interim += transcript;
         }
       }
+      setSuggestHidden(false);
       if (interim) {
         const preview = `${finalChunk}${finalChunk && !finalChunk.endsWith(" ") ? " " : ""}${interim}`;
         setSourceText(preview);
@@ -557,93 +615,123 @@ function TranslateModal({ open, onClose }) {
     }
   };
 
+  // Bỏ tệp đang dịch (yêu cầu còn chạy dở sẽ bị hủy theo)
   const resetMedia = () => {
+    mediaPickRef.current += 1;
+    stopAudio();
     setMediaFile(null);
-    setMediaPreview("");
-    setExtractedText("");
-    setTranslatedText("");
-    setWebResult(null);
   };
 
   const handleTabClick = (id) => {
+    if (id !== "text" || tab !== "text") resetMedia();
     setTab(id);
-    setSuggestOpen(false);
-    if (id !== "text") {
-      resetMedia();
-    }
   };
 
-  const handleMediaFile = async (file, expected) => {
-    try {
-      const attachment = await fileToAttachment(file);
-      if (expected === "image" && attachment.kind !== "image") {
-        toast.error("Hãy chọn tệp hình ảnh (JPG, PNG, WEBP).");
+  const handleImageFile = useCallback(
+    async (file) => {
+      if (!isSupportedImage(file)) {
+        toast.error("Hãy chọn tệp hình ảnh (JPG, JPEG, PNG, WEBP).");
         return;
       }
-      if (expected === "document" && attachment.kind === "image") {
-        toast.error("Hãy chọn tài liệu (PDF, Word, PowerPoint, Excel).");
+      if (file.size > IMAGE_MAX_BYTES) {
+        toast.error("Ảnh quá lớn (tối đa 20MB).");
         return;
       }
-      setMediaFile(attachment);
-      setMediaPreview(
-        attachment.kind === "image" && attachment.data
-          ? `data:${attachment.mimeType};base64,${attachment.data}`
-          : ""
-      );
-      setLoading(true);
-      setExtractedText("");
-      setTranslatedText("");
-      const { data } = await api.post(
-        "/ai/translate-media",
-        {
-          sourceLang,
-          targetLang,
-          attachment: {
-            name: attachment.name,
-            mimeType: attachment.mimeType,
-            kind: attachment.kind,
-            data: attachment.data || null,
-            text: attachment.text || null,
-          },
-        },
-        { timeout: 70000 }
-      );
-      setExtractedText(String(data.extractedText || ""));
-      setTranslatedText(String(data.translatedText || ""));
-      setDetectedLang(data.detectedSourceLang || null);
-    } catch (error) {
-      toast.error(getApiErrorMessage(error) || error.message);
-      setMediaFile(null);
-      setMediaPreview("");
-    } finally {
-      setLoading(false);
-    }
-  };
+      const pick = ++mediaPickRef.current;
+      try {
+        const image = await prepareImage(file);
+        // Đã chuyển tab hoặc chọn ảnh khác trong lúc đang đọc ảnh
+        if (pick !== mediaPickRef.current) return;
+        stopAudio();
+        setMediaFile({
+          id: pick,
+          kind: "image",
+          name: file.name || "anh-dan.png",
+          mimeType: image.mimeType,
+          data: image.data,
+          image,
+        });
+      } catch {
+        if (pick === mediaPickRef.current) {
+          toast.error("Không đọc được ảnh này. Hãy dùng ảnh JPG, PNG hoặc WEBP.");
+        }
+      }
+    },
+    [stopAudio]
+  );
 
-  const handleWebTranslate = async () => {
-    const value = webUrl.trim();
-    if (!value) {
-      toast.error("Đầu vào phải là một URL web không trống, có định dạng đáp ứng yêu cầu.");
+  // Tab Hình ảnh: Ctrl + V dán thẳng ảnh vừa chụp hoặc sao chép
+  useEffect(() => {
+    if (!open || tab !== "image") return undefined;
+    const onPaste = (event) => {
+      if (event.defaultPrevented) return;
+      const item = Array.from(event.clipboardData?.items || []).find(
+        (entry) => entry.kind === "file" && entry.type.startsWith("image/")
+      );
+      const file = item?.getAsFile();
+      if (!file) return;
+      event.preventDefault();
+      handleImageFile(file);
+    };
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  }, [open, tab, handleImageFile]);
+
+  const pasteFromClipboard = async () => {
+    const denied = "Không đọc được bộ nhớ tạm. Hãy cho phép quyền truy cập hoặc nhấn Ctrl + V.";
+    if (!navigator.clipboard?.read) {
+      toast.error("Trình duyệt không cho đọc bộ nhớ tạm. Hãy nhấn Ctrl + V để dán.");
       return;
     }
-    setLoading(true);
-    setWebResult(null);
-    setTranslatedText("");
+    const pick = mediaPickRef.current;
     try {
-      const { data } = await api.post(
-        "/ai/translate-web",
-        { url: value, sourceLang, targetLang },
-        { timeout: 45000 }
-      );
-      setWebResult(data);
-      setTranslatedText(String(data.translatedText || ""));
-      setExtractedText(String(data.extractedText || ""));
-      setDetectedLang(data.detectedSourceLang || null);
-    } catch (error) {
-      toast.error(getApiErrorMessage(error));
-    } finally {
-      setLoading(false);
+      const items = await navigator.clipboard.read();
+      for (const item of items) {
+        const type = item.types.find((value) => value.startsWith("image/"));
+        if (!type) continue;
+        const blob = await item.getType(type);
+        // Trong lúc chờ cấp quyền người dùng đã chuyển sang việc khác
+        if (pick !== mediaPickRef.current) return;
+        handleImageFile(new File([blob], `anh-dan.${type.split("/")[1]}`, { type }));
+        return;
+      }
+      toast.error("Bộ nhớ tạm không có hình ảnh. Hãy sao chép ảnh hoặc chụp màn hình rồi dán lại.");
+    } catch {
+      toast.error(denied);
     }
+  };
+
+  const handleDocumentFile = async (file) => {
+    if (classifyFile(file) === "image") {
+      toast.error("Hãy chọn tài liệu (PDF, Word, PowerPoint, Excel).");
+      return;
+    }
+    const pick = ++mediaPickRef.current;
+    try {
+      const attachment = await fileToAttachment(file, {
+        textLimit: Infinity,
+        unsupportedMessage: "Định dạng tệp chưa được hỗ trợ. Vui lòng chọn tài liệu (.docx, .pdf, .pptx, .xlsx, .txt).",
+      });
+      // Đã chuyển tab hoặc chọn tệp khác trong lúc đang đọc tệp
+      if (pick !== mediaPickRef.current) return;
+      stopAudio();
+      setMediaFile({ ...attachment, size: file.size });
+    } catch (error) {
+      toast.error(error.message);
+    }
+  };
+
+  const openTranslatedPage = () => {
+    const url = toWebUrl(webUrl);
+    if (!url) {
+      toast.error("Địa chỉ trang web chưa hợp lệ. Hãy nhập một URL như https://example.com");
+      return;
+    }
+    if (!targetLang) {
+      toast.error(NEED_TARGET);
+      return;
+    }
+    window.open(googleTranslatePageUrl(url, sourceLang, targetLang), "_blank", "noopener,noreferrer");
   };
 
   if (!open) return null;
@@ -675,7 +763,7 @@ function TranslateModal({ open, onClose }) {
             </span>
             <div>
               <h2 className="text-lg font-extrabold tracking-tight text-gray-900">Từ điển</h2>
-              <p className="text-xs text-gray-500">Dịch văn bản, ảnh, tài liệu và trang web</p>
+              <p className="text-xs text-gray-500">Dịch văn bản, hình ảnh, tài liệu và trang web.</p>
             </div>
           </div>
           <button
@@ -712,85 +800,138 @@ function TranslateModal({ open, onClose }) {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 border-b border-gray-100 px-3 py-3 sm:px-6">
-          <LangChipBar
-            value={sourceLang}
-            chipLang={sourceChipLang}
-            allowDetect
-            align="left"
-            onSelectDetect={() => setSourceLang("auto")}
-            onSelectChip={(code) => setSourceLang(code)}
-            onPickLanguage={(code) => {
-              setSourceChipLang(code);
-              setSourceLang(code);
-            }}
-          />
+        <div className="flex flex-col items-stretch gap-2 border-b border-gray-100 px-3 py-3 sm:px-6 lg:flex-row lg:items-center">
+          <LanguageSlots
+            side="nguồn"
+            slots={languages.source.slots}
+            active={languages.source.active}
+            onSelect={(index) =>
+              changeLanguage(sourceLang, languages.source.slots[index], () => languages.selectSource(index))
+            }
+            onAssign={(index, code) =>
+              changeLanguage(sourceLang, code, () => languages.assignSource(index, code))
+            }
+          >
+            <button
+              type="button"
+              onClick={() =>
+                changeLanguage(sourceLang, DETECT_LANG.code, () => languages.selectSource(DETECT_LANG.code))
+              }
+              aria-pressed={sourceLang === DETECT_LANG.code}
+              title={DETECT_LANG.name}
+              className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1.5 text-sm font-semibold transition ${
+                sourceLang === DETECT_LANG.code
+                  ? "border-blue-200 bg-blue-50 text-blue-700"
+                  : "border-gray-200 text-gray-600 hover:bg-gray-50"
+              }`}
+            >
+              <Languages className="h-3.5 w-3.5 shrink-0" />
+              <span className="sr-only sm:not-sr-only lg:sr-only xl:not-sr-only">Phát hiện</span>
+            </button>
+          </LanguageSlots>
 
           <button
             type="button"
             onClick={swapLanguages}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 shadow-sm transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
-            title="Hoán đổi ngôn ngữ"
+            disabled={!targetLang}
+            className="flex h-10 w-10 shrink-0 items-center justify-center self-center rounded-full border border-gray-200 bg-white text-gray-600 shadow-sm transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
+            title={targetLang ? "Hoán đổi ngôn ngữ" : "Chọn ngôn ngữ đích để hoán đổi"}
             aria-label="Hoán đổi ngôn ngữ"
           >
             <ArrowLeftRight className="h-4 w-4" />
           </button>
 
-          <LangChipBar
-            value={targetLang}
-            chipLang={targetLang}
+          <LanguageSlots
+            side="đích"
             align="right"
-            onSelectChip={(code) => setTargetLang(code)}
-            onPickLanguage={(code) => setTargetLang(code)}
+            slots={languages.target.slots}
+            active={languages.target.active}
+            onSelect={(index) =>
+              changeLanguage(targetLang, languages.target.slots[index], () => languages.selectTarget(index))
+            }
+            onAssign={(index, code) =>
+              changeLanguage(targetLang, code, () => languages.assignTarget(index, code))
+            }
           />
         </div>
 
         {tab === "text" ? (
           <div className="grid min-h-0 flex-1 gap-0 overflow-hidden md:grid-cols-2">
-            <div className="relative flex min-h-[280px] flex-col border-b border-gray-100 md:border-r md:border-b-0">
+            <div
+              ref={sourcePaneRef}
+              className="relative flex min-h-[280px] flex-col border-b border-gray-100 md:border-r md:border-b-0"
+            >
               {detectedLabel ? (
                 <p className="px-4 pt-3 text-xs font-medium text-blue-600 sm:px-5">{detectedLabel}</p>
               ) : null}
-              <div className="relative flex min-h-0 flex-1 flex-col" ref={suggestRef}>
+              <div className="relative flex min-h-0 flex-1 flex-col">
                 <textarea
                   ref={textareaRef}
                   value={sourceText}
-                  onChange={(e) => setSourceText(e.target.value.slice(0, 5000))}
-                  onFocus={() => setSuggestOpen(suggestions.length > 0)}
+                  onChange={(e) => {
+                    setSourceText(e.target.value.slice(0, 5000));
+                    setSuggestHidden(false);
+                  }}
+                  onFocus={() => setSuggestHidden(false)}
                   placeholder="Nhập văn bản cần dịch..."
                   maxLength={5000}
-                  rows={suggestOpen ? 2 : 8}
+                  rows={suggestExpanded ? 2 : 8}
                   className={`w-full resize-none bg-white px-4 py-4 text-lg leading-relaxed text-gray-900 outline-none placeholder:text-gray-400 sm:px-5 sm:text-xl ${
-                    suggestOpen ? "min-h-[72px]" : "min-h-[220px] flex-1"
+                    suggestExpanded ? "min-h-[72px]" : "min-h-[220px] flex-1"
                   }`}
                 />
-                {suggestOpen && suggestions.length > 0 ? (
-                  <ul className="min-h-0 flex-1 overflow-y-auto bg-white">
-                    {suggestions.map((item) => (
-                      <li
-                        key={item.text}
-                        className="border-b border-slate-100 last:border-b-0"
+                {suggestions.length > 0 ? (
+                  <div
+                    className={`flex flex-col border-t border-slate-100 bg-white ${
+                      suggestExpanded ? "min-h-0 flex-1" : "shrink-0"
+                    }`}
+                  >
+                    <div className="flex shrink-0 items-center justify-between py-1 pr-3 pl-4 sm:pr-4 sm:pl-5">
+                      <span className="text-xs font-semibold tracking-wide text-slate-400 uppercase">
+                        Gợi ý ({suggestions.length})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={toggleSuggestions}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-full text-gray-500 transition hover:bg-blue-50 hover:text-blue-700"
+                        title={suggestExpanded ? "Thu gọn gợi ý" : "Mở rộng gợi ý"}
+                        aria-label={suggestExpanded ? "Thu gọn gợi ý" : "Mở rộng gợi ý"}
+                        aria-expanded={suggestExpanded}
                       >
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSourceText(item.text);
-                            setSuggestOpen(false);
-                          }}
-                          className="block w-full px-5 py-3.5 text-left transition-colors hover:bg-slate-50"
-                        >
-                          <span className="block text-[17px] leading-snug font-medium text-slate-900">
-                            {item.text}
-                          </span>
-                          {item.translation ? (
-                            <span className="mt-1 block text-[13px] leading-snug text-slate-400">
-                              {item.translation}
-                            </span>
-                          ) : null}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
+                        <ChevronDown
+                          className={`h-4 w-4 transition ${suggestExpanded ? "rotate-180" : ""}`}
+                        />
+                      </button>
+                    </div>
+                    {suggestExpanded ? (
+                      <ul className="min-h-0 flex-1 overflow-y-auto">
+                        {suggestions.map((item) => (
+                          <li
+                            key={item.text}
+                            className="border-b border-slate-100 last:border-b-0"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSourceText(item.text);
+                                setSuggestHidden(true);
+                              }}
+                              className="block w-full px-5 py-3.5 text-left transition-colors hover:bg-slate-50 dark:hover:bg-white/10"
+                            >
+                              <span className="block text-[17px] leading-snug font-medium text-slate-900">
+                                {item.text}
+                              </span>
+                              {item.translation ? (
+                                <span className="mt-1 block text-[13px] leading-snug text-slate-400">
+                                  {item.translation}
+                                </span>
+                              ) : null}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </div>
                 ) : null}
               </div>
               <div className="flex items-center justify-between px-3 pb-3 sm:px-4">
@@ -808,16 +949,19 @@ function TranslateModal({ open, onClose }) {
                   >
                     {listening ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
                   </button>
-                  <button
-                    type="button"
-                    onClick={speakSource}
+                  <SpeakToggle
+                    speaking={speakingKey === "source"}
                     disabled={!sourceText.trim()}
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-full text-gray-500 transition hover:bg-blue-50 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
-                    title="Phát âm văn bản nguồn"
-                    aria-label="Phát âm văn bản nguồn"
-                  >
-                    <Volume2 className="h-5 w-5" />
-                  </button>
+                    onClick={() =>
+                      toggleSpeak(
+                        "source",
+                        sourceText,
+                        sourceLang === "auto" ? detectedLang || "auto" : sourceLang
+                      )
+                    }
+                    label="Phát âm văn bản nguồn"
+                    idleClass="text-gray-500 hover:bg-blue-50 hover:text-blue-700"
+                  />
                 </div>
                 <div className="flex items-center gap-1">
                   <span className="mr-2 text-xs text-gray-400">
@@ -850,120 +994,61 @@ function TranslateModal({ open, onClose }) {
                     {translatedText}
                   </p>
                 ) : (
-                  <p className="text-lg text-gray-400 sm:text-xl">Bản dịch sẽ hiện ở đây</p>
+                  <p className="text-lg text-gray-400 sm:text-xl">
+                    {targetLang ? "Bản dịch sẽ hiện ở đây" : "Chọn ngôn ngữ đích để xem bản dịch"}
+                  </p>
                 )}
               </div>
-              <ResultActions
-                text={translatedText}
-                lang={targetLang}
-                copied={copied}
-                onCopy={() => copyText(translatedText)}
-              />
+              <ResultActions {...resultActions(translatedText)} />
             </div>
           </div>
         ) : null}
 
         {tab === "image" ? (
-          mediaFile || loading ? (
-            <div className="grid min-h-0 flex-1 gap-0 overflow-hidden md:grid-cols-2">
-              <div className="flex min-h-[280px] flex-col border-b border-gray-100 p-4 md:border-r md:border-b-0">
-                {mediaPreview ? (
-                  <img
-                    src={mediaPreview}
-                    alt={mediaFile?.name || "Ảnh tải lên"}
-                    className="mx-auto max-h-[52vh] w-auto max-w-full object-contain"
-                  />
-                ) : (
-                  <p className="text-sm text-slate-500">{mediaFile?.name}</p>
-                )}
-                <button
-                  type="button"
-                  onClick={resetMedia}
-                  className="mt-4 self-start text-sm font-semibold text-blue-600 hover:underline"
-                >
-                  Chọn ảnh khác
-                </button>
-              </div>
-              <div className="flex min-h-[280px] flex-col bg-slate-50">
-                <div className="min-h-[220px] flex-1 overflow-y-auto px-4 py-4">
-                  {loading ? (
-                    <div className="flex items-center gap-2 text-sm text-gray-500">
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Đang đọc chữ trong ảnh và dịch...
-                    </div>
-                  ) : (
-                    <>
-                      {extractedText ? (
-                        <p className="mb-3 text-xs font-medium text-slate-400">
-                          Chữ trong ảnh: {extractedText.slice(0, 180)}
-                          {extractedText.length > 180 ? "…" : ""}
-                        </p>
-                      ) : null}
-                      <p className="whitespace-pre-wrap text-lg leading-relaxed text-gray-900">
-                        {translatedText || "Không tìm thấy chữ để dịch."}
-                      </p>
-                    </>
-                  )}
-                </div>
-                <ResultActions
-                  text={translatedText}
-                  lang={targetLang}
-                  copied={copied}
-                  onCopy={() => copyText(translatedText)}
-                />
-              </div>
-            </div>
+          mediaFile?.image ? (
+            <ImageTranslateView
+              key={mediaFile.id}
+              image={mediaFile.image}
+              fileName={mediaFile.name}
+              loading={media.loading}
+              error={targetLang ? media.error : NEED_TARGET}
+              data={media.data}
+              targetLang={targetLang}
+              copied={copied}
+              onCopy={copyText}
+              onClose={resetMedia}
+            />
           ) : (
             <TranslateDropzone
               accept={IMAGE_ACCEPT}
-              formats="Các loại tệp hỗ trợ: jpg, jpeg, png, webp. Tìm hiểu thêm"
-              onFile={(file) => handleMediaFile(file, "image")}
-              loading={loading}
+              formats="Các loại tệp được hỗ trợ: .jpg, .jpeg, .png, .webp."
+              onFile={handleImageFile}
+              onPasteClick={pasteFromClipboard}
             />
           )
         ) : null}
 
         {tab === "document" ? (
-          mediaFile || loading ? (
-            <div className="grid min-h-0 flex-1 gap-0 overflow-hidden md:grid-cols-2">
-              <div className="flex min-h-[280px] flex-col items-center justify-center gap-3 border-b border-gray-100 p-6 md:border-r md:border-b-0">
-                <FileText className="h-12 w-12 text-blue-500" />
-                <p className="text-center text-sm font-semibold text-slate-700">{mediaFile?.name}</p>
-                <button
-                  type="button"
-                  onClick={resetMedia}
-                  className="text-sm font-semibold text-blue-600 hover:underline"
-                >
-                  Chọn tệp khác
-                </button>
-              </div>
-              <div className="flex min-h-[280px] flex-col bg-slate-50">
-                <div className="min-h-[220px] flex-1 overflow-y-auto px-4 py-4">
-                  {loading ? (
-                    <div className="flex items-center gap-2 text-sm text-gray-500">
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Đang trích xuất và dịch tài liệu...
-                    </div>
-                  ) : (
-                    <p className="whitespace-pre-wrap text-base leading-relaxed text-gray-900">
-                      {translatedText || "Không đọc được nội dung tài liệu."}
-                    </p>
-                  )}
-                </div>
-                <ResultActions
-                  text={translatedText}
-                  lang={targetLang}
-                  copied={copied}
-                  onCopy={() => copyText(translatedText)}
-                />
-              </div>
-            </div>
+          mediaFile ? (
+            <DocumentTranslateView
+              file={mediaFile}
+              translating={media.loading}
+              creating={pdf.loading}
+              error={
+                (targetLang ? "" : NEED_TARGET) ||
+                media.error ||
+                pdf.error ||
+                (media.data && !media.data.translatedText ? "Không đọc được nội dung tài liệu." : "")
+              }
+              pdfUrl={pdf.url}
+              targetLang={targetLang}
+              onClose={resetMedia}
+            />
           ) : (
             <TranslateDropzone
               accept={DOC_ACCEPT}
-              formats="Các loại tệp được hỗ trợ: .docx, .pdf, .pptx, .xlsx. Tìm hiểu thêm"
-              onFile={(file) => handleMediaFile(file, "document")}
-              loading={loading}
+              formats="Các loại tệp được hỗ trợ: .docx, .pdf, .pptx, .xlsx."
+              onFile={handleDocumentFile}
             />
           )
         ) : null}
@@ -972,9 +1057,10 @@ function TranslateModal({ open, onClose }) {
           <div className="flex min-h-[320px] flex-1 flex-col items-center justify-center px-4 py-10">
             <form
               className="flex w-full max-w-xl items-center gap-2"
+              noValidate
               onSubmit={(event) => {
                 event.preventDefault();
-                handleWebTranslate();
+                openTranslatedPage();
               }}
             >
               <input
@@ -982,52 +1068,21 @@ function TranslateModal({ open, onClose }) {
                 value={webUrl}
                 onChange={(e) => setWebUrl(e.target.value)}
                 placeholder="Trang web"
-                className="h-12 flex-1 rounded-full border border-blue-200 px-5 text-base text-slate-800 outline-none ring-blue-100 placeholder:text-slate-400 focus:border-blue-500 focus:ring-4"
+                aria-label="Địa chỉ trang web"
+                className="h-12 min-w-0 flex-1 rounded-full border border-blue-200 px-5 text-base text-slate-800 outline-none ring-blue-100 placeholder:text-slate-400 focus:border-blue-500 focus:ring-4"
               />
               <button
                 type="submit"
-                disabled={loading}
-                className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue-600 text-white shadow-sm transition hover:bg-blue-700 disabled:opacity-60"
+                className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue-600 text-white shadow-sm transition hover:bg-blue-700"
                 aria-label="Dịch trang web"
-                title="Dịch trang web"
+                title="Mở trang đã dịch trong tab mới"
               >
-                {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowRight className="h-5 w-5" />}
+                <ArrowRight className="h-5 w-5" />
               </button>
             </form>
-            <p className="mt-3 text-xs text-slate-400">
-              Dán vào phải là một URL web không trống, có định dạng đáp ứng yêu cầu
+            <p className="mt-3 text-center text-xs text-slate-400">
+              Nhập hoặc dán địa chỉ trang web (URL) bạn muốn dịch (ví dụ: https://example.com)
             </p>
-
-            {webResult ? (
-              <div className="mt-8 w-full max-w-3xl rounded-2xl border border-slate-200 bg-slate-50 p-5">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="text-sm font-bold text-slate-800">{webResult.title || "Trang web"}</p>
-                    <p className="text-xs text-slate-400">{webResult.url}</p>
-                  </div>
-                  {webResult.viewerUrl ? (
-                    <a
-                      href={webResult.viewerUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-full bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
-                    >
-                      Mở trang đã dịch
-                      <ExternalLink className="h-3.5 w-3.5" />
-                    </a>
-                  ) : null}
-                </div>
-                <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-800">
-                  {translatedText}
-                </p>
-                <ResultActions
-                  text={translatedText}
-                  lang={targetLang}
-                  copied={copied}
-                  onCopy={() => copyText(translatedText)}
-                />
-              </div>
-            ) : null}
           </div>
         ) : null}
       </div>

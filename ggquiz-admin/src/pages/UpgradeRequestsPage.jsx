@@ -97,7 +97,7 @@ export default function UpgradeRequestsPage() {
               render: (_, row) => (
                 <div>
                   <div style={{ fontWeight: 600 }}>{row.user?.name || "—"}</div>
-                  <div style={{ color: "#64748b", fontSize: 12 }}>{row.user?.email}</div>
+                  <div style={{ color: "#A1A1AA", fontSize: 12 }}>{row.user?.email}</div>
                 </div>
               ),
             },

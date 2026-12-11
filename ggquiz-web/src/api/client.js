@@ -79,11 +79,8 @@ api.interceptors.response.use(
   (error) => {
     const status = error.response?.status;
     const message = error.response?.data?.message || "";
-    const isAuthError =
-      status === 401 ||
-      /token|đăng nhập|unauthorized|hết hạn/i.test(String(message));
-
-    if (isAuthError && !error.config?.skipAuthHandler) {
+    // Chỉ 401 mới là hết phiên; thông báo lỗi khác có chữ "đăng nhập"/"hết hạn" không được đăng xuất người dùng
+    if (status === 401 && !error.config?.skipAuthHandler) {
       handleUnauthorized(
         message || "Token không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại."
       );

@@ -8,18 +8,16 @@ const PRICE_LABEL = "99.000đ/tháng";
 
 const FREE_PERKS = [
   { ok: true, text: "Thẻ ghi nhớ và làm đề cơ bản" },
-  { ok: true, text: "Soạn giáo án bản nháp" },
-  { ok: false, text: "Trợ thủ AI giới hạn lượt hỏi" },
+  { ok: true, text: "Tạo học phần và đề thi" },
+  { ok: false, text: "Trợ thủ giới hạn lượt hỏi" },
   { ok: false, text: "Lời giải chi tiết bị khóa" },
   { ok: false, text: "Phòng thi thật bị giới hạn" },
 ];
 
 const PREMIUM_PERKS = [
-  { ok: true, text: "Mở khóa Trợ thủ AI không giới hạn" },
+  { ok: true, text: "Mở khóa Trợ thủ không giới hạn" },
   { ok: true, text: "Xem lời giải chi tiết đầy đủ" },
   { ok: true, text: "Tạo phòng thi thật không giới hạn" },
-  { ok: true, text: "Xuất giáo án PDF và xem bản trình chiếu" },
-  { ok: true, text: "Mở khóa Ngoại ngữ chuyên ngành (roadmap + AI roleplay)" },
   { ok: true, text: "Ưu tiên hỗ trợ và huy hiệu Premium" },
 ];
 
@@ -184,7 +182,7 @@ function PremiumModal() {
                 <img
                   src="/vietqr.png"
                   alt="VietQR BIDV NGUYEN VU HUY"
-                  className="mx-auto w-full max-w-[280px] rounded-2xl bg-white p-3 shadow-sm"
+                  className="gg-keep-white mx-auto w-full max-w-[280px] rounded-2xl bg-white p-3 shadow-sm"
                 />
                 <div className="mt-4 space-y-2">
                   <CopyRow label="Chủ tài khoản" value={bank.accountName} />
@@ -242,7 +240,7 @@ function PremiumModal() {
               <Crown className="mx-auto h-10 w-10 text-amber-500" />
               <h3 className="mt-3 text-xl font-black text-slate-900">Bạn đang dùng Premium</h3>
               <p className="mt-2 text-sm text-slate-600">
-                Toàn bộ Trợ thủ AI, lời giải chi tiết và phòng thi thật đã được mở khóa.
+                Toàn bộ Trợ thủ, lời giải chi tiết và phòng thi thật đã được mở khóa.
               </p>
               {billing?.premiumUntil ? (
                 <p className="mt-2 text-xs text-slate-400">

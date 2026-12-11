@@ -1,0 +1,74 @@
+import { useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import toast from "react-hot-toast";
+import { getApiErrorMessage, isTokenValid } from "../api/client";
+import { RESOURCES, deleteResource, toggleSaveResource } from "../api/resourceApi";
+
+/**
+ * Nghiệp vụ của menu "...": lưu/bỏ lưu, thêm vào lịch, xóa.
+ * `onChange(patch)` để trang gộp thay đổi vào dữ liệu của mình, `onDeleted(resource)` sau khi xóa xong.
+ */
+export default function useResourceActions({ type, resource, onChange, onDeleted }) {
+  const navigate = useNavigate();
+  const savingRef = useRef(false);
+  const [deleting, setDeleting] = useState(false);
+  const { noun, plannerParam } = RESOURCES[type];
+
+  // Trang tài liệu có thể xem khi chưa đăng nhập, còn các thao tác này thì không
+  const requireLogin = (action) => {
+    if (isTokenValid()) return true;
+    toast.error(`Vui lòng đăng nhập để ${action}.`);
+    return false;
+  };
+
+  const toggleSave = async () => {
+    if (savingRef.current || !requireLogin(`lưu ${noun}`)) return;
+    savingRef.current = true;
+    const previous = {
+      isSaved: Boolean(resource.isSaved),
+      saveCount: resource.saveCount || 0,
+    };
+    // Đổi ngay trên giao diện, máy chủ báo lỗi thì trả lại như cũ
+    onChange?.({
+      isSaved: !previous.isSaved,
+      saveCount: Math.max(0, previous.saveCount + (previous.isSaved ? -1 : 1)),
+    });
+    try {
+      const result = await toggleSaveResource(type, resource.id);
+      onChange?.(result);
+      toast.success(result.isSaved ? `Đã lưu ${noun}` : `Đã bỏ lưu ${noun}`);
+    } catch (error) {
+      onChange?.(previous);
+      toast.error(getApiErrorMessage(error));
+    } finally {
+      savingRef.current = false;
+    }
+  };
+
+  const addToCalendar = () => {
+    if (!requireLogin("thêm vào lịch")) return;
+    const params = new URLSearchParams({
+      [plannerParam]: String(resource.id),
+      title: resource.title || "",
+    });
+    navigate(`/schedule?${params}`);
+  };
+
+  /** @returns {Promise<boolean>} đã xóa được hay chưa */
+  const remove = async () => {
+    setDeleting(true);
+    try {
+      await deleteResource(type, resource.id);
+      toast.success(`Đã xóa ${noun}.`);
+      onDeleted?.(resource);
+      return true;
+    } catch (error) {
+      toast.error(getApiErrorMessage(error));
+      return false;
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  return { toggleSave, addToCalendar, remove, deleting };
+}

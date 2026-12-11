@@ -8,24 +8,23 @@ const {
   addFolderItem,
   removeFolderItem,
   getMyExams,
-  getMyLessonPlans,
 } = require("../controllers/folderController");
 const authMiddleware = require("../middleware/authMiddleware");
+const optionalAuthMiddleware = require("../middleware/optionalAuthMiddleware");
 
 const router = express.Router();
 
-router.use(authMiddleware);
-
-router.get("/me", getMyFolders);
-router.get("/exams/me", getMyExams);
-router.get("/lesson-plans/me", getMyLessonPlans);
-router.post("/", createFolder);
-router.get("/:id", getFolderById);
-router.put("/:id", updateFolder);
-router.patch("/:id", updateFolder);
-router.delete("/:id", deleteFolder);
-router.post("/:id/items", addFolderItem);
-router.delete("/:id/items/:itemId", removeFolderItem);
-router.delete("/:id/items", removeFolderItem);
+// "/me" phải đứng trước "/:id"
+router.get("/me", authMiddleware, getMyFolders);
+router.get("/exams/me", authMiddleware, getMyExams);
+// Không bắt buộc đăng nhập: controller tự chặn thư mục riêng tư với người không phải chủ
+router.get("/:id", optionalAuthMiddleware, getFolderById);
+router.post("/", authMiddleware, createFolder);
+router.put("/:id", authMiddleware, updateFolder);
+router.patch("/:id", authMiddleware, updateFolder);
+router.delete("/:id", authMiddleware, deleteFolder);
+router.post("/:id/items", authMiddleware, addFolderItem);
+router.delete("/:id/items/:itemId", authMiddleware, removeFolderItem);
+router.delete("/:id/items", authMiddleware, removeFolderItem);
 
 module.exports = router;

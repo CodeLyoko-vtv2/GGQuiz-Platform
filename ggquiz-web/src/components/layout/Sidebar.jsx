@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 import {
   BookOpen,
@@ -6,26 +7,24 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardList,
+  Folder,
   Home,
   Languages,
   Layers3,
   Library,
-  Lightbulb,
-  NotebookPen,
+  Plus,
   X,
 } from "lucide-react";
+import SideTooltip from "./SideTooltip";
+import QuickCreateMenu from "../common/QuickCreateMenu";
 
-const primaryItems = [
-  { to: "/", label: "Trang chủ", icon: Home },
-  { to: "/library", label: "Thư viện", icon: Library },
-];
+const primaryItems = [{ to: "/", label: "Trang chủ", icon: Home }];
 
 const studyItems = [
+  { to: "/library", label: "Thư viện", icon: Library },
   { to: "/flashcards", label: "Thẻ ghi nhớ", icon: Layers3 },
   { to: "/practice-tests", label: "Đề thi", icon: ClipboardList },
-  { to: "/lesson-plans", label: "Giáo án", icon: NotebookPen },
-  { to: "/textbooks", label: "Giáo trình", icon: BookOpen },
-  { to: "/explanations", label: "Lời giải", icon: Lightbulb },
+  { to: "/curriculum", label: "Giáo trình", icon: BookOpen },
 ];
 
 const toolItems = [
@@ -37,12 +36,26 @@ const toolItems = [
   },
   {
     id: "ai-assistant",
-    label: "Trợ thủ AI",
+    label: "Trợ thủ",
     icon: Bot,
     action: "open-ai",
   },
   { to: "/schedule", label: "Thời khóa biểu", icon: CalendarDays },
 ];
+
+// Viền trong suốt sẵn để rê chuột không làm chữ nhích; mục đang chọn có thêm thanh nhấn bên trái
+const itemState = (active) =>
+  active
+    ? "border-gg-accent bg-gg-accent/15 font-bold text-gg-accent before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-gg-accent"
+    : "border-transparent font-medium text-gg-muted hover:border-gg-accent hover:text-gg-text";
+
+// Khoảng cách đủ gọn để cả bốn nhóm mục vừa chiều cao màn hình máy tính xách tay
+const TOOL_SIZE = "py-2 short:py-1";
+
+const itemClass = (active, isCollapsed, size) =>
+  `gg-cut-sm relative flex items-center border text-sm transition ${
+    isCollapsed ? "h-10 w-11 justify-center short:h-8" : `w-full gap-3 px-3 ${size}`
+  } ${itemState(active)}`;
 
 function NavItem({
   item,
@@ -51,91 +64,93 @@ function NavItem({
   onOpenTranslate,
   onToggleAi,
   aiOpen,
+  size = TOOL_SIZE,
 }) {
   const Icon = item.icon;
-
-  if (item.action === "open-translate" || item.action === "open-ai") {
-    const isAi = item.action === "open-ai";
-    return (
-      <button
-        type="button"
-        onClick={() => {
-          if (item.action === "open-translate") onOpenTranslate?.();
-          if (isAi) onToggleAi?.();
-          // Đóng menu mobile; trên desktop giữ sidebar trái
-          if (!isAi || typeof window === "undefined" || window.innerWidth < 768) {
-            onClose?.();
-          }
-        }}
-        title={isCollapsed ? item.label : undefined}
-        className={`flex w-full items-center rounded-xl py-2.5 text-sm font-medium transition ${
-          isCollapsed ? "justify-center px-2" : "gap-3 px-3"
-        } ${
-          isAi && aiOpen
-            ? "bg-purple-50 text-purple-800"
-            : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
-        }`}
-      >
-        <Icon className="h-5 w-5 shrink-0" strokeWidth={2} />
-        {!isCollapsed ? <span className="truncate">{item.label}</span> : null}
-      </button>
-    );
-  }
+  const content = (
+    <>
+      <Icon className="h-5 w-5 shrink-0" strokeWidth={2} />
+      {!isCollapsed ? <span className="truncate">{item.label}</span> : null}
+    </>
+  );
+  const isAi = item.action === "open-ai";
 
   return (
-    <NavLink
-      to={item.to}
-      end={item.to === "/"}
-      onClick={onClose}
-      title={isCollapsed ? item.label : undefined}
-      className={({ isActive }) =>
-        `flex items-center rounded-xl py-2.5 text-sm font-medium transition ${
-          isCollapsed ? "justify-center px-2" : "gap-3 px-3"
-        } ${
-          isActive
-            ? "bg-gray-100 text-gray-900"
-            : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
-        }`
-      }
-    >
-      <Icon className="h-5 w-5 shrink-0" />
-      {!isCollapsed ? <span className="truncate">{item.label}</span> : null}
-    </NavLink>
+    <SideTooltip label={item.label} enabled={isCollapsed} className="flex justify-center">
+      {item.action ? (
+        <button
+          type="button"
+          onClick={() => {
+            if (item.action === "open-translate") onOpenTranslate?.();
+            if (isAi) onToggleAi?.();
+            // Đóng menu mobile; trên desktop giữ sidebar trái
+            if (!isAi || typeof window === "undefined" || window.innerWidth < 768) {
+              onClose?.();
+            }
+          }}
+          aria-label={isCollapsed ? item.label : undefined}
+          className={itemClass(isAi && aiOpen, isCollapsed, size)}
+        >
+          {content}
+        </button>
+      ) : (
+        <NavLink
+          to={item.to}
+          end={item.to === "/"}
+          onClick={onClose}
+          aria-label={isCollapsed ? item.label : undefined}
+          className={({ isActive }) => itemClass(isActive, isCollapsed, size)}
+        >
+          {content}
+        </NavLink>
+      )}
+    </SideTooltip>
   );
 }
 
 function SectionTitle({ children, isCollapsed }) {
   if (isCollapsed) return null;
   return (
-    <p className="px-3 pt-3 pb-1 text-[11px] font-semibold tracking-wider text-gray-400 uppercase">
+    <p className="px-3 pb-2 font-display text-[11px] font-semibold tracking-[0.18em] text-gg-muted uppercase short:pb-0.5">
       {children}
     </p>
   );
 }
 
 function Divider({ isCollapsed }) {
-  return <hr className={`my-3 border-gray-200 ${isCollapsed ? "mx-2" : "mx-3"}`} />;
+  return <div className={`my-2.5 border-b border-gg-accent/20 short:my-1.5 ${isCollapsed ? "mx-1" : "mx-1.5"}`} />;
 }
 
-function SpecializedNavLink({ onClose, isCollapsed }) {
+/** "+ Tạo thư mục": dấu cộng xoay một vòng khi bấm, giống Tạo học phần và Tạo đề thi. */
+function CreateFolderButton({ isCollapsed, onClick }) {
+  const [spin, setSpin] = useState(0);
+  const spinClass = spin ? "gg-spin-once" : "";
+
   return (
-    <NavLink
-      to="/specialized"
-      onClick={onClose}
-      title={isCollapsed ? "Ngoại ngữ chuyên ngành" : undefined}
-      className={({ isActive }) =>
-        `esports-sig flex items-center rounded-xl py-2.5 text-sm font-semibold text-white ${
-          isCollapsed ? "justify-center px-2" : "gap-3 px-3"
-        } ${isActive ? "esports-sig--active" : ""}`
-      }
-    >
-      <Languages className="h-5 w-5 shrink-0" strokeWidth={2} />
-      {!isCollapsed ? (
-        <span className="min-w-0 flex-1 leading-snug whitespace-normal">
-          Ngoại ngữ chuyên ngành
-        </span>
-      ) : null}
-    </NavLink>
+    <SideTooltip label="Tạo thư mục" enabled={isCollapsed} className="flex justify-center">
+      <button
+        type="button"
+        onClick={() => {
+          setSpin((value) => value + 1);
+          onClick();
+        }}
+        aria-label={isCollapsed ? "Tạo thư mục" : undefined}
+        className={itemClass(false, isCollapsed, TOOL_SIZE)}
+      >
+        {isCollapsed ? (
+          // Thu gọn: biểu tượng của loại tài liệu kèm dấu cộng nhỏ ở góc
+          <span className="relative">
+            <Folder className="h-5 w-5" />
+            <Plus key={spin} className={`absolute -top-1.5 -right-2 h-3 w-3 ${spinClass}`} strokeWidth={3} />
+          </span>
+        ) : (
+          <>
+            <Plus key={spin} className={`h-5 w-5 shrink-0 ${spinClass}`} />
+            <span className="truncate">Tạo thư mục</span>
+          </>
+        )}
+      </button>
+    </SideTooltip>
   );
 }
 
@@ -148,11 +163,12 @@ function SidebarNav({
   onOpenTranslate,
   onToggleAi,
   aiOpen,
+  onCreateFolder,
 }) {
   return (
     <>
       <div
-        className={`flex h-16 items-center border-b border-gray-100 ${
+        className={`flex h-16 items-center border-b border-gg-accent/20 ${
           isCollapsed ? "justify-center px-2" : "justify-between gap-2 px-4"
         }`}
       >
@@ -160,15 +176,13 @@ function SidebarNav({
           to="/"
           onClick={onClose}
           title="Trang chủ"
-          className={`flex min-w-0 items-center rounded-lg transition hover:opacity-90 ${
+          className={`flex min-w-0 items-center transition hover:opacity-90 ${
             isCollapsed ? "justify-center" : "gap-2"
           }`}
         >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-purple-600 text-sm font-black text-white">
-            GG
-          </span>
+          <img src="/logo-icon.png" alt="GGQuiz" className="h-9 w-9 shrink-0 object-cover" />
           {!isCollapsed ? (
-            <span className="truncate text-lg font-extrabold tracking-tight">GGQuiz</span>
+            <span className="font-display truncate text-lg font-bold tracking-[0.08em] uppercase">GGQuiz</span>
           ) : null}
         </Link>
 
@@ -176,7 +190,7 @@ function SidebarNav({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-2 text-gray-500 transition hover:bg-gray-100 md:hidden"
+            className="gg-cut-sm p-2 text-gg-muted transition hover:border hover:border-gg-accent hover:text-gg-text md:hidden"
             aria-label="Đóng menu"
           >
             <X className="h-5 w-5" />
@@ -184,63 +198,85 @@ function SidebarNav({
         ) : null}
       </div>
 
-      <nav className="flex-1 space-y-1 overflow-y-auto px-2 py-3">
-        {primaryItems.map((item) => (
-          <NavItem
-            key={item.to}
-            item={item}
-            onClose={onClose}
-            isCollapsed={isCollapsed}
-          />
-        ))}
+      <nav
+        className={`flex flex-1 flex-col overflow-x-hidden overflow-y-auto py-3 short:py-2 ${
+          isCollapsed ? "px-2" : "px-3"
+        }`}
+      >
+        <div className="space-y-1.5 short:space-y-1">
+          {primaryItems.map((item) => (
+            <NavItem
+              key={item.to}
+              item={item}
+              onClose={onClose}
+              isCollapsed={isCollapsed}
+              size="py-2.5 short:py-1.5"
+            />
+          ))}
+        </div>
 
         <Divider isCollapsed={isCollapsed} />
         <SectionTitle isCollapsed={isCollapsed}>Học tập và luyện thi</SectionTitle>
-        {studyItems.map((item) => (
-          <NavItem
-            key={item.to}
-            item={item}
-            onClose={onClose}
-            isCollapsed={isCollapsed}
-          />
-        ))}
+        <div className="space-y-1">
+          {studyItems.map((item) => (
+            <NavItem key={item.to} item={item} onClose={onClose} isCollapsed={isCollapsed} />
+          ))}
+        </div>
 
         <Divider isCollapsed={isCollapsed} />
         <SectionTitle isCollapsed={isCollapsed}>Bộ công cụ tiện ích</SectionTitle>
-        {toolItems.map((item) => (
-          <NavItem
-            key={item.id || item.to}
-            item={item}
-            onClose={onClose}
-            isCollapsed={isCollapsed}
-            onOpenTranslate={onOpenTranslate}
-            onToggleAi={onToggleAi}
-            aiOpen={aiOpen}
-          />
-        ))}
+        <div className="space-y-1">
+          {toolItems.map((item) => (
+            <NavItem
+              key={item.id || item.to}
+              item={item}
+              onClose={onClose}
+              isCollapsed={isCollapsed}
+              onOpenTranslate={onOpenTranslate}
+              onToggleAi={onToggleAi}
+              aiOpen={aiOpen}
+            />
+          ))}
+        </div>
 
         <Divider isCollapsed={isCollapsed} />
-
-        <SpecializedNavLink onClose={onClose} isCollapsed={isCollapsed} />
+        <SectionTitle isCollapsed={isCollapsed}>Tạo nhanh</SectionTitle>
+        <div className="space-y-1">
+          <CreateFolderButton
+            isCollapsed={isCollapsed}
+            onClick={() => {
+              onClose?.();
+              onCreateFolder?.();
+            }}
+          />
+          {["studyset", "exam"].map((tool) => (
+            <QuickCreateMenu
+              key={tool}
+              tool={tool}
+              variant="sidebar"
+              collapsed={isCollapsed}
+              buttonClassName={itemClass(false, isCollapsed, TOOL_SIZE)}
+              onSelect={onClose}
+            />
+          ))}
+        </div>
       </nav>
 
       {showToggle ? (
-        <div className={`border-t border-gray-100 p-2 ${isCollapsed ? "flex justify-center" : ""}`}>
-          <button
-            type="button"
-            onClick={onToggleCollapse}
-            className={`inline-flex items-center rounded-xl border border-gray-200 bg-white text-sm font-medium text-gray-600 transition hover:bg-gray-50 hover:text-purple-700 ${
-              isCollapsed ? "h-10 w-10 justify-center" : "w-full justify-between gap-2 px-3 py-2.5"
-            }`}
-            aria-label={isCollapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng"}
-          >
-            {!isCollapsed ? <span>Thu gọn</span> : null}
-            {isCollapsed ? (
-              <ChevronRight className="h-5 w-5" />
-            ) : (
-              <ChevronLeft className="h-5 w-5" />
-            )}
-          </button>
+        <div className="border-t border-gg-accent/20 p-2">
+          <SideTooltip label="Mở rộng" enabled={isCollapsed} className="flex justify-center">
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              className={`gg-btn text-sm ${
+                isCollapsed ? "h-10 w-11" : "w-full justify-between px-3 py-2.5"
+              }`}
+              aria-label={isCollapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng"}
+            >
+              {!isCollapsed ? <span>Thu gọn</span> : null}
+              {isCollapsed ? <ChevronRight className="h-5 w-5" /> : <ChevronLeft className="h-5 w-5" />}
+            </button>
+          </SideTooltip>
         </div>
       ) : null}
     </>
@@ -255,11 +291,12 @@ function Sidebar({
   onOpenTranslate = () => {},
   onToggleAi = () => {},
   aiOpen = false,
+  onCreateFolder,
 }) {
   return (
     <>
       <aside
-        className={`gg-shell fixed top-0 left-0 z-40 hidden h-screen flex-col border-r border-gray-200 bg-white/90 backdrop-blur transition-all duration-300 md:flex dark:border-slate-800 dark:bg-slate-950/80 ${
+        className={`gg-shell fixed top-0 left-0 z-40 hidden h-screen flex-col border-r border-gg-accent/20 bg-gg-surface transition-all duration-300 md:flex ${
           isCollapsed ? "w-20" : "w-64"
         }`}
       >
@@ -272,6 +309,7 @@ function Sidebar({
           onOpenTranslate={onOpenTranslate}
           onToggleAi={onToggleAi}
           aiOpen={aiOpen}
+          onCreateFolder={onCreateFolder}
         />
       </aside>
 
@@ -283,7 +321,7 @@ function Sidebar({
             aria-label="Đóng overlay"
             onClick={onClose}
           />
-          <aside className="gg-shell absolute top-0 left-0 flex h-full w-72 max-w-[85vw] translate-x-0 flex-col border-r border-gray-200 bg-white shadow-2xl transition-transform duration-300 dark:border-slate-800 dark:bg-slate-950">
+          <aside className="gg-shell absolute top-0 left-0 flex h-full w-72 max-w-[85vw] translate-x-0 flex-col border-r border-gg-accent/20 bg-gg-surface transition-transform duration-300">
             <SidebarNav
               isCollapsed={false}
               onClose={onClose}
@@ -292,6 +330,7 @@ function Sidebar({
               onOpenTranslate={onOpenTranslate}
               onToggleAi={onToggleAi}
               aiOpen={aiOpen}
+              onCreateFolder={onCreateFolder}
             />
           </aside>
         </div>

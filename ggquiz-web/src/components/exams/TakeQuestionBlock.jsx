@@ -68,7 +68,15 @@ function PromptText({ question }) {
   );
 }
 
-function QuestionBody({ question, index, selected, onSelect, onFocus, readOnly = false }) {
+function QuestionBody({
+  question,
+  index,
+  selected,
+  onSelect,
+  onFocus,
+  readOnly = false,
+  speaking,
+}) {
   const format = getFormat(question.type);
 
   return (
@@ -138,7 +146,13 @@ function QuestionBody({ question, index, selected, onSelect, onFocus, readOnly =
 
       {question.type === "speaking" ? (
         <div className="mt-4">
-          <SpeakingRecorder value={selected || null} onChange={onSelect} readOnly={readOnly} />
+          <SpeakingRecorder
+            value={selected || null}
+            onChange={onSelect}
+            readOnly={readOnly}
+            attempts={speaking}
+            attemptId={question.id}
+          />
         </div>
       ) : null}
     </div>
@@ -153,6 +167,7 @@ function TakeQuestionBlock({
   onFocus,
   questionRefs,
   readOnly = false,
+  speaking,
 }) {
   const showSharedMedia = group.items.length >= 1;
   const stacked = isPassageFormat(group.type) && group.passage;
@@ -197,6 +212,7 @@ function TakeQuestionBlock({
         }}
         onFocus={() => onFocus(index)}
         readOnly={readOnly}
+        speaking={speaking}
       />
     </div>
   ));

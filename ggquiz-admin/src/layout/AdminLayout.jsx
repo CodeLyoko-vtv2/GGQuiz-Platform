@@ -5,9 +5,7 @@ import {
   AlertOutlined,
   BookOutlined,
   CrownOutlined,
-  GlobalOutlined,
   DashboardOutlined,
-  FileTextOutlined,
   LogoutOutlined,
   TeamOutlined,
   UserOutlined,
@@ -19,8 +17,6 @@ const { Header, Sider, Content } = Layout;
 const ITEMS = [
   { key: "/", icon: <DashboardOutlined />, label: "Tổng quan" },
   { key: "/curriculum", icon: <BookOutlined />, label: "Giáo trình" },
-  { key: "/solutions", icon: <FileTextOutlined />, label: "Lời giải" },
-  { key: "/specialized", icon: <GlobalOutlined />, label: "Ngoại ngữ chuyên ngành" },
   { key: "/users", icon: <TeamOutlined />, label: "Người dùng" },
   { key: "/upgrades", icon: <CrownOutlined />, label: "Quản lý Nâng cấp" },
   { key: "/reports", icon: <AlertOutlined />, label: "Báo cáo" },
@@ -29,8 +25,6 @@ const ITEMS = [
 const TITLES = {
   "/": "Tổng quan",
   "/curriculum": "Quản lý giáo trình",
-  "/solutions": "Quản lý lời giải",
-  "/specialized": "Ngoại ngữ chuyên ngành",
   "/users": "Quản lý người dùng",
   "/upgrades": "Quản lý Nâng cấp",
   "/reports": "Báo cáo & vi phạm",
@@ -57,6 +51,7 @@ export default function AdminLayout() {
     <Layout className="admin-layout">
       <Sider className="admin-sider" width={236} breakpoint="sm" collapsedWidth={72}>
         <div className="admin-logo">
+          <img src="/logo-icon.png" alt="" />
           GGQuiz <span>Admin</span>
         </div>
         <Menu
@@ -90,11 +85,11 @@ export default function AdminLayout() {
               ],
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
+            <div className="admin-user">
               <Avatar src={user?.avatar || undefined} icon={<UserOutlined />} />
-              <div>
+              <div className="admin-user-meta">
                 <Typography.Text strong>{user?.name || "Admin"}</Typography.Text>
-                <div style={{ fontSize: 12, color: "#64748b" }}>{user?.role}</div>
+                <div className="admin-user-role">{user?.role}</div>
               </div>
             </div>
           </Dropdown>

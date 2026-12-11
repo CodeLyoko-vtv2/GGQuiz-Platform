@@ -42,7 +42,7 @@ function UserProfile() {
 
   if (loading) {
     return (
-      <div className="min-h-[calc(100vh-4rem)] bg-slate-950 px-8 py-12">
+      <div className="min-h-[calc(100vh-4rem)] bg-gg-bg px-8 py-12 text-gg-text">
         <p className="text-center text-sm text-slate-400">Đang tải hồ sơ tuyển thủ...</p>
       </div>
     );
@@ -50,14 +50,14 @@ function UserProfile() {
 
   if (error) {
     return (
-      <div className="min-h-[calc(100vh-4rem)] bg-slate-950 px-8 py-12">
+      <div className="min-h-[calc(100vh-4rem)] bg-gg-bg px-8 py-12 text-gg-text">
         <p className="text-center text-sm text-red-400">{error}</p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-slate-950 px-8 py-8 text-white">
+    <div className="min-h-[calc(100vh-4rem)] bg-gg-bg px-8 py-8 text-gg-text">
       <div className="mx-auto max-w-5xl">
         <section className="relative overflow-hidden rounded-3xl border border-purple-500/40 bg-slate-900 p-8 shadow-[0_0_40px_rgba(168,85,247,0.25)]">
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-purple-600/20 via-cyan-500/10 to-fuchsia-500/20" />

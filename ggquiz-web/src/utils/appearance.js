@@ -118,6 +118,7 @@ export function resizeImageFile(file, max = 256) {
 
 export const COPY = {
   vi: {
+    profile: "Hồ sơ",
     settings: "Cài đặt",
     appearance: "Giao diện",
     privacy: "Quyền riêng tư",
@@ -130,6 +131,7 @@ export const COPY = {
     achievements: "Thành tựu",
   },
   en: {
+    profile: "Profile",
     settings: "Settings",
     appearance: "Appearance",
     privacy: "Privacy",

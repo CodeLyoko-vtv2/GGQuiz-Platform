@@ -1,21 +1,24 @@
-import { useEffect, useState } from "react";
-import { Folder } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Folder, Lock } from "lucide-react";
 import toast from "react-hot-toast";
 import api, { getApiErrorMessage } from "../api/client";
+import VisibilityModal from "./VisibilityModal";
+import { FOLDER_VISIBILITY_OPTIONS, visibilityLabel } from "../utils/visibility";
 
 function CreateFolderModal({ open, onClose, onCreated, onUpdated, folder = null }) {
   const isEdit = Boolean(folder?.id);
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(false);
+  const [visibility, setVisibility] = useState(null);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
+  const closePrivacy = useCallback(() => setPrivacyOpen(false), []);
 
   useEffect(() => {
-    if (!open) {
-      setName("");
-      setLoading(false);
-      return;
-    }
-    setName(folder?.name || "");
+    setPrivacyOpen(false);
     setLoading(false);
+    setName(open ? folder?.name || "" : "");
+    // Tạo mới thì bắt buộc người dùng tự chọn, không gán sẵn
+    setVisibility(open ? folder?.visibility || null : null);
   }, [open, folder]);
 
   useEffect(() => {
@@ -29,7 +32,8 @@ function CreateFolderModal({ open, onClose, onCreated, onUpdated, folder = null 
 
   if (!open) return null;
 
-  const canSubmit = name.trim().length > 0 && !loading;
+  const canSubmit = name.trim().length > 0 && Boolean(visibility) && !loading;
+  const body = { name: name.trim(), visibility };
 
   const handleSubmit = async () => {
     if (!canSubmit) return;
@@ -41,15 +45,16 @@ function CreateFolderModal({ open, onClose, onCreated, onUpdated, folder = null 
           toast.error("Không xác định được thư mục cần sửa.");
           return;
         }
-        const { data } = await api.put(`/folders/${folderId}`, { name: name.trim() });
+        const { data } = await api.put(`/folders/${folderId}`, body);
         toast.success("Đã cập nhật thư mục!");
         onUpdated?.(data.folder);
       } else {
-        const { data } = await api.post("/folders", { name: name.trim() });
+        const { data } = await api.post("/folders", body);
         toast.success("Đã tạo thư mục!");
         onCreated?.(data.folder);
       }
-      onClose?.();
+      // Không gọi thêm onClose ở đây: trang cha đã tự đóng, gọi nữa sẽ kéo URL về /library
+      // và hủy mất bước chuyển sang thư mục vừa tạo
     } catch (err) {
       toast.error(getApiErrorMessage(err));
     } finally {
@@ -84,6 +89,35 @@ function CreateFolderModal({ open, onClose, onCreated, onUpdated, folder = null 
           placeholder="Đặt tên cho thư mục của bạn"
           className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-center text-base text-gray-900 outline-none transition focus:border-purple-500 focus:bg-white focus:ring-2 focus:ring-purple-200"
           autoFocus
+        />
+
+        <button
+          type="button"
+          onClick={() => setPrivacyOpen(true)}
+          className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700 shadow-sm transition hover:bg-slate-50"
+        >
+          <Lock className="h-4 w-4" />
+          {visibility ? visibilityLabel(visibility) : "Quyền riêng tư"}
+        </button>
+        {!visibility ? (
+          <p className="mt-2 text-center text-xs font-semibold text-amber-600">
+            Chọn quyền riêng tư trước khi tạo thư mục.
+          </p>
+        ) : null}
+
+        <VisibilityModal
+          open={privacyOpen}
+          value={visibility}
+          options={FOLDER_VISIBILITY_OPTIONS}
+          description={
+            isEdit
+              ? "Chọn ai được xem thư mục này. Thay đổi có hiệu lực khi bạn lưu."
+              : "Chọn rõ trước khi tạo thư mục. Hệ thống không tự gán Công khai hay Riêng tư giúp bạn."
+          }
+          onClose={closePrivacy}
+          onConfirm={setVisibility}
+          shareUrl={isEdit ? `${window.location.origin}/folder/${folder.id}` : ""}
+          noLinkMessage="Liên kết đầy đủ sẽ có sau khi bạn tạo thư mục."
         />
 
         <div className="mt-6 flex items-center justify-end gap-3">

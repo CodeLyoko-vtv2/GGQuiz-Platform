@@ -1,9 +1,14 @@
 const { PrismaClient } = require("@prisma/client");
-const { getEsportsSetById } = require("../data/esportsCatalog");
+const {
+  parseVisibility,
+  canView,
+  canSeeInFolder,
+  countVisibleItems,
+} = require("../services/visibility");
 
 const prisma = new PrismaClient();
 
-const ITEM_TYPES = new Set(["STUDY_SET", "EXAM", "LESSON_PLAN", "ESPORTS_SET"]);
+const ITEM_TYPES = new Set(["STUDY_SET", "EXAM"]);
 
 function formatFolder(folder) {
   return {
@@ -13,22 +18,21 @@ function formatFolder(folder) {
     updatedAt: folder.updatedAt,
     lastAccessedAt: folder.lastAccessedAt,
     userId: folder.userId,
+    visibility: folder.visibility,
     itemCount: folder._count?.items ?? folder.items?.length ?? 0,
   };
 }
 
-async function resolveFolderItems(items) {
+/** Tài liệu trong thư mục mà người xem được phép thấy, đã kèm thông tin hiển thị. */
+async function resolveFolderItems(folder, viewerId) {
+  const { items } = folder;
   const studySetIds = items
     .filter((item) => item.itemType === "STUDY_SET")
     .map((item) => item.refId);
   const examIds = items
     .filter((item) => item.itemType === "EXAM")
     .map((item) => item.refId);
-  const lessonPlanIds = items
-    .filter((item) => item.itemType === "LESSON_PLAN")
-    .map((item) => item.refId);
-
-  const [studySets, exams, lessonPlans] = await Promise.all([
+  const [studySets, exams] = await Promise.all([
     studySetIds.length
       ? prisma.studySet.findMany({
           where: { id: { in: studySetIds } },
@@ -44,17 +48,16 @@ async function resolveFolderItems(items) {
           include: { user: { select: { id: true, name: true } } },
         })
       : [],
-    lessonPlanIds.length
-      ? prisma.lessonPlan.findMany({
-          where: { id: { in: lessonPlanIds } },
-          include: { user: { select: { id: true, name: true } } },
-        })
-      : [],
   ]);
 
-  const studySetMap = new Map(studySets.map((item) => [item.id, item]));
-  const examMap = new Map(exams.map((item) => [item.id, item]));
-  const lessonPlanMap = new Map(lessonPlans.map((item) => [item.id, item]));
+  const visibleMap = (list) =>
+    new Map(
+      list
+        .filter((content) => canSeeInFolder(content, folder, viewerId))
+        .map((content) => [content.id, content])
+    );
+  const studySetMap = visibleMap(studySets);
+  const examMap = visibleMap(exams);
 
   return items
     .map((item) => {
@@ -69,6 +72,7 @@ async function resolveFolderItems(items) {
           title: studySet.title,
           description: studySet.description,
           cardCount: studySet.cards.length,
+          visibility: studySet.visibility,
           user: studySet.user,
           href: `/set/${studySet.id}`,
         };
@@ -84,39 +88,14 @@ async function resolveFolderItems(items) {
           createdAt: item.createdAt,
           title: exam.title,
           description: exam.description,
+          visibility: exam.visibility,
           user: exam.user,
-          href: `/practice-tests`,
+          href: `/exams/${exam.id}`,
         };
       }
 
-      if (item.itemType === "ESPORTS_SET") {
-        const esports = getEsportsSetById(item.refId);
-        if (!esports) return null;
-        return {
-          id: item.id,
-          itemType: item.itemType,
-          refId: item.refId,
-          createdAt: item.createdAt,
-          title: esports.title,
-          description: esports.description,
-          cardCount: esports.cardCount,
-          user: { name: "GGQuiz Esports" },
-          href: `/esports?set=${esports.id}`,
-        };
-      }
-
-      const lessonPlan = lessonPlanMap.get(item.refId);
-      if (!lessonPlan) return null;
-      return {
-        id: item.id,
-        itemType: item.itemType,
-        refId: item.refId,
-        createdAt: item.createdAt,
-        title: lessonPlan.title,
-        description: lessonPlan.description,
-        user: lessonPlan.user,
-        href: `/lesson-plans/${lessonPlan.id}`,
-      };
+      // Thư mục cũ có thể còn trỏ tới loại tài liệu đã gỡ: bỏ qua, không hiển thị
+      return null;
     })
     .filter(Boolean);
 }
@@ -134,9 +113,15 @@ exports.createFolder = async (req, res) => {
       return res.status(400).json({ message: "Vui lòng nhập tên thư mục" });
     }
 
+    const visibility = parseVisibility(req.body?.visibility);
+    if (!visibility) {
+      return res.status(400).json({ message: "Vui lòng chọn quyền riêng tư cho thư mục" });
+    }
+
     const folder = await prisma.folder.create({
       data: {
         name,
+        visibility,
         userId,
         lastAccessedAt: new Date(),
       },
@@ -173,6 +158,12 @@ exports.updateFolder = async (req, res) => {
       return res.status(400).json({ message: "Vui lòng nhập tên thư mục" });
     }
 
+    // Không gửi thì giữ nguyên quyền hiện tại
+    const visibility = parseVisibility(req.body?.visibility);
+    if (req.body?.visibility != null && !visibility) {
+      return res.status(400).json({ message: "Quyền riêng tư không hợp lệ" });
+    }
+
     const folder = await prisma.folder.findUnique({ where: { id } });
     if (!folder) {
       return res.status(404).json({ message: "Không tìm thấy thư mục" });
@@ -183,13 +174,14 @@ exports.updateFolder = async (req, res) => {
 
     const updated = await prisma.folder.update({
       where: { id },
-      data: { name },
-      include: { _count: { select: { items: true } } },
+      data: { name, ...(visibility ? { visibility } : {}) },
+      include: { items: { select: { itemType: true, refId: true } } },
     });
+    const counts = await countVisibleItems(prisma, [updated], userId);
 
     return res.status(200).json({
       message: "Đã cập nhật thư mục",
-      folder: formatFolder(updated),
+      folder: { ...formatFolder(updated), itemCount: counts.get(updated.id) || 0 },
     });
   } catch (error) {
     console.error("Update folder error:", error);
@@ -236,12 +228,16 @@ exports.getMyFolders = async (req, res) => {
 
     const folders = await prisma.folder.findMany({
       where: { userId },
-      include: { _count: { select: { items: true } } },
+      include: { items: { select: { itemType: true, refId: true } } },
       orderBy: { updatedAt: "desc" },
     });
+    const counts = await countVisibleItems(prisma, folders, userId);
 
     return res.status(200).json({
-      folders: folders.map(formatFolder),
+      folders: folders.map((folder) => ({
+        ...formatFolder(folder),
+        itemCount: counts.get(folder.id) || 0,
+      })),
     });
   } catch (error) {
     console.error("Get my folders error:", error);
@@ -251,12 +247,9 @@ exports.getMyFolders = async (req, res) => {
 
 exports.getFolderById = async (req, res) => {
   try {
-    const userId = req.user?.id;
+    // Khách (chưa đăng nhập) vẫn xem được thư mục công khai / chỉ có liên kết
+    const userId = req.user?.id || null;
     const id = Number(req.params.id);
-
-    if (!userId) {
-      return res.status(401).json({ message: "Chưa đăng nhập" });
-    }
 
     if (!Number.isInteger(id) || id <= 0) {
       return res.status(400).json({ message: "ID thư mục không hợp lệ" });
@@ -266,7 +259,7 @@ exports.getFolderById = async (req, res) => {
       where: { id },
       include: {
         items: { orderBy: { createdAt: "desc" } },
-        _count: { select: { items: true } },
+        user: { select: { id: true, name: true, avatar: true } },
       },
     });
 
@@ -274,20 +267,27 @@ exports.getFolderById = async (req, res) => {
       return res.status(404).json({ message: "Không tìm thấy thư mục" });
     }
 
-    if (folder.userId !== userId) {
-      return res.status(403).json({ message: "Bạn không có quyền xem thư mục này" });
+    if (!canView(folder, userId)) {
+      return res.status(403).json({ message: "Bạn không có quyền truy cập thư mục này" });
     }
 
-    await prisma.folder.update({
-      where: { id },
-      data: { lastAccessedAt: new Date() },
-    });
+    const isOwner = folder.userId === userId;
+    // Người khác ghé xem không làm xáo thứ tự "gần đây" trong thư viện của chủ
+    if (isOwner) {
+      await prisma.folder.update({
+        where: { id },
+        data: { lastAccessedAt: new Date() },
+      });
+    }
 
-    const items = await resolveFolderItems(folder.items);
+    const items = await resolveFolderItems(folder, userId);
 
     return res.status(200).json({
       folder: {
         ...formatFolder(folder),
+        itemCount: items.length,
+        isOwner,
+        owner: folder.user,
         items,
       },
     });
@@ -326,22 +326,13 @@ exports.addFolderItem = async (req, res) => {
 
     if (itemType === "STUDY_SET") {
       const studySet = await prisma.studySet.findUnique({ where: { id: refId } });
-      if (!studySet) {
+      if (!studySet || !canView(studySet, userId)) {
         return res.status(404).json({ message: "Không tìm thấy thẻ ghi nhớ" });
       }
     } else if (itemType === "EXAM") {
       const exam = await prisma.exam.findUnique({ where: { id: refId } });
       if (!exam || exam.userId !== userId) {
         return res.status(404).json({ message: "Không tìm thấy đề" });
-      }
-    } else if (itemType === "LESSON_PLAN") {
-      const lessonPlan = await prisma.lessonPlan.findUnique({ where: { id: refId } });
-      if (!lessonPlan || lessonPlan.userId !== userId) {
-        return res.status(404).json({ message: "Không tìm thấy giáo án" });
-      }
-    } else if (itemType === "ESPORTS_SET") {
-      if (!getEsportsSetById(refId)) {
-        return res.status(404).json({ message: "Không tìm thấy thuật ngữ Esports" });
       }
     } else {
       return res.status(400).json({ message: "Loại tài liệu không hợp lệ" });
@@ -444,26 +435,6 @@ exports.getMyExams = async (req, res) => {
     return res.status(200).json({ exams });
   } catch (error) {
     console.error("Get my exams error:", error);
-    return res.status(500).json({ message: "Lỗi máy chủ" });
-  }
-};
-
-exports.getMyLessonPlans = async (req, res) => {
-  try {
-    const userId = req.user?.id;
-    if (!userId) {
-      return res.status(401).json({ message: "Chưa đăng nhập" });
-    }
-
-    const lessonPlans = await prisma.lessonPlan.findMany({
-      where: { userId },
-      include: { user: { select: { id: true, name: true } } },
-      orderBy: { createdAt: "desc" },
-    });
-
-    return res.status(200).json({ lessonPlans });
-  } catch (error) {
-    console.error("Get my lesson plans error:", error);
     return res.status(500).json({ message: "Lỗi máy chủ" });
   }
 };

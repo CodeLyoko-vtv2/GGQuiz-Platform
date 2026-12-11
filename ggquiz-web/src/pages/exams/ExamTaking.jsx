@@ -2,20 +2,24 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import {
+  AlertCircle,
+  ArrowLeft,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Loader2,
   LogOut,
 } from "lucide-react";
 import api, { getApiErrorMessage } from "../../api/client";
 import ExamFinishScreen from "../../components/exams/ExamFinishScreen";
+import ExamReview from "../../components/exams/ExamReview";
 import TakeQuestionBlock from "../../components/exams/TakeQuestionBlock";
+import usePracticeGrading from "../../hooks/usePracticeGrading";
+import useSpeakingAttempts from "../../hooks/useSpeakingAttempts";
 import {
-  examIsManualReview,
   formatSubmitTime,
   formatWorkDuration,
   groupExamQuestions,
-  scoreAutoExam,
   stripHtml,
   submissionLengthLabel,
 } from "../../utils/examFormats";
@@ -25,6 +29,42 @@ function formatTime(totalSeconds) {
   const m = Math.floor(safe / 60);
   const s = safe % 60;
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+/** Cho biết phần tự luận đã được Trợ thủ chấm chưa; chưa thì cho chấm lại. */
+function EssayNotice({ grade, grading, onRetry }) {
+  const { result, error, fromServer } = grade;
+  if (!result.manualCount) return null;
+
+  if (!result.pendingCount) {
+    const graded = fromServer && Object.values(result.questions).some((q) => q.isManual && q.answered);
+    return graded ? (
+      <p className="mt-4 text-sm font-semibold text-emerald-600">
+        Trợ thủ đã chấm phần tự luận, xem nhận xét trong bài đã nộp.
+      </p>
+    ) : null;
+  }
+
+  return (
+    <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-left" role="alert">
+      <p className="flex items-start gap-2 text-sm text-amber-800">
+        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+        <span>
+          {error || `Còn ${result.pendingCount} câu tự luận chưa chấm được.`} Điểm hiện tại chưa gồm các
+          câu này.
+        </span>
+      </p>
+      <button
+        type="button"
+        onClick={onRetry}
+        disabled={grading}
+        className="mt-3 inline-flex items-center gap-2 rounded-xl bg-amber-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-amber-700 disabled:opacity-60"
+      >
+        {grading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+        {grading ? "Đang chấm..." : "Chấm lại phần tự luận"}
+      </button>
+    </div>
+  );
 }
 
 function ExamTaking() {
@@ -38,11 +78,15 @@ function ExamTaking() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState({});
   const [remaining, setRemaining] = useState(totalSeconds);
-  const [phase, setPhase] = useState("taking");
-  const [result, setResult] = useState(null);
+  const [phase, setPhase] = useState("taking"); // taking | result | review
+  const [summary, setSummary] = useState(null);
+  const { grade, grading, submit, retry } = usePracticeGrading(id);
   const questionRefs = useRef({});
   const answersRef = useRef(answers);
   const submittedRef = useRef(false);
+  // Thi thử: mỗi lần vào trang là một lượt thi mới nên chỉ cần giữ trong bộ nhớ
+  const speaking = useSpeakingAttempts();
+  const { stopAll } = speaking;
   answersRef.current = answers;
 
   useEffect(() => {
@@ -92,26 +136,33 @@ function ExamTaking() {
     }
   }, [currentIndex]);
 
+  // Đổi màn (làm bài → kết quả → xem lại) thì bắt đầu từ đầu trang
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [phase]);
+
   const groups = useMemo(() => groupExamQuestions(questions), [questions]);
 
   const finishExam = useCallback(
-    (usedSeconds) => {
+    async (usedSeconds) => {
       if (submittedRef.current) return;
       submittedRef.current = true;
-      const currentAnswers = answersRef.current;
-      const auto = scoreAutoExam(questions, currentAnswers);
-      setResult({
-        pending: examIsManualReview(questions),
-        score: auto.correct,
-        maxScore: auto.maxScore,
-        correct: auto.correct,
+      // Câu Nói đang ghi dở (nộp bài hoặc hết giờ) được dừng và tính vào bài nộp
+      const recorded = await stopAll();
+      const currentAnswers = { ...answersRef.current };
+      recorded.forEach(({ id: questionId, value }) => {
+        currentAnswers[questionId] = value;
+      });
+      setAnswers(currentAnswers);
+      setSummary({
         submittedAt: formatSubmitTime(),
         durationLabel: formatWorkDuration(usedSeconds),
         lengthLabel: submissionLengthLabel(currentAnswers),
       });
+      submit(questions, currentAnswers);
       setPhase("result");
     },
-    [questions]
+    [questions, stopAll, submit]
   );
 
   useEffect(() => {
@@ -132,24 +183,84 @@ function ExamTaking() {
     return <Navigate to="/practice-tests" replace />;
   }
 
-  if (phase === "result" && result) {
+  const backToDetail = () => navigate(`/exams/${exam.id}`);
+
+  if (phase === "result" && grade) {
+    const { result } = grade;
+    // Lần chấm đầu của bài có tự luận: chờ Trợ thủ rồi mới hiện điểm
+    if (grading && !grade.fromServer && result.pendingCount) {
+      return (
+        <div className="flex min-h-screen items-center justify-center bg-slate-100 px-4">
+          <div className="max-w-md text-center" role="status">
+            <Loader2 className="mx-auto h-10 w-10 animate-spin text-purple-600" />
+            <h1 className="mt-4 text-xl font-extrabold text-gray-900">Trợ thủ đang chấm bài...</h1>
+            <p className="mt-2 text-sm text-slate-500">
+              Phần tự luận được chấm và nhận xét ngay. Việc này có thể mất một, hai phút.
+            </p>
+          </div>
+        </div>
+      );
+    }
     return (
       <ExamFinishScreen
-        mode={result.pending ? "pending" : "score"}
         title={exam.title}
-        score={result.score}
+        score={result.total}
         maxScore={result.maxScore}
-        correct={result.correct}
-        submittedAt={result.submittedAt}
-        durationLabel={result.durationLabel}
-        lengthLabel={result.lengthLabel}
+        correct={result.correctCount}
+        wrong={result.autoCount - result.correctCount}
+        parts={result.parts}
+        {...summary}
+        notice={<EssayNotice grade={grade} grading={grading} onRetry={retry} />}
         onReview={() => setPhase("review")}
-        onDashboard={() => navigate("/")}
+        onBack={backToDetail}
       />
     );
   }
 
-  const reviewing = phase === "review";
+  if (phase === "review" && grade) {
+    const feedback = Object.fromEntries(
+      Object.entries(grade.comments).map(([questionId, comment]) => [questionId, { comment }])
+    );
+    return (
+      <div className="min-h-screen bg-slate-100 px-3 py-4 sm:px-6">
+        <div className="mx-auto max-w-4xl space-y-5">
+          <div className="rounded-2xl border border-gray-200 bg-white px-5 py-4 shadow-sm">
+            <p className="text-xs font-bold tracking-wide text-purple-600 uppercase">Xem lại bài đã nộp</p>
+            <h1 className="mt-1 text-xl font-extrabold [overflow-wrap:anywhere] text-gray-900 sm:text-2xl">
+              {exam.title}
+            </h1>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setPhase("result")}
+                className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-indigo-700"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                Quay lại kết quả
+              </button>
+              <button
+                type="button"
+                onClick={backToDetail}
+                className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-bold text-gray-700 transition hover:bg-gray-50"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Quay về chi tiết đề thi
+              </button>
+            </div>
+          </div>
+          <EssayNotice grade={grade} grading={grading} onRetry={retry} />
+          <ExamReview
+            questions={questions}
+            answers={answers}
+            result={grade.result}
+            feedback={feedback}
+            overallComment={grade.overallComment}
+          />
+        </div>
+      </div>
+    );
+  }
+
   const progress = ((totalSeconds - remaining) / totalSeconds) * 100;
   const current = questions[currentIndex];
 
@@ -185,17 +296,10 @@ function ExamTaking() {
         {/* Left: questions ~70% */}
         <section className="min-w-0 flex-1 lg:w-[70%]">
           <div className="mb-4 rounded-2xl border border-gray-200 bg-white px-5 py-4 shadow-sm">
-            <p className="text-xs font-bold tracking-wide text-purple-600 uppercase">
-              {reviewing ? "Xem lại bài đã nộp" : "Phòng thi"}
-            </p>
+            <p className="text-xs font-bold tracking-wide text-purple-600 uppercase">Phòng thi</p>
             <h1 className="mt-1 text-xl font-extrabold text-gray-900 sm:text-2xl">
               {exam.title}
             </h1>
-            {reviewing ? (
-              <p className="mt-2 text-sm text-slate-500">
-                Bạn đang xem lại bài làm đã nộp. Nội dung không thể chỉnh sửa.
-              </p>
-            ) : null}
           </div>
 
           <div className="space-y-5">
@@ -208,7 +312,7 @@ function ExamTaking() {
                 onSelect={selectAnswer}
                 onFocus={setCurrentIndex}
                 questionRefs={questionRefs}
-                readOnly={reviewing}
+                speaking={speaking}
               />
             ))}
           </div>
@@ -219,7 +323,7 @@ function ExamTaking() {
           <div className="flex h-full flex-col gap-4">
             <div className="rounded-2xl border border-red-100 bg-white p-5 shadow-sm">
               <p className="text-center text-xs font-bold tracking-[0.14em] text-red-500 uppercase">
-                {reviewing ? "Đã nộp bài" : "Thời gian còn lại"}
+                Thời gian còn lại
               </p>
               <p
                 className={`mt-2 text-center text-5xl font-black tabular-nums ${
@@ -296,16 +400,6 @@ function ExamTaking() {
           </button>
 
           <div className="flex flex-wrap items-center justify-center gap-2">
-            {reviewing ? (
-              <button
-                type="button"
-                onClick={() => setPhase("result")}
-                className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white shadow-md transition hover:bg-indigo-700"
-              >
-                <CheckCircle2 className="h-4 w-4" />
-                Quay lại kết quả
-              </button>
-            ) : (
             <button
               type="button"
               onClick={handleSubmit}
@@ -314,7 +408,6 @@ function ExamTaking() {
               <CheckCircle2 className="h-4 w-4" />
               Nộp bài
             </button>
-            )}
             <button
               type="button"
               onClick={() => goTo(currentIndex + 1)}
@@ -328,11 +421,11 @@ function ExamTaking() {
 
           <button
             type="button"
-            onClick={reviewing ? () => navigate("/") : handleExit}
+            onClick={handleExit}
             className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-bold text-rose-600 transition hover:bg-rose-100"
           >
             <LogOut className="h-4 w-4" />
-            {reviewing ? "Quay về Bảng điều khiển" : "Thoát bài thi"}
+            Thoát bài thi
           </button>
         </div>
         <p className="mx-auto mt-1 max-w-7xl text-center text-[11px] text-gray-400 sm:text-left">

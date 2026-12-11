@@ -8,6 +8,7 @@ import {
   isListeningFormat,
   sectionTasks,
 } from "../../utils/examFormats";
+import SelectDropdown from "../SelectDropdown";
 import { parseSmartExam } from "../../utils/parseSmartExam";
 
 function previewLabel(item, format) {
@@ -28,18 +29,15 @@ function TaskEditor({ task, index, total, onChange, onRemove, onAudioFile }) {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-sm font-bold text-gray-900">Đề bài {index + 1}</h4>
         <div className="flex items-center gap-2">
-          <select
+          <SelectDropdown
+            options={EXAM_FORMATS}
             value={format.id}
-            onChange={(e) => onChange(applyFormatChange(task, e.target.value))}
-            className="max-w-[16rem] rounded-lg border border-gray-200 bg-white px-2.5 py-2 text-xs font-semibold text-gray-700 outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-200 sm:max-w-xs sm:text-sm"
-            aria-label={`Dạng bài của đề bài ${index + 1}`}
-          >
-            {EXAM_FORMATS.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.label}
-              </option>
-            ))}
-          </select>
+            onChange={(next) => onChange(applyFormatChange(task, next))}
+            ariaLabel={`Dạng bài của đề bài ${index + 1}`}
+            align="right"
+            className="w-64 max-w-[16rem] sm:w-72 sm:max-w-xs"
+            buttonClassName="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs sm:text-sm"
+          />
           <button
             type="button"
             onClick={onRemove}

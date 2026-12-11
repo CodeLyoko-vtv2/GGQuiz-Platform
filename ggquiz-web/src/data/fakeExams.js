@@ -1,16 +1,5 @@
 /** Fake data cho UI Luyện đề — sẽ thay bằng API sau */
 
-export const GRADE_OPTIONS = [
-  "Lớp 6",
-  "Lớp 7",
-  "Lớp 8",
-  "Lớp 9",
-  "Lớp 10",
-  "Lớp 11",
-  "Lớp 12",
-  "Đại học",
-];
-
 const SAMPLE_AUDIO =
   "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3";
 

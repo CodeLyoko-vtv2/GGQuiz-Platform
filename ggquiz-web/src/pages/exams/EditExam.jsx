@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import { Lock } from "lucide-react";
 import api, { getApiErrorMessage, getStoredUser } from "../../api/client";
-import { GRADE_OPTIONS } from "../../data/fakeExams";
+import GradeField from "../../components/exams/GradeField";
+import { joinGrade, splitGrade } from "../../utils/examGrades";
 import ExamPrivacyModal from "../../components/exams/ExamPrivacyModal";
 import { visibilityLabel } from "../../utils/examVisibility";
 
@@ -16,7 +17,8 @@ function EditExam() {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [durationMinutes, setDurationMinutes] = useState(45);
-  const [grade, setGrade] = useState("Lớp 10");
+  const [gradeOption, setGradeOption] = useState("Lớp 10");
+  const [customGrade, setCustomGrade] = useState("");
   const [visibility, setVisibility] = useState(null);
   const [privacyOpen, setPrivacyOpen] = useState(false);
 
@@ -38,7 +40,9 @@ function EditExam() {
         setTitle(exam.title || "");
         setDescription(exam.description || "");
         setDurationMinutes(exam.durationMinutes || 45);
-        setGrade(exam.grade || "Lớp 10");
+        const parsedGrade = splitGrade(exam.grade);
+        setGradeOption(parsedGrade.option);
+        setCustomGrade(parsedGrade.custom);
         setVisibility(exam.visibility || null);
       } catch (err) {
         if (!cancelled) {
@@ -66,6 +70,12 @@ function EditExam() {
     if (!visibility) {
       toast.error("Hãy chọn quyền riêng tư trước khi lưu.");
       setPrivacyOpen(true);
+      return;
+    }
+
+    const grade = joinGrade(gradeOption, customGrade);
+    if (!grade) {
+      toast.error("Vui lòng nhập khối / lớp.");
       return;
     }
 
@@ -98,7 +108,7 @@ function EditExam() {
   const shareUrl = `${window.location.origin}/exams/${id}`;
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-gray-50 px-4 py-8 sm:px-8">
+    <div className="min-h-[calc(100vh-4rem)] bg-gg-bg px-4 py-8 text-gg-text sm:px-8">
       <form onSubmit={handleSubmit} className="mx-auto max-w-3xl">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -164,22 +174,12 @@ function EditExam() {
                 className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 outline-none focus:border-purple-500 focus:bg-white focus:ring-2 focus:ring-purple-200"
               />
             </label>
-            <label>
-              <span className="mb-1.5 block text-sm font-semibold text-gray-700">
-                Khối / Lớp
-              </span>
-              <select
-                value={grade}
-                onChange={(e) => setGrade(e.target.value)}
-                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 outline-none focus:border-purple-500 focus:bg-white focus:ring-2 focus:ring-purple-200"
-              >
-                {GRADE_OPTIONS.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <GradeField
+              option={gradeOption}
+              custom={customGrade}
+              onOptionChange={setGradeOption}
+              onCustomChange={setCustomGrade}
+            />
           </div>
         </section>
 

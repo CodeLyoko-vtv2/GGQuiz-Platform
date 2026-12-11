@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import {
@@ -14,10 +14,25 @@ import {
   Undo2,
   X,
 } from "lucide-react";
+import ImageLightbox from "../components/ImageLightbox";
 import SpeakButton from "../components/SpeakButton";
-import ContentActionsMenu from "../components/ContentActionsMenu";
-import api, { getApiErrorMessage, getStoredUser } from "../api/client";
-import { speakText, stopSpeaking } from "../utils/speech";
+import CardDefinitions from "../components/studyset/CardDefinitions";
+import ResourceActionMenu from "../components/common/ResourceActionMenu";
+import AuthorLink from "../components/profile/AuthorLink";
+import AccessDenied from "../components/AccessDenied";
+import GameSection from "../components/games/GameSection";
+import api, {
+  getApiErrorMessage,
+  getStoredUser,
+} from "../api/client";
+import { speakSequence, stopSpeaking } from "../utils/speech";
+import {
+  definitionName,
+  definitionsOf,
+  languageName,
+  speechLang,
+  targetLanguagesOf,
+} from "../domain/cardLanguages";
 
 const AUTOPLAY_MS = 4000;
 const BROWSE_SLIDE_MS = 280;
@@ -40,14 +55,13 @@ function shuffleArray(items) {
   return next;
 }
 
+/** Gợi ý đúng 1 chữ cái đầu, bỏ qua khoảng trắng, dấu câu và nhãn loại từ như "(n)". */
 function buildHint(text) {
-  const value = String(text || "").trim();
-  if (!value) return "";
-  const words = value.split(/\s+/).filter(Boolean);
-  if (words.length === 1) {
-    return `${value.slice(0, Math.max(1, Math.ceil(value.length / 3)))}…`;
-  }
-  return `${words.slice(0, Math.min(2, words.length)).join(" ")}…`;
+  const value = String(text || "").normalize("NFC").trim();
+  const withoutTag = value.replace(/^(\s*[([（][^)\]）]*[)\]）])+/, "");
+  const first =
+    withoutTag.match(/[\p{L}\p{N}]\p{M}*/u) || value.match(/[\p{L}\p{N}]\p{M}*/u);
+  return first ? `${first[0]}...` : "";
 }
 
 function stopCardFlip(event) {
@@ -55,7 +69,8 @@ function stopCardFlip(event) {
   event.stopPropagation();
 }
 
-function FaceControls({ hintActive, onToggleHint, speakText, speakLabel }) {
+/** speak = { text, lang, label }; null khi từng định nghĩa đã có nút loa riêng. */
+function FaceControls({ hintActive, onToggleHint, speak }) {
   return (
     <div
       className="absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-3 p-4"
@@ -81,12 +96,40 @@ function FaceControls({ hintActive, onToggleHint, speakText, speakLabel }) {
         <Lightbulb className="h-4 w-4" />
         Hiển thị gợi ý
       </button>
-      <SpeakButton text={speakText} label={speakLabel} />
+      {speak ? <SpeakButton text={speak.text} lang={speak.lang} label={speak.label} /> : null}
     </div>
   );
 }
 
-function CardFaceBody({ text, image, imageAlt, hint, large }) {
+function ZoomableImage({ src, alt, onZoom, className }) {
+  return (
+    <button
+      type="button"
+      data-zoom-image
+      onClick={(event) => {
+        // Không để cú bấm lan ra ngoài làm lật thẻ
+        event.stopPropagation();
+        onZoom({ src, alt });
+      }}
+      onKeyDown={(event) => {
+        // Chỉ chặn Enter (tránh lật thẻ); Esc vẫn phải tới được khung xem ảnh
+        if (event.key === "Enter") event.stopPropagation();
+      }}
+      title="Xem ảnh lớn"
+      aria-label="Xem ảnh lớn"
+      className={`block cursor-zoom-in overflow-hidden bg-gray-100 ${className}`}
+    >
+      <img
+        src={src}
+        alt={alt}
+        referrerPolicy="no-referrer"
+        className="h-full w-full object-cover"
+      />
+    </button>
+  );
+}
+
+function CardFaceBody({ text, image, imageAlt, hint, large, onZoom }) {
   const textClass = large
     ? "text-3xl font-bold break-words text-gray-900 sm:text-4xl md:text-5xl"
     : "text-2xl font-semibold break-words text-gray-900 sm:text-3xl md:text-4xl";
@@ -105,14 +148,12 @@ function CardFaceBody({ text, image, imageAlt, hint, large }) {
           </div>
         </div>
         <div className="flex h-full items-center justify-center">
-          <div className="aspect-square w-full max-h-[70%] max-w-[280px] overflow-hidden rounded-2xl bg-gray-100 shadow-sm">
-            <img
-              src={image}
-              alt={imageAlt}
-              referrerPolicy="no-referrer"
-              className="h-full w-full object-cover"
-            />
-          </div>
+          <ZoomableImage
+            src={image}
+            alt={imageAlt}
+            onZoom={onZoom}
+            className="aspect-square w-full max-h-[70%] max-w-[280px] rounded-2xl shadow-sm"
+          />
         </div>
       </div>
     );
@@ -128,6 +169,32 @@ function CardFaceBody({ text, image, imageAlt, hint, large }) {
           </p>
         ) : null}
       </div>
+    </div>
+  );
+}
+
+/** Mặt định nghĩa của học phần nhiều ngôn ngữ. */
+function DefinitionsFaceBody({ definitions, targets, image, hint, onZoom }) {
+  return (
+    <div className="flex h-full w-full items-center gap-4 px-6 pt-16 pb-6 sm:px-10">
+      <div className="flex max-h-full min-w-0 flex-1 flex-col overflow-y-auto">
+        <div className="my-auto">
+          <CardDefinitions definitions={definitions} targets={targets} large />
+          {hint ? (
+            <p className="mt-3 rounded-full bg-amber-50 px-4 py-1.5 text-center text-sm font-medium text-amber-700">
+              {hint}
+            </p>
+          ) : null}
+        </div>
+      </div>
+      {image ? (
+        <ZoomableImage
+          src={image}
+          alt={definitions[0]}
+          onZoom={onZoom}
+          className="aspect-square w-1/4 max-w-[200px] shrink-0 rounded-2xl shadow-sm"
+        />
+      ) : null}
     </div>
   );
 }
@@ -299,6 +366,10 @@ function StudyEndScreen({
 }
 
 function StudySetDetail() {
+  const [zoomImage, setZoomImage] = useState(null);
+  const zoomOpenRef = useRef(false);
+  zoomOpenRef.current = Boolean(zoomImage);
+  const closeZoom = useCallback(() => setZoomImage(null), []);
   const { id } = useParams();
   const navigate = useNavigate();
   const currentUser = useMemo(() => getStoredUser(), []);
@@ -316,9 +387,14 @@ function StudySetDetail() {
   const [studySet, setStudySet] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [deleting, setDeleting] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [isSaved, setIsSaved] = useState(false);
+  const [denied, setDenied] = useState("");
+  // Menu "..." (và hộp thoại của nó) đang mở: thẻ phía sau không nhận phím, không tự lật
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuOpenRef = useRef(false);
+  const handleMenuOpenChange = useCallback((open) => {
+    menuOpenRef.current = open;
+    setMenuOpen(open);
+  }, []);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [showTermHint, setShowTermHint] = useState(false);
@@ -339,6 +415,17 @@ function StudySetDetail() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [frontFace, setFrontFace] = useState("term");
   const [autoSpeak, setAutoSpeak] = useState(false);
+  // Đang mở trò chơi: thẻ ghi nhớ phía sau không nhận phím và không tự đọc
+  const [gameOpen, setGameOpen] = useState(false);
+  const gameOpenRef = useRef(false);
+  const handleGameOpenChange = useCallback((open) => {
+    gameOpenRef.current = open;
+    setGameOpen(open);
+    if (open) {
+      setAutoplay(false);
+      stopSpeaking();
+    }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -346,11 +433,11 @@ function StudySetDetail() {
     const fetchStudySet = async () => {
       setLoading(true);
       setError("");
+      setDenied("");
       try {
         const { data } = await api.get(`/studysets/${id}`);
         if (!cancelled) {
           setStudySet(data.studySet);
-          setIsSaved(Boolean(data.studySet?.isSaved));
           const loadedCards = data.studySet?.cards || [];
           originalOrderRef.current = loadedCards;
           setOrderedCards(loadedCards);
@@ -369,8 +456,14 @@ function StudySetDetail() {
       } catch (err) {
         if (!cancelled) {
           const message = getApiErrorMessage(err);
-          setError(message);
-          toast.error(message);
+          // Không giữ lại học phần đang xem trước đó khi link mới bị chặn
+          setStudySet(null);
+          if (err.response?.status === 403) {
+            setDenied(message);
+          } else {
+            setError(message);
+            toast.error(message);
+          }
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -535,7 +628,7 @@ function StudySetDetail() {
     };
 
     const onKeyDown = (event) => {
-      if (isTypingTarget(event.target)) return;
+      if (gameOpenRef.current || isTypingTarget(event.target)) return;
 
       const isLeft = event.key === "ArrowLeft" || event.code === "ArrowLeft";
       const isRight = event.key === "ArrowRight" || event.code === "ArrowRight";
@@ -543,6 +636,15 @@ function StudySetDetail() {
 
       if (!isLeft && !isRight && !isSpace) return;
       if (totalRef.current === 0) return;
+      // Menu "..." hoặc hộp thoại đang mở: để phím cho chúng, không điều khiển thẻ phía sau
+      if (menuOpenRef.current) return;
+      // Phím cách trên nút ảnh / nút loa dùng cho chính nút đó, không lật thẻ
+      if (isSpace && event.target?.closest?.("[data-zoom-image], [data-card-control]")) return;
+      // Đang xem ảnh lớn thì không điều khiển thẻ phía sau
+      if (zoomOpenRef.current) {
+        event.preventDefault();
+        return;
+      }
 
       event.preventDefault();
       event.stopPropagation();
@@ -578,6 +680,8 @@ function StudySetDetail() {
       roundDone ||
       sortOpen ||
       settingsOpen ||
+      zoomImage ||
+      menuOpen ||
       browseBusy ||
       total < 1
     ) {
@@ -592,73 +696,37 @@ function StudySetDetail() {
     }, AUTOPLAY_MS);
 
     return () => window.clearTimeout(timerId);
-  }, [autoplay, studyMode, currentIndex, total, roundDone, sortOpen, settingsOpen, flipped, browseBusy]);
+  }, [autoplay, studyMode, currentIndex, total, roundDone, sortOpen, settingsOpen, zoomImage, menuOpen, flipped, browseBusy]);
 
   const termIsFront = frontFace === "term";
-  const frontHintText = useMemo(
-    () => buildHint(termIsFront ? currentCard?.definition : currentCard?.term),
-    [currentCard, termIsFront]
-  );
-  const backHintText = useMemo(
-    () => buildHint(termIsFront ? currentCard?.term : currentCard?.definition),
-    [currentCard, termIsFront]
-  );
+  const sourceLanguage = studySet?.sourceLanguage || "";
+  const targets = targetLanguagesOf(studySet);
+  const manyDefinitions = targets.length > 1;
+  // Chuỗi để làm phụ thuộc của effect (mảng đổi tham chiếu sau mỗi lần vẽ)
+  const targetKey = targets.join(",");
+  const definitions = definitionsOf(currentCard);
+  const termHint = buildHint(currentCard?.term);
+  const definitionHint = manyDefinitions
+    ? targets
+        .map((code, i) => `${definitionName(code, i, targets.length)}: ${buildHint(definitions[i])}`)
+        .join(" · ")
+    : buildHint(definitions[0]);
 
   useEffect(() => {
-    if (!autoSpeak || !currentCard || roundDone || browseBusy || settingsOpen) {
+    if (!autoSpeak || !currentCard || roundDone || browseBusy || settingsOpen || gameOpen) {
       return undefined;
     }
-    const visibleText = flipped
-      ? termIsFront
-        ? currentCard.definition
-        : currentCard.term
-      : termIsFront
-        ? currentCard.term
-        : currentCard.definition;
-    speakText(visibleText);
+    // Mặt đang thấy là định nghĩa khi (thuật ngữ ở mặt trước) và đã lật, hoặc ngược lại
+    const items =
+      flipped === termIsFront
+        ? targetKey.split(",").map((code, i) => ({
+            text: definitionsOf(currentCard)[i],
+            lang: speechLang(code),
+          }))
+        : [{ text: currentCard.term, lang: speechLang(sourceLanguage) }];
+    speakSequence(items);
     return () => stopSpeaking();
-  }, [autoSpeak, currentCard, currentIndex, flipped, termIsFront, roundDone, browseBusy, settingsOpen]);
-
-  const handleDelete = async () => {
-    const confirmed = window.confirm("Bạn có chắc chắn muốn xóa học phần này?");
-    if (!confirmed) return;
-
-    setDeleting(true);
-    try {
-      await api.delete(`/studysets/${id}`);
-      toast.success("Đã xóa học phần.");
-      navigate("/flashcards");
-    } catch (err) {
-      toast.error(getApiErrorMessage(err));
-      setDeleting(false);
-    }
-  };
-
-  const handleShare = async () => {
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      toast.success("Đã sao chép liên kết!");
-    } catch {
-      toast.error("Không thể sao chép liên kết. Hãy thử lại.");
-    }
-  };
-
-  const handleToggleSave = async () => {
-    if (saving) return;
-    setSaving(true);
-    const prev = isSaved;
-    setIsSaved(!prev);
-    try {
-      const { data } = await api.post(`/studysets/${id}/save`);
-      setIsSaved(Boolean(data.isSaved));
-      toast.success(data.isSaved ? "Đã lưu học phần" : "Đã bỏ lưu học phần");
-    } catch (err) {
-      setIsSaved(prev);
-      toast.error(getApiErrorMessage(err));
-    } finally {
-      setSaving(false);
-    }
-  };
+  }, [autoSpeak, currentCard, currentIndex, flipped, termIsFront, roundDone, browseBusy, settingsOpen, gameOpen, sourceLanguage, targetKey]);
 
   const handleShuffle = () => {
     if (!studySet?.cards?.length) return;
@@ -743,6 +811,57 @@ function StudySetDetail() {
     toast.success("Đã khởi động lại thẻ ghi nhớ");
   };
 
+  const renderFace = (side, { hintActive, onToggleHint, large }) => {
+    const isTerm = side === "term";
+    const text = isTerm ? currentCard.term : definitions[0];
+    const image = isTerm ? currentCard.termImage : currentCard.image;
+    const noun = isTerm ? "thuật ngữ" : "định nghĩa";
+    // Gợi ý nói về mặt còn lại
+    const hintValue = isTerm ? definitionHint : termHint;
+    const hint =
+      hintActive && hintValue
+        ? `Gợi ý ${isTerm ? "định nghĩa" : "thuật ngữ"}: ${hintValue}`
+        : null;
+    const many = !isTerm && manyDefinitions;
+    const code = isTerm ? sourceLanguage : targets[0];
+
+    return (
+      <>
+        <FaceControls
+          hintActive={hintActive}
+          onToggleHint={onToggleHint}
+          speak={
+            many
+              ? null
+              : {
+                  text,
+                  lang: speechLang(code),
+                  label: `Phát âm thanh cho ${noun} này${code ? ` (${languageName(code)})` : ""}`,
+                }
+          }
+        />
+        {many ? (
+          <DefinitionsFaceBody
+            definitions={definitions}
+            targets={targets}
+            image={image}
+            hint={hint}
+            onZoom={setZoomImage}
+          />
+        ) : (
+          <CardFaceBody
+            text={text}
+            image={image}
+            imageAlt={text}
+            hint={hint}
+            large={large}
+            onZoom={setZoomImage}
+          />
+        )}
+      </>
+    );
+  };
+
   if (loading) {
     return (
       <div className="bg-gray-50 px-8 py-12">
@@ -750,6 +869,8 @@ function StudySetDetail() {
       </div>
     );
   }
+
+  if (denied) return <AccessDenied message={denied} />;
 
   if ((error && !studySet) || !studySet) {
     return (
@@ -762,7 +883,7 @@ function StudySetDetail() {
   }
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-gray-50 px-8 py-8">
+    <div className="min-h-[calc(100vh-4rem)] bg-gg-bg px-8 py-8 text-gg-text">
       <div className="mx-auto max-w-6xl">
         {error && studySet ? (
           <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -770,300 +891,280 @@ function StudySetDetail() {
           </div>
         ) : null}
 
-        <section className="mb-12 grid items-stretch gap-6 xl:grid-cols-[minmax(0,1fr)_280px]">
-          <div className="min-w-0">
-            <div className="@container perspective-1000 relative mx-auto w-full max-w-4xl">
-              <header className="mb-5">
-                <div className="flex items-center justify-between gap-4">
-                  <h1 className="min-w-0 text-3xl font-extrabold text-gray-900">
-                    {studySet.title}
-                  </h1>
-                  <ContentActionsMenu
-                    ariaLabel="Menu học phần"
-                    isSaved={isSaved}
-                    onToggleSave={handleToggleSave}
-                    onShare={handleShare}
-                    isOwner={isOwner}
-                    editTo={`/edit-set/${id}`}
-                    onDelete={handleDelete}
-                    deleting={deleting}
-                  />
-                </div>
-                {studySet.description ? (
-                  <p className="mt-2 text-gray-600">{studySet.description}</p>
-                ) : null}
-                <p className="mt-2 text-sm text-gray-500">
-                  {total} thuật ngữ · {studySet.user?.name || "Người dùng"}
-                </p>
-              </header>
+        {/* Xét bề rộng vùng nội dung chứ không phải cửa sổ: mở Trợ thủ thì cột quảng cáo xuống dưới */}
+        <div className="@container mb-12">
+          <section className="grid items-stretch gap-6 xl:@[880px]:grid-cols-[minmax(0,1fr)_280px]">
+            <div className="min-w-0">
+              <div className="@container perspective-1000 relative mx-auto w-full max-w-4xl">
+                <header className="mb-5">
+                  <div className="flex items-center justify-between gap-4">
+                    <h1 className="min-w-0 text-3xl font-extrabold text-gray-900">
+                      {studySet.title}
+                    </h1>
+                    <ResourceActionMenu
+                      type="studyset"
+                      variant="page"
+                      resource={studySet}
+                      isOwner={isOwner}
+                      onChange={(patch) => setStudySet((current) => (current ? { ...current, ...patch } : current))}
+                      onDeleted={() => navigate("/flashcards")}
+                      onOpenChange={handleMenuOpenChange}
+                    />
+                  </div>
+                  {/* Mô tả nằm bên trái; cụm tác giả nằm bên phải, ngay dưới nút "..." */}
+                  <div className="mt-3 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+                    {studySet.description ? (
+                      <p className="min-w-0 flex-1 basis-64 text-gray-600 dark:text-gg-muted">
+                        {studySet.description}
+                      </p>
+                    ) : null}
+                    <AuthorLink author={studySet.user} className="ml-auto" />
+                  </div>
+                </header>
 
-              {total === 0 ? (
-                <p className="text-center text-sm text-gray-500">
-                  Học phần chưa có thẻ nào.
-                </p>
-              ) : roundDone ? (
-                <StudyEndScreen
-                  studyMode={studyMode}
-                  known={studyMode === "browse" ? sessionTotal : knownCount}
-                  learning={studyMode === "browse" ? 0 : learningCount}
-                  total={sessionTotal}
-                  onRestart={restartRound}
-                  onBackToLast={backToLastCard}
-                  onFocusLearning={focusLearningCards}
-                />
-              ) : (
-                <>
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => {
-                      if (classifyLockRef.current || roundDone || browseBusy) return;
-                      stopSpeaking();
-                      setShowTermHint(false);
-                      setShowDefHint(false);
-                      setFlipped((value) => !value);
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") {
-                        event.preventDefault();
+                {total === 0 ? (
+                  <p className="text-center text-sm text-gray-500">
+                    Học phần chưa có thẻ nào.
+                  </p>
+                ) : roundDone ? (
+                  <StudyEndScreen
+                    studyMode={studyMode}
+                    known={studyMode === "browse" ? sessionTotal : knownCount}
+                    learning={studyMode === "browse" ? 0 : learningCount}
+                    total={sessionTotal}
+                    onRestart={restartRound}
+                    onBackToLast={backToLastCard}
+                    onFocusLearning={focusLearningCards}
+                  />
+                ) : (
+                  <>
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => {
                         if (classifyLockRef.current || roundDone || browseBusy) return;
                         stopSpeaking();
                         setShowTermHint(false);
                         setShowDefHint(false);
                         setFlipped((value) => !value);
-                      }
-                    }}
-                    className={`relative aspect-video min-h-[400px] w-full cursor-pointer outline-none sm:min-h-[425px] md:min-h-[450px] ${
-                      swipeDir === "left"
-                        ? "study-card-swipe-left"
-                        : swipeDir === "right"
-                          ? "study-card-swipe-right"
-                          : browseSlide === "out-left"
-                            ? "study-card-browse-out-left"
-                            : browseSlide === "out-right"
-                              ? "study-card-browse-out-right"
-                              : browseSlide === "in-left"
-                                ? "study-card-browse-in-left"
-                                : browseSlide === "in-right"
-                                  ? "study-card-browse-in-right"
-                                  : ""
-                    }`}
-                    aria-label="Lật thẻ"
-                  >
-                    <div
-                      key={currentIndex}
-                      className={`flashcard-inner ${flipped ? "is-flipped" : ""}`}
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") {
+                          event.preventDefault();
+                          if (classifyLockRef.current || roundDone || browseBusy) return;
+                          stopSpeaking();
+                          setShowTermHint(false);
+                          setShowDefHint(false);
+                          setFlipped((value) => !value);
+                        }
+                      }}
+                      className={`relative aspect-video min-h-[400px] w-full cursor-pointer outline-none sm:min-h-[425px] md:min-h-[450px] ${
+                        swipeDir === "left"
+                          ? "study-card-swipe-left"
+                          : swipeDir === "right"
+                            ? "study-card-swipe-right"
+                            : browseSlide === "out-left"
+                              ? "study-card-browse-out-left"
+                              : browseSlide === "out-right"
+                                ? "study-card-browse-out-right"
+                                : browseSlide === "in-left"
+                                  ? "study-card-browse-in-left"
+                                  : browseSlide === "in-right"
+                                    ? "study-card-browse-in-right"
+                                    : ""
+                      }`}
+                      aria-label="Lật thẻ"
                     >
-                      <div className="flashcard-face flashcard-face-front overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-xl">
-                        <FaceControls
-                          hintActive={showTermHint}
-                          onToggleHint={() => setShowTermHint((value) => !value)}
-                          speakText={termIsFront ? currentCard.term : currentCard.definition}
-                          speakLabel={
-                            termIsFront
-                              ? "Phát âm thanh cho thuật ngữ này"
-                              : "Phát âm thanh cho định nghĩa này"
-                          }
-                        />
-                        <CardFaceBody
-                          text={termIsFront ? currentCard.term : currentCard.definition}
-                          image={termIsFront ? currentCard.termImage : currentCard.image}
-                          imageAlt={termIsFront ? currentCard.term : currentCard.definition}
-                          hint={
-                            showTermHint && frontHintText
-                              ? termIsFront
-                                ? `Gợi ý định nghĩa: ${frontHintText}`
-                                : `Gợi ý thuật ngữ: ${frontHintText}`
-                              : null
-                          }
-                          large
-                        />
+                      <div
+                        key={currentIndex}
+                        className={`flashcard-inner ${flipped ? "is-flipped" : ""}`}
+                      >
+                        <div className="flashcard-face flashcard-face-front overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-xl">
+                          {renderFace(termIsFront ? "term" : "definition", {
+                            hintActive: showTermHint,
+                            onToggleHint: () => setShowTermHint((value) => !value),
+                            large: true,
+                          })}
+                        </div>
+
+                        <div className="flashcard-face flashcard-face-back overflow-hidden rounded-3xl border border-purple-200 bg-purple-50 shadow-xl">
+                          {renderFace(termIsFront ? "definition" : "term", {
+                            hintActive: showDefHint,
+                            onToggleHint: () => setShowDefHint((value) => !value),
+                          })}
+                        </div>
                       </div>
 
-                      <div className="flashcard-face flashcard-face-back overflow-hidden rounded-3xl border border-purple-200 bg-purple-50 shadow-xl">
-                        <FaceControls
-                          hintActive={showDefHint}
-                          onToggleHint={() => setShowDefHint((value) => !value)}
-                          speakText={termIsFront ? currentCard.definition : currentCard.term}
-                          speakLabel={
-                            termIsFront
-                              ? "Phát âm thanh cho định nghĩa này"
-                              : "Phát âm thanh cho thuật ngữ này"
-                          }
-                        />
-                        <CardFaceBody
-                          text={termIsFront ? currentCard.definition : currentCard.term}
-                          image={termIsFront ? currentCard.image : currentCard.termImage}
-                          imageAlt={termIsFront ? currentCard.definition : currentCard.term}
-                          hint={
-                            showDefHint && backHintText
-                              ? termIsFront
-                                ? `Gợi ý thuật ngữ: ${backHintText}`
-                                : `Gợi ý định nghĩa: ${backHintText}`
-                              : null
-                          }
-                        />
-                      </div>
+                      {overlay ? (
+                        <div
+                          className={`study-classify-overlay pointer-events-none absolute inset-0 z-30 flex items-center justify-center rounded-3xl ${
+                            overlay === "known" ? "bg-emerald-500/90" : "bg-rose-500/90"
+                          }`}
+                        >
+                          <p className="text-4xl font-black tracking-wide text-white uppercase sm:text-5xl">
+                            {overlay === "known" ? "Đã biết" : "Đang học"}
+                          </p>
+                        </div>
+                      ) : null}
+
                     </div>
 
-                    {overlay ? (
-                      <div
-                        className={`study-classify-overlay pointer-events-none absolute inset-0 z-30 flex items-center justify-center rounded-3xl ${
-                          overlay === "known" ? "bg-emerald-500/90" : "bg-rose-500/90"
-                        }`}
+                    <div className="mt-6 grid w-full grid-cols-2 items-center gap-2 @[400px]:grid-cols-[auto_minmax(0,1fr)_auto] @[520px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] @[520px]:gap-4">
+                    <div className="justify-self-start">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPendingMode(studyMode);
+                          setSortOpen(true);
+                        }}
+                        title="Chọn cách phân loại"
+                        className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition hover:border-purple-200 hover:text-purple-700 sm:px-4"
                       >
-                        <p className="text-4xl font-black tracking-wide text-white uppercase sm:text-5xl">
-                          {overlay === "known" ? "Đã biết" : "Đang học"}
-                        </p>
-                      </div>
-                    ) : null}
+                        <Filter className="h-4 w-4 shrink-0" />
+                        <span className="hidden whitespace-nowrap @[520px]:inline">
+                          Chọn cách phân loại
+                        </span>
+                      </button>
+                    </div>
 
-                  </div>
+                    <div className="order-first col-span-2 flex items-center justify-center gap-3 @[400px]:order-none @[400px]:col-span-1 @[520px]:gap-4">
+                      {studyMode === "browse" ? (
+                        <button
+                          type="button"
+                          onClick={goPrev}
+                          disabled={currentIndex === 0 || roundDone || browseBusy}
+                          className="rounded-full p-2.5 text-gray-500 transition hover:bg-purple-50 hover:text-purple-600 disabled:cursor-not-allowed disabled:opacity-40"
+                          aria-label="Thẻ trước"
+                        >
+                          <ChevronLeft className="h-7 w-7" />
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => classifyCard("learning")}
+                          disabled={roundDone}
+                          className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-rose-400 bg-white text-rose-500 shadow-sm transition hover:bg-rose-50 disabled:opacity-40"
+                          aria-label="Đang học"
+                          title="Đang học"
+                        >
+                          <X className="h-6 w-6" strokeWidth={2.5} />
+                        </button>
+                      )}
 
-                  <div className="mt-6 grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 @[520px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] @[520px]:gap-4">
-                  <div className="justify-self-start">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPendingMode(studyMode);
-                        setSortOpen(true);
-                      }}
-                      title="Chọn cách phân loại"
-                      className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition hover:border-purple-200 hover:text-purple-700 sm:px-4"
-                    >
-                      <Filter className="h-4 w-4 shrink-0" />
-                      <span className="hidden whitespace-nowrap @[520px]:inline">
-                        Chọn cách phân loại
+                      <span className="min-w-14 text-center text-sm font-semibold text-gray-700">
+                        {Math.min(currentIndex + 1, total)}/{total}
                       </span>
-                    </button>
-                  </div>
 
-                  <div className="flex items-center justify-center gap-3 @[520px]:gap-4">
-                    {studyMode === "browse" ? (
-                      <button
-                        type="button"
-                        onClick={goPrev}
-                        disabled={currentIndex === 0 || roundDone || browseBusy}
-                        className="rounded-full p-2.5 text-gray-500 transition hover:bg-purple-50 hover:text-purple-600 disabled:cursor-not-allowed disabled:opacity-40"
-                        aria-label="Thẻ trước"
-                      >
-                        <ChevronLeft className="h-7 w-7" />
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => classifyCard("learning")}
-                        disabled={roundDone}
-                        className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-rose-400 bg-white text-rose-500 shadow-sm transition hover:bg-rose-50 disabled:opacity-40"
-                        aria-label="Đang học"
-                        title="Đang học"
-                      >
-                        <X className="h-6 w-6" strokeWidth={2.5} />
-                      </button>
-                    )}
+                      {studyMode === "browse" ? (
+                        <button
+                          type="button"
+                          onClick={goNext}
+                          disabled={roundDone || browseBusy}
+                          className="rounded-full p-2.5 text-gray-500 transition hover:bg-purple-50 hover:text-purple-600 disabled:cursor-not-allowed disabled:opacity-40"
+                          aria-label="Thẻ sau"
+                        >
+                          <ChevronRight className="h-7 w-7" />
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => classifyCard("known")}
+                          disabled={roundDone}
+                          className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-emerald-400 bg-white text-emerald-600 shadow-sm transition hover:bg-emerald-50 disabled:opacity-40"
+                          aria-label="Đã biết"
+                          title="Đã biết"
+                        >
+                          <Check className="h-6 w-6" strokeWidth={2.5} />
+                        </button>
+                      )}
+                    </div>
 
-                    <span className="min-w-14 text-center text-sm font-semibold text-gray-700">
-                      {Math.min(currentIndex + 1, total)}/{total}
-                    </span>
+                    <div className="flex items-center justify-end gap-1 @[520px]:gap-2">
+                      {studyMode === "browse" ? (
+                        <button
+                          type="button"
+                          onClick={() => setAutoplay((playing) => !playing)}
+                          disabled={roundDone || total < 1}
+                          className={`flex h-11 w-11 items-center justify-center rounded-full transition ${
+                            autoplay
+                              ? "bg-purple-100 text-purple-700"
+                              : "text-gray-500 hover:bg-gray-100 hover:text-gray-800"
+                          } disabled:cursor-not-allowed disabled:opacity-40`}
+                          aria-label={autoplay ? "Tạm dừng tự chuyển thẻ" : "Tự động chuyển thẻ"}
+                          title={autoplay ? "Tạm dừng" : "Phát"}
+                        >
+                          {autoplay ? (
+                            <Pause className="h-5 w-5" />
+                          ) : (
+                            <Play className="h-5 w-5 translate-x-[1px]" />
+                          )}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={undoClassify}
+                          disabled={!canUndo || Boolean(swipeDir)}
+                          className="flex h-11 w-11 items-center justify-center rounded-full text-gray-500 transition hover:bg-gray-100 hover:text-gray-800 disabled:cursor-not-allowed disabled:opacity-40"
+                          aria-label="Hoàn tác thẻ vừa phân loại"
+                          title="Quay lại"
+                        >
+                          <Undo2 className="h-5 w-5" />
+                        </button>
+                      )}
 
-                    {studyMode === "browse" ? (
                       <button
                         type="button"
-                        onClick={goNext}
-                        disabled={roundDone || browseBusy}
-                        className="rounded-full p-2.5 text-gray-500 transition hover:bg-purple-50 hover:text-purple-600 disabled:cursor-not-allowed disabled:opacity-40"
-                        aria-label="Thẻ sau"
-                      >
-                        <ChevronRight className="h-7 w-7" />
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => classifyCard("known")}
-                        disabled={roundDone}
-                        className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-emerald-400 bg-white text-emerald-600 shadow-sm transition hover:bg-emerald-50 disabled:opacity-40"
-                        aria-label="Đã biết"
-                        title="Đã biết"
-                      >
-                        <Check className="h-6 w-6" strokeWidth={2.5} />
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="flex items-center justify-end gap-1 @[520px]:gap-2">
-                    {studyMode === "browse" ? (
-                      <button
-                        type="button"
-                        onClick={() => setAutoplay((playing) => !playing)}
-                        disabled={roundDone || total < 1}
+                        onClick={handleShuffle}
                         className={`flex h-11 w-11 items-center justify-center rounded-full transition ${
-                          autoplay
+                          shuffled
                             ? "bg-purple-100 text-purple-700"
                             : "text-gray-500 hover:bg-gray-100 hover:text-gray-800"
-                        } disabled:cursor-not-allowed disabled:opacity-40`}
-                        aria-label={autoplay ? "Tạm dừng tự chuyển thẻ" : "Tự động chuyển thẻ"}
-                        title={autoplay ? "Tạm dừng" : "Phát"}
+                        }`}
+                        aria-label="Xáo trộn thẻ"
+                        title="Xáo trộn thẻ"
                       >
-                        {autoplay ? (
-                          <Pause className="h-5 w-5" />
-                        ) : (
-                          <Play className="h-5 w-5 translate-x-[1px]" />
-                        )}
+                        <Shuffle className="h-5 w-5" />
                       </button>
-                    ) : (
+
                       <button
                         type="button"
-                        onClick={undoClassify}
-                        disabled={!canUndo || Boolean(swipeDir)}
-                        className="flex h-11 w-11 items-center justify-center rounded-full text-gray-500 transition hover:bg-gray-100 hover:text-gray-800 disabled:cursor-not-allowed disabled:opacity-40"
-                        aria-label="Hoàn tác thẻ vừa phân loại"
-                        title="Quay lại"
+                        onClick={() => setSettingsOpen(true)}
+                        className="flex h-11 w-11 items-center justify-center rounded-full text-gray-500 transition hover:bg-gray-100 hover:text-gray-800"
+                        aria-label="Tùy chọn"
+                        title="Tùy chọn"
                       >
-                        <Undo2 className="h-5 w-5" />
+                        <Settings className="h-5 w-5" />
                       </button>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={handleShuffle}
-                      className={`flex h-11 w-11 items-center justify-center rounded-full transition ${
-                        shuffled
-                          ? "bg-purple-100 text-purple-700"
-                          : "text-gray-500 hover:bg-gray-100 hover:text-gray-800"
-                      }`}
-                      aria-label="Xáo trộn thẻ"
-                      title="Xáo trộn thẻ"
-                    >
-                      <Shuffle className="h-5 w-5" />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setSettingsOpen(true)}
-                      className="flex h-11 w-11 items-center justify-center rounded-full text-gray-500 transition hover:bg-gray-100 hover:text-gray-800"
-                      aria-label="Tùy chọn"
-                      title="Tùy chọn"
-                    >
-                      <Settings className="h-5 w-5" />
-                    </button>
-                  </div>
-                  </div>
-                </>
-              )}
+                    </div>
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
-          </div>
 
-              <aside className="flex h-full min-h-[280px] items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/80 px-5 py-10 text-center xl:min-h-full">
-                <div>
-                  <p className="text-xs font-bold tracking-[0.2em] text-slate-400 uppercase">
-                    Ad Space
-                  </p>
-                  <p className="mt-2 text-sm font-semibold text-slate-500">
-                    Không gian Quảng cáo
-                  </p>
-                </div>
-              </aside>
-            </section>
+                <aside className="flex h-full min-h-[280px] items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/80 px-5 py-10 text-center xl:min-h-full">
+                  <div>
+                    <p className="text-xs font-bold tracking-[0.2em] text-slate-400 uppercase">
+                      Ad Space
+                    </p>
+                    <p className="mt-2 text-sm font-semibold text-slate-500">
+                      Không gian Quảng cáo
+                    </p>
+                  </div>
+                </aside>
+          </section>
+        </div>
+
+            <GameSection
+              key={studySet.id}
+              setId={studySet.id}
+              title={studySet.title}
+              cards={studySet.cards}
+              sourceLanguage={sourceLanguage}
+              targetLanguages={targets}
+              isOwner={isOwner}
+              onOpenChange={handleGameOpenChange}
+            />
 
             {total > 0 ? (
             <section>
@@ -1079,9 +1180,11 @@ function StudySetDetail() {
                         <div className="mb-2 flex items-center justify-between gap-2">
                           <p className="text-[11px] font-semibold tracking-wide text-gray-400 uppercase">
                             {index + 1}. Thuật ngữ
+                            {sourceLanguage ? ` · ${languageName(sourceLanguage)}` : ""}
                           </p>
                           <SpeakButton
                             text={card.term}
+                            lang={speechLang(sourceLanguage)}
                             label="Phát âm thanh cho thuật ngữ này"
                             className="h-8 w-8"
                             iconClassName="h-3.5 w-3.5"
@@ -1096,44 +1199,50 @@ function StudySetDetail() {
                             {card.term}
                           </p>
                           {card.termImage ? (
-                            <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-gray-200 bg-gray-100">
-                              <img
-                                src={card.termImage}
-                                alt={card.term}
-                                referrerPolicy="no-referrer"
-                                className="h-full w-full object-cover"
-                              />
-                            </div>
+                            <ZoomableImage
+                              src={card.termImage}
+                              alt={card.term}
+                              onZoom={setZoomImage}
+                              className="h-20 w-20 shrink-0 rounded-xl border border-gray-200"
+                            />
                           ) : null}
                         </div>
                       </div>
                       <div className="flex min-h-[88px] flex-col">
-                        <div className="mb-2 flex items-center justify-between gap-2">
-                          <p className="text-[11px] font-semibold tracking-wide text-gray-400 uppercase">
-                            Định nghĩa
-                          </p>
-                          <SpeakButton
-                            text={card.definition}
-                            label="Phát âm thanh cho định nghĩa này"
-                            className="h-8 w-8"
-                            iconClassName="h-3.5 w-3.5"
-                          />
-                        </div>
+                        {manyDefinitions ? null : (
+                          <div className="mb-2 flex items-center justify-between gap-2">
+                            <p className="text-[11px] font-semibold tracking-wide text-gray-400 uppercase">
+                              Định nghĩa
+                              {targets[0] ? ` · ${languageName(targets[0])}` : ""}
+                            </p>
+                            <SpeakButton
+                              text={card.definition}
+                              lang={speechLang(targets[0])}
+                              label="Phát âm thanh cho định nghĩa này"
+                              className="h-8 w-8"
+                              iconClassName="h-3.5 w-3.5"
+                            />
+                          </div>
+                        )}
                         <div
                           className={`flex flex-1 items-center ${
                             card.image ? "gap-4" : ""
                           }`}
                         >
-                          <p className="min-w-0 flex-1 text-gray-700">{card.definition}</p>
+                          <div className="min-w-0 flex-1">
+                            {manyDefinitions ? (
+                              <CardDefinitions definitions={definitionsOf(card)} targets={targets} />
+                            ) : (
+                              <p className="text-gray-700">{card.definition}</p>
+                            )}
+                          </div>
                           {card.image ? (
-                            <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-gray-200 bg-gray-100">
-                              <img
-                                src={card.image}
-                                alt={card.definition}
-                                referrerPolicy="no-referrer"
-                                className="h-full w-full object-cover"
-                              />
-                            </div>
+                            <ZoomableImage
+                              src={card.image}
+                              alt={card.definition}
+                              onZoom={setZoomImage}
+                              className="h-20 w-20 shrink-0 rounded-xl border border-gray-200"
+                            />
                           ) : null}
                         </div>
                       </div>
@@ -1144,6 +1253,10 @@ function StudySetDetail() {
             </section>
             ) : null}
       </div>
+
+      {zoomImage ? (
+        <ImageLightbox src={zoomImage.src} alt={zoomImage.alt} onClose={closeZoom} />
+      ) : null}
 
       {sortOpen ? (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 px-4">

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import api from "../api/client";
+import api, { isTokenValid } from "../api/client";
 import {
   loadPlannerState,
   playReminderChime,
@@ -22,7 +22,9 @@ function collectDueReminders(state, now = Date.now()) {
     if (!occ.notification) continue;
     const start = new Date(occ.start).getTime();
     const remindAt = start - reminderOffsetMs(occ.notification);
-    const key = `${occ.sourceId || occ.id}:${start}:${occ.notification.amount}${occ.notification.unit}`;
+    // Buổi sửa riêng và chuỗi tách ra dùng chung khóa với chuỗi gốc để không nhắc lại lần nữa
+    const owner = occ.originId || occ.seriesId || occ.sourceId || occ.id;
+    const key = `${owner}:${start}:${occ.notification.amount}${occ.notification.unit}`;
     if (fired.has(key)) continue;
     if (remindAt <= now && remindAt >= now - 24 * 60 * 60 * 1000) {
       due.push({
@@ -44,6 +46,8 @@ export function PlannerNotificationsProvider({ children }) {
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
+      // Khách xem trang công khai (học phần, thư mục, hồ sơ) thì không gọi: lỗi 401 sẽ đẩy họ sang đăng nhập
+      if (!isTokenValid()) return;
       try {
         const { data } = await api.get("/notifications");
         if (!cancelled) setServerNotes(data.notifications || []);

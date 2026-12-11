@@ -3,25 +3,28 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import {
   CheckCircle2,
+  ClipboardPen,
   Copy,
   Crown,
   Play,
   Square,
   Users,
   WifiOff,
-  X,
 } from "lucide-react";
 import api, { getApiErrorMessage } from "../../api/client";
+import { formatPoints } from "../../utils/scoreFormat";
 
 const STATUS_META = {
   waiting: { label: "Chờ bắt đầu", className: "bg-slate-100 text-slate-600" },
   in_progress: { label: "Đang làm bài", className: "bg-blue-50 text-blue-700" },
   disconnected: { label: "Đang mất kết nối", className: "bg-amber-50 text-amber-700" },
   submitted: { label: "Đã nộp bài", className: "bg-emerald-50 text-emerald-700" },
-  pending_grade: { label: "Chờ chấm điểm", className: "bg-amber-100 text-amber-800" },
-  published: { label: "Đã chấm", className: "bg-emerald-100 text-emerald-800" },
+  pending_grade: { label: "Chờ chấm thi", className: "bg-amber-100 text-amber-800" },
+  published: { label: "Đã công bố", className: "bg-emerald-100 text-emerald-800" },
   quit: { label: "Bỏ cuộc", className: "bg-rose-50 text-rose-700" },
 };
+
+const FINISHED = ["submitted", "quit"];
 
 function formatTime(totalSeconds) {
   const safe = Math.max(0, totalSeconds);
@@ -40,10 +43,9 @@ function StatusBadge({ status }) {
 }
 
 function rowStatus(row) {
-  if (row.gradingStatus === "published") return "published";
-  if (row.needsManualGrade && ["submitted", "quit"].includes(row.status)) {
-    return "pending_grade";
-  }
+  if (row.status === "quit") return "quit";
+  if (row.published) return "published";
+  if (row.needsGrading) return "pending_grade";
   return row.status;
 }
 
@@ -53,8 +55,6 @@ function LiveExamHost() {
   const [session, setSession] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
-  const [review, setReview] = useState(null);
-  const [reviewLoading, setReviewLoading] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -126,24 +126,6 @@ function LiveExamHost() {
     }
   };
 
-  const openReview = async (participant) => {
-    if (participant.needsManualGrade && ["submitted", "quit"].includes(participant.status)) {
-      navigate(`/live/${id}/grade/${participant.id}`);
-      return;
-    }
-    setReviewLoading(true);
-    try {
-      const { data } = await api.get(
-        `/live-exams/${id}/participants/${participant.id}`
-      );
-      setReview(data);
-    } catch (err) {
-      toast.error(getApiErrorMessage(err));
-    } finally {
-      setReviewLoading(false);
-    }
-  };
-
   if (error && !session) {
     return (
       <div className="px-6 py-16 text-center">
@@ -171,7 +153,7 @@ function LiveExamHost() {
   const live = session.status === "live";
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-slate-50 px-4 py-8 sm:px-8">
+    <div className="min-h-[calc(100vh-4rem)] bg-gg-bg px-4 py-8 text-gg-text sm:px-8">
       <div className="mx-auto max-w-6xl space-y-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -186,12 +168,18 @@ function LiveExamHost() {
               {session.exam?.questionCount || 0} câu
             </p>
           </div>
-          <Link
-            to={`/exams/${session.exam?.id}`}
-            className="text-sm font-semibold text-slate-500 hover:text-slate-800"
-          >
-            ← Về chi tiết đề
-          </Link>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link to={`/exams/${session.exam?.id}/grading/${id}`} className="gg-btn px-4 py-2 text-sm">
+              <ClipboardPen className="h-4 w-4" />
+              Chấm thi
+            </Link>
+            <Link
+              to={`/exams/${session.exam?.id}`}
+              className="text-sm font-semibold text-slate-500 hover:text-slate-800"
+            >
+              ← Về chi tiết đề
+            </Link>
+          </div>
         </div>
 
         <section className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
@@ -213,7 +201,8 @@ function LiveExamHost() {
               </button>
             </div>
             <p className="mt-3 text-sm text-indigo-100">
-              Gửi mã này cho học sinh. Họ bấm “Vào phòng thi” trên trang Đề thi để tham gia.
+              Gửi mã này cho học sinh. Họ bấm “Vào phòng thi” ở thanh trên cùng hoặc trang Đề thi để tham
+              gia.
             </p>
           </div>
 
@@ -304,8 +293,10 @@ function LiveExamHost() {
                       <td className="px-5 py-3">
                         <button
                           type="button"
-                          onClick={() => openReview(row)}
-                          className="font-bold text-indigo-700 hover:underline"
+                          onClick={() => navigate(`/exams/${session.exam?.id}/grading/${id}/${row.id}`)}
+                          disabled={!FINISHED.includes(row.status)}
+                          title={FINISHED.includes(row.status) ? "Chấm bài" : "Thí sinh chưa nộp bài"}
+                          className="font-bold text-indigo-700 hover:underline disabled:cursor-default disabled:text-slate-800 disabled:no-underline"
                         >
                           {row.name}
                         </button>
@@ -316,14 +307,13 @@ function LiveExamHost() {
                       <td className="px-5 py-3 font-semibold text-rose-600">
                         {row.violationCount || 0}
                       </td>
-                      <td className="px-5 py-3 font-bold text-slate-800">
-                        {rowStatus(row) === "pending_grade"
-                          ? row.autoMaxScore
-                            ? `${row.autoScore ?? 0}/${row.autoMaxScore} + tự luận`
-                            : "Chờ chấm"
-                          : row.score == null
-                            ? "—"
-                            : `${row.score}/${row.maxScore ?? "?"}`}
+                      <td className="px-5 py-3 font-bold text-slate-800 tabular-nums">
+                        {row.score == null ? "—" : `${formatPoints(row.score)}/${row.maxScore ?? 10}`}
+                        {row.needsGrading && row.autoCount ? (
+                          <span className="block text-xs font-medium text-slate-500">
+                            Tạm tính · đúng {row.correctCount}/{row.autoCount} câu
+                          </span>
+                        ) : null}
                       </td>
                     </tr>
                   ))
@@ -333,63 +323,6 @@ function LiveExamHost() {
           </div>
         </section>
       </div>
-
-      {review || reviewLoading ? (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/50 px-4 backdrop-blur-sm">
-          <div className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
-            <div className="mb-4 flex items-start justify-between gap-3">
-              <div>
-                <p className="text-xs font-bold tracking-wide text-indigo-600 uppercase">
-                  Bài làm chi tiết
-                </p>
-                <h3 className="text-lg font-extrabold text-slate-900">
-                  {review?.participant?.name || "Đang tải..."}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setReview(null)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
-                aria-label="Đóng"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            {reviewLoading && !review ? (
-              <p className="text-sm text-slate-500">Đang tải bài làm...</p>
-            ) : (
-              <div className="space-y-3">
-                {(review?.questions || []).map((question, index) => (
-                  <article
-                    key={question.id}
-                    className={`rounded-2xl border px-4 py-3 ${
-                      question.isCorrect === true
-                        ? "border-emerald-200 bg-emerald-50/60"
-                        : question.isCorrect === false
-                          ? "border-rose-200 bg-rose-50/60"
-                          : "border-slate-200 bg-slate-50"
-                    }`}
-                  >
-                    <p className="text-xs font-bold text-slate-500">Câu {index + 1}</p>
-                    <p className="mt-1 text-sm font-semibold text-slate-900">{question.prompt}</p>
-                    <p className="mt-2 text-sm text-slate-600">
-                      Học sinh chọn:{" "}
-                      <span className="font-bold">
-                        {question.studentAnswer || "—"}
-                      </span>
-                    </p>
-                    {question.correctKey ? (
-                      <p className="text-sm text-slate-600">
-                        Đáp án đúng: <span className="font-bold">{question.correctKey}</span>
-                      </p>
-                    ) : null}
-                  </article>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }

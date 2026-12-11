@@ -21,7 +21,7 @@ export function UserSettingsProvider({ children }) {
   const stored = getStoredUser();
   const local = readPrefs();
   const [user, setUser] = useState(stored);
-  const [theme, setTheme] = useState(local.theme || stored?.theme || "light");
+  const [theme, setTheme] = useState(local.theme || stored?.theme || "dark");
   const [language, setLanguage] = useState(local.language || stored?.language || "vi");
   const [background, setBackground] = useState(local.background || { type: "none" });
   const [privacy, setPrivacy] = useState(local.privacy || DEFAULT_PRIVACY);
@@ -53,6 +53,8 @@ export function UserSettingsProvider({ children }) {
     if (!localStorage.getItem("token")) return undefined;
     let cancelled = false;
     const load = () =>
+      // Đã đăng xuất thì thôi hỏi, kẻo bị coi là hết phiên và đẩy sang trang đăng nhập
+      localStorage.getItem("token") &&
       api
         .get("/users/me")
         .then(({ data }) => {
@@ -65,7 +67,7 @@ export function UserSettingsProvider({ children }) {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [upgradePending]);
+  }, [upgradePending, user?.id]);
 
   const persist = async (patch) => {
     const { data } = await api.put("/users/me", patch);
@@ -111,6 +113,8 @@ export function UserSettingsProvider({ children }) {
       logout: () => {
         clearAuthSession();
         setUser(null);
+        setPlan("free");
+        setUpgradePending(false);
         setModal("");
       },
     }),

@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { MessageSquarePlus, X } from "lucide-react";
+import useClickOutside from "../../hooks/useClickOutside";
 
 function renderParts(text, comments) {
   const marks = [...(comments || [])]
@@ -32,13 +33,31 @@ function EssayAnnotator({
   readOnly = false,
 }) {
   const containerRef = useRef(null);
+  const popoverRef = useRef(null);
+  // Chỉ mở hộp khi thao tác bôi chọn bắt đầu từ bài viết, không phải từ một cú bấm ở nơi khác
+  const selectingRef = useRef(false);
   const [draft, setDraft] = useState(null);
   const [note, setNote] = useState("");
   const [openForm, setOpenForm] = useState(false);
 
+  const closeDraft = useCallback((event) => {
+    if (event?.type === "keydown") window.getSelection()?.removeAllRanges();
+    setDraft(null);
+    setNote("");
+    setOpenForm(false);
+  }, []);
+
+  // Bấm ra ngoài hộp nhận xét hoặc nhấn Escape thì đóng
+  useClickOutside(popoverRef, closeDraft, { enabled: Boolean(draft) });
+
   useEffect(() => {
     if (readOnly) return undefined;
+    const onMouseDown = (event) => {
+      selectingRef.current = Boolean(containerRef.current?.contains(event.target));
+    };
     const onMouseUp = () => {
+      if (!selectingRef.current) return;
+      selectingRef.current = false;
       const selection = window.getSelection();
       if (!selection || selection.isCollapsed || !containerRef.current) {
         return;
@@ -64,8 +83,12 @@ function EssayAnnotator({
       setNote("");
       setOpenForm(false);
     };
+    document.addEventListener("mousedown", onMouseDown);
     document.addEventListener("mouseup", onMouseUp);
-    return () => document.removeEventListener("mouseup", onMouseUp);
+    return () => {
+      document.removeEventListener("mousedown", onMouseDown);
+      document.removeEventListener("mouseup", onMouseUp);
+    };
   }, [readOnly]);
 
   const parts = renderParts(text || "", comments);
@@ -82,7 +105,7 @@ function EssayAnnotator({
               <mark
                 key={part.key}
                 title={part.comment.text}
-                className="rounded bg-amber-200/80 px-0.5 text-slate-900 decoration-clone"
+                className="rounded bg-amber-200/80 px-0.5 text-[#0f172a] decoration-clone"
               >
                 {part.text}
               </mark>
@@ -97,13 +120,15 @@ function EssayAnnotator({
 
       {draft && !readOnly ? (
         <div
-          className="absolute z-20 rounded-xl border border-slate-200 bg-white p-2 shadow-xl"
+          ref={popoverRef}
+          className="gg-pop-in absolute z-20 rounded-xl border border-slate-200 bg-white p-2 shadow-xl"
           style={{ top: draft.top, left: draft.left }}
         >
           {openForm ? (
             <div className="w-72 p-1">
               <p className="mb-2 line-clamp-2 text-xs text-slate-500">“{draft.quote}”</p>
               <textarea
+                autoFocus
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 rows={3}
@@ -113,7 +138,7 @@ function EssayAnnotator({
               <div className="mt-2 flex justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setDraft(null)}
+                  onClick={() => closeDraft()}
                   className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-500 hover:bg-slate-100"
                 >
                   Hủy
@@ -129,9 +154,7 @@ function EssayAnnotator({
                       quote: draft.quote,
                       text: note.trim(),
                     });
-                    setDraft(null);
-                    setNote("");
-                    setOpenForm(false);
+                    closeDraft();
                     window.getSelection()?.removeAllRanges();
                   }}
                   className="rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-indigo-700"

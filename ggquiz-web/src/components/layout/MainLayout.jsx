@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
-import { Outlet } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { Outlet, useNavigate } from "react-router-dom";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import TranslateModal from "../TranslateModal";
+import CreateFolderModal from "../CreateFolderModal";
+import { isTokenValid } from "../../api/client";
 import AiAssistantShell, { AI_SIDEBAR_WIDTH } from "../ai/AiAssistantShell";
 import AiErrorBoundary from "../ai/AiErrorBoundary";
 import { PlannerNotificationsProvider } from "../../context/PlannerNotificationsContext";
@@ -12,6 +14,15 @@ function MainLayout({ children }) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [translateOpen, setTranslateOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
+  const [folderOpen, setFolderOpen] = useState(false);
+  const navigate = useNavigate();
+  const closeFolder = useCallback(() => setFolderOpen(false), []);
+
+  // Khách đang xem trang công khai: đăng nhập rồi mở hộp thoại ở Thư viện
+  const createFolder = () => {
+    if (isTokenValid()) setFolderOpen(true);
+    else navigate(`/login?next=${encodeURIComponent("/library?create=1")}`);
+  };
 
   useEffect(() => {
     const openAi = () => setAiOpen(true);
@@ -21,7 +32,7 @@ function MainLayout({ children }) {
 
   return (
     <PlannerNotificationsProvider>
-    <div className="gg-shell min-h-screen bg-gray-50 text-gray-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
+    <div className="gg-shell min-h-screen bg-gg-bg text-gg-text transition-colors">
       <Sidebar
         isMobileMenuOpen={isMobileMenuOpen}
         onClose={() => setIsMobileMenuOpen(false)}
@@ -30,6 +41,7 @@ function MainLayout({ children }) {
         onOpenTranslate={() => setTranslateOpen(true)}
         onToggleAi={() => setAiOpen((prev) => !prev)}
         aiOpen={aiOpen}
+        onCreateFolder={createFolder}
       />
       <Topbar
         onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
@@ -49,6 +61,14 @@ function MainLayout({ children }) {
       </main>
 
       <TranslateModal open={translateOpen} onClose={() => setTranslateOpen(false)} />
+      <CreateFolderModal
+        open={folderOpen}
+        onClose={closeFolder}
+        onCreated={(folder) => {
+          closeFolder();
+          navigate(`/folder/${folder.id}`);
+        }}
+      />
       <AiErrorBoundary>
         <AiAssistantShell open={aiOpen} onClose={() => setAiOpen(false)} />
       </AiErrorBoundary>

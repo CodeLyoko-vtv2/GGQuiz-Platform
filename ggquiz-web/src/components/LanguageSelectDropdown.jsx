@@ -13,6 +13,8 @@ function LanguageSelectDropdown({
   allowDetect = false,
   placeholder = "CHỌN NGÔN NGỮ",
   align = "left",
+  disabledCodes = [],
+  ariaLabel,
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -76,12 +78,32 @@ function LanguageSelectDropdown({
     setOpen(false);
   };
 
+  const renderOption = (group) => (lang) => {
+    const taken = disabledCodes.includes(lang.code);
+    return (
+      <button
+        key={`${group}-${lang.code}`}
+        type="button"
+        onClick={() => pick(lang.code)}
+        disabled={taken}
+        className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent ${
+          value === lang.code ? "bg-purple-50 text-purple-700" : "text-gray-800 hover:bg-gray-50"
+        }`}
+      >
+        <span>{lang.name}</span>
+        {value === lang.code ? <Check className="h-4 w-4" /> : null}
+        {taken ? <span className="text-xs">Đã chọn</span> : null}
+      </button>
+    );
+  };
+
   return (
     <div className="relative min-w-0 flex-1" ref={rootRef}>
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
+        aria-label={ariaLabel}
         className={`flex w-full items-center justify-between gap-2 rounded-xl px-4 py-3 text-left transition ${
           open
             ? "bg-purple-50 text-purple-700"
@@ -151,21 +173,7 @@ function LanguageSelectDropdown({
                 <p className="px-3 pt-2 pb-1 text-[11px] font-bold tracking-wider text-gray-400 uppercase">
                   Ngôn ngữ phổ biến
                 </p>
-                {filteredPopular.map((lang) => (
-                  <button
-                    key={`popular-${lang.code}`}
-                    type="button"
-                    onClick={() => pick(lang.code)}
-                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-medium transition ${
-                      value === lang.code
-                        ? "bg-purple-50 text-purple-700"
-                        : "text-gray-800 hover:bg-gray-50"
-                    }`}
-                  >
-                    <span>{lang.name}</span>
-                    {value === lang.code ? <Check className="h-4 w-4" /> : null}
-                  </button>
-                ))}
+                {filteredPopular.map(renderOption("popular"))}
               </>
             ) : null}
 
@@ -174,21 +182,7 @@ function LanguageSelectDropdown({
                 <p className="px-3 pt-3 pb-1 text-[11px] font-bold tracking-wider text-gray-400 uppercase">
                   Tất cả ngôn ngữ
                 </p>
-                {filteredAll.map((lang) => (
-                  <button
-                    key={`all-${lang.code}`}
-                    type="button"
-                    onClick={() => pick(lang.code)}
-                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-medium transition ${
-                      value === lang.code
-                        ? "bg-purple-50 text-purple-700"
-                        : "text-gray-800 hover:bg-gray-50"
-                    }`}
-                  >
-                    <span>{lang.name}</span>
-                    {value === lang.code ? <Check className="h-4 w-4" /> : null}
-                  </button>
-                ))}
+                {filteredAll.map(renderOption("all"))}
               </>
             ) : null}
 

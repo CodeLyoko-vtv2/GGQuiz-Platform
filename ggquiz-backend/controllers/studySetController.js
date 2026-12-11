@@ -1,64 +1,17 @@
 const { PrismaClient } = require("@prisma/client");
+const { canView, listableWhere } = require("../services/visibility");
+const { sendError } = require("../services/httpError");
+const studySetService = require("../services/studySetService");
+const { languagesOf } = require("../domain/studySetContent");
 
 const prisma = new PrismaClient();
 
 exports.createStudySet = async (req, res) => {
   try {
-    const { title, description, cards } = req.body;
-    const userId = req.user?.id;
-
-    if (!userId) {
-      return res.status(401).json({ message: "Chưa đăng nhập" });
-    }
-
-    if (!title || !String(title).trim()) {
-      return res.status(400).json({ message: "Vui lòng nhập tiêu đề học phần" });
-    }
-
-    if (!Array.isArray(cards) || cards.length === 0) {
-      return res.status(400).json({ message: "Vui lòng thêm ít nhất một thẻ" });
-    }
-
-    const cleanedCards = cards
-      .map((card) => ({
-        term: String(card.term || "").trim(),
-        definition: String(card.definition || "").trim(),
-        image: card.image ? String(card.image) : null,
-        termImage: card.termImage ? String(card.termImage) : null,
-      }))
-      .filter((card) => card.term && card.definition);
-
-    if (cleanedCards.length === 0) {
-      return res.status(400).json({
-        message: "Mỗi thẻ cần có thuật ngữ và định nghĩa",
-      });
-    }
-
-    const studySet = await prisma.$transaction(async (tx) => {
-      const createdSet = await tx.studySet.create({
-        data: {
-          title: String(title).trim(),
-          description: description ? String(description).trim() : null,
-          userId,
-          cards: {
-            create: cleanedCards,
-          },
-        },
-        include: {
-          cards: true,
-        },
-      });
-
-      return createdSet;
-    });
-
-    return res.status(201).json({
-      message: "Tạo học phần thành công",
-      studySet,
-    });
+    const studySet = await studySetService.create(req.user.id, req.body);
+    return res.status(201).json({ message: "Tạo học phần thành công", studySet });
   } catch (error) {
-    console.error("Create study set error:", error);
-    return res.status(500).json({ message: "Lỗi máy chủ" });
+    return sendError(res, error, "Lỗi máy chủ", "Create study set error");
   }
 };
 
@@ -89,6 +42,8 @@ function formatStudySet(set, { isSaved = false, viewedAt = null } = {}) {
     userId: set.userId,
     user: set.user,
     cardCount: set.cards.length,
+    ...languagesOf(set),
+    visibility: set.visibility,
     isSaved: Boolean(isSaved),
     viewedAt: viewedAt || null,
   };
@@ -109,6 +64,7 @@ function sortForAllFilter(sets) {
 exports.getAllStudySets = async (req, res) => {
   try {
     const studySets = await prisma.studySet.findMany({
+      where: listableWhere(null),
       include: listInclude,
       orderBy: {
         createdAt: "desc",
@@ -165,7 +121,8 @@ exports.getDashboardStudySets = async (req, res) => {
         },
         orderBy: { createdAt: "desc" },
       });
-      studySets = saves.map((s) => s.studySet).filter(Boolean);
+      // Đã lưu rồi mà chủ chuyển sang riêng tư thì không còn thấy nữa
+      studySets = saves.map((s) => s.studySet).filter((set) => set && canView(set, userId));
     } else if (filter === "recent") {
       const views = await prisma.studySetView.findMany({
         where: { userId },
@@ -174,11 +131,12 @@ exports.getDashboardStudySets = async (req, res) => {
         },
         orderBy: { viewedAt: "desc" },
       });
-      studySets = views.map((v) => v.studySet).filter(Boolean);
+      studySets = views.map((v) => v.studySet).filter((set) => set && canView(set, userId));
       viewedAtById = new Map(views.map((v) => [v.studySetId, v.viewedAt]));
     } else {
-      // all — toàn bộ hệ thống, sắp xếp theo view → save → mới nhất
+      // all — học phần công khai và của mình, sắp xếp theo view → save → mới nhất
       studySets = await prisma.studySet.findMany({
+        where: listableWhere(userId),
         include: listInclude,
       });
       studySets = sortForAllFilter(studySets);
@@ -221,6 +179,10 @@ exports.toggleSaveStudySet = async (req, res) => {
         userId_studySetId: { userId, studySetId: id },
       },
     });
+
+    if (!existing && !canView(studySet, userId)) {
+      return res.status(403).json({ message: "Bạn không có quyền truy cập học phần này" });
+    }
 
     let isSaved;
     let saveCount;
@@ -291,11 +253,15 @@ exports.recordStudySetView = async (req, res) => {
 
     const studySet = await prisma.studySet.findUnique({
       where: { id },
-      select: { id: true, viewCount: true },
+      select: { id: true, viewCount: true, userId: true, visibility: true },
     });
 
     if (!studySet) {
       return res.status(404).json({ message: "Không tìm thấy học phần" });
+    }
+
+    if (!canView(studySet, viewerId)) {
+      return res.status(403).json({ message: "Bạn không có quyền truy cập học phần này" });
     }
 
     const now = new Date();
@@ -363,53 +329,10 @@ exports.recordStudySetView = async (req, res) => {
 
 exports.getStudySetById = async (req, res) => {
   try {
-    const id = Number(req.params.id);
-    const viewerId = req.user?.id || null;
-
-    if (!Number.isInteger(id) || id <= 0) {
-      return res.status(400).json({ message: "ID học phần không hợp lệ" });
-    }
-
-    const studySet = await prisma.studySet.findUnique({
-      where: { id },
-      include: {
-        user: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-          },
-        },
-        cards: {
-          orderBy: { id: "asc" },
-        },
-      },
-    });
-
-    if (!studySet) {
-      return res.status(404).json({ message: "Không tìm thấy học phần" });
-    }
-
-    let isSaved = false;
-    if (viewerId) {
-      const save = await prisma.studySetSave.findUnique({
-        where: {
-          userId_studySetId: { userId: viewerId, studySetId: id },
-        },
-      });
-      isSaved = Boolean(save);
-    }
-
-    return res.status(200).json({
-      studySet: {
-        ...studySet,
-        viewCount: studySet.viewCount ?? 0,
-        isSaved,
-      },
-    });
+    const studySet = await studySetService.getForViewer(req.params.id, req.user?.id || null);
+    return res.status(200).json({ studySet });
   } catch (error) {
-    console.error("Get study set by id error:", error);
-    return res.status(500).json({ message: "Lỗi máy chủ" });
+    return sendError(res, error, "Lỗi máy chủ", "Get study set by id error");
   }
 };
 
@@ -465,6 +388,7 @@ exports.searchStudySets = async (req, res) => {
           contains: q,
           mode: "insensitive",
         },
+        ...listableWhere(req.user?.id),
       },
       include: {
         user: {
@@ -496,121 +420,10 @@ exports.searchStudySets = async (req, res) => {
 
 exports.updateStudySet = async (req, res) => {
   try {
-    const userId = req.user?.id;
-    const id = Number(req.params.id);
-    const { title, description, cards } = req.body;
-
-    if (!userId) {
-      return res.status(401).json({ message: "Chưa đăng nhập" });
-    }
-
-    if (!Number.isInteger(id) || id <= 0) {
-      return res.status(400).json({ message: "ID học phần không hợp lệ" });
-    }
-
-    if (!title || !String(title).trim()) {
-      return res.status(400).json({ message: "Vui lòng nhập tiêu đề học phần" });
-    }
-
-    if (!Array.isArray(cards) || cards.length === 0) {
-      return res.status(400).json({ message: "Vui lòng thêm ít nhất một thẻ" });
-    }
-
-    const existing = await prisma.studySet.findUnique({
-      where: { id },
-      include: { cards: true },
-    });
-
-    if (!existing) {
-      return res.status(404).json({ message: "Không tìm thấy học phần" });
-    }
-
-    if (existing.userId !== userId) {
-      return res.status(403).json({ message: "Bạn không có quyền chỉnh sửa học phần này" });
-    }
-
-    const cleanedCards = cards
-      .map((card) => ({
-        id: card.id ? Number(card.id) : null,
-        term: String(card.term || "").trim(),
-        definition: String(card.definition || "").trim(),
-        image: card.image ? String(card.image) : null,
-        termImage: card.termImage ? String(card.termImage) : null,
-      }))
-      .filter((card) => card.term && card.definition);
-
-    if (cleanedCards.length === 0) {
-      return res.status(400).json({
-        message: "Mỗi thẻ cần có thuật ngữ và định nghĩa",
-      });
-    }
-
-    const existingCardIds = existing.cards.map((card) => card.id);
-    const keptIds = cleanedCards
-      .map((card) => card.id)
-      .filter((cardId) => cardId && existingCardIds.includes(cardId));
-    const idsToDelete = existingCardIds.filter((cardId) => !keptIds.includes(cardId));
-
-    const studySet = await prisma.$transaction(async (tx) => {
-      await tx.studySet.update({
-        where: { id },
-        data: {
-          title: String(title).trim(),
-          description: description ? String(description).trim() : null,
-        },
-      });
-
-      if (idsToDelete.length > 0) {
-        await tx.card.deleteMany({
-          where: {
-            id: { in: idsToDelete },
-            studySetId: id,
-          },
-        });
-      }
-
-      for (const card of cleanedCards) {
-        if (card.id && existingCardIds.includes(card.id)) {
-          await tx.card.update({
-            where: { id: card.id },
-            data: {
-              term: card.term,
-              definition: card.definition,
-              image: card.image,
-              termImage: card.termImage,
-            },
-          });
-        } else {
-          await tx.card.create({
-            data: {
-              term: card.term,
-              definition: card.definition,
-              image: card.image,
-              termImage: card.termImage,
-              studySetId: id,
-            },
-          });
-        }
-      }
-
-      return tx.studySet.findUnique({
-        where: { id },
-        include: {
-          cards: { orderBy: { id: "asc" } },
-          user: {
-            select: { id: true, name: true, email: true },
-          },
-        },
-      });
-    });
-
-    return res.status(200).json({
-      message: "Cập nhật học phần thành công",
-      studySet,
-    });
+    const studySet = await studySetService.update(req.user.id, req.params.id, req.body);
+    return res.status(200).json({ message: "Cập nhật học phần thành công", studySet });
   } catch (error) {
-    console.error("Update study set error:", error);
-    return res.status(500).json({ message: "Lỗi máy chủ" });
+    return sendError(res, error, "Lỗi máy chủ", "Update study set error");
   }
 };
 

@@ -15,7 +15,7 @@ const FAQ = [
   },
   {
     q: "XP và rank tính thế nào?",
-    a: "Mỗi bộ thẻ, đề thi, giáo án và lần luyện quiz đều cộng XP. Đủ mốc sẽ lên Đồng, Vàng, Kim Cương rồi Challenger.",
+    a: "Mỗi bộ thẻ, đề thi và lần luyện quiz đều cộng XP. Đủ mốc sẽ lên Đồng, Vàng, Kim Cương rồi Challenger.",
   },
 ];
 

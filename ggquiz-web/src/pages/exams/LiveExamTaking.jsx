@@ -12,8 +12,10 @@ import {
 import api, { getApiErrorMessage } from "../../api/client";
 import ExamFinishScreen from "../../components/exams/ExamFinishScreen";
 import TakeQuestionBlock from "../../components/exams/TakeQuestionBlock";
+import { currentAccountId } from "../../components/ai/aiActiveChat";
+import useSpeakingAttempts from "../../hooks/useSpeakingAttempts";
+import { dbGet, dbSet } from "../../utils/localDb";
 import {
-  examIsManualReview,
   formatSubmitTime,
   formatWorkDuration,
   groupExamQuestions,
@@ -28,6 +30,9 @@ function formatTime(totalSeconds) {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
+// Chờ giây cuối thì bản ghi không kịp gửi lên máy chủ, nên dừng sớm hơn một chút
+const RECORDING_CUTOFF_SECONDS = 4;
+
 function isFullscreen() {
   return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
 }
@@ -37,6 +42,16 @@ async function enterFullscreen() {
   if (el.requestFullscreen) return el.requestFullscreen();
   if (el.webkitRequestFullscreen) return el.webkitRequestFullscreen();
   throw new Error("fullscreen");
+}
+
+/** Bài đã lưu trên máy chủ ({ value }) đưa về dạng các ô trả lời đang dùng. */
+function toViewAnswers(stored) {
+  return Object.fromEntries(
+    Object.entries(stored || {}).map(([key, item]) => {
+      const value = String(item?.value || "");
+      return [key, value.startsWith("data:audio") ? { dataUrl: value, duration: 0 } : value];
+    })
+  );
 }
 
 function LiveExamTaking() {
@@ -58,6 +73,11 @@ function LiveExamTaking() {
   const ignoreExitRef = useRef(false);
   const enteredRef = useRef(false);
   const finishedRef = useRef(false);
+  const [accountId] = useState(currentAccountId);
+  const speaking = useSpeakingAttempts(`ggquiz_speaking_used:${accountId}:${id}`);
+  const { used: usedSpeaking, stopAll, markUsed } = speaking;
+  const recordingKey = (questionId) => `speaking:${accountId}:${id}:${questionId}`;
+  const restoreRef = useRef(Promise.resolve());
 
   answersRef.current = answers;
   enteredRef.current = entered;
@@ -77,23 +97,26 @@ function LiveExamTaking() {
 
   const refresh = useCallback(async () => {
     const { data } = await api.get(`/live-exams/${id}/paper`);
+    // Câu Nói máy chủ đã nhận bản ghi: khóa cả khi vào lại bằng trình duyệt khác
+    if (data.lockedQuestionIds?.length) markUsed(data.lockedQuestionIds);
     setSession(data.session);
     setQuestions(data.questions || []);
     const mine = data.session?.me;
     if (mine && ["submitted", "quit"].includes(mine.status)) {
       finishedRef.current = true;
+      // Tải lại trang sau khi nộp: lấy lại bài của chính mình để xem
+      const saved = toViewAnswers(data.myAnswers);
+      setAnswers((prev) => ({ ...saved, ...prev }));
+      const workedSeconds =
+        mine.startedAt && mine.submittedAt
+          ? (new Date(mine.submittedAt) - new Date(mine.startedAt)) / 1000
+          : (data.session?.durationMinutes || 45) * 60 - (data.session?.remainingSeconds || 0);
       setResult((prev) =>
         prev || {
           quit: mine.status === "quit",
-          pending: mine.status !== "quit" && examIsManualReview(data.questions || []),
-          score: mine.score ?? 0,
-          maxScore: mine.maxScore ?? 0,
-          correct: mine.score ?? 0,
-          submittedAt: formatSubmitTime(),
-          durationLabel: formatWorkDuration(
-            (data.session?.durationMinutes || 45) * 60 - (data.session?.remainingSeconds || 0)
-          ),
-          lengthLabel: submissionLengthLabel(answersRef.current),
+          submittedAt: formatSubmitTime(mine.submittedAt || new Date()),
+          durationLabel: formatWorkDuration(workedSeconds),
+          lengthLabel: submissionLengthLabel({ ...saved, ...answersRef.current }),
         }
       );
     }
@@ -101,7 +124,25 @@ function LiveExamTaking() {
       await submitExam(false);
     }
     return data.session;
-  }, [id]);
+  }, [id, markUsed]);
+
+  // Tải lại trang giữa giờ thi: lấy lại các bản ghi đã thu để vẫn nghe được và nộp đủ
+  useEffect(() => {
+    const ids = [...usedSpeaking];
+    if (ids.length === 0) return;
+    restoreRef.current = Promise.all(
+      ids.map((questionId) =>
+        dbGet(recordingKey(questionId))
+          .then((value) => (value ? [questionId, value] : null))
+          .catch(() => null)
+      )
+    ).then((found) => {
+      const restored = Object.fromEntries(found.filter(Boolean));
+      answersRef.current = { ...restored, ...answersRef.current };
+      setAnswers((prev) => ({ ...restored, ...prev }));
+    });
+    // Chỉ chạy một lần lúc mở trang
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -109,7 +150,9 @@ function LiveExamTaking() {
       if (!cancelled) setError(getApiErrorMessage(err));
     });
     const timer = setInterval(() => {
-      refresh().catch(() => {});
+      // Đã nộp thì thôi hỏi máy chủ: công bố điểm sẽ báo qua chuông thông báo
+      if (finishedRef.current) clearInterval(timer);
+      else refresh().catch(() => {});
     }, 2500);
     return () => {
       cancelled = true;
@@ -173,6 +216,11 @@ function LiveExamTaking() {
     setSubmitting(true);
     ignoreExitRef.current = true;
     try {
+      await restoreRef.current;
+      const recorded = await stopAll();
+      recorded.forEach(({ id: questionId, value }) => {
+        answersRef.current = { ...answersRef.current, [questionId]: value };
+      });
       const { data } = await api.post(`/live-exams/${id}/submit`, {
         answers: persistPayload(),
         quit,
@@ -181,10 +229,6 @@ function LiveExamTaking() {
       setSession(data.session);
       setResult({
         quit,
-        pending: !quit && examIsManualReview(questions),
-        score: data.session?.me?.score ?? 0,
-        maxScore: data.session?.me?.maxScore ?? 0,
-        correct: data.session?.me?.score ?? 0,
         submittedAt: formatSubmitTime(),
         durationLabel: formatWorkDuration(
           (session?.durationMinutes || 45) * 60 - (session?.remainingSeconds ?? 0)
@@ -213,6 +257,7 @@ function LiveExamTaking() {
     setEntered(true);
     setShowWarning(false);
     try {
+      await restoreRef.current;
       const { data } = await api.post(`/live-exams/${id}/heartbeat`, {
         answers: persistPayload(),
       });
@@ -233,6 +278,29 @@ function LiveExamTaking() {
       toast.error("Hãy bật lại chế độ toàn màn hình để tiếp tục.");
     }
   };
+
+  // Câu Nói vừa thu xong: cất trong trình duyệt và gửi ngay, không đợi nhịp 5 giây
+  const keepRecording = (questionId, value) => {
+    answersRef.current = { ...answersRef.current, [questionId]: value };
+    dbSet(recordingKey(questionId), value).catch(() => {
+      toast.error("Không lưu được bản ghi trong trình duyệt. Đừng tải lại trang khi đang thi.");
+    });
+    if (finishedRef.current) return;
+    api
+      .post(`/live-exams/${id}/heartbeat`, { answers: persistPayload() })
+      .then(({ data }) => setSession(data.session))
+      .catch(() => {
+        toast.error("Chưa gửi được bản ghi lên máy chủ. Hệ thống sẽ tự gửi lại.");
+      });
+  };
+
+  // Gần hết giờ thì tự dừng bản đang ghi để kịp gửi đi
+  useEffect(() => {
+    if (!entered || session?.status !== "live") return undefined;
+    const wait = Math.max(0, (session.remainingSeconds - RECORDING_CUTOFF_SECONDS) * 1000);
+    const timer = setTimeout(stopAll, wait);
+    return () => clearTimeout(timer);
+  }, [entered, session, stopAll]);
 
   const groups = useMemo(() => groupExamQuestions(questions), [questions]);
   const remaining = session?.remainingSeconds ?? 0;
@@ -279,19 +347,22 @@ function LiveExamTaking() {
   }
 
   if (result && !reviewing) {
+    // Điểm thi thật chỉ có sau khi giám thị công bố cả đợt
+    const published = Boolean(session.me?.published);
     return (
       <ExamFinishScreen
-        mode={result.pending ? "pending" : "score"}
+        mode={published ? "score" : "pending"}
         quit={result.quit}
         title={session.exam?.title}
-        score={result.score}
-        maxScore={result.maxScore}
-        correct={result.correct}
+        score={session.me?.score ?? 0}
+        maxScore={session.me?.maxScore || 10}
         submittedAt={result.submittedAt}
         durationLabel={result.durationLabel}
         lengthLabel={result.lengthLabel}
+        reviewLabel="Xem lại bài đã nộp"
         onReview={() => setReviewing(true)}
-        onDashboard={() => navigate("/")}
+        backLabel={published ? "Xem chi tiết kết quả" : "Đến trang Kết quả thi"}
+        onBack={() => navigate(`/exams/${session.exam.id}/results/${id}`)}
       />
     );
   }
@@ -373,12 +444,14 @@ function LiveExamTaking() {
                 group={group}
                 currentIndex={currentIndex}
                 answers={answers}
-                onSelect={(questionId, value) =>
-                  setAnswers((prev) => ({ ...prev, [questionId]: value }))
-                }
+                onSelect={(questionId, value) => {
+                  setAnswers((prev) => ({ ...prev, [questionId]: value }));
+                  if (value?.dataUrl) keepRecording(questionId, value);
+                }}
                 onFocus={setCurrentIndex}
                 questionRefs={questionRefs}
                 readOnly={reviewing}
+                speaking={speaking}
               />
             ))}
           </div>
@@ -476,7 +549,7 @@ function LiveExamTaking() {
             type="button"
             onClick={() => {
               if (reviewing) {
-                navigate("/");
+                navigate(`/exams/${session.exam.id}/results/${id}`);
                 return;
               }
               if (window.confirm("Thoát bài thi sẽ nhận 0 điểm. Bạn chắc chứ?")) {
@@ -487,7 +560,7 @@ function LiveExamTaking() {
             className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-bold text-rose-600"
           >
             <LogOut className="h-4 w-4" />
-            {reviewing ? "Quay về Bảng điều khiển" : "Thoát bài thi"}
+            {reviewing ? "Trang Kết quả thi" : "Thoát bài thi"}
           </button>
         </div>
         <p className="mx-auto mt-1 max-w-7xl text-center text-[11px] text-gray-400 sm:text-left">

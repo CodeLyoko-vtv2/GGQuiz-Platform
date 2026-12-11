@@ -47,6 +47,17 @@ export const ALL_LANGUAGES = [
   { code: "hu", name: "Tiếng Hungary" },
 ].sort((a, b) => a.name.localeCompare(b.name, "vi"));
 
+// Mã đầy đủ (vi -> vi-VN) cho bộ đọc và bộ nhận diện giọng nói
+export const LOCALES = {
+  vi: "vi-VN", en: "en-US", ko: "ko-KR", ja: "ja-JP", zh: "zh-CN", fr: "fr-FR", es: "es-ES", de: "de-DE",
+  pt: "pt-BR", it: "it-IT", ru: "ru-RU", ar: "ar-SA", hi: "hi-IN", th: "th-TH", id: "id-ID", ms: "ms-MY",
+  tl: "fil-PH", nl: "nl-NL", pl: "pl-PL", tr: "tr-TR", uk: "uk-UA", sv: "sv-SE", no: "nb-NO", da: "da-DK",
+  fi: "fi-FI", cs: "cs-CZ", el: "el-GR", he: "he-IL", ro: "ro-RO", hu: "hu-HU",
+};
+
+/** "auto" hoặc mã đã đủ vùng (en-GB) thì giữ nguyên. */
+export const speechLocale = (lang) => LOCALES[lang] || lang || "auto";
+
 export function getLanguageLabel(code, { placeholder = "CHỌN NGÔN NGỮ", allowDetect = false } = {}) {
   if (!code) return placeholder;
   if (code === DETECT_LANG.code) {

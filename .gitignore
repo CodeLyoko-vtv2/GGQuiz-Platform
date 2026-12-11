@@ -13,3 +13,6 @@ npm-debug.log*
 
 # OS
 .DS_Store
+
+# Tệp giáo án đã xuất (riêng tư)
+ggquiz-backend/storage/

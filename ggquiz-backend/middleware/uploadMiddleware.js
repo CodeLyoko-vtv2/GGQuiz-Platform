@@ -38,15 +38,29 @@ function fileFilter(req, file, cb) {
   return cb(new Error("Định dạng tệp không được hỗ trợ"));
 }
 
+const MAX_FILE_MB = 80;
+
 const upload = multer({
   storage,
   fileFilter,
-  limits: { fileSize: 80 * 1024 * 1024 },
+  limits: { fileSize: MAX_FILE_MB * 1024 * 1024 },
 });
+
+/** Nhận một tệp ở trường "file"; lỗi của multer trả về JSON để giao diện hiển thị được. */
+function uploadSingleFile(req, res, next) {
+  upload.single("file")(req, res, (error) => {
+    if (!error) return next();
+    const message =
+      error.code === "LIMIT_FILE_SIZE"
+        ? `Tệp quá lớn (tối đa ${MAX_FILE_MB}MB).`
+        : error.message || "Không thể tải tệp lên";
+    return res.status(400).json({ message });
+  });
+}
 
 function publicUrl(file) {
   const relative = path.relative(path.join(__dirname, ".."), file.path).replace(/\\/g, "/");
   return `/${relative}`;
 }
 
-module.exports = { upload, publicUrl, UPLOAD_ROOT };
+module.exports = { uploadSingleFile, publicUrl, UPLOAD_ROOT };

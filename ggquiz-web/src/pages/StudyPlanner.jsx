@@ -1,27 +1,50 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import interactionPlugin from "@fullcalendar/interaction";
 import viLocale from "@fullcalendar/core/locales/vi";
-import { ChevronLeft, ChevronRight, Play, Plus, Settings } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Settings } from "lucide-react";
+import ConfirmDeleteModal from "../components/ConfirmDeleteModal";
+import EventDetailPopover from "../components/planner/EventDetailPopover";
 import EventEditorModal from "../components/planner/EventEditorModal";
 import MiniMonthCalendar from "../components/planner/MiniMonthCalendar";
-import { expandEvents } from "../utils/plannerRecurrence";
+import PlannerEventCard from "../components/planner/PlannerEventCard";
+import useHoverDetail, { anchorOf } from "../components/planner/useHoverDetail";
+import RecurrenceScopeModal from "../components/planner/RecurrenceScopeModal";
+import ViewDropdown from "../components/planner/ViewDropdown";
+import YearView from "../components/planner/YearView";
+import { MIN_EVENT_HEIGHT, layoutTimedEvents } from "../utils/plannerLayout";
+import { expandEvents, recurrenceLabel } from "../utils/plannerRecurrence";
+import {
+  SCOPE_ALL,
+  SCOPE_FOLLOWING,
+  SCOPE_THIS,
+  deleteOccurrence,
+  describeChanges,
+  editOccurrence,
+  editScopes,
+  hasChanges,
+  resolveOccurrence,
+} from "../utils/plannerSeries";
 import {
   defaultCalendarName,
   defaultNotification,
   emptyRecurrence,
   loadPlannerState,
+  newEventId,
   updatePlannerState,
 } from "../utils/plannerStore";
+
+const EDIT_SERIES_TITLE = "Chỉnh sửa sự kiện lặp lại";
 
 const VIEW_OPTIONS = [
   { id: "timeGridDay", label: "Ngày" },
   { id: "timeGridWeek", label: "Tuần" },
   { id: "dayGridMonth", label: "Tháng" },
+  { id: "year", label: "Năm" },
 ];
 
 function formatMonthTitle(date) {
@@ -33,17 +56,74 @@ function calendarColor(state, calendarId) {
   return state.calendars.find((item) => item.id === calendarId)?.color || "#039BE5";
 }
 
+/** Tham chiếu tới bản ghi của một buổi đang hiển thị (buổi của chuỗi lặp có `slotDate`). */
+function targetOf(occurrence) {
+  return {
+    eventId: occurrence.slotDate ? occurrence.sourceId : occurrence.id,
+    slotDate: occurrence.slotDate,
+  };
+}
+
+// Các tài liệu gửi sang Thời khóa biểu qua "Thêm vào lịch" (?studySet=&title= hoặc ?exam=&title=)
+const CALENDAR_SOURCES = [
+  { param: "studySet", path: "/set", prefix: "Học ", fallback: "Học phần thẻ ghi nhớ" },
+  { param: "exam", path: "/exams", prefix: "Làm bài: ", fallback: "Đề thi" },
+];
+
+/** Sự kiện điền sẵn khi mở từ "Thêm vào lịch" của một học phần hoặc đề thi. */
+function linkedDraft(params) {
+  const source = CALENDAR_SOURCES.find((item) => /^\d+$/.test(params.get(item.param) || ""));
+  if (!source) return null;
+
+  const id = params.get(source.param);
+  const name = params.get("title")?.trim() || source.fallback;
+  const { calendars } = loadPlannerState();
+  const calendar = calendars.find((item) => item.isDefault) || calendars[0];
+  const start = new Date();
+  start.setHours(start.getHours() + 1, 0, 0, 0);
+  const end = new Date(start);
+  end.setHours(end.getHours() + 1);
+
+  return {
+    id: null,
+    title: `${source.prefix}${name}`,
+    start: start.toISOString(),
+    end: end.toISOString(),
+    allDay: false,
+    calendarId: calendar?.id,
+    note: "",
+    attachment: {
+      type: "link",
+      url: `${window.location.origin}${source.path}/${id}`,
+      title: name,
+    },
+    recurrence: emptyRecurrence(),
+    notification: defaultNotification(),
+  };
+}
+
 function StudyPlanner() {
   const navigate = useNavigate();
   const calendarRef = useRef(null);
+  const layoutRef = useRef(null);
+  const [searchParams, setSearchParams] = useSearchParams();
   const [state, setState] = useState(() => loadPlannerState());
   const [currentView, setCurrentView] = useState("timeGridWeek");
-  const [titleDate, setTitleDate] = useState(new Date());
-  const [miniDate, setMiniDate] = useState(new Date());
+  // currentDate: kỳ đang xem ở lịch chính; miniMonth: tháng đang lật ở lịch nhỏ;
+  // selectedDate: ngày đang chọn, chỉ đổi khi người dùng tự chọn ngày (hoặc bấm "Hôm nay")
+  const [currentDate, setCurrentDate] = useState(() => new Date());
+  const [miniMonth, setMiniMonth] = useState(() => new Date());
+  const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [enabled, setEnabled] = useState(() =>
     Object.fromEntries(loadPlannerState().calendars.map((c) => [c.id, true]))
   );
-  const [modal, setModal] = useState(null);
+  const [modal, setModal] = useState(() => linkedDraft(searchParams));
+  const [detail, setDetail] = useState(null); // khung chi tiết: { id, anchor, hover }
+  const hover = useHoverDetail(detail, setDetail);
+  const { dismiss: dismissHover } = hover;
+  const [scopeRequest, setScopeRequest] = useState(null); // hỏi phạm vi chuỗi lặp
+  const [deleteRequest, setDeleteRequest] = useState(null); // xác nhận xóa sự kiện đơn
+  const skipSelectRef = useRef(false);
   const [range, setRange] = useState(() => {
     const start = new Date();
     start.setDate(start.getDate() - 7);
@@ -65,12 +145,35 @@ function StudyPlanner() {
       });
     };
     window.addEventListener("ggquiz:planner-changed", sync);
-    return () => window.removeEventListener("ggquiz:planner-changed", sync);
+    // "storage": lịch được lưu ở một tab khác
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener("ggquiz:planner-changed", sync);
+      window.removeEventListener("storage", sync);
+    };
   }, []);
 
+  // Đã dùng xong tham số thì bỏ khỏi URL để tải lại trang không bật lại popup
+  useEffect(() => {
+    if (CALENDAR_SOURCES.some((item) => searchParams.has(item.param))) {
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
+
+  const enabledEvents = useMemo(
+    () => state.events.filter((item) => enabled[item.calendarId] !== false),
+    [state, enabled]
+  );
+  const colorOf = useCallback((id) => calendarColor(state, id), [state]);
+
+  const occurrences = useMemo(
+    () => expandEvents(enabledEvents, range.start, range.end),
+    [enabledEvents, range]
+  );
+
   const visibleEvents = useMemo(() => {
-    const filtered = state.events.filter((item) => enabled[item.calendarId] !== false);
-    return expandEvents(filtered, range.start, range.end).map((item) => ({
+    const layouts = layoutTimedEvents(occurrences);
+    return occurrences.map((item) => ({
       id: item.id,
       title: item.title,
       start: item.start,
@@ -79,31 +182,77 @@ function StudyPlanner() {
       backgroundColor: calendarColor(state, item.calendarId),
       borderColor: calendarColor(state, item.calendarId),
       extendedProps: {
-        sourceId: item.sourceId || item.id,
-        calendarId: item.calendarId,
-        note: item.note || "",
         attachment: item.attachment || null,
-        recurrence: item.recurrence,
-        notification: item.notification,
-        allDay: Boolean(item.allDay),
+        layout: layouts[item.id] || null,
       },
     }));
-  }, [state, enabled, range]);
+  }, [state, occurrences]);
+
+  const findOccurrence = (id) => occurrences.find((item) => item.id === id);
 
   const getApi = () => calendarRef.current?.getApi?.();
 
-  const goToday = () => {
-    const now = new Date();
-    getApi()?.today();
-    setMiniDate(now);
-    setTitleDate(now);
+  // FullCalendar chỉ đo lại khi cửa sổ đổi cỡ; mở/đóng Trợ thủ hay thu gọn menu chỉ đổi
+  // bề ngang vùng chứa nên phải tự báo cho lịch tính lại các cột.
+  useEffect(() => {
+    const el = layoutRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return undefined;
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => calendarRef.current?.getApi?.()?.updateSize());
+    });
+    observer.observe(el);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, []);
+
+  const isYearView = currentView === "year";
+
+  const showDate = (date) => {
+    setCurrentDate(date);
+    setMiniMonth(date);
+    getApi()?.gotoDate(date);
   };
 
-  const goPrev = () => getApi()?.prev();
-  const goNext = () => getApi()?.next();
+  const selectDate = (date) => {
+    setSelectedDate(date);
+    showDate(date);
+  };
+
+  const goToday = () => selectDate(new Date());
+
+  const shiftPeriod = (delta) => {
+    if (isYearView) {
+      const next = new Date(currentDate);
+      next.setFullYear(next.getFullYear() + delta);
+      showDate(next);
+    } else if (delta < 0) {
+      getApi()?.prev();
+    } else {
+      getApi()?.next();
+    }
+  };
+  const goPrev = () => shiftPeriod(-1);
+  const goNext = () => shiftPeriod(1);
+
+  // Chế độ Năm không dùng FullCalendar; khi quay lại, lịch được dựng ở currentDate
   const changeView = (view) => {
+    setDetail(null);
     setCurrentView(view);
-    getApi()?.changeView(view);
+    if (view !== "year") getApi()?.changeView(view);
+  };
+
+  // Bấm một ngày trong lịch năm: mở chế độ Ngày đúng ngày đó
+  const openDay = (date) => {
+    setSelectedDate(date);
+    setCurrentDate(date);
+    setMiniMonth(date);
+    setCurrentView("timeGridDay");
+    // Đang ở chế độ Năm thì chưa có FullCalendar; nó sẽ dựng theo state ở trên
+    getApi()?.changeView("timeGridDay", date);
   };
 
   const openCreateAt = (start, end, allDay = false) => {
@@ -123,53 +272,124 @@ function StudyPlanner() {
     });
   };
 
-  const openEdit = (event) => {
-    const ext = event.extendedProps || {};
-    const source = state.events.find((item) => item.id === ext.sourceId) || {
-      id: ext.sourceId,
-      title: event.title,
-      start: event.start,
-      end: event.end,
-      calendarId: ext.calendarId,
-      note: ext.note,
-      attachment: ext.attachment,
-      recurrence: ext.recurrence,
-      notification: ext.notification,
-      allDay: event.allDay,
-    };
+  // Form sửa hiện đúng ngày giờ của buổi vừa bấm, không phải buổi đầu của chuỗi
+  const openEdit = (occurrence) => {
+    const found = resolveOccurrence(state.events, targetOf(occurrence));
+    if (!found) return;
+    const { record, series } = found;
+    setDetail(null);
     setModal({
-      ...source,
-      sourceId: source.id,
-      start: source.start,
-      end: source.end,
+      id: record.id,
+      slotDate: occurrence.slotDate,
+      title: occurrence.title,
+      start: occurrence.start,
+      end: occurrence.end,
+      allDay: Boolean(occurrence.allDay),
+      calendarId: occurrence.calendarId,
+      note: occurrence.note,
+      attachment: occurrence.attachment,
+      notification: occurrence.notification,
+      recurrence: (series || record).recurrence,
     });
   };
 
-  const upsertEvent = (payload) => {
-    updatePlannerState((prev) => {
-      if (!payload.id) {
-        return {
-          ...prev,
-          events: [{ ...payload, id: `evt-${Date.now()}` }, ...prev.events],
-        };
-      }
-      return {
-        ...prev,
-        events: prev.events.map((item) => (item.id === payload.id ? payload : item)),
-      };
-    });
-    setModal(null);
-    toast.success(payload.id ? "Đã cập nhật sự kiện" : "Đã tạo sự kiện");
-  };
-
-  const deleteEvent = (id) => {
+  const applyEdit = (target, edit, scope) => {
     updatePlannerState((prev) => ({
       ...prev,
-      events: prev.events.filter((item) => item.id !== id),
+      events: editOccurrence(prev.events, target, edit, scope, newEventId),
     }));
-    setModal(null);
-    toast.success("Đã xóa sự kiện");
   };
+
+  const saveEvent = (after, before) => {
+    if (!modal.id) {
+      updatePlannerState((prev) => ({
+        ...prev,
+        events: [{ ...after, id: newEventId() }, ...prev.events],
+      }));
+      setModal(null);
+      // Chuyển lịch tới ngày của sự kiện mới để thấy ngay, kể cả khi ở tuần khác
+      showDate(new Date(after.start));
+      toast.success("Đã tạo sự kiện");
+      return;
+    }
+
+    const target = { eventId: modal.id, slotDate: modal.slotDate };
+    const found = resolveOccurrence(loadPlannerState().events, target);
+    if (!found) {
+      setModal(null);
+      toast.error("Sự kiện này không còn tồn tại.");
+      return;
+    }
+
+    const finish = (scope) => {
+      applyEdit(target, { before, after }, scope);
+      setModal(null);
+      toast.success("Đã cập nhật sự kiện");
+    };
+    if (!found.series) {
+      finish();
+      return;
+    }
+
+    const changes = describeChanges(before, after);
+    if (!hasChanges(changes)) {
+      setModal(null);
+      return;
+    }
+    // Bấm Hủy ở hộp thoại này thì quay lại form đang sửa
+    setScopeRequest({
+      title: EDIT_SERIES_TITLE,
+      scopes: editScopes(changes),
+      onConfirm: finish,
+    });
+  };
+
+  const requestDelete = (target, title) => {
+    const found = resolveOccurrence(loadPlannerState().events, target);
+    if (!found) return;
+
+    const remove = (scope) => {
+      updatePlannerState((prev) => ({
+        ...prev,
+        events: deleteOccurrence(prev.events, target, scope),
+      }));
+      setDeleteRequest(null);
+      setDetail(null);
+      setModal(null);
+      toast.success("Đã xóa sự kiện");
+    };
+
+    if (found.series) {
+      setScopeRequest({
+        title: "Xóa sự kiện lặp lại",
+        scopes: [SCOPE_THIS, SCOPE_FOLLOWING, SCOPE_ALL],
+        onConfirm: remove,
+      });
+    } else {
+      setDeleteRequest({ title, onConfirm: () => remove() });
+    }
+  };
+
+  const closeDetail = useCallback((outsideEvent) => {
+    dismissHover();
+    setDetail(null);
+    // Chạm vào lưới lịch chỉ để đóng khung thì không mở luôn cửa sổ tạo sự kiện.
+    // Dùng chuột thì khung đã tự đóng khi rê ra ngoài, nên cú bấm vẫn tạo sự kiện như thường.
+    if (
+      outsideEvent?.pointerType !== "mouse" &&
+      outsideEvent?.target?.closest?.(".gg-planner-calendar")
+    ) {
+      skipSelectRef.current = true;
+      // Vuốt cuộn trên màn cảm ứng kết thúc bằng pointercancel chứ không phải pointerup
+      const release = () => {
+        window.removeEventListener("pointerup", release);
+        window.removeEventListener("pointercancel", release);
+        setTimeout(() => (skipSelectRef.current = false), 0);
+      };
+      window.addEventListener("pointerup", release);
+      window.addEventListener("pointercancel", release);
+    }
+  }, [dismissHover]);
 
   const startStudy = useCallback(
     (attachment, event) => {
@@ -190,60 +410,79 @@ function StudyPlanner() {
     [navigate]
   );
 
-  const renderEventContent = (arg) => {
-    const attachment = arg.event.extendedProps?.attachment;
-    const note = String(arg.event.extendedProps?.note || "").trim();
-    const timeText = arg.timeText;
-    return (
-      <div className="fc-gg-event group/event relative" title={note || undefined}>
-        {note ? (
-          <div className="pointer-events-none absolute bottom-full left-0 z-20 mb-1 hidden w-52 rounded-lg bg-slate-900 px-2.5 py-1.5 text-[11px] leading-snug font-normal text-white shadow-lg group-hover/event:block">
-            {note}
-          </div>
-        ) : null}
-        <div className="fc-gg-event__title">{arg.event.title}</div>
-        {timeText ? <div className="fc-gg-event__time">{timeText}</div> : null}
-        {attachment ? (
-          <button
-            type="button"
-            className="fc-gg-event__start"
-            onMouseDown={(e) => e.stopPropagation()}
-            onClick={(e) => startStudy(attachment, e)}
-          >
-            <Play className="h-3 w-3" />
-            Bắt đầu học
-          </button>
-        ) : null}
-      </div>
-    );
+  const renderEventContent = useCallback(
+    (arg) => <PlannerEventCard arg={arg} onStart={startStudy} />,
+    [startStudy]
+  );
+
+  // Kéo thả / co giãn trên lịch; chuỗi lặp cũng hỏi phạm vi như khi sửa bằng form
+  const moveEvent = (info) => {
+    // Có thể còn một khung đang hẹn mở: bỏ để nó không hiện sau hộp thoại phạm vi
+    hover.cancel();
+    const occurrence = findOccurrence(info.event.id);
+    const target = occurrence && targetOf(occurrence);
+    const found = target && resolveOccurrence(loadPlannerState().events, target);
+    if (!found) {
+      info.revert();
+      return;
+    }
+
+    const { start, allDay } = info.event;
+    // Kéo giữa hàng "Cả ngày" và lưới giờ thì FullCalendar không có mốc kết thúc
+    const end =
+      info.event.end || new Date(start.getTime() + (allDay ? 86400000 : 3600000));
+    const before = {
+      title: occurrence.title,
+      start: occurrence.start,
+      end: occurrence.end,
+      allDay: Boolean(occurrence.allDay),
+      calendarId: occurrence.calendarId,
+      color: occurrence.color,
+      note: occurrence.note,
+      attachment: occurrence.attachment,
+      notification: occurrence.notification,
+      recurrence: (found.series || found.record).recurrence,
+    };
+    const after = {
+      ...before,
+      start: start.toISOString(),
+      end: end.toISOString(),
+      allDay,
+    };
+
+    if (!found.series) {
+      applyEdit(target, { before, after });
+      return;
+    }
+    setScopeRequest({
+      title: EDIT_SERIES_TITLE,
+      scopes: editScopes(describeChanges(before, after)),
+      onConfirm: (scope) => {
+        applyEdit(target, { before, after }, scope);
+        toast.success("Đã cập nhật sự kiện");
+      },
+      onCancel: info.revert,
+    });
   };
 
-  const applyDelta = (event, oldEvent) => {
-    const sourceId = event.extendedProps?.sourceId;
-    if (!sourceId || !oldEvent?.start) return;
-    const shift = event.start.getTime() - oldEvent.start.getTime();
-    const endShift =
-      event.end && oldEvent.end
-        ? event.end.getTime() - oldEvent.end.getTime()
-        : shift;
-    updatePlannerState((prev) => ({
-      ...prev,
-      events: prev.events.map((item) =>
-        item.id === sourceId
-          ? {
-              ...item,
-              start: new Date(new Date(item.start).getTime() + shift).toISOString(),
-              end: new Date(new Date(item.end).getTime() + endShift).toISOString(),
-              allDay: Boolean(event.allDay),
-            }
-          : item
-      ),
-    }));
+  const detailOccurrence = detail ? findOccurrence(detail.id) : null;
+  const detailSeries =
+    detailOccurrence &&
+    resolveOccurrence(state.events, targetOf(detailOccurrence))?.series;
+  const detailCalendar =
+    detailOccurrence &&
+    state.calendars.find((item) => item.id === detailOccurrence.calendarId);
+  // Ẩn khung chi tiết khi một hộp thoại khác đang mở
+  const showDetail = detailOccurrence && !modal && !scopeRequest && !deleteRequest;
+
+  const cancelScope = () => {
+    scopeRequest.onCancel?.();
+    setScopeRequest(null);
   };
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-gray-50 px-3 py-4 sm:px-6">
-      <div className="mx-auto flex max-w-[1400px] flex-col gap-4 lg:flex-row">
+    <div className="min-h-[calc(100vh-4rem)] bg-gg-bg px-3 py-4 text-gg-text sm:px-6">
+      <div ref={layoutRef} className="mx-auto flex max-w-[1400px] flex-col gap-4 lg:flex-row">
         <aside className="w-full shrink-0 space-y-3 lg:w-[220px] lg:max-w-[220px]">
           <button
             type="button"
@@ -261,13 +500,12 @@ function StudyPlanner() {
           </button>
 
           <div className="rounded-xl border border-gray-200 bg-white px-2 py-1.5 shadow-sm">
+            {/* Giữ nguyên chế độ xem, chỉ chuyển tới kỳ chứa ngày vừa bấm */}
             <MiniMonthCalendar
-              value={miniDate}
-              onChange={(date) => {
-                setMiniDate(date);
-                setTitleDate(date);
-                getApi()?.gotoDate(date);
-              }}
+              month={miniMonth}
+              selected={selectedDate}
+              onSelect={selectDate}
+              onMonthChange={setMiniMonth}
             />
           </div>
 
@@ -338,22 +576,16 @@ function StudyPlanner() {
                 </button>
               </div>
               <h1 className="text-lg font-extrabold text-gray-900 sm:text-xl">
-                {formatMonthTitle(titleDate)}
+                {isYearView ? currentDate.getFullYear() : formatMonthTitle(currentDate)}
               </h1>
             </div>
 
             <div className="flex items-center gap-2">
-              <select
+              <ViewDropdown
+                options={VIEW_OPTIONS}
                 value={currentView}
-                onChange={(e) => changeView(e.target.value)}
-                className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm font-semibold text-gray-700 outline-none focus:border-blue-500"
-              >
-                {VIEW_OPTIONS.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
+                onChange={changeView}
+              />
               <Link
                 to="/schedule/settings"
                 className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-bold text-gray-700 hover:bg-gray-50"
@@ -364,11 +596,21 @@ function StudyPlanner() {
             </div>
           </div>
 
+          {isYearView ? (
+            <YearView
+              year={currentDate.getFullYear()}
+              selected={selectedDate}
+              events={enabledEvents}
+              colorOf={colorOf}
+              onSelectDay={openDay}
+            />
+          ) : (
           <div className="gg-planner-calendar">
             <FullCalendar
               ref={calendarRef}
               plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
-              initialView="timeGridWeek"
+              initialView={currentView}
+              initialDate={currentDate}
               headerToolbar={false}
               height="auto"
               expandRows
@@ -378,7 +620,14 @@ function StudyPlanner() {
               selectable
               selectMirror
               dayMaxEvents
+              eventDisplay="block"
               firstDay={1}
+              views={{
+                // Đầu cột chế độ Ngày ghi cả ngày/tháng như chế độ Tuần
+                timeGridDay: {
+                  dayHeaderFormat: { weekday: "short", day: "numeric", month: "numeric" },
+                },
+              }}
               slotMinTime="00:00:00"
               slotMaxTime="24:00:00"
               allDaySlot
@@ -396,23 +645,39 @@ function StudyPlanner() {
               }}
               events={visibleEvents}
               eventContent={renderEventContent}
+              eventMinHeight={MIN_EVENT_HEIGHT}
+              eventShortHeight={32}
               datesSet={(info) => {
-                setTitleDate(info.view.currentStart);
-                setMiniDate(info.view.currentStart);
+                // getDate() giữ đúng ngày đang xem, không bị kéo về đầu tuần/tháng
+                const date = info.view.calendar.getDate();
+                setDetail(null);
+                setCurrentDate(date);
+                setMiniMonth(date);
                 setRange({ start: info.start, end: info.end });
               }}
               select={(info) => {
-                openCreateAt(info.start, info.end, info.allDay);
+                if (!skipSelectRef.current) {
+                  openCreateAt(info.start, info.end, info.allDay);
+                }
                 info.view.calendar.unselect();
               }}
+              // Bấm vẫn mở được (màn cảm ứng, bàn phím); dùng chuột thì chỉ cần rê vào
               eventClick={(info) => {
                 if (info.jsEvent?.target?.closest?.(".fc-gg-event__start")) return;
-                openEdit(info.event);
+                hover.cancel();
+                setDetail({ id: info.event.id, anchor: anchorOf(info.el) });
               }}
-              eventDrop={(info) => applyDelta(info.event, info.oldEvent)}
-              eventResize={(info) => applyDelta(info.event, info.oldEvent)}
+              eventMouseEnter={hover.enterEvent}
+              eventMouseLeave={hover.leaveEvent}
+              eventDragStart={hover.startDrag}
+              eventDragStop={hover.stopDrag}
+              eventResizeStart={hover.startDrag}
+              eventResizeStop={hover.stopDrag}
+              eventDrop={moveEvent}
+              eventResize={moveEvent}
             />
           </div>
+          )}
         </section>
       </div>
 
@@ -421,9 +686,68 @@ function StudyPlanner() {
         initial={modal}
         calendars={state.calendars}
         onClose={() => setModal(null)}
-        onSave={upsertEvent}
-        onDelete={deleteEvent}
+        onSave={saveEvent}
+        onDelete={() =>
+          requestDelete({ eventId: modal.id, slotDate: modal.slotDate }, modal.title)
+        }
       />
+
+      {showDetail ? (
+        <EventDetailPopover
+          key={detail.id}
+          anchor={detail.anchor}
+          event={detailOccurrence}
+          calendar={{
+            name: detailCalendar?.name || defaultCalendarName(),
+            color: calendarColor(state, detailOccurrence.calendarId),
+          }}
+          recurrenceText={
+            detailSeries
+              ? recurrenceLabel(detailSeries.recurrence, detailSeries.start)
+              : ""
+          }
+          autoFocus={!detail.hover}
+          onMouseEnter={hover.cancel}
+          onMouseLeave={hover.scheduleClose}
+          onClose={closeDetail}
+          onEdit={() => {
+            hover.cancel();
+            openEdit(detailOccurrence);
+          }}
+          onDelete={() => {
+            // Đóng hẳn khung: nếu để nó hiện lại sau khi Hủy thì con trỏ không còn ở trên để đóng
+            hover.cancel();
+            setDetail(null);
+            requestDelete(targetOf(detailOccurrence), detailOccurrence.title);
+          }}
+          onOpenAttachment={(attachment) => {
+            setDetail(null);
+            startStudy(attachment);
+          }}
+        />
+      ) : null}
+
+      {deleteRequest ? (
+        <ConfirmDeleteModal
+          title="Xóa sự kiện?"
+          itemName={deleteRequest.title}
+          warning="Sự kiện sẽ bị xóa khỏi thời khóa biểu và không thể khôi phục."
+          onCancel={() => setDeleteRequest(null)}
+          onConfirm={deleteRequest.onConfirm}
+        />
+      ) : null}
+
+      {scopeRequest ? (
+        <RecurrenceScopeModal
+          title={scopeRequest.title}
+          scopes={scopeRequest.scopes}
+          onCancel={cancelScope}
+          onConfirm={(scope) => {
+            setScopeRequest(null);
+            scopeRequest.onConfirm(scope);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

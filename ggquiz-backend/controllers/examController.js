@@ -1,17 +1,17 @@
 const { PrismaClient } = require("@prisma/client");
+const { gradePractice } = require("../services/practiceService");
+const examList = require("../services/examListService");
+const { isHiddenFrom } = require("../services/visibility");
+const { sendError, parseId } = require("../services/httpError");
 
 const prisma = new PrismaClient();
 
-const GRADE_OPTIONS = new Set([
-  "Lớp 6",
-  "Lớp 7",
-  "Lớp 8",
-  "Lớp 9",
-  "Lớp 10",
-  "Lớp 11",
-  "Lớp 12",
-  "Đại học",
-]);
+// Khối / lớp nhận cả nội dung tự nhập ("TOEIC", "Đại học"...) khi người dùng chọn "Khác"
+const GRADE_MAX_LENGTH = 50;
+
+function isValidGrade(grade) {
+  return grade.length > 0 && grade.length <= GRADE_MAX_LENGTH;
+}
 
 const VISIBILITY_OPTIONS = new Set(["public", "private", "unlisted"]);
 
@@ -141,78 +141,21 @@ function normalizeQuestions(questions) {
     .filter((question) => stripHtml(question.prompt));
 }
 
-const examListInclude = {
-  user: { select: { id: true, name: true } },
-  _count: { select: { questions: true } },
-};
-
 exports.listExams = async (req, res) => {
   try {
-    const userId = req.user?.id;
-    const filter = String(req.query.filter || "all").toLowerCase();
-    const valid = ["all", "created", "saved", "recent"];
-    if (!valid.includes(filter)) {
-      return res.status(400).json({
-        message: "Bộ lọc không hợp lệ. Dùng: all, created, saved, recent",
-      });
-    }
-
-    let savedIds = new Set();
-    if (userId) {
-      const savedRows = await prisma.examSave.findMany({
-        where: { userId },
-        select: { examId: true },
-      });
-      savedIds = new Set(savedRows.map((row) => row.examId));
-    }
-
-    let exams = [];
-
-    if (filter === "created") {
-      if (userId) {
-        exams = await prisma.exam.findMany({
-          where: { userId },
-          include: examListInclude,
-          orderBy: { createdAt: "desc" },
-        });
-      }
-    } else if (filter === "saved") {
-      if (userId) {
-        const saves = await prisma.examSave.findMany({
-          where: { userId },
-          include: { exam: { include: examListInclude } },
-          orderBy: { createdAt: "desc" },
-        });
-        exams = saves.map((row) => row.exam).filter(Boolean);
-      }
-    } else if (filter === "recent") {
-      if (userId) {
-        const views = await prisma.examView.findMany({
-          where: { userId },
-          include: { exam: { include: examListInclude } },
-          orderBy: { viewedAt: "desc" },
-        });
-        exams = views.map((row) => row.exam).filter(Boolean);
-      }
-    } else {
-      exams = await prisma.exam.findMany({
-        where: userId
-          ? { OR: [{ visibility: "public" }, { userId }] }
-          : { visibility: "public" },
-        include: examListInclude,
-        orderBy: { createdAt: "desc" },
-      });
-    }
-
+    const viewerId = req.user?.id;
+    const { filter, items } = await examList.list(req.query.filter, viewerId);
     return res.status(200).json({
-      exams: exams.map((exam) =>
-        formatExam(exam, { isSaved: savedIds.has(exam.id) })
-      ),
+      exams: items.map(({ exam, isSaved, myPracticeCount }) => ({
+        ...formatExam(exam, { isSaved }),
+        myPracticeCount,
+        // Đề riêng tư hoặc bị ẩn của người khác (từng dự thi): web dẫn thẳng tới trang kết quả
+        canView: canViewExam(exam, viewerId) && !isHiddenFrom(exam, viewerId),
+      })),
       filter,
     });
   } catch (error) {
-    console.error("List exams error:", error);
-    return res.status(500).json({ message: "Lỗi máy chủ" });
+    return sendError(res, error, "Lỗi máy chủ", "List exams error");
   }
 };
 
@@ -226,7 +169,8 @@ exports.getExamById = async (req, res) => {
     const exam = await prisma.exam.findUnique({
       where: { id },
       include: {
-        user: { select: { id: true, name: true } },
+        // Ảnh đại diện cho cụm "Tạo bởi" ở trang chi tiết
+        user: { select: { id: true, name: true, avatar: true } },
         questions: { orderBy: { sortOrder: "asc" } },
         _count: { select: { questions: true } },
       },
@@ -292,7 +236,7 @@ exports.createExam = async (req, res) => {
       });
     }
 
-    if (!GRADE_OPTIONS.has(grade)) {
+    if (!isValidGrade(grade)) {
       return res.status(400).json({ message: "Khối / lớp không hợp lệ" });
     }
 
@@ -505,7 +449,7 @@ exports.updateExam = async (req, res) => {
     }
     if (req.body?.grade != null) {
       const grade = String(req.body.grade).trim();
-      if (!GRADE_OPTIONS.has(grade)) {
+      if (!isValidGrade(grade)) {
         return res.status(400).json({ message: "Khối / lớp không hợp lệ" });
       }
       data.grade = grade;
@@ -565,5 +509,20 @@ exports.deleteExam = async (req, res) => {
   } catch (error) {
     console.error("Delete exam error:", error);
     return res.status(500).json({ message: "Lỗi máy chủ" });
+  }
+};
+
+/** Nộp bài thi thử: chấm ngay theo thang 10, tự luận do Trợ thủ chấm. */
+exports.submitPractice = async (req, res) => {
+  try {
+    const payload = await gradePractice({
+      examId: parseId(req.params.id, "ID đề thi"),
+      userId: req.user.id,
+      answers: req.body?.answers,
+      regrade: Boolean(req.body?.regrade),
+    });
+    return res.json(payload);
+  } catch (error) {
+    return sendError(res, error, "Không thể chấm bài thi thử", "Practice grading error");
   }
 };

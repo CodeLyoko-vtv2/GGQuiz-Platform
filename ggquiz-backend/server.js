@@ -11,20 +11,25 @@ const folderRoutes = require("./routes/folderRoutes");
 const examRoutes = require("./routes/examRoutes");
 const liveExamRoutes = require("./routes/liveExamRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
-const lessonPlanRoutes = require("./routes/lessonPlanRoutes");
 const ttsRoutes = require("./routes/ttsRoutes");
 const imageRoutes = require("./routes/imageRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const curriculumRoutes = require("./routes/curriculumRoutes");
 const billingRoutes = require("./routes/billingRoutes");
-const specializedRoutes = require("./routes/specializedRoutes");
+const shareRoutes = require("./routes/shareRoutes");
 
 const app = express();
 
 // Middleware
 app.use(cors());
 app.use(express.json({ limit: "40mb" }));
-app.use("/uploads", express.static(path.join(__dirname, "uploads")));
+// Chỉ phục vụ tĩnh tài liệu giáo trình, không mở cả thư mục uploads.
+// Cho trình đọc PDF thấy các header này để tải sách theo từng đoạn thay vì cả tệp
+app.use(
+  "/uploads/curriculum",
+  cors({ exposedHeaders: ["Accept-Ranges", "Content-Length", "Content-Range"] }),
+  express.static(path.join(__dirname, "uploads", "curriculum"))
+);
 
 // Route kiểm tra sức khỏe server (Health Check)
 app.get("/", (req, res) => {
@@ -38,7 +43,6 @@ app.use("/api/folders", folderRoutes);
 app.use("/api/exams", examRoutes);
 app.use("/api/live-exams", liveExamRoutes);
 app.use("/api/notifications", notificationRoutes);
-app.use("/api/lesson-plans", lessonPlanRoutes);
 app.use("/api/tts", ttsRoutes);
 app.use("/api/images", imageRoutes);
 app.use("/api/ai", aiRoutes);
@@ -46,7 +50,7 @@ app.use("/api/users", userRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/curriculum", curriculumRoutes);
 app.use("/api/billing", billingRoutes);
-app.use("/api/specialized", specializedRoutes);
+app.use("/api/share", shareRoutes);
 
 const PORT = process.env.PORT || 5000;
 

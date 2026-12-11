@@ -2,35 +2,32 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import {
+  ArrowLeft,
   Check,
   ClipboardList,
-  Gamepad2,
   Layers3,
-  NotebookPen,
   Plus,
   Trash2,
   X,
 } from "lucide-react";
-import api, { getApiErrorMessage } from "../api/client";
+import api, { getApiErrorMessage, isTokenValid } from "../api/client";
+import AccessDenied from "../components/AccessDenied";
 import LibraryFilterDropdown from "../components/LibraryFilterDropdown";
+import VisibilityBadge from "../components/VisibilityBadge";
+import ResourceActionMenu from "../components/common/ResourceActionMenu";
+import AuthorLink from "../components/profile/AuthorLink";
 
 const MATERIAL_TABS = [
   { key: "sets", label: "Thẻ ghi nhớ", itemType: "STUDY_SET" },
-  { key: "exams", label: "Đề", itemType: "EXAM" },
-  { key: "plans", label: "Giáo án", itemType: "LESSON_PLAN" },
+  { key: "exams", label: "Đề thi", itemType: "EXAM" },
 ];
 
 function typeLabel(itemType) {
-  if (itemType === "EXAM") return "Đề";
-  if (itemType === "LESSON_PLAN") return "Giáo án";
-  if (itemType === "ESPORTS_SET") return "Thuật ngữ Esports";
-  return "Thẻ ghi nhớ";
+  return itemType === "EXAM" ? "Đề" : "Thẻ ghi nhớ";
 }
 
 function TypeIcon({ itemType, className = "h-5 w-5" }) {
   if (itemType === "EXAM") return <ClipboardList className={className} />;
-  if (itemType === "LESSON_PLAN") return <NotebookPen className={className} />;
-  if (itemType === "ESPORTS_SET") return <Gamepad2 className={className} />;
   return <Layers3 className={className} />;
 }
 
@@ -62,13 +59,14 @@ function FolderDetail() {
   const [filter, setFilter] = useState("all");
   const [studySets, setStudySets] = useState([]);
   const [exams, setExams] = useState([]);
-  const [lessonPlans, setLessonPlans] = useState([]);
   const [materialsLoading, setMaterialsLoading] = useState(false);
   const [selectedKeys, setSelectedKeys] = useState(new Set());
   const [saving, setSaving] = useState(false);
+  const [denied, setDenied] = useState("");
 
   const loadFolder = useCallback(async () => {
     setLoading(true);
+    setDenied("");
     try {
       const { data } = await api.get(`/folders/${id}`);
       setFolder(data.folder);
@@ -77,8 +75,13 @@ function FolderDetail() {
       );
       setSelectedKeys(keys);
     } catch (err) {
+      setFolder(null);
+      if (err.response?.status === 403) {
+        setDenied(getApiErrorMessage(err));
+        return;
+      }
       toast.error(getApiErrorMessage(err));
-      navigate("/library");
+      navigate(isTokenValid() ? "/library" : "/");
     } finally {
       setLoading(false);
     }
@@ -100,14 +103,9 @@ function FolderDetail() {
             params: { filter },
           });
           if (!cancelled) setStudySets(data.studySets || []);
-        } else if (materialTab === "exams" || materialTab === "plans") {
-          const [examsRes, plansRes] = await Promise.all([
-            api.get("/folders/exams/me"),
-            api.get("/folders/lesson-plans/me"),
-          ]);
-          if (cancelled) return;
-          setExams(examsRes.data.exams || []);
-          setLessonPlans(plansRes.data.lessonPlans || []);
+        } else {
+          const { data } = await api.get("/folders/exams/me");
+          if (!cancelled) setExams(data.exams || []);
         }
       } catch (err) {
         if (!cancelled) toast.error(getApiErrorMessage(err));
@@ -124,9 +122,8 @@ function FolderDetail() {
 
   const currentMaterials = useMemo(() => {
     if (materialTab === "exams") return applyLocalFilter(exams, filter);
-    if (materialTab === "plans") return applyLocalFilter(lessonPlans, filter);
     return studySets;
-  }, [materialTab, exams, lessonPlans, studySets, filter]);
+  }, [materialTab, exams, studySets, filter]);
 
   const currentItemType =
     MATERIAL_TABS.find((tab) => tab.key === materialTab)?.itemType || "STUDY_SET";
@@ -197,37 +194,93 @@ function FolderDetail() {
     );
   }
 
+  if (denied) return <AccessDenied message={denied} />;
+
   if (!folder) return null;
 
   const hasItems = Array.isArray(folder.items) && folder.items.length > 0;
+  const isOwner = folder.isOwner !== false;
+  // Chủ thư mục được chia sẻ cần biết tài liệu nào người khác không thấy
+  const isShared = folder.visibility === "public" || folder.visibility === "unlisted";
+  const hiddenFromOthers = (item) =>
+    item.visibility === "private" ||
+    (item.visibility === "unlisted" && folder.visibility === "public");
+  const hasHiddenItems = isOwner && isShared && hasItems && folder.items.some(hiddenFromOthers);
+
+  // Trang đề thi yêu cầu đăng nhập: khách được đưa qua đăng nhập rồi quay lại đúng đề này
+  const itemHref = (item) =>
+    item.itemType === "EXAM" && !isTokenValid()
+      ? `/login?next=${encodeURIComponent(item.href)}`
+      : item.href;
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-gray-50 px-8 py-8">
+    <div className="min-h-[calc(100vh-4rem)] bg-gg-bg px-8 py-8 text-gg-text">
       <div className="mx-auto max-w-5xl">
+        <Link
+          to={isOwner ? "/library" : `/user/${folder.userId}`}
+          className="mb-4 inline-flex items-center gap-2 text-sm font-bold text-slate-700 hover:text-slate-900"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Quay lại
+        </Link>
+
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-          <div>
+          <div className="min-w-0">
             <p className="text-xs font-semibold tracking-wide text-purple-600 uppercase">
               Thư mục
             </p>
-            <h1 className="mt-1 text-2xl font-extrabold text-gray-900">{folder.name}</h1>
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h1 className="min-w-0 text-2xl font-extrabold [overflow-wrap:anywhere] text-gray-900">
+                {folder.name}
+              </h1>
+              {isOwner ? <VisibilityBadge visibility={folder.visibility} /> : null}
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setAddOpen(true)}
-            className="inline-flex items-center gap-2 rounded-xl bg-purple-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-purple-700"
-          >
-            <Plus className="h-4 w-4" />
-            Thêm tài liệu
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            {isOwner ? null : <AuthorLink author={folder.owner} />}
+            <ResourceActionMenu
+              type="folder"
+              variant="page"
+              resource={folder}
+              isOwner={isOwner}
+              onChange={(patch) => setFolder((current) => (current ? { ...current, ...patch } : current))}
+              onDeleted={() => navigate("/library")}
+            />
+            {isOwner ? (
+              <button
+                type="button"
+                onClick={() => setAddOpen(true)}
+                className="inline-flex items-center gap-2 rounded-xl bg-purple-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-purple-700"
+              >
+                <Plus className="h-4 w-4" />
+                Thêm tài liệu
+              </button>
+            ) : null}
+          </div>
         </div>
 
-        {!hasItems ? (
+        {hasHiddenItems ? (
+          <p className="mb-4 text-sm text-gray-500">
+            {folder.visibility === "public"
+              ? "Người khác chỉ thấy các tài liệu Công khai trong thư mục này."
+              : "Người có liên kết không thấy các tài liệu Riêng tư trong thư mục này."}
+          </p>
+        ) : null}
+
+        {!hasItems && !isOwner ? (
+          <div className="rounded-2xl border border-dashed border-gray-300 bg-white px-8 py-16 text-center">
+            <h2 className="text-xl font-extrabold text-gray-900">Chưa có tài liệu nào</h2>
+            <p className="mt-2 text-sm text-gray-500">
+              Thư mục này chưa có tài liệu được chia sẻ.
+            </p>
+          </div>
+        ) : !hasItems ? (
           <div className="rounded-2xl border border-dashed border-gray-300 bg-white px-8 py-16 text-center">
             <h2 className="text-xl font-extrabold text-gray-900">
               Bắt đầu xây dựng thư mục của bạn
             </h2>
             <p className="mt-2 text-sm text-gray-500">
-              Thêm thẻ ghi nhớ, đề hoặc giáo án để học tập hiệu quả hơn.
+              Thêm thẻ ghi nhớ hoặc đề để học tập hiệu quả hơn.
             </p>
             <div className="mt-8 flex flex-wrap items-center justify-center gap-6">
               <div className="flex flex-col items-center gap-2 text-gray-600">
@@ -241,12 +294,6 @@ function FolderDetail() {
                   <ClipboardList className="h-7 w-7" />
                 </div>
                 <span className="text-xs font-semibold">Đề</span>
-              </div>
-              <div className="flex flex-col items-center gap-2 text-gray-600">
-                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gray-100">
-                  <NotebookPen className="h-7 w-7" />
-                </div>
-                <span className="text-xs font-semibold">Giáo án</span>
               </div>
             </div>
             <button
@@ -266,42 +313,45 @@ function FolderDetail() {
                 className="flex items-center gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm"
               >
                 <div
-                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
-                    item.itemType === "ESPORTS_SET"
-                      ? "bg-purple-50 text-purple-700"
-                      : "bg-gray-100 text-gray-600"
-                  }`}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gray-100 text-gray-600"
                 >
                   <TypeIcon itemType={item.itemType} />
                 </div>
-                <Link to={item.href} className="min-w-0 flex-1 transition hover:opacity-80">
-                  <p className="text-xs font-semibold tracking-wide text-purple-600 uppercase">
+                <Link to={itemHref(item)} className="min-w-0 flex-1 transition hover:opacity-80">
+                  <p className="flex flex-wrap items-center gap-2 text-xs font-semibold tracking-wide text-purple-600 uppercase">
                     {typeLabel(item.itemType)}
+                    {isOwner && isShared ? (
+                      <span className="normal-case">
+                        <VisibilityBadge visibility={item.visibility} />
+                      </span>
+                    ) : null}
                   </p>
                   <h3 className="mt-1 truncate text-lg font-bold text-gray-900">
                     {item.title}
                   </h3>
                   <p className="mt-1 text-sm text-gray-500">
-                    {item.itemType === "STUDY_SET" || item.itemType === "ESPORTS_SET"
+                    {item.itemType === "STUDY_SET"
                       ? `${item.cardCount || 0} thuật ngữ · ${item.user?.name || "Bạn"}`
                       : item.user?.name || "Bạn"}
                   </p>
                 </Link>
-                <button
-                  type="button"
-                  onClick={() => removeItem(item)}
-                  className="rounded-lg p-2 text-gray-400 transition hover:bg-red-50 hover:text-red-500"
-                  aria-label="Xóa khỏi thư mục"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
+                {isOwner ? (
+                  <button
+                    type="button"
+                    onClick={() => removeItem(item)}
+                    className="rounded-lg p-2 text-gray-400 transition hover:bg-red-50 hover:text-red-500"
+                    aria-label="Xóa khỏi thư mục"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                ) : null}
               </div>
             ))}
           </div>
         )}
       </div>
 
-      {addOpen ? (
+      {addOpen && isOwner ? (
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 px-4 py-8">
           <div className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-2xl bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
@@ -326,7 +376,7 @@ function FolderDetail() {
                       setMaterialTab(tab.key);
                       setFilter("all");
                     }}
-                    className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
+                    className={`rounded-full px-3 py-2 text-sm font-semibold transition sm:px-4 ${
                       materialTab === tab.key
                         ? "bg-purple-600 text-white"
                         : "bg-gray-100 text-gray-600 hover:bg-gray-200"
@@ -361,19 +411,14 @@ function FolderDetail() {
                         className="flex items-center gap-3 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3"
                       >
                         <div
-                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
-                            currentItemType === "ESPORTS_SET"
-                              ? "bg-purple-50 text-purple-700"
-                              : "bg-white text-gray-500"
-                          }`}
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-gray-500"
                         >
                           <TypeIcon itemType={currentItemType} className="h-4 w-4" />
                         </div>
                         <div className="min-w-0 flex-1">
                           <p className="truncate font-semibold text-gray-900">{item.title}</p>
                           <p className="text-xs text-gray-500">
-                            {currentItemType === "STUDY_SET" ||
-                            currentItemType === "ESPORTS_SET"
+                            {currentItemType === "STUDY_SET"
                               ? `${item.cardCount || 0} thuật ngữ`
                               : item.user?.name || "Bạn"}
                           </p>

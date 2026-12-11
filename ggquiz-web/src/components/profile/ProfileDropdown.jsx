@@ -7,9 +7,10 @@ import {
   Settings,
   Shield,
   Sun,
+  UserRound,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import api from "../../api/client";
+import api, { decodeJwtPayload } from "../../api/client";
 import { useUserSettings } from "../../context/UserSettingsContext";
 import AvatarMark from "./AvatarMark";
 
@@ -51,8 +52,15 @@ function ProfileDropdown({ open, onClose }) {
     openModal(name);
   };
 
+  // Hồ sơ của chính mình: ưu tiên id trong user đã lưu, dự phòng lấy từ token
+  const myId = user?.id ?? decodeJwtPayload(localStorage.getItem("token") || "")?.userId;
+  const openProfile = () => {
+    onClose();
+    if (myId) navigate(`/user/${myId}`);
+  };
+
   return (
-    <div className="absolute right-0 z-50 mt-2 w-80 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900">
+    <div className="absolute right-0 z-50 mt-2 w-80 overflow-hidden border border-gg-accent/20 bg-white text-gray-900 dark:border-gg-accent/30 dark:bg-[#232329] dark:text-white">
       <div className="bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-500 px-4 py-4 text-white">
         <div className="flex items-center gap-3">
           <AvatarMark user={user} size="lg" className="ring-white/80" />
@@ -98,6 +106,9 @@ function ProfileDropdown({ open, onClose }) {
       </div>
 
       <div className="p-2">
+        <button type="button" onClick={openProfile} className="menu-row">
+          <UserRound className="h-4 w-4" /> {copy.profile}
+        </button>
         <button type="button" onClick={() => go("settings")} className="menu-row">
           <Settings className="h-4 w-4" /> {copy.settings}
         </button>

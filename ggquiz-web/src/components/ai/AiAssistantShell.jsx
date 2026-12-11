@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import Markdown from "react-markdown";
 import {
@@ -9,18 +9,29 @@ import {
   History,
   Image as ImageIcon,
   MessageSquarePlus,
+  Mic,
   Music,
   Paperclip,
   SendHorizontal,
+  Square,
   Trash2,
   X,
 } from "lucide-react";
 import api, { getApiErrorMessage } from "../../api/client";
+import useVoiceInput from "./useVoiceInput";
+import VoiceWave from "./VoiceWave";
+import VoiceLangPicker from "./VoiceLangPicker";
+import { findVoiceLanguage, saveVoiceLang, savedVoiceLang } from "./voiceLanguages";
 import AiMascot from "./AiMascot";
+import ImageLightbox from "../ImageLightbox";
+import ConfirmDeleteModal from "../ConfirmDeleteModal";
 import {
   FILE_ACCEPT,
   MAX_ATTACHMENTS,
+  UNSUPPORTED_FILE_MESSAGE,
+  collectImageKeys,
   fileToAttachment,
+  imagesToStore,
   looksLikePastedDocument,
   mergeAttachments,
   persistChats,
@@ -29,21 +40,51 @@ import {
   toApiAttachments,
   toMessageAttachments,
 } from "./aiAttachments";
+import { deleteChatImages, openChatImage, pruneChatImages, saveChatImage } from "./aiImageStore";
+import { currentAccountId, restoreActiveChatId, saveActiveChatId } from "./aiActiveChat";
+import AiDraftCard from "./AiDraftCard";
+import { CREATE_TOOLS, detectCreateRequest, detectRevision, draftAsText } from "./aiCreateTools";
+import { attachListeningAudio } from "./listeningAudio";
+import AssistantBuilderOptions from "../common/AssistantBuilderOptions";
+import {
+  applyOptionsToDraft,
+  draftLanguagesOf,
+  optionsInstruction,
+  optionsSummary,
+} from "../../domain/assistantOptions";
 
 const CHATS_KEY = "ggquiz_ai_chats_v1";
 export const AI_SIDEBAR_WIDTH = 360;
+const NO_ORIGINAL_NOTE =
+  "Bản gốc của ảnh này không còn trong trình duyệt nên chỉ hiện được bản xem trước.";
+// Máy chủ nhận tối đa 40MB mỗi lần gửi (dữ liệu tệp mã hóa base64)
+const MAX_UPLOAD_CHARS = 36 * 1024 * 1024;
+const VOICE_ERRORS = {
+  unsupported: "Trình duyệt này chưa hỗ trợ nhập bằng giọng nói. Hãy dùng Chrome, Edge hoặc Safari.",
+  "not-allowed": "Bạn chưa cho phép dùng micro. Hãy cấp quyền micro cho trang web rồi thử lại.",
+  "service-not-allowed": "Trình duyệt đang chặn nhận diện giọng nói. Hãy cấp quyền micro rồi thử lại.",
+  "audio-capture": "Không tìm thấy micro. Hãy kiểm tra thiết bị thu âm.",
+  network: "Không kết nối được dịch vụ nhận diện giọng nói. Hãy kiểm tra mạng rồi thử lại.",
+  "no-speech": "Mình chưa nghe thấy gì. Hãy bấm micro và nói lại.",
+  "language-not-supported": "Trình duyệt chưa nhận diện được ngôn ngữ này.",
+};
 
 function defaultWelcome() {
   return {
     id: `msg-welcome`,
     role: "assistant",
     content:
-      "Xin chào! Mình là **Trợ thủ AI GGQuiz**. Hỏi mình về từ vựng, ngữ pháp, mẹo học flashcard hoặc luyện đề nhé!",
+      "Xin chào! Mình là **Trợ thủ GGQuiz**. Hỏi mình về từ vựng, ngữ pháp, mẹo học, hoặc nhờ mình tạo học phần và đề thi nhé!",
     createdAt: new Date().toISOString(),
   };
 }
 
-function createChat(title = "Cuộc trò chuyện mới") {
+// Màn hình "Cuộc trò chuyện mới" chỉ là bản nháp trên trình duyệt: chưa có phiên nào được tạo.
+const DRAFT_MESSAGES = [defaultWelcome()];
+
+// Chỉ gọi khi gửi tin nhắn đầu tiên; tiêu đề lấy theo nội dung tin nhắn đó.
+function createChat(firstText) {
+  const title = Array.from(firstText.replace(/\s+/g, " ").trim()).slice(0, 42).join("").trim();
   return {
     id: `chat-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     title,
@@ -55,19 +96,31 @@ function createChat(title = "Cuộc trò chuyện mới") {
 function loadChats() {
   try {
     const raw = localStorage.getItem(CHATS_KEY);
-    if (!raw) return [createChat()];
-    const parsed = JSON.parse(raw);
-    const clean = sanitizeChats(parsed);
-    return clean.length > 0 ? clean : [createChat()];
+    if (!raw) return [];
+    // Lọc cả các phiên trống mà cơ chế cũ đã lưu (chưa có tin nhắn nào của người dùng).
+    const welcome = defaultWelcome().content;
+    return sanitizeChats(JSON.parse(raw))
+      .filter((chat) => chat.messages.some((msg) => msg.role === "user"))
+      .map((chat) => ({
+        ...chat,
+        messages: chat.messages.map((msg) => (msg.id === "msg-welcome" ? { ...msg, content: welcome } : msg)),
+      }));
   } catch {
     try {
       localStorage.removeItem(CHATS_KEY);
     } catch {
       /* ignore */
     }
-    return [createChat()];
+    return [];
   }
 }
+
+// Công cụ đang dở của một cuộc trò chuyện: Trợ thủ vừa hỏi thêm thông tin để biên soạn
+const askingOf = (chat) => chat?.messages.at(-1)?.asking || null;
+
+// Câu liệt kê định dạng khá dài: để lâu hơn cho kịp đọc, chọn sai liên tiếp cũng chỉ hiện một thông báo
+const showFileError = (message) =>
+  toast.error(message, message === UNSUPPORTED_FILE_MESSAGE ? { id: "ai-unsupported-file", duration: 8000 } : undefined);
 
 function attachmentIcon(kind) {
   if (kind === "image") return ImageIcon;
@@ -75,7 +128,8 @@ function attachmentIcon(kind) {
   return FileText;
 }
 
-function imageSrc(item) {
+// Ảnh còn nằm trong bộ nhớ của phiên làm việc: tệp đang soạn, hoặc tin vừa gửi chưa tải lại trang.
+function liveImageSrc(item) {
   if (!item) return "";
   if (typeof item.viewUrl === "string" && item.viewUrl.startsWith("data:image")) {
     return item.viewUrl;
@@ -83,28 +137,34 @@ function imageSrc(item) {
   if (item.data && item.mimeType) {
     return `data:${item.mimeType};base64,${item.data}`;
   }
-  return item.previewUrl || "";
+  return "";
 }
 
 function AttachmentChip({ item, onRemove, onPreview }) {
   const Icon = attachmentIcon(item.kind);
-  const preview = item.previewUrl || imageSrc(item);
-  const full = imageSrc(item) || item.previewUrl;
-  const canPreview = item.kind === "image" && full;
+  // Chip chỉ hiện ảnh thu nhỏ; ảnh lớn được nạp khi bấm vào (xem openImage)
+  const thumb = item.previewUrl || liveImageSrc(item);
+  const canPreview = item.kind === "image" && Boolean(thumb || item.imageKey);
   return (
     <div className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-purple-100 bg-purple-50/80 px-1.5 py-1 text-[11px] text-purple-800">
       {canPreview ? (
         <button
           type="button"
-          onClick={() => onPreview?.({ src: full, alt: item.name })}
+          onClick={() => onPreview?.(item)}
           className="shrink-0"
           title="Xem ảnh lớn"
         >
-          <img
-            src={preview}
-            alt={item.name || ""}
-            className="h-10 w-10 cursor-zoom-in rounded object-cover"
-          />
+          {thumb ? (
+            <img
+              src={thumb}
+              alt={item.name || ""}
+              className="h-10 w-10 cursor-zoom-in rounded object-cover"
+            />
+          ) : (
+            <span className="flex h-10 w-10 cursor-zoom-in items-center justify-center">
+              <ImageIcon className="h-5 w-5" />
+            </span>
+          )}
         </button>
       ) : (
         <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -124,79 +184,80 @@ function AttachmentChip({ item, onRemove, onPreview }) {
   );
 }
 
-function ImageLightbox({ src, alt, onClose }) {
-  useEffect(() => {
-    const onKey = (event) => {
-      if (event.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [onClose]);
-
-  if (!src) return null;
-
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[80] flex items-center justify-center bg-black/75 p-4 sm:p-8"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Xem ảnh lớn"
-    >
-      <button
-        type="button"
-        onClick={(event) => {
-          event.stopPropagation();
-          onClose();
-        }}
-        className="absolute top-4 right-4 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur hover:bg-white/35"
-        aria-label="Đóng"
-      >
-        <X className="h-5 w-5" />
-      </button>
-      <img
-        src={src}
-        alt={alt || ""}
-        onClick={(event) => event.stopPropagation()}
-        className="h-auto max-h-[92vh] w-auto max-w-[min(96vw,1400px)] rounded-lg object-contain object-center shadow-2xl"
-        style={{ objectFit: "contain" }}
-      />
-    </div>,
-    document.body
-  );
-}
-
 function AiAssistantShell({ open, onClose }) {
   const [view, setView] = useState("chat");
-  const [chats, setChats] = useState(() => loadChats());
-  const [activeChatId, setActiveChatId] = useState(() => loadChats()[0]?.id);
+  const [chats, setChats] = useState(loadChats);
+  // Khung AI được tạo lại khi đổi tài khoản (đăng nhập/đăng xuất đều rời MainLayout) nên chỉ cần đọc một lần
+  const [accountId] = useState(currentAccountId);
+  // null = đang ở cuộc trò chuyện mới, chưa gửi tin nhắn nào.
+  const [activeChatId, setActiveChatId] = useState(() => restoreActiveChatId(accountId, chats));
   const [input, setInput] = useState("");
   const [attachments, setAttachments] = useState([]);
-  const [sending, setSending] = useState(false);
+  const [pendingChatIds, setPendingChatIds] = useState([]);
   const [mood, setMood] = useState("idle");
   const [dragging, setDragging] = useState(false);
   const [lightbox, setLightbox] = useState(null);
+  const [chatToDelete, setChatToDelete] = useState(null);
+  // null = chat thường; "studyset" | "exam" = đang dùng công cụ biên soạn
+  const [createTool, setCreateTool] = useState(() => askingOf(chats.find((c) => c.id === activeChatId)));
+  // Cuộc trò chuyện nào đang chờ bản nháp loại gì
+  const [drafting, setDrafting] = useState({});
+  const [savingDraftId, setSavingDraftId] = useState(null);
+  // Tùy chọn nhanh của từng công cụ: { studyset: {...}, exam: {...} }
+  const [builderOptions, setBuilderOptions] = useState({});
+  // Câu trả lời có thể về sau khi người dùng đã chuyển cuộc trò chuyện
+  const activeChatIdRef = useRef(activeChatId);
+  activeChatIdRef.current = activeChatId;
+  // Bản chat mới nhất cho các thao tác chạy xong sau một lượt chờ máy chủ
+  const chatsRef = useRef(chats);
+  chatsRef.current = chats;
+  const navigate = useNavigate();
   const listRef = useRef(null);
   const fileRef = useRef(null);
   const composerRef = useRef(null);
+  const textRef = useRef(null);
+  const [voiceCode, setVoiceCode] = useState(savedVoiceLang);
+  const voiceLang = findVoiceLanguage(voiceCode);
+  const wasListeningRef = useRef(false);
+  const voice = useVoiceInput({
+    onTranscript: (text) => {
+      setInput(text);
+      // Cuộn theo chữ đang được điền vào
+      requestAnimationFrame(() => {
+        if (textRef.current) textRef.current.scrollTop = textRef.current.scrollHeight;
+      });
+    },
+    onError: (code) =>
+      toast.error(VOICE_ERRORS[code] || "Không nhận diện được giọng nói. Hãy thử lại.", { id: "ai-voice" }),
+  });
+  const cancelVoice = voice.cancel;
   const dragCountRef = useRef(0);
   const typingTimerRef = useRef(null);
   const happyTimerRef = useRef(null);
+  // Địa chỉ blob của ảnh đang xem (nếu có) để nhả bộ nhớ khi đóng, và số thứ tự lần mở gần nhất
+  const lightboxRevokeRef = useRef(null);
+  const openRequestRef = useRef(0);
 
   const activeChat = useMemo(
-    () => chats.find((c) => c.id === activeChatId) || chats[0],
+    () => chats.find((c) => c.id === activeChatId) || null,
     [chats, activeChatId]
   );
+  const messages = activeChat?.messages || DRAFT_MESSAGES;
 
-  const showMascotHero =
-    view === "chat" &&
-    (activeChat?.messages?.length || 0) <= 1 &&
-    !sending;
+  // Trạng thái chờ trả lời tính riêng cho từng phiên.
+  const sending = pendingChatIds.includes(activeChatId);
+  const mascotMood = sending ? "thinking" : voice.listening ? "listening" : mood;
+  const lastQuestion = [...messages].reverse().find((m) => m.role === "user")?.content || "";
+  const busyText = drafting[activeChatId]
+    ? `Trợ thủ đang soạn ${CREATE_TOOLS[drafting[activeChatId]].noun}, có thể mất một phút...`
+    : /https?:\/\/\S/i.test(lastQuestion)
+      ? "Đang đọc trang web..."
+      : "Trợ thủ đang suy nghĩ...";
+  const toolInfo = createTool ? CREATE_TOOLS[createTool] : null;
+  // Lời gợi ý khi vừa bật công cụ mà chưa nhắn gì
+  const showHint = Boolean(toolInfo) && !sending && messages.at(-1)?.asking !== createTool;
+
+  const showMascotHero = view === "chat" && messages.length <= 1 && !sending;
 
   const canSend = Boolean(input.trim() || attachments.length) && !sending;
 
@@ -204,29 +265,98 @@ function AiAssistantShell({ open, onClose }) {
     persistChats(CHATS_KEY, chats);
   }, [chats]);
 
+  // Chỉ ghi khi khung đang mở, tức là người dùng thực sự đang xem cuộc trò chuyện đó
+  useEffect(() => {
+    if (!open || saveActiveChatId(accountId, activeChatId)) return;
+    toast("Trình duyệt không cho lưu nên lần sau có thể không mở lại đúng cuộc trò chuyện này.", {
+      id: "ai-active-chat",
+      icon: "⚠️",
+    });
+  }, [open, accountId, activeChatId]);
+
+  // Mỗi lần mở ứng dụng, dọn ảnh gốc của những cuộc trò chuyện không còn trong lịch sử
+  const initialChatsRef = useRef(chats);
+  useEffect(() => {
+    pruneChatImages(collectImageKeys(initialChatsRef.current));
+  }, []);
+
   useEffect(() => {
     if (!open || view !== "chat") return;
     const el = listRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [open, view, activeChat?.messages?.length, sending]);
+  }, [open, view, activeChatId, messages.length, sending, createTool]);
 
   useEffect(() => {
     if (!open) {
       setView("chat");
       setMood("idle");
-      setSending(false);
       setDragging(false);
-      setLightbox(null);
+      closeLightbox();
+      setChatToDelete(null);
       dragCountRef.current = 0;
+      cancelVoice();
     }
-  }, [open]);
+  }, [open, cancelVoice]);
 
   useEffect(() => {
     return () => {
       if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
       if (happyTimerRef.current) clearTimeout(happyTimerRef.current);
+      releaseLightbox();
     };
   }, []);
+
+  function releaseLightbox() {
+    lightboxRevokeRef.current?.();
+    lightboxRevokeRef.current = null;
+  }
+
+  function showLightbox(next, revoke) {
+    releaseLightbox();
+    lightboxRevokeRef.current = revoke || null;
+    setLightbox(next);
+  }
+
+  function closeLightbox() {
+    // Hủy cả lần mở ảnh còn đang chờ đọc từ kho ảnh
+    openRequestRef.current += 1;
+    releaseLightbox();
+    setLightbox(null);
+  }
+
+  // Mở ảnh lớn: bản gốc đã cất trong trình duyệt (còn nguyên cả sau khi tải lại trang), rồi ảnh
+  // còn trong bộ nhớ phiên này, cuối cùng mới đến ảnh thu nhỏ (phóng lên kèm lời giải thích).
+  const openImage = async (item) => {
+    const request = ++openRequestRef.current;
+    const alt = item?.name || "";
+    if (item?.imageKey) {
+      const stored = await openChatImage(item.imageKey);
+      if (request !== openRequestRef.current) {
+        stored?.revoke();
+        return;
+      }
+      if (stored) {
+        showLightbox({ src: stored.url, alt }, stored.revoke);
+        return;
+      }
+    }
+    const live = liveImageSrc(item);
+    if (live) {
+      showLightbox({ src: live, alt });
+      return;
+    }
+    if (item?.previewUrl) {
+      showLightbox({ src: item.previewUrl, alt, upscale: true, note: NO_ORIGINAL_NOTE });
+    }
+  };
+
+  // Mascot chăm chú một lát khi người dùng gõ hoặc đính kèm. Không để treo "Mình đang lắng nghe...",
+  // kẻo trông như micro vẫn đang bật.
+  const perkUpMascot = () => {
+    setMood("listening");
+    if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+    typingTimerRef.current = setTimeout(() => setMood("idle"), 1200);
+  };
 
   const addIncomingFiles = async (fileList) => {
     const files = Array.from(fileList || []).filter(Boolean);
@@ -241,7 +371,7 @@ function AiAssistantShell({ open, onClose }) {
       }
     }
     if (incoming.length === 0) {
-      toast.error(errors[0] || "Không thể đính kèm tệp.");
+      showFileError(errors[0] || "Không thể đính kèm tệp.");
       return;
     }
     let skipped = 0;
@@ -253,8 +383,9 @@ function AiAssistantShell({ open, onClose }) {
     if (skipped > 0) {
       toast.error(`Chỉ đính kèm tối đa ${MAX_ATTACHMENTS} tệp mỗi lần gửi.`);
     }
-    errors.forEach((message) => toast.error(message));
-    setMood("listening");
+    // Nhiều tệp sai cùng kiểu chỉ cần báo một lần
+    new Set(errors).forEach(showFileError);
+    perkUpMascot();
   };
 
   const addPastedText = (text) => {
@@ -270,52 +401,244 @@ function AiAssistantShell({ open, onClose }) {
       toast.error(`Chỉ đính kèm tối đa ${MAX_ATTACHMENTS} tệp mỗi lần gửi.`);
       return;
     }
-    setMood("listening");
+    perkUpMascot();
   };
 
   const startNewChat = () => {
-    const chat = createChat();
-    setChats((prev) => [chat, ...prev]);
-    setActiveChatId(chat.id);
     setView("chat");
+    // Đang ở cuộc trò chuyện mới chưa nhắn gì thì giữ nguyên màn hình, kể cả nội dung đang soạn.
+    if (!activeChat) return;
+    cancelVoice();
+    setActiveChatId(null);
     setInput("");
     setAttachments([]);
+    setCreateTool(null);
+    setBuilderOptions({});
     setMood("idle");
   };
 
-  const deleteChat = (id) => {
-    setChats((prev) => {
-      const next = prev.filter((c) => c.id !== id);
-      if (next.length === 0) {
-        const fresh = createChat();
-        setActiveChatId(fresh.id);
-        return [fresh];
-      }
-      if (activeChatId === id) setActiveChatId(next[0].id);
-      return next;
-    });
+  const focusComposer = () => textRef.current?.focus({ preventScroll: true });
+
+  // Nút công cụ trong khung: bấm lại để tắt; đã có chữ hoặc tệp thì biên soạn luôn
+  const pressTool = (tool) => {
+    if (createTool === tool) {
+      setCreateTool(null);
+      return;
+    }
+    if ((input.trim() || attachments.length) && !sending) {
+      handleSend(tool);
+      return;
+    }
+    setCreateTool(tool);
+    focusComposer();
   };
 
-  const onInputChange = (value) => {
-    setInput(value);
-    if (sending) return;
-    if (value.trim() || attachments.length) {
-      setMood("listening");
-      if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
-      typingTimerRef.current = setTimeout(() => {
-        if (!sending) setMood("idle");
-      }, 1200);
-    } else {
-      setMood("idle");
+  // Lưu bản nháp vào tài khoản rồi mở ngay trang của nó
+  const saveDraft = async (message) => {
+    const { draft } = message;
+    const isExam = draft.type === "exam";
+    const path = isExam ? "/exams" : "/studysets";
+    const pageOf = (id) => (isExam ? `/exams/${id}` : `/set/${id}`);
+    setSavingDraftId(message.id);
+    try {
+      if (draft.savedId) {
+        // Đã lưu rồi thì mở lại; bị xóa hoặc thuộc tài khoản khác thì lưu bản mới
+        const exists = await api.get(`${path}/${draft.savedId}`).then(
+          () => true,
+          (error) => {
+            if ([403, 404].includes(error.response?.status)) return false;
+            throw error;
+          }
+        );
+        if (exists) {
+          navigate(pageOf(draft.savedId));
+          onClose();
+          return;
+        }
+      }
+      const { type, savedId: _oldId, ...content } = draft;
+      // Câu nghe cần tạo âm thanh trước; không tạo được thì không lưu đề thiếu tiếng
+      if (isExam) content.questions = await attachListeningAudio(content.questions);
+      const { data } = await api.post(path, { ...content, visibility: "private" });
+      const id = isExam ? data.exam.id : data.studySet.id;
+      // Trong lúc lưu có thể đã thêm tin nhắn, không dùng bản `chats` chụp lúc bấm nút
+      const next = chatsRef.current.map((chat) => ({
+        ...chat,
+        messages: chat.messages.map((msg) =>
+          msg.id === message.id ? { ...msg, draft: { ...draft, savedId: id } } : msg
+        ),
+      }));
+      setChats(next);
+      // Khung chat có thể bị gỡ ngay khi chuyển trang nên phải lưu tại chỗ
+      persistChats(CHATS_KEY, next);
+      toast.success(`Đã lưu ${CREATE_TOOLS[type].noun} vào tài khoản của bạn`);
+      navigate(pageOf(id));
+      onClose();
+    } catch (error) {
+      toast.error(getApiErrorMessage(error));
+    } finally {
+      setSavingDraftId(null);
     }
   };
 
-  const handleSend = async () => {
+  const deleteChat = (id) => {
+    const target = chats.find((c) => c.id === id);
+    const remaining = chats.filter((c) => c.id !== id);
+    setChats((prev) => prev.filter((c) => c.id !== id));
+    if (activeChatId === id) {
+      setActiveChatId(remaining[0]?.id ?? null);
+      setCreateTool(askingOf(remaining[0]));
+    }
+    // Ảnh gốc của cuộc trò chuyện vừa xóa không còn ai tham chiếu
+    if (target) deleteChatImages(collectImageKeys([target]));
+  };
+
+  // Gắn tin nhắn vào đúng phiên đã gửi, kể cả khi người dùng đã chuyển sang phiên khác.
+  const appendMessage = (chatId, message) => {
+    setChats((prev) =>
+      prev.map((chat) =>
+        chat.id === chatId
+          ? { ...chat, updatedAt: new Date().toISOString(), messages: [...chat.messages, message] }
+          : chat
+      )
+    );
+  };
+
+  // Cất ảnh gốc vào kho ảnh của trình duyệt (khóa = imageKey của tin nhắn) để lịch sử luôn phóng
+  // to được đủ nét, kể cả sau khi tải lại trang. Chạy song song với việc hỏi AI; lỗi không chặn
+  // chat nhưng phải báo, để người dùng biết vì sao ảnh cũ sau này chỉ còn bản xem trước.
+  const storeOriginalImages = (items) => {
+    const images = imagesToStore(items);
+    if (images.length === 0) return;
+    Promise.all(images.map(({ key, blob }) => saveChatImage(key, blob))).then((saved) => {
+      if (saved.every(Boolean)) return;
+      toast("Không lưu được ảnh gốc trong trình duyệt nên sau khi tải lại trang chỉ còn bản xem trước.", {
+        id: "ai-image-store",
+        icon: "⚠️",
+      });
+    });
+  };
+
+  // Mở danh sách khi đang thu thì tạm dừng, kẻo hết giờ im lặng trong lúc còn đang tìm ngôn ngữ
+  const pauseForLangList = () => {
+    wasListeningRef.current = voice.listening;
+    if (voice.listening) voice.stop();
+  };
+
+  const pickVoiceLang = (code) => {
+    setVoiceCode(code);
+    saveVoiceLang(code);
+    if (wasListeningRef.current) voice.start(input, findVoiceLanguage(code).locale);
+    wasListeningRef.current = false;
+  };
+
+  const onInputChange = (value) => {
+    // Gõ tay thì ngừng nghe, kẻo chữ nhận diện ghi đè phần vừa sửa
+    cancelVoice();
+    setInput(value);
+    if (sending) return;
+    if (value.trim() || attachments.length) perkUpMascot();
+    else setMood("idle");
+  };
+
+  const finishPending = (chatId) => {
+    setPendingChatIds((prev) => prev.filter((id) => id !== chatId));
+  };
+
+  const cheer = () => {
+    setMood("happy");
+    if (happyTimerRef.current) clearTimeout(happyTimerRef.current);
+    happyTimerRef.current = setTimeout(() => setMood("idle"), 2800);
+  };
+
+  const requestReply = async ({ chatId, text, historyForApi, pending, tool, options }) => {
+    try {
+      if (tool) {
+        setDrafting((prev) => ({ ...prev, [chatId]: tool }));
+        const { data } = await api.post(
+          "/ai/draft",
+          {
+            type: tool,
+            message: [text, optionsInstruction(tool, options)].filter(Boolean).join("\n\n"),
+            history: historyForApi,
+            attachments: toApiAttachments(pending),
+            ...(tool === "studyset" ? { languages: draftLanguagesOf(options) } : {}),
+          },
+          { timeout: 150000 }
+        );
+        const reply = { id: `msg-${Date.now()}-a`, role: "assistant", createdAt: new Date().toISOString() };
+        if (data.action !== "create") {
+          appendMessage(chatId, { ...reply, content: data.message, asking: tool });
+          setMood("idle");
+          return;
+        }
+        const done = `Mình đã soạn ${CREATE_TOOLS[tool].noun} bên dưới. Xem qua rồi bấm **Lưu & Mở ${CREATE_TOOLS[tool].noun}**, hoặc nhắn mình cần sửa gì.`;
+        appendMessage(chatId, {
+          ...reply,
+          content: [data.notice, done].filter(Boolean).join("\n\n"),
+          draft: { ...applyOptionsToDraft(tool, data.draft, options), type: tool },
+        });
+        // Đã soạn xong thì bỏ tùy chọn, kẻo lần sửa sau bị ép lại số câu/thẻ cũ
+        setBuilderOptions((prev) => ({ ...prev, [tool]: {} }));
+        if (activeChatIdRef.current === chatId) setCreateTool(null);
+        cheer();
+        return;
+      }
+      const { data } = await api.post(
+        "/ai/chat",
+        {
+          message: text,
+          history: historyForApi,
+          attachments: toApiAttachments(pending),
+        },
+        // Đọc trang web, tài liệu rồi trả lời có thể lâu; máy chủ tự dừng trước mốc này
+        { timeout: 90000 }
+      );
+      appendMessage(chatId, {
+        id: `msg-${Date.now()}-a`,
+        role: "assistant",
+        content: String(data.reply || "").trim() || "Mình chưa có câu trả lời phù hợp.",
+        createdAt: new Date().toISOString(),
+      });
+      cheer();
+    } catch (error) {
+      // /ai/draft trả 404 nghĩa là máy chủ còn chạy mã cũ
+      const message =
+        tool && error.response?.status === 404
+          ? "Máy chủ chưa có tính năng này. Hãy khởi động lại backend rồi thử lại."
+          : getApiErrorMessage(error);
+      toast.error(message);
+      appendMessage(chatId, {
+        id: `msg-${Date.now()}-err`,
+        role: "assistant",
+        content: `Xin lỗi, mình gặp lỗi: **${message}**`,
+        ...(tool ? { asking: tool } : {}),
+        createdAt: new Date().toISOString(),
+      });
+      setMood("idle");
+    } finally {
+      finishPending(chatId);
+      setDrafting((prev) => {
+        const next = { ...prev };
+        delete next[chatId];
+        return next;
+      });
+    }
+  };
+
+  const handleSend = async (forcedTool) => {
+    let chatId = null;
     try {
     const text = input.trim();
-    if ((!text && attachments.length === 0) || !activeChat || sending) return;
+    if ((!text && attachments.length === 0) || sending) return;
 
     const pending = attachments;
+    const uploadSize = pending.reduce((sum, item) => sum + (item.data?.length || item.text?.length || 0), 0);
+    if (uploadSize > MAX_UPLOAD_CHARS) {
+      toast.error("Tổng dung lượng tệp quá lớn (tối đa khoảng 25MB mỗi lần gửi). Hãy bớt tệp rồi gửi lại.");
+      return;
+    }
+    cancelVoice();
     const userMsg = {
       id: `msg-${Date.now()}-u`,
       role: "user",
@@ -324,92 +647,115 @@ function AiAssistantShell({ open, onClose }) {
       createdAt: new Date().toISOString(),
     };
 
-    const historyForApi = [...(activeChat.messages || []), userMsg]
-      .filter((m) => m.role === "user" || m.role === "assistant")
-      .filter((m) => m.id !== "msg-welcome")
-      .slice(0, -1)
-      .map((m) => ({ role: m.role, content: m.content }));
+    // Đây là lúc duy nhất một phiên mới được tạo.
+    const chat = activeChat || createChat(text || pending[0]?.name || "Tệp đính kèm");
+    // Người dùng đã thấy lời gợi ý của công cụ trước khi nhắn: giữ nó trong phiên mới
+    if (!activeChat && createTool) {
+      chat.messages.push({
+        id: "msg-hint",
+        role: "assistant",
+        content: CREATE_TOOLS[createTool].hint,
+        createdAt: new Date().toISOString(),
+      });
+    }
+    chatId = chat.id;
 
-    const titleSource = text || pending[0]?.name || "Tệp đính kèm";
+    const historyForApi = chat.messages
+      .filter((m) => m.role === "user" || m.role === "assistant")
+      .filter((m) => m.id !== "msg-welcome" && m.id !== "msg-hint")
+      .map((m) => ({
+        role: m.role,
+        content: m.draft
+          ? `${m.content}\n${draftAsText(m.draft)}`
+          : [m.content, optionsInstruction(m.options?.tool, m.options)].filter(Boolean).join("\n"),
+      }));
+
+    const tool = forcedTool || detectCreateRequest(text) || createTool || detectRevision(text, chat.messages);
+    if (tool) setCreateTool(tool);
+    const options = tool && optionsSummary(tool, builderOptions[tool]) ? builderOptions[tool] : null;
+    if (options) userMsg.options = { tool, ...options };
+
     setInput("");
     setAttachments([]);
-    setSending(true);
-    setMood("thinking");
-    setChats((prev) =>
-      prev.map((chat) =>
-        chat.id === activeChat.id
-          ? {
-              ...chat,
-              title: chat.messages.length <= 1 ? titleSource.slice(0, 42) : chat.title,
-              updatedAt: new Date().toISOString(),
-              messages: [...chat.messages, userMsg],
-            }
-          : chat
-      )
-    );
-
-    try {
-      const { data } = await api.post(
-        "/ai/chat",
-        {
-          message: text,
-          history: historyForApi,
-          attachments: toApiAttachments(pending),
-        },
-        { timeout: pending.length > 5 ? 90000 : 60000 }
-      );
-      const reply = {
-        id: `msg-${Date.now()}-a`,
-        role: "assistant",
-        content: String(data.reply || "").trim() || "Mình chưa có câu trả lời phù hợp.",
-        createdAt: new Date().toISOString(),
-      };
-      setChats((prev) =>
-        prev.map((chat) =>
-          chat.id === activeChat.id
-            ? {
-                ...chat,
-                updatedAt: new Date().toISOString(),
-                messages: [...chat.messages, reply],
-              }
-            : chat
-        )
-      );
-      setMood("happy");
-      if (happyTimerRef.current) clearTimeout(happyTimerRef.current);
-      happyTimerRef.current = setTimeout(() => setMood("idle"), 2800);
-    } catch (error) {
-      const message = getApiErrorMessage(error);
-      toast.error(message);
-      setChats((prev) =>
-        prev.map((chat) =>
-          chat.id === activeChat.id
-            ? {
-                ...chat,
-                messages: [
-                  ...chat.messages,
-                  {
-                    id: `msg-${Date.now()}-err`,
-                    role: "assistant",
-                    content: `Xin lỗi, mình gặp lỗi: **${message}**`,
-                    createdAt: new Date().toISOString(),
-                  },
-                ],
-              }
-            : chat
-        )
-      );
-      setMood("idle");
-    } finally {
-      setSending(false);
+    setPendingChatIds((prev) => [...prev, chatId]);
+    setMood("idle");
+    if (activeChat) {
+      appendMessage(chatId, userMsg);
+    } else {
+      setChats((prev) => [{ ...chat, messages: [...chat.messages, userMsg] }, ...prev]);
+      setActiveChatId(chatId);
     }
+
+    storeOriginalImages(pending);
+    await requestReply({ chatId, text, historyForApi, pending, tool, options });
     } catch (error) {
       console.error("AI send crashed:", error);
       toast.error("Không gửi được tin nhắn. Hãy thử lại.");
-      setSending(false);
+      finishPending(chatId);
       setMood("idle");
     }
   };
+
+  // Câu hỏi do trang gửi sang (VD: "Tạo đáp án mẫu" ở đề thi): luôn mở phiên mới và giữ nguyên
+  // phần người dùng đang soạn dở trong ô nhập
+  const askFromPage = (text) => {
+    setView("chat");
+    // Bấm lại khi AI còn đang trả lời đúng câu đó thì chỉ mở lại phiên ấy
+    const waiting = chats.find(
+      (chat) =>
+        pendingChatIds.includes(chat.id) &&
+        chat.messages.some((msg) => msg.role === "user" && msg.content === text)
+    );
+    if (waiting) {
+      setActiveChatId(waiting.id);
+      setCreateTool(null);
+      return;
+    }
+    cancelVoice();
+    setCreateTool(null);
+    const chat = createChat(text);
+    const userMsg = {
+      id: `msg-${Date.now()}-u`,
+      role: "user",
+      content: text,
+      attachments: [],
+      createdAt: new Date().toISOString(),
+    };
+    setChats((prev) => [{ ...chat, messages: [...chat.messages, userMsg] }, ...prev]);
+    setActiveChatId(chat.id);
+    setPendingChatIds((prev) => [...prev, chat.id]);
+    setMood("idle");
+    requestReply({ chatId: chat.id, text, historyForApi: [], pending: [], tool: null });
+  };
+
+  // "Tạo bằng Trợ thủ" từ trang: mở cuộc trò chuyện mới, bật sẵn công cụ, giữ phần đang soạn dở
+  const startFromPage = (tool) => {
+    setView("chat");
+    cancelVoice();
+    setActiveChatId(null);
+    setMood("idle");
+    setCreateTool(tool);
+    setBuilderOptions({});
+    // Chờ khung trượt ra rồi mới đặt con trỏ
+    setTimeout(focusComposer, 80);
+  };
+
+  const pageRequestRef = useRef(null);
+  pageRequestRef.current = { askFromPage, startFromPage };
+
+  useEffect(() => {
+    const onAsk = (event) => {
+      const tool = event.detail?.tool;
+      if (CREATE_TOOLS[tool]) {
+        pageRequestRef.current.startFromPage(tool);
+        return;
+      }
+      const prompt = String(event.detail?.prompt || "").trim();
+      if (prompt) pageRequestRef.current.askFromPage(prompt);
+    };
+    window.addEventListener("ggquiz:open-ai", onAsk);
+    return () => window.removeEventListener("ggquiz:open-ai", onAsk);
+  }, []);
 
   const handleDragEnter = (event) => {
     event.preventDefault();
@@ -481,13 +827,13 @@ function AiAssistantShell({ open, onClose }) {
   return (
     <>
     <aside
-      className={`fixed top-0 right-0 z-40 flex h-full flex-col border-l border-purple-100 bg-white shadow-lg transition-transform duration-300 ease-out ${
+      className={`fixed top-0 right-0 z-40 flex h-full flex-col border-l border-gg-accent/20 bg-white text-gray-900 transition-transform duration-300 ease-out dark:bg-[#232329] dark:text-white ${
         open ? "translate-x-0 pointer-events-auto" : "translate-x-full pointer-events-none"
       }`}
       style={{ width: `min(${AI_SIDEBAR_WIDTH}px, 100vw)` }}
       aria-hidden={!open}
       role="complementary"
-      aria-label="Trợ thủ AI"
+      aria-label="Trợ thủ"
       onDragEnter={handleDragEnter}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
@@ -504,13 +850,13 @@ function AiAssistantShell({ open, onClose }) {
         </div>
       ) : null}
       <div className="relative z-10 flex h-full min-h-0 flex-col">
-        <div className="flex items-center justify-between gap-2 border-b border-purple-100/80 bg-white/70 px-3 py-3 backdrop-blur">
+        <div className="flex items-center justify-between gap-2 border-b border-gg-accent/20 bg-white/80 px-3 py-3 backdrop-blur dark:bg-[#232329]/90">
           <div className="flex min-w-0 items-center gap-2">
-            <Bot className="h-5 w-5 shrink-0 text-purple-700" strokeWidth={2} />
+            <Bot className="h-5 w-5 shrink-0 text-gg-accent" strokeWidth={2} />
             <div className="min-w-0">
-              <p className="truncate text-sm font-extrabold text-gray-900">Trợ thủ AI</p>
-              <p className="truncate text-[11px] text-purple-600/80">
-                {view === "history" ? "Lịch sử trò chuyện" : "Thư viện học tập vui vẻ"}
+              <p className="truncate text-sm font-extrabold text-gray-900 dark:text-white">Trợ thủ</p>
+              <p className="truncate text-[11px] text-gg-accent">
+                {view === "history" ? "Lịch sử trò chuyện" : "Gia sư ngoại ngữ thông minh"}
               </p>
             </div>
           </div>
@@ -520,15 +866,18 @@ function AiAssistantShell({ open, onClose }) {
                 <button
                   type="button"
                   onClick={startNewChat}
-                  className="rounded-lg p-2 text-gray-500 transition hover:bg-purple-50 hover:text-purple-700"
+                  className="gg-cut-sm p-2 text-gray-500 transition hover:bg-gg-accent/15 hover:text-gg-accent"
                   title="Cuộc trò chuyện mới"
                 >
                   <MessageSquarePlus className="h-5 w-5" />
                 </button>
                 <button
                   type="button"
-                  onClick={() => setView("history")}
-                  className="rounded-lg p-2 text-gray-500 transition hover:bg-purple-50 hover:text-purple-700"
+                  onClick={() => {
+                    cancelVoice();
+                    setView("history");
+                  }}
+                  className="gg-cut-sm p-2 text-gray-500 transition hover:bg-gg-accent/15 hover:text-gg-accent"
                   title="Lịch sử trò chuyện"
                 >
                   <History className="h-5 w-5" />
@@ -538,7 +887,7 @@ function AiAssistantShell({ open, onClose }) {
               <button
                 type="button"
                 onClick={() => setView("chat")}
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-bold text-purple-700 transition hover:bg-purple-50"
+                className="gg-cut-sm inline-flex items-center gap-1 px-2 py-1.5 text-xs font-bold text-gg-accent transition hover:bg-gg-accent/15"
               >
                 <ArrowLeft className="h-4 w-4" />
                 Quay lại
@@ -547,7 +896,7 @@ function AiAssistantShell({ open, onClose }) {
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg p-2 text-gray-500 transition hover:bg-gray-100 hover:text-gray-800"
+              className="gg-cut-sm p-2 text-gray-500 transition hover:bg-gray-100 hover:text-gray-800 dark:hover:bg-white/10 dark:hover:text-white"
               aria-label="Đóng"
             >
               <X className="h-5 w-5" />
@@ -560,19 +909,27 @@ function AiAssistantShell({ open, onClose }) {
             <p className="mb-2 px-1 text-xs font-bold tracking-wide text-purple-500/80 uppercase">
               Các phiên gần đây
             </p>
+            {chats.length === 0 ? (
+              <p className="px-1 py-6 text-center text-xs text-gray-400">
+                Chưa có cuộc trò chuyện nào. Phiên mới sẽ xuất hiện ở đây sau khi bạn gửi tin nhắn đầu
+                tiên.
+              </p>
+            ) : null}
             <ul className="space-y-2">
               {chats.map((chat) => (
                 <li key={chat.id}>
-                  <div className="group flex items-center gap-1 rounded-xl border border-white/80 bg-white/80 shadow-sm transition hover:border-purple-200">
+                  <div className="group flex items-center gap-1 border border-gg-accent/20 bg-white dark:bg-[#1c1c22] transition hover:border-gg-accent">
                     <button
                       type="button"
                       onClick={() => {
                         setActiveChatId(chat.id);
+                        setCreateTool(askingOf(chat));
                         setView("chat");
+                        setMood("idle");
                       }}
                       className="min-w-0 flex-1 px-3 py-2.5 text-left"
                     >
-                      <p className="truncate text-sm font-semibold text-gray-800">
+                      <p className="truncate text-sm font-semibold text-gray-900 dark:text-white">
                         {chat.title || "Không tiêu đề"}
                       </p>
                       <p className="mt-0.5 text-[11px] text-gray-400">
@@ -581,7 +938,7 @@ function AiAssistantShell({ open, onClose }) {
                     </button>
                     <button
                       type="button"
-                      onClick={() => deleteChat(chat.id)}
+                      onClick={() => setChatToDelete(chat)}
                       className="mr-1 rounded-lg p-2 text-gray-400 transition hover:bg-red-50 hover:text-red-500"
                       aria-label="Xóa cuộc trò chuyện"
                     >
@@ -596,25 +953,41 @@ function AiAssistantShell({ open, onClose }) {
           <>
             <div ref={listRef} className="relative z-10 flex-1 space-y-3 overflow-y-auto px-3 py-3">
               {showMascotHero ? (
-                <div className="mb-2 rounded-2xl border border-white/70 bg-white/55 px-3 py-4 shadow-sm backdrop-blur-sm">
-                  <AiMascot mood={mood} />
+                <div className="gg-cut mb-2 border border-gg-accent/20 bg-white/80 px-3 py-4 dark:bg-[#1c1c22]">
+                  <AiMascot mood={mascotMood} />
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    {Object.entries(CREATE_TOOLS).map(([key, tool]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => pressTool(key)}
+                        aria-pressed={createTool === key}
+                        className={`${createTool === key ? "gg-btn-primary" : "gg-btn"} px-2 py-2 text-xs whitespace-nowrap`}
+                      >
+                        <tool.icon className="h-4 w-4 shrink-0" />
+                        {tool.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               ) : (
                 <div className="flex justify-center py-1">
-                  <AiMascot mood={mood} compact className="!w-16" />
+                  <AiMascot mood={mascotMood} compact className="!w-16" />
                 </div>
               )}
 
-              {(activeChat?.messages || []).map((msg) => (
+              {messages.map((msg) => (
                 <div
                   key={msg.id}
                   className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
                 >
                   <div
-                    className={`max-w-[90%] rounded-2xl px-3.5 py-2.5 shadow-sm ${
+                    className={`gg-cut-sm min-w-0 px-3.5 py-2.5 [overflow-wrap:anywhere] ${
+                      msg.draft ? "w-full" : "max-w-[90%]"
+                    } ${
                       msg.role === "user"
-                        ? "rounded-br-md bg-purple-600 text-sm leading-relaxed text-white"
-                        : "rounded-bl-md border border-white/80 bg-white/85"
+                        ? "bg-gg-accent text-sm leading-relaxed text-[#121216]"
+                        : "border border-gg-accent/20 bg-white text-gray-900 dark:bg-[#1c1c22] dark:text-white"
                     }`}
                   >
                     {Array.isArray(msg.attachments) && msg.attachments.length ? (
@@ -628,18 +1001,26 @@ function AiAssistantShell({ open, onClose }) {
                               mimeType: item?.mimeType || "",
                               previewUrl: item?.previewUrl || null,
                               viewUrl: item?.viewUrl || null,
+                              imageKey: item?.imageKey || null,
                               data: item?.data || null,
                             }}
-                            onPreview={setLightbox}
+                            onPreview={openImage}
                           />
                         ))}
                       </div>
                     ) : null}
                     {msg.role === "user" ? (
-                      msg.content ||
-                      (msg.attachments?.length ? (
-                        <span className="text-white/80 italic">Đã gửi tệp đính kèm</span>
-                      ) : null)
+                      <>
+                        {(msg.content ? <span className="whitespace-pre-wrap">{msg.content}</span> : null) ||
+                          (msg.attachments?.length ? (
+                            <span className="text-white/80 italic">Đã gửi tệp đính kèm</span>
+                          ) : null)}
+                        {msg.options ? (
+                          <span className="mt-1.5 block border-t border-[#121216]/20 pt-1 text-[11px] font-semibold">
+                            {optionsSummary(msg.options.tool, msg.options)}
+                          </span>
+                        ) : null}
+                      </>
                     ) : (
                       <div className="ai-chat-markdown">
                         <Markdown
@@ -648,7 +1029,10 @@ function AiAssistantShell({ open, onClose }) {
                               src ? (
                                 <button
                                   type="button"
-                                  onClick={() => setLightbox({ src, alt: alt || "" })}
+                                  onClick={() => {
+                                    openRequestRef.current += 1;
+                                    showLightbox({ src, alt: alt || "" });
+                                  }}
                                   className="my-1 block max-w-full"
                                 >
                                   <img
@@ -662,25 +1046,64 @@ function AiAssistantShell({ open, onClose }) {
                         >
                           {String(msg.content || "")}
                         </Markdown>
+                        {msg.draft ? (
+                          <AiDraftCard
+                            draft={msg.draft}
+                            busy={savingDraftId === msg.id}
+                            onSave={() => saveDraft(msg)}
+                          />
+                        ) : null}
                       </div>
                     )}
                   </div>
                 </div>
               ))}
 
+              {showHint ? (
+                <div className="flex justify-start">
+                  <div className="ai-chat-markdown gg-cut-sm max-w-[90%] min-w-0 border border-gg-accent/20 bg-white px-3.5 py-2.5 text-gray-900 dark:bg-[#1c1c22] dark:text-white">
+                    <Markdown>{toolInfo.hint}</Markdown>
+                  </div>
+                </div>
+              ) : null}
+
               {sending ? (
                 <div className="flex justify-start">
-                  <div className="rounded-2xl rounded-bl-md border border-white/80 bg-white/85 px-3.5 py-2.5 text-sm text-purple-500 shadow-sm">
-                    AI đang suy nghĩ...
+                  <div className="gg-cut-sm border border-gg-accent/20 bg-white px-3.5 py-2.5 text-sm text-gg-accent dark:bg-[#1c1c22]">
+                    {busyText}
                   </div>
                 </div>
               ) : null}
             </div>
 
-            <div className="relative z-10 border-t border-purple-100/80 bg-white/75 p-3 backdrop-blur">
+            <div className="relative z-10 border-t border-gg-accent/20 bg-white/90 p-3 dark:bg-[#232329]">
+              {toolInfo ? (
+                <div className="mb-2 flex items-center justify-between border border-gg-accent/25 bg-gg-accent/5 px-2 py-1.5">
+                  <p className="inline-flex items-center gap-1.5 text-xs font-bold text-gg-accent">
+                    <toolInfo.icon className="h-3.5 w-3.5" />
+                    {toolInfo.label}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setCreateTool(null)}
+                    aria-label={`Tắt công cụ ${toolInfo.label.toLowerCase()}`}
+                    className="p-0.5 text-gray-400 hover:text-gg-accent"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ) : null}
+              {toolInfo ? (
+                <AssistantBuilderOptions
+                  key={createTool}
+                  tool={createTool}
+                  value={builderOptions[createTool]}
+                  onChange={(next) => setBuilderOptions((prev) => ({ ...prev, [createTool]: next }))}
+                />
+              ) : null}
               <div
                 ref={composerRef}
-                className="rounded-2xl border border-purple-100 bg-white/90 p-2 shadow-sm focus-within:border-purple-300 focus-within:ring-2 focus-within:ring-purple-100"
+                className="gg-cut-sm border border-gg-accent/25 bg-white p-2 focus-within:border-gg-accent dark:bg-[#121216]"
               >
                 {attachments.length > 0 ? (
                   <div className="mb-1.5 flex flex-wrap gap-1.5 px-1">
@@ -688,7 +1111,7 @@ function AiAssistantShell({ open, onClose }) {
                       <AttachmentChip
                         key={item.id || item.name}
                         item={item}
-                        onPreview={setLightbox}
+                        onPreview={openImage}
                         onRemove={() =>
                           setAttachments((prev) => prev.filter((att) => att.id !== item.id))
                         }
@@ -697,21 +1120,28 @@ function AiAssistantShell({ open, onClose }) {
                   </div>
                 ) : null}
                 <textarea
+                  ref={textRef}
                   value={input}
                   onChange={(e) => onInputChange(e.target.value)}
                   onPaste={handlePaste}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey) {
+                    // Enter để chốt chữ khi đang gõ tiếng Trung/Nhật/Hàn thì chưa gửi (Safari báo keyCode 229).
+                    const composing = e.nativeEvent.isComposing || e.keyCode === 229;
+                    if (e.key === "Enter" && !e.shiftKey && !composing) {
                       e.preventDefault();
                       handleSend();
                     }
                   }}
                   rows={2}
-                  placeholder="Hỏi Trợ thủ AI..."
-                  className="w-full resize-none bg-transparent px-2 py-1.5 text-sm text-gray-900 outline-none placeholder:text-gray-400"
+                  placeholder={
+                    voice.listening
+                      ? `Đang nghe ${voiceLang.name.replace(/^Tiếng/, "tiếng")}, bạn cứ nói...`
+                      : toolInfo?.placeholder || "Hỏi Trợ thủ..."
+                  }
+                  className="w-full resize-none bg-transparent px-2 py-1.5 text-sm text-gray-900 outline-none placeholder:text-gray-400 dark:text-white"
                 />
-                <div className="mt-1 flex items-center justify-between px-1">
-                  <div className="inline-flex items-center">
+                <div className="mt-1 flex items-center gap-1.5 px-1">
+                  <div className="inline-flex shrink-0 items-center">
                     <input
                       ref={fileRef}
                       type="file"
@@ -726,26 +1156,73 @@ function AiAssistantShell({ open, onClose }) {
                     <button
                       type="button"
                       onClick={() => fileRef.current?.click()}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-gray-500 transition hover:bg-purple-50 hover:text-purple-700"
+                      className="gg-cut-sm inline-flex h-9 w-9 items-center justify-center text-gray-500 transition hover:bg-gg-accent/15 hover:text-gg-accent"
                       title={`Đính kèm tệp (tối đa ${MAX_ATTACHMENTS})`}
                     >
                       <Paperclip className="h-5 w-5" />
                     </button>
+                    {Object.entries(CREATE_TOOLS).map(([key, tool]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => pressTool(key)}
+                        aria-pressed={createTool === key}
+                        className={`gg-cut-sm inline-flex h-9 w-9 items-center justify-center transition hover:bg-gg-accent/15 hover:text-gg-accent ${
+                          createTool === key ? "bg-gg-accent/20 text-gg-accent" : "text-gray-500"
+                        }`}
+                        title={tool.label}
+                        aria-label={tool.label}
+                      >
+                        <tool.icon className="h-5 w-5" />
+                      </button>
+                    ))}
                     {attachments.length > 0 ? (
                       <span className="ml-1 text-[11px] font-medium text-purple-500">
                         {attachments.length}/{MAX_ATTACHMENTS}
                       </span>
                     ) : null}
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleSend}
-                    disabled={!canSend}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-purple-600 px-3.5 py-2 text-sm font-bold text-white transition hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    Gửi
-                    <SendHorizontal className="h-4 w-4" />
-                  </button>
+                  {voice.listening ? (
+                    <>
+                      <VoiceWave getLevel={voice.getLevel} />
+                      <span className="sr-only" role="status">
+                        Đang nghe
+                      </span>
+                    </>
+                  ) : null}
+                  <div className="ml-auto flex shrink-0 items-center gap-1">
+                    <VoiceLangPicker value={voiceCode} onChange={pickVoiceLang} onOpen={pauseForLangList} />
+                    {voice.listening ? (
+                      <button
+                        type="button"
+                        onClick={voice.stop}
+                        className="gg-cut-sm inline-flex h-9 w-9 items-center justify-center bg-gg-accent/20 text-gg-accent transition hover:bg-gg-accent/30"
+                        title="Dừng thu âm"
+                        aria-label="Dừng thu âm"
+                      >
+                        <Square className="h-3.5 w-3.5 fill-current" />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => voice.start(input, voiceLang.locale)}
+                        className="gg-cut-sm inline-flex h-9 w-9 items-center justify-center text-gray-500 transition hover:bg-gg-accent/15 hover:text-gg-accent"
+                        title="Nhập bằng giọng nói"
+                        aria-label="Nhập bằng giọng nói"
+                      >
+                        <Mic className="h-5 w-5" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleSend()}
+                      disabled={!canSend}
+                      className="gg-btn-primary px-3.5 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Gửi
+                      <SendHorizontal className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -753,11 +1230,26 @@ function AiAssistantShell({ open, onClose }) {
         )}
       </div>
     </aside>
+    {/* Đặt ngoài <aside>: aside có transform nên popup fixed bên trong sẽ bị bó trong khung */}
+    {chatToDelete ? (
+      <ConfirmDeleteModal
+        title="Xóa cuộc trò chuyện?"
+        itemName={chatToDelete.title || "Không tiêu đề"}
+        warning="Toàn bộ tin nhắn trong cuộc trò chuyện này sẽ bị xóa vĩnh viễn, không thể khôi phục."
+        onCancel={() => setChatToDelete(null)}
+        onConfirm={() => {
+          deleteChat(chatToDelete.id);
+          setChatToDelete(null);
+        }}
+      />
+    ) : null}
     {lightbox?.src ? (
       <ImageLightbox
         src={lightbox.src}
         alt={lightbox.alt}
-        onClose={() => setLightbox(null)}
+        upscale={lightbox.upscale}
+        note={lightbox.note}
+        onClose={closeLightbox}
       />
     ) : null}
     </>

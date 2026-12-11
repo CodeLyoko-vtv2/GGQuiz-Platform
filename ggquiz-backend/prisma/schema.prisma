@@ -44,8 +44,27 @@ model User {
   reports           ContentReport[] @relation("Reporter")
   upgradeRequests      UpgradeRequest[]
   specializedProgress  SpecializedProgress[]
+  lessonShares         LessonPlanCollaborator[]
+  lessonComments       LessonPlanComment[]
+  authCodes            AuthCode[]
+  examPracticeStats    ExamPracticeStat[]
 }
 
+// Mã dùng một lần gửi qua email (đặt lại mật khẩu, hạn của liên kết xác nhận). Chỉ lưu bản băm.
+model AuthCode {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  purpose   String
+  codeHash  String   @default("")
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, purpose])
+}
+
+// Tính năng Ngoại ngữ chuyên ngành đã gỡ khỏi ứng dụng. Giữ lại model để "prisma db push" không xóa dữ liệu đã có.
 model SpecializedField {
   id          Int                  @id @default(autoincrement())
   name        String
@@ -125,19 +144,23 @@ model Feedback {
 }
 
 model StudySet {
-  id             Int            @id @default(autoincrement())
-  title          String
-  description    String?
-  createdAt      DateTime       @default(now())
-  lastAccessedAt DateTime?
-  viewCount      Int            @default(0)
-  saveCount      Int            @default(0)
-  userId         Int
-  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  cards          Card[]
-  quizResults    QuizResult[]
-  saves          StudySetSave[]
-  views          StudySetView[]
+  id              Int            @id @default(autoincrement())
+  title           String
+  description     String?
+  createdAt       DateTime       @default(now())
+  lastAccessedAt  DateTime?
+  viewCount       Int            @default(0)
+  saveCount       Int            @default(0)
+  visibility      String         @default("public")
+  // Ngôn ngữ của thuật ngữ và của từng cột định nghĩa (1–4). Học phần cũ chưa khai báo: null / []
+  sourceLanguage  String?
+  targetLanguages String[]       @default([])
+  userId          Int
+  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cards           Card[]
+  quizResults     QuizResult[]
+  saves           StudySetSave[]
+  views           StudySetView[]
 }
 
 model StudySetSave {
@@ -167,13 +190,17 @@ model StudySetView {
 }
 
 model Card {
-  id         Int      @id @default(autoincrement())
-  term       String
-  definition String
-  image      String?
-  termImage  String?
-  studySetId Int
-  studySet   StudySet @relation(fields: [studySetId], references: [id], onDelete: Cascade)
+  id          Int      @id @default(autoincrement())
+  term        String
+  definition  String
+  // Định nghĩa theo thứ tự StudySet.targetLanguages; definition luôn bằng definitions[0]
+  definitions String[] @default([])
+  // Thứ tự người soạn sắp xếp; thẻ cũ cùng là 0 nên xếp tiếp theo id
+  position    Int      @default(0)
+  image       String?
+  termImage   String?
+  studySetId  Int
+  studySet    StudySet @relation(fields: [studySetId], references: [id], onDelete: Cascade)
 }
 
 model QuizResult {
@@ -194,6 +221,8 @@ model Folder {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
   lastAccessedAt DateTime?
+  // Thư mục có từ trước chỉ chủ xem được, nên mặc định là riêng tư
+  visibility     String       @default("private")
   userId         Int
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   items          FolderItem[]
@@ -229,6 +258,21 @@ model Exam {
   saves           ExamSave[]
   views           ExamView[]
   liveSessions    LiveExamSession[]
+  practiceStats   ExamPracticeStat[]
+}
+
+// Số lượt thi thử của từng người trên từng đề. Bài làm của thi thử không được lưu.
+model ExamPracticeStat {
+  id            Int      @id @default(autoincrement())
+  userId        Int
+  examId        Int
+  attemptCount  Int      @default(0)
+  lastAttemptAt DateTime @default(now())
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exam          Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, examId])
+  @@index([examId])
 }
 
 model ExamView {
@@ -285,6 +329,8 @@ model LiveExamSession {
   startedAt       DateTime?
   endedAt         DateTime?
   durationMinutes Int
+  // Thời điểm giám thị bấm "Công bố kết quả" cho cả đợt thi; null = chưa công bố
+  publishedAt     DateTime?
   createdAt       DateTime              @default(now())
   participants    LiveExamParticipant[]
 
@@ -310,9 +356,27 @@ model LiveExamParticipant {
   submittedAt    DateTime?
   lastSeenAt     DateTime        @default(now())
   createdAt      DateTime        @default(now())
+  reviewRequests ExamReviewRequest[]
 
   @@unique([sessionId, userId])
   @@index([sessionId])
+}
+
+// Yêu cầu phúc khảo của thí sinh cho cả bài (questionId = null) hoặc một câu cụ thể
+model ExamReviewRequest {
+  id            Int                 @id @default(autoincrement())
+  participantId Int
+  participant   LiveExamParticipant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  questionId    Int?
+  reason        String
+  status        String              @default("pending") // pending | resolved
+  response      String?
+  previousScore Float?
+  newScore      Float?
+  createdAt     DateTime            @default(now())
+  resolvedAt    DateTime?
+
+  @@index([participantId, status])
 }
 
 model AppNotification {
@@ -331,6 +395,7 @@ model AppNotification {
   @@index([userId, read])
 }
 
+// Tính năng Giáo án đã gỡ khỏi ứng dụng. Giữ lại model để "prisma db push" không xóa dữ liệu đã có.
 model LessonPlan {
   id             Int       @id @default(autoincrement())
   title          String
@@ -349,10 +414,51 @@ model LessonPlan {
   lastAccessedAt DateTime?
   userId         Int
   user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // "doc" = giáo án văn bản (htmlContent), "slides" = bài giảng trình chiếu (slides)
+  kind           String    @default("doc")
+  slides         Json?
+  pageSetup      Json?
+  // Quyền của người có đường liên kết khi visibility = "unlisted": "viewer" | "editor"
+  linkRole       String    @default("viewer")
+  // Tăng mỗi lần nội dung đổi, để người cùng soạn không ghi đè lên nhau
+  version        Int       @default(1)
+  // Phiên bản nội dung đã dựng ra file PDF đang lưu
+  pdfVersion     Int       @default(0)
+  collaborators  LessonPlanCollaborator[]
+  comments       LessonPlanComment[]
 
   @@index([userId, updatedAt])
 }
 
+model LessonPlanCollaborator {
+  id           Int        @id @default(autoincrement())
+  lessonPlanId Int
+  userId       Int
+  role         String     @default("viewer")
+  createdAt    DateTime   @default(now())
+  lessonPlan   LessonPlan @relation(fields: [lessonPlanId], references: [id], onDelete: Cascade)
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([lessonPlanId, userId])
+  @@index([userId])
+}
+
+model LessonPlanComment {
+  id           Int        @id @default(autoincrement())
+  lessonPlanId Int
+  userId       Int
+  body         String
+  quote        String     @default("")
+  resolved     Boolean    @default(false)
+  createdAt    DateTime   @default(now())
+  lessonPlan   LessonPlan @relation(fields: [lessonPlanId], references: [id], onDelete: Cascade)
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([lessonPlanId, createdAt])
+}
+
+// Giáo trình bản cũ (bộ sách / khối lớp / lời giải HTML). Ứng dụng không còn đọc các model
+// Curriculum*, BookAudioHotspot và Solution; giữ lại để `db push` không xóa dữ liệu đã có.
 model CurriculumSeries {
   id          Int              @id @default(autoincrement())
   name        String
@@ -466,6 +572,67 @@ model Solution {
 
   @@index([lessonId])
   @@index([createdBy])
+}
+
+// Giáo trình: sách PDF kèm lời giải tương tác. Sách -> Unit/Review -> Tiểu mục -> Bài tập.
+model Textbook {
+  id          Int            @id @default(autoincrement())
+  title       String
+  subtitle    String         @default("Sách học sinh") // Sách học sinh | Sách bài tập | Tài liệu
+  subject     String         @default("Tiếng Anh")
+  grade       String         @default("Lớp 10") // "Lớp 1".."Lớp 12" | "Khác"
+  coverUrl    String?
+  pdfUrl      String?
+  totalPages  Int            @default(0)
+  isPublished Boolean        @default(false)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  units       TextbookUnit[]
+
+  @@index([isPublished, grade])
+}
+
+model TextbookUnit {
+  id         Int              @id @default(autoincrement())
+  textbookId Int
+  orderIndex Int              @default(0)
+  code       String // "Unit 1", "REVIEW 1"
+  title      String           @default("")
+  startPage  Int              @default(1) // trang trong tệp PDF
+  textbook   Textbook         @relation(fields: [textbookId], references: [id], onDelete: Cascade)
+  lessons    TextbookLesson[]
+
+  @@index([textbookId, orderIndex])
+}
+
+model TextbookLesson {
+  id         Int              @id @default(autoincrement())
+  unitId     Int
+  orderIndex Int              @default(0)
+  sectionTag String           @default("") // "GETTING STARTED", "A CLOSER LOOK 1", ...
+  title      String
+  pdfPage    Int              @default(1)
+  // Trang PDF cuối của mục; null = mục chỉ nằm gọn trong trang bắt đầu
+  pdfEndPage Int?
+  unit       TextbookUnit     @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  exercises  LessonExercise[]
+
+  @@index([unitId, orderIndex])
+}
+
+model LessonExercise {
+  id           Int            @id @default(autoincrement())
+  lessonId     Int
+  orderIndex   Int            @default(0)
+  exerciseType String         @default("FILL_BLANK") // xem domain/lessonExercise.js
+  instruction  String         @default("")
+  audioUrl     String?
+  itemsJson    Json           @default("[]")
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  lesson       TextbookLesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@index([lessonId, orderIndex])
 }
 
 model ContentReport {

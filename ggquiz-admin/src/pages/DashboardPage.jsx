@@ -32,10 +32,10 @@ export default function DashboardPage() {
   }, []);
 
   const cards = [
-    { title: "Tổng số User", value: data?.cards?.users || 0, icon: <UserOutlined />, color: "#2563eb" },
-    { title: "Tổng số Đề thi", value: data?.cards?.exams || 0, icon: <FileTextOutlined />, color: "#7c3aed" },
-    { title: "Tổng số Flashcard", value: data?.cards?.flashcards || 0, icon: <BookOutlined />, color: "#0891b2" },
-    { title: "Lượt thi hôm nay", value: data?.cards?.attemptsToday || 0, icon: <ThunderboltOutlined />, color: "#d97706" },
+    { title: "Tổng số User", value: data?.cards?.users || 0, icon: <UserOutlined />, color: "#8E97FD" },
+    { title: "Tổng số Đề thi", value: data?.cards?.exams || 0, icon: <FileTextOutlined />, color: "#8E97FD" },
+    { title: "Tổng số Flashcard", value: data?.cards?.flashcards || 0, icon: <BookOutlined />, color: "#8E97FD" },
+    { title: "Lượt thi hôm nay", value: data?.cards?.attemptsToday || 0, icon: <ThunderboltOutlined />, color: "#8E97FD" },
   ];
 
   return (
@@ -63,15 +63,18 @@ export default function DashboardPage() {
             <AreaChart data={data?.weeklyAttempts || []}>
               <defs>
                 <linearGradient id="attempts" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#2563eb" stopOpacity={0.35} />
-                  <stop offset="95%" stopColor="#2563eb" stopOpacity={0} />
+                  <stop offset="5%" stopColor="#8E97FD" stopOpacity={0.4} />
+                  <stop offset="95%" stopColor="#8E97FD" stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey="date" tickFormatter={(value) => dayjs(value).format("DD/MM")} />
-              <YAxis allowDecimals={false} />
-              <Tooltip labelFormatter={(value) => dayjs(value).format("DD/MM/YYYY")} />
-              <Area type="monotone" dataKey="count" stroke="#2563eb" fill="url(#attempts)" />
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(142,151,253,0.16)" />
+              <XAxis dataKey="date" tickFormatter={(value) => dayjs(value).format("DD/MM")} stroke="#A1A1AA" />
+              <YAxis allowDecimals={false} stroke="#A1A1AA" />
+              <Tooltip
+                contentStyle={{ background: "#232329", border: "1px solid rgba(142,151,253,0.3)", borderRadius: 2 }}
+                labelFormatter={(value) => dayjs(value).format("DD/MM/YYYY")}
+              />
+              <Area type="monotone" dataKey="count" stroke="#8E97FD" fill="url(#attempts)" />
             </AreaChart>
           </ResponsiveContainer>
         </div>

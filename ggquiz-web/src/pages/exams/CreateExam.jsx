@@ -1,9 +1,13 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
-import { Lock, Plus } from "lucide-react";
+import { ArrowLeft, Lock, Plus } from "lucide-react";
 import api, { getApiErrorMessage } from "../../api/client";
-import { GRADE_OPTIONS } from "../../data/fakeExams";
+import GradeField from "../../components/exams/GradeField";
+import { joinGrade } from "../../utils/examGrades";
+import DraftDialog from "../../components/drafts/DraftDialog";
+import DraftNotice from "../../components/drafts/DraftNotice";
+import useFormDraft from "../../hooks/useFormDraft";
 import QuestionEditorCard from "../../components/exams/QuestionEditorCard";
 import ExamPrivacyModal from "../../components/exams/ExamPrivacyModal";
 import { visibilityLabel } from "../../utils/examVisibility";
@@ -30,11 +34,99 @@ function CreateExam() {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [durationMinutes, setDurationMinutes] = useState(45);
-  const [grade, setGrade] = useState("Lớp 10");
+  const [gradeOption, setGradeOption] = useState("Lớp 10");
+  const [customGrade, setCustomGrade] = useState("");
   const [sections, setSections] = useState([createEmptySection()]);
   const [loading, setLoading] = useState(false);
   const [visibility, setVisibility] = useState(null);
   const [privacyOpen, setPrivacyOpen] = useState(false);
+  const [draftDialogOpen, setDraftDialogOpen] = useState(false);
+  const [draftBusy, setDraftBusy] = useState(false);
+
+  const draft = useFormDraft("exam", (data) => {
+    setTitle(data.title || "");
+    setDescription(data.description || "");
+    setDurationMinutes(data.durationMinutes ?? 45);
+    setGradeOption(data.gradeOption || "Lớp 10");
+    setCustomGrade(data.customGrade || "");
+    setVisibility(data.visibility || null);
+    if (data.sections?.length) setSections(data.sections);
+  });
+
+  const hasContent =
+    Boolean(title.trim() || description.trim() || customGrade.trim()) ||
+    sections.some(
+      (section) =>
+        section.sectionTitle?.trim() ||
+        sectionTasks(section).some(
+          (task) => task.instruction?.trim() || task.body?.trim() || task.audioUrl
+        )
+    );
+
+  const goBack = () => {
+    // idx = 0 nghĩa là mở thẳng trang này, không có trang trước trong ứng dụng
+    if (window.history.state?.idx > 0) {
+      navigate(-1);
+    } else {
+      navigate("/practice-tests");
+    }
+  };
+
+  const handleBack = () => {
+    if (hasContent) {
+      setDraftDialogOpen(true);
+      return;
+    }
+    // Người dùng đã xóa hết nội dung vừa khôi phục: bản nháp cũ không còn ý nghĩa
+    if (draft.restored) draft.clear().catch(() => {});
+    goBack();
+  };
+
+  const discardDraft = async () => {
+    try {
+      await draft.clear();
+      goBack();
+    } catch {
+      toast.error("Không xóa được bản nháp. Hãy thử lại.");
+    }
+  };
+
+  const saveDraft = async () => {
+    setDraftBusy(true);
+    try {
+      await draft.save({
+        title,
+        description,
+        durationMinutes,
+        gradeOption,
+        customGrade,
+        visibility,
+        sections,
+      });
+      toast.success("Đã lưu bản nháp.");
+      goBack();
+    } catch (err) {
+      console.error(err);
+      toast.error("Không lưu được bản nháp trong trình duyệt. Nội dung vẫn còn trên trang.");
+      setDraftBusy(false);
+    }
+  };
+
+  const resetForm = async () => {
+    try {
+      await draft.clear();
+    } catch {
+      toast.error("Không xóa được bản nháp. Hãy thử lại.");
+      return;
+    }
+    setTitle("");
+    setDescription("");
+    setDurationMinutes(45);
+    setGradeOption("Lớp 10");
+    setCustomGrade("");
+    setVisibility(null);
+    setSections([createEmptySection()]);
+  };
 
   const updateSection = (index, next) => {
     setSections((prev) => prev.map((item, i) => (i === index ? next : item)));
@@ -92,6 +184,12 @@ function CreateExam() {
       return;
     }
 
+    const grade = joinGrade(gradeOption, customGrade);
+    if (!grade) {
+      toast.error("Vui lòng nhập khối / lớp.");
+      return;
+    }
+
     const questions = [];
     for (const [index, section] of sections.entries()) {
       if (!section.sectionTitle?.trim()) {
@@ -143,6 +241,7 @@ function CreateExam() {
         questions,
       });
       toast.success("Đã tạo đề thi!");
+      await draft.clear().catch(() => toast.error("Đề đã tạo nhưng chưa xóa được bản nháp cũ."));
       navigate(`/exams/${data.exam.id}`);
     } catch (err) {
       toast.error(getApiErrorMessage(err));
@@ -151,9 +250,24 @@ function CreateExam() {
     }
   };
 
+  if (!draft.ready) {
+    return <p className="px-8 py-12 text-center text-sm text-gray-500">Đang tải...</p>;
+  }
+
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-gray-50 px-4 py-8 sm:px-8">
+    <div className="min-h-[calc(100vh-4rem)] bg-gg-bg px-4 py-8 text-gg-text sm:px-8">
       <form onSubmit={handleSubmit} className="mx-auto max-w-4xl">
+        <button
+          type="button"
+          onClick={handleBack}
+          className="mb-4 inline-flex items-center gap-2 text-sm font-bold text-slate-700 hover:text-slate-900"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Quay lại
+        </button>
+
+        {draft.restored ? <DraftNotice onClear={resetForm} /> : null}
+
         <div className="mb-6 flex items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-extrabold text-gray-900">Tạo đề thi</h1>
@@ -224,22 +338,12 @@ function CreateExam() {
                 className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 outline-none focus:border-purple-500 focus:bg-white focus:ring-2 focus:ring-purple-200"
               />
             </label>
-            <label>
-              <span className="mb-1.5 block text-sm font-semibold text-gray-700">
-                Khối / Lớp
-              </span>
-              <select
-                value={grade}
-                onChange={(e) => setGrade(e.target.value)}
-                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 outline-none focus:border-purple-500 focus:bg-white focus:ring-2 focus:ring-purple-200"
-              >
-                {GRADE_OPTIONS.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <GradeField
+              option={gradeOption}
+              custom={customGrade}
+              onOptionChange={setGradeOption}
+              onCustomChange={setCustomGrade}
+            />
           </div>
         </section>
 
@@ -301,6 +405,14 @@ function CreateExam() {
         onClose={() => setPrivacyOpen(false)}
         onConfirm={setVisibility}
         shareUrl=""
+      />
+      <DraftDialog
+        open={draftDialogOpen}
+        subject="đề thi"
+        busy={draftBusy}
+        onClose={() => setDraftDialogOpen(false)}
+        onDiscard={discardDraft}
+        onSave={saveDraft}
       />
     </div>
   );

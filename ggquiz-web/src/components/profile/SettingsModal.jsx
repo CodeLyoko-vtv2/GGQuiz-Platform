@@ -319,7 +319,7 @@ function SettingsModal() {
                   <Trash2 className="h-4 w-4" />
                   Vùng nguy hiểm
                 </p>
-                <p className="mt-1 text-xs text-red-600/80">Xóa tài khoản sẽ xóa thẻ, đề thi và giáo án. Không hoàn tác được.</p>
+                <p className="mt-1 text-xs text-red-600/80">Xóa tài khoản sẽ xóa thẻ và đề thi. Không hoàn tác được.</p>
                 <input
                   value={confirmDelete}
                   onChange={(e) => setConfirmDelete(e.target.value)}

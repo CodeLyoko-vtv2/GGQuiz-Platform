@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { createPortal } from "react-dom";
 import { DoorOpen, X } from "lucide-react";
-import toast from "react-hot-toast";
-import api, { getApiErrorMessage } from "../../api/client";
+import useClickOutside from "../../hooks/useClickOutside";
+import useJoinExam from "./useJoinExam";
 
 function JoinExamModal({ open, onClose }) {
-  const navigate = useNavigate();
   const inputRef = useRef(null);
+  const formRef = useRef(null);
   const [code, setCode] = useState("");
-  const [loading, setLoading] = useState(false);
+  const { join, loading } = useJoinExam(onClose);
+  useClickOutside(formRef, onClose, { enabled: open });
 
   useEffect(() => {
     if (open) {
@@ -19,36 +20,20 @@ function JoinExamModal({ open, onClose }) {
 
   if (!open) return null;
 
-  const handleSubmit = async (event) => {
+  const handleSubmit = (event) => {
     event.preventDefault();
-    const value = code.trim().toUpperCase();
-    if (value.length < 4) {
-      toast.error("Vui lòng nhập mã phòng thi.");
-      return;
-    }
-    setLoading(true);
-    try {
-      const { data } = await api.post("/live-exams/join", { code: value });
-      toast.success("Đã vào phòng thi.");
-      onClose?.();
-      navigate(`/live/${data.session.id}/take`);
-    } catch (err) {
-      toast.error(getApiErrorMessage(err));
-    } finally {
-      setLoading(false);
-    }
+    join(code);
   };
 
-  return (
+  // Vẽ thẳng vào body: thanh trên cùng có lớp xếp chồng riêng, hộp thoại đặt trong đó sẽ bị che
+  return createPortal(
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/50 px-4 backdrop-blur-sm">
-      <button
-        type="button"
-        aria-label="Đóng"
-        className="absolute inset-0 cursor-default"
-        onClick={onClose}
-      />
       <form
+        ref={formRef}
         onSubmit={handleSubmit}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Tham gia phòng thi"
         className="relative w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl sm:p-8"
       >
         <button
@@ -87,7 +72,8 @@ function JoinExamModal({ open, onClose }) {
           {loading ? "Đang vào..." : "Bắt đầu thi"}
         </button>
       </form>
-    </div>
+    </div>,
+    document.body
   );
 }
 

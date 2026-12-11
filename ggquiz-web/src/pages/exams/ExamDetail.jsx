@@ -3,18 +3,20 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import {
   BookOpen,
+  Check,
   CircleHelp,
   Clock,
   Download,
+  Info,
   Lock,
-  Play,
-  Radio,
-  ShieldCheck,
-  Users,
   Volume2,
 } from "lucide-react";
 import api, { getApiErrorMessage, getStoredUser } from "../../api/client";
-import ContentActionsMenu from "../../components/ContentActionsMenu";
+import ResourceActionMenu from "../../components/common/ResourceActionMenu";
+import AuthorLink from "../../components/profile/AuthorLink";
+import ExamActionCards from "../../components/exams/ExamActionCards";
+import AnswerPanel from "../../components/exams/AnswerPanel";
+import { isPracticeOnlyExam } from "../../utils/examAnswers";
 import { downloadExamDocx } from "../../utils/exportExamDocx";
 import { visibilityLabel } from "../../utils/examVisibility";
 import {
@@ -24,17 +26,7 @@ import {
   sanitizeHtml,
 } from "../../utils/examFormats";
 
-function authorInitials(name) {
-  const parts = String(name || "")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
-
-function QuestionPreview({ question, index, showAnswer }) {
+function QuestionPreview({ question, index, showAnswer, exam, instruction }) {
   const format = getFormat(question.type);
   return (
     <article className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
@@ -87,35 +79,30 @@ function QuestionPreview({ question, index, showAnswer }) {
             return (
               <li
                 key={opt.key}
-                className={`rounded-xl px-3 py-2.5 text-sm ${
+                className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-sm ${
                   isCorrect
-                    ? "bg-green-50 font-bold text-green-700"
-                    : "bg-gray-50 text-gray-700"
+                    ? "border-green-300 bg-green-50 font-bold text-green-700 dark:border-green-500/40 dark:bg-green-500/10 dark:text-green-300"
+                    : "border-transparent bg-gray-50 text-gray-700 dark:text-gg-text"
                 }`}
               >
-                <span className="mr-2 font-bold">{opt.key}.</span>
-                {opt.text}
+                <span>
+                  <span className="mr-2 font-bold">{opt.key}.</span>
+                  {opt.text}
+                </span>
+                {isCorrect ? <Check className="h-4 w-4 shrink-0" aria-label="Đáp án đúng" /> : null}
               </li>
             );
           })}
         </ul>
       ) : null}
 
-      {showAnswer && question.correctKey && !question.options?.length ? (
-        <p className="mt-3 text-sm font-semibold text-green-700">
-          Đáp án: {question.correctKey}
-        </p>
-      ) : null}
-
-      {showAnswer && question.explanation ? (
-        <div className="mt-4 rounded-xl border border-amber-100 bg-amber-50/70 px-4 py-3">
-          <p className="text-xs font-bold tracking-wide text-amber-700 uppercase">
-            Lời giải chi tiết
-          </p>
-          <p className="mt-1.5 text-sm leading-relaxed text-amber-950/80">
-            {question.explanation}
-          </p>
-        </div>
+      {showAnswer ? (
+        <AnswerPanel
+          question={question}
+          number={index + 1}
+          exam={exam}
+          instruction={instruction}
+        />
       ) : null}
     </article>
   );
@@ -129,10 +116,6 @@ function ExamDetail() {
   const [error, setError] = useState("");
   const [tab, setTab] = useState("questions");
   const [exporting, setExporting] = useState(false);
-  const [hosting, setHosting] = useState(false);
-  const [isSaved, setIsSaved] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [saving, setSaving] = useState(false);
   const me = getStoredUser();
 
   useEffect(() => {
@@ -145,7 +128,6 @@ function ExamDetail() {
         const { data } = await api.get(`/exams/${id}`);
         if (!cancelled) {
           setExam(data.exam || null);
-          setIsSaved(Boolean(data.exam?.isSaved));
         }
       } catch (err) {
         if (!cancelled) {
@@ -189,52 +171,6 @@ function ExamDetail() {
     }
   };
 
-  const handleShare = async () => {
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      toast.success("Đã sao chép liên kết!");
-    } catch {
-      toast.error("Không thể sao chép liên kết. Hãy thử lại.");
-    }
-  };
-
-  const handleToggleSave = async () => {
-    if (saving || !exam) return;
-    setSaving(true);
-    const prev = isSaved;
-    setIsSaved(!prev);
-    try {
-      const { data } = await api.post(`/exams/${exam.id}/save`);
-      setIsSaved(Boolean(data.isSaved));
-      setExam((current) =>
-        current
-          ? { ...current, saveCount: data.saveCount ?? current.saveCount }
-          : current
-      );
-      toast.success(data.isSaved ? "Đã lưu đề thi" : "Đã bỏ lưu đề thi");
-    } catch (err) {
-      setIsSaved(prev);
-      toast.error(getApiErrorMessage(err));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleDelete = async () => {
-    if (!exam || deleting) return;
-    const confirmed = window.confirm("Bạn có chắc chắn muốn xóa đề thi này?");
-    if (!confirmed) return;
-    setDeleting(true);
-    try {
-      await api.delete(`/exams/${exam.id}`);
-      toast.success("Đã xóa đề thi.");
-      navigate("/practice-tests");
-    } catch (err) {
-      toast.error(getApiErrorMessage(err));
-      setDeleting(false);
-    }
-  };
-
   if (loading) {
     return (
       <div className="bg-gray-50 px-8 py-12">
@@ -253,12 +189,20 @@ function ExamDetail() {
             {isPrivate ? "Đề thi riêng tư" : "Không xem được đề thi"}
           </h1>
           <p className="mt-2 text-sm text-slate-500">{error}</p>
-          <Link
-            to="/practice-tests"
-            className="mt-5 inline-flex rounded-xl bg-purple-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-purple-700"
-          >
-            Về trang Đề thi
-          </Link>
+          <div className="mt-5 flex flex-wrap justify-center gap-2">
+            <Link
+              to="/practice-tests"
+              className="inline-flex rounded-xl bg-purple-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-purple-700"
+            >
+              Về trang Đề thi
+            </Link>
+            {/* Đề riêng tư thường được thi bằng mã phòng: người đã thi vẫn xem được kết quả của mình */}
+            {isPrivate ? (
+              <Link to={`/exams/${id}/results`} className="gg-btn px-4 py-2.5 text-sm">
+                Xem kết quả thi của bạn
+              </Link>
+            ) : null}
+          </div>
         </div>
       </div>
     );
@@ -279,30 +223,39 @@ function ExamDetail() {
     Number(me.id) === Number(exam.userId);
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-gray-50 px-4 py-8 sm:px-8">
+    <div className="min-h-[calc(100vh-4rem)] bg-gg-bg px-4 py-8 text-gg-text sm:px-8">
       <div className="mx-auto max-w-5xl">
         <header className="mb-6 rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div className="min-w-0 flex-1">
-              <div className="flex items-start justify-between gap-4">
-                <h1 className="min-w-0 text-2xl font-extrabold tracking-tight text-gray-900 sm:text-3xl">
-                  {exam.title}
-                </h1>
-                <ContentActionsMenu
-                  ariaLabel="Menu đề thi"
-                  isSaved={isSaved}
-                  onToggleSave={handleToggleSave}
-                  onShare={handleShare}
-                  isOwner={isOwner}
-                  editTo={`/exams/${exam.id}/edit`}
-                  onDelete={handleDelete}
-                  deleting={deleting}
-                />
-              </div>
-              <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-slate-500 sm:text-base">
-                {exam.description?.trim()
-                  ? exam.description
-                  : "Chưa có mô tả"}
+          <div className="flex items-start justify-between gap-4">
+            <h1 className="min-w-0 text-2xl font-extrabold tracking-tight [overflow-wrap:anywhere] text-gray-900 sm:text-3xl">
+              {exam.title}
+            </h1>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={handleDownload}
+                disabled={exporting}
+                aria-label="Tải về file Word"
+                className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-70 sm:px-4"
+              >
+                <Download className="h-4 w-4" />
+                <span className="hidden sm:inline">{exporting ? "Đang xuất..." : "Tải về"}</span>
+              </button>
+              <ResourceActionMenu
+                type="exam"
+                variant="page"
+                resource={exam}
+                isOwner={isOwner}
+                onChange={(patch) => setExam((current) => (current ? { ...current, ...patch } : current))}
+                onDeleted={() => navigate("/practice-tests")}
+              />
+            </div>
+          </div>
+          {/* Giống trang học phần: mô tả bên trái, tác giả bên phải ngay dưới nút "..." */}
+          <div className="mt-3 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+            <div className="min-w-0 flex-1 basis-64">
+              <p className="max-w-3xl text-sm leading-relaxed text-slate-500 sm:text-base">
+                {exam.description?.trim() ? exam.description : "Chưa có mô tả"}
               </p>
               <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-slate-500">
                 <span className="inline-flex items-center gap-1">
@@ -322,97 +275,12 @@ function ExamDetail() {
                   {visibilityLabel(exam.visibility)}
                 </span>
               </p>
-              <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-500">
-                <span className="inline-flex items-center gap-1.5">
-                  <Users className="h-4 w-4" />
-                  {exam.attemptCount?.toLocaleString("vi-VN") || 0} lượt thi
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Download className="h-4 w-4" />
-                  {exam.downloadCount?.toLocaleString("vi-VN") || 0} lượt tải
-                </span>
-              </div>
-              <p className="mt-3 inline-flex min-w-0 items-center gap-1.5 text-xs text-slate-500">
-                <span
-                  aria-hidden="true"
-                  className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[9px] font-semibold text-slate-600"
-                >
-                  {authorInitials(exam.user?.name)}
-                </span>
-                <span className="truncate">
-                  {exam.user?.name || "Người dùng"}
-                </span>
-              </p>
             </div>
-            <button
-              type="button"
-              onClick={handleDownload}
-              disabled={exporting}
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-bold text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-70"
-            >
-              <Download className="h-4 w-4" />
-              {exporting ? "Đang xuất..." : "Tải về"}
-            </button>
+            <AuthorLink author={exam.user} className="ml-auto" />
           </div>
         </header>
 
-        <section className="mb-8 grid gap-4 md:grid-cols-2">
-          <div className="rounded-2xl border border-slate-200 bg-white px-6 py-6 text-center shadow-sm">
-            <p className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wide text-slate-500 uppercase">
-              <Play className="h-3.5 w-3.5" />
-              Luyện tập
-            </p>
-            <p className="mt-2 text-sm text-slate-500">
-              Làm đề online, không lưu điểm vào kỳ thi thật.
-            </p>
-            <Link
-              to={`/exams/${exam.id}/take`}
-              className="mt-4 inline-flex items-center justify-center gap-2 rounded-full border border-purple-200 bg-purple-50 px-7 py-2.5 text-sm font-extrabold tracking-wide text-purple-700 uppercase transition hover:bg-purple-100"
-            >
-              <Play className="h-4 w-4" />
-              Thi thử
-            </Link>
-          </div>
-
-          {me && exam.userId === me.id ? (
-            <div className="rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-600 to-violet-600 px-6 py-6 text-center text-white shadow-lg">
-              <p className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wide text-indigo-100 uppercase">
-                <Radio className="h-3.5 w-3.5" />
-                Tổ chức thi
-              </p>
-              <p className="mt-2 text-sm text-indigo-100">
-                Tạo phòng thi thật, phát mã cho học sinh và giám sát gian lận.
-              </p>
-              <button
-                type="button"
-                disabled={hosting}
-                onClick={async () => {
-                  if (hosting) return;
-                  setHosting(true);
-                  try {
-                    const { data } = await api.post(`/exams/${exam.id}/live-sessions`);
-                    navigate(`/live/${data.session.id}`);
-                  } catch (err) {
-                    toast.error(getApiErrorMessage(err));
-                  } finally {
-                    setHosting(false);
-                  }
-                }}
-                className="mt-4 inline-flex items-center justify-center gap-2 rounded-full bg-white px-7 py-2.5 text-sm font-extrabold tracking-wide text-indigo-700 uppercase shadow-sm transition hover:bg-indigo-50 disabled:opacity-70"
-              >
-                <ShieldCheck className="h-4 w-4" />
-                {hosting ? "Đang mở phòng..." : "Tổ chức thi"}
-              </button>
-            </div>
-          ) : (
-            <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-6 py-6 text-center">
-              <p className="text-sm font-semibold text-slate-600">Thi thật</p>
-              <p className="mt-2 text-sm text-slate-500">
-                Vào trang Đề thi và bấm “Vào phòng thi” nếu giáo viên đã cấp mã.
-              </p>
-            </div>
-          )}
-        </section>
+        <ExamActionCards examId={exam.id} isOwner={isOwner} />
 
         <section>
           <div className="mb-4 flex gap-2 border-b border-gray-200">
@@ -435,6 +303,17 @@ function ExamDetail() {
             ))}
           </div>
 
+          {tab === "answers" && isPracticeOnlyExam(exam.questions) ? (
+            <div className="mb-5 flex items-start gap-3 rounded-xl border border-purple-200 bg-purple-50 px-4 py-3 dark:border-gg-border dark:bg-white/5">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-purple-600" />
+              <p className="text-sm leading-relaxed text-slate-700">
+                Đề này gồm các câu thực hành, không có đáp án trắc nghiệm cố định. Hãy tự làm bài,
+                đối chiếu với tiêu chí chấm dưới mỗi câu, rồi bấm{" "}
+                <span className="font-bold">Tạo đáp án mẫu với Trợ thủ</span> để tham khảo.
+              </p>
+            </div>
+          ) : null}
+
           <div className="space-y-6">
             {groupExamQuestions(exam.questions).map((group) => (
               <div key={group.id} className="space-y-4">
@@ -454,6 +333,8 @@ function ExamDetail() {
                     question={question}
                     index={index}
                     showAnswer={tab === "answers"}
+                    exam={exam}
+                    instruction={group.instruction}
                   />
                 ))}
               </div>

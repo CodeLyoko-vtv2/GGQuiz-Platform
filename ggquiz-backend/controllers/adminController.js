@@ -1,7 +1,7 @@
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { PrismaClient } = require("@prisma/client");
-const { ensureAdminUser, ensureCurriculumSeed } = require("../data/curriculumSeed");
+const { ensureAdminUser } = require("../services/adminAccount");
 
 const prisma = new PrismaClient();
 
@@ -84,7 +84,6 @@ exports.me = async (req, res) => {
 
 exports.stats = async (req, res) => {
   try {
-    await ensureCurriculumSeed();
     const today = startOfToday();
     const weekAgo = startOfDaysAgo(6);
 

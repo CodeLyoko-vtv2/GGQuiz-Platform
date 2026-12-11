@@ -5,6 +5,7 @@ import {
   Outlet,
   Route,
   Routes,
+  useLocation,
   useNavigate,
   useSearchParams,
 } from "react-router-dom";
@@ -14,15 +15,12 @@ import MainLayout from "./components/layout/MainLayout";
 import { clearAuthSession, isTokenValid, saveAuthSession } from "./api/client";
 import CreateSet from "./pages/CreateSet";
 import EditSet from "./pages/EditSet";
-import SpecializedHub from "./pages/specialized/SpecializedHub";
-import SpecializedRoadmap from "./pages/specialized/SpecializedRoadmap";
-import SpecializedLesson from "./pages/specialized/SpecializedLesson";
 import Home from "./pages/Home";
 import Landing from "./pages/Landing";
 import Login from "./pages/Login";
 import FolderDetail from "./pages/FolderDetail";
 import MyLibrary from "./pages/MyLibrary";
-import PlaceholderPage from "./pages/PlaceholderPage";
+import ProfilePage from "./pages/ProfilePage";
 import QuizMode from "./pages/QuizMode";
 import Register from "./pages/Register";
 import SearchResults from "./pages/SearchResults";
@@ -36,24 +34,18 @@ import EditExam from "./pages/exams/EditExam";
 import ExamTaking from "./pages/exams/ExamTaking";
 import LiveExamHost from "./pages/exams/LiveExamHost";
 import LiveExamTaking from "./pages/exams/LiveExamTaking";
-import LiveExamGrading from "./pages/exams/LiveExamGrading";
-import LiveExamFeedback from "./pages/exams/LiveExamFeedback";
+import ExamGradingPage from "./pages/exams/ExamGradingPage";
+import ExamResultsPage from "./pages/exams/ExamResultsPage";
+import LegacyExamRedirect from "./pages/exams/LegacyExamRedirect";
+import GradingSheet from "./pages/grading/GradingSheet";
 import StudyPlanner from "./pages/StudyPlanner";
 import CalendarSettings from "./pages/CalendarSettings";
 import FlashcardDashboard from "./pages/FlashcardDashboard";
 import { UserSettingsProvider } from "./context/UserSettingsContext";
 import ProfileHost from "./components/profile/ProfileHost";
-import LessonPlanHub from "./pages/lessonPlans/LessonPlanHub";
-import LessonPlanEditor from "./pages/lessonPlans/LessonPlanEditor";
-import LessonPlanViewer from "./pages/lessonPlans/LessonPlanViewer";
-import LessonPlanPresent from "./pages/lessonPlans/LessonPlanPresent";
-import TextbookHub from "./pages/textbooks/TextbookHub";
-import TextbookSeries from "./pages/textbooks/TextbookSeries";
-import TextbookReader from "./pages/textbooks/TextbookReader";
-import ExplanationHub from "./pages/explanations/ExplanationHub";
-import ExplanationSeries from "./pages/explanations/ExplanationSeries";
-import ExplanationToc from "./pages/explanations/ExplanationToc";
-import ExplanationDetail from "./pages/explanations/ExplanationDetail";
+import CurriculumLibrary from "./pages/curriculum/CurriculumLibrary";
+import TextbookOverview from "./pages/curriculum/TextbookOverview";
+import BookWorkspace from "./pages/curriculum/BookWorkspace";
 
 function isAuthenticated() {
   const token = localStorage.getItem("token");
@@ -136,9 +128,13 @@ function GuestOnlyRoute({ children }) {
   return children;
 }
 
-function ProtectedRoute() {
+// keepPath: trang hay được gửi liên kết cho người khác, khách đăng nhập xong thì quay lại đúng trang đó
+function ProtectedRoute({ keepPath = false }) {
+  const { pathname, search } = useLocation();
+
   if (!isAuthenticated()) {
-    return <Navigate to="/" replace />;
+    const to = keepPath ? `/login?next=${encodeURIComponent(pathname + search)}` : "/";
+    return <Navigate to={to} replace />;
   }
 
   return <Outlet />;
@@ -151,6 +147,7 @@ function App() {
       <ProfileHost />
       <Toaster
         position="top-right"
+        containerStyle={{ top: 68 }}
         toastOptions={{
           duration: 3500,
           style: {
@@ -204,6 +201,41 @@ function App() {
         <Route element={<MainLayout />}>
           <Route path="/set/:id" element={<StudySetDetail />} />
           <Route path="/set/:id/quiz" element={<QuizMode />} />
+          {/* Hồ sơ người dùng: công khai để bấm từ tên tác giả của học phần */}
+          <Route path="/user/:id" element={<ProfilePage />} />
+          {/* Thư mục công khai / chỉ có liên kết xem được khi chưa đăng nhập; quyền do máy chủ kiểm tra */}
+          <Route path="/folder/:id" element={<FolderDetail />} />
+        </Route>
+
+        <Route element={<ProtectedRoute keepPath />}>
+          <Route element={<MainLayout />}>
+            <Route path="/exams/:id" element={<ExamDetail />} />
+            {/* Chấm thi và kết quả chỉ xem trong phạm vi một đề */}
+            <Route path="/exams/:id/grading/:sessionId?" element={<ExamGradingPage />} />
+            <Route path="/exams/:id/results/:sessionId?" element={<ExamResultsPage />} />
+            {/* Trang gộp cũ đã bỏ; liên kết cũ có mã đợt thi thì chuyển về đúng đề */}
+            <Route path="/grading" element={<Navigate to="/practice-tests" replace />} />
+            <Route path="/grading/:sessionId" element={<LegacyExamRedirect section="grading" />} />
+            <Route path="/exam-results" element={<Navigate to="/practice-tests" replace />} />
+            <Route path="/exam-results/:sessionId" element={<LegacyExamRedirect section="results" />} />
+          </Route>
+          {/* Phiếu chấm dùng cả màn hình */}
+          <Route path="/exams/:id/grading/:sessionId/:participantId" element={<GradingSheet />} />
+          <Route
+            path="/grading/:sessionId/:participantId"
+            element={<LegacyExamRedirect section="grading" />}
+          />
+        </Route>
+
+        {/* Giáo trình: liên kết tới một bài hay được gửi cho cả lớp nên giữ lại địa chỉ khi đăng nhập */}
+        <Route element={<ProtectedRoute keepPath />}>
+          <Route element={<MainLayout />}>
+            <Route path="/curriculum" element={<CurriculumLibrary />} />
+            <Route path="/curriculum/:id" element={<TextbookOverview />} />
+          </Route>
+          {/* Không gian học dùng cả màn hình */}
+          <Route path="/curriculum/:id/read" element={<BookWorkspace />} />
+          <Route path="/curriculum/:id/unit/:unitId" element={<BookWorkspace />} />
         </Route>
 
         <Route element={<ProtectedRoute />}>
@@ -211,52 +243,40 @@ function App() {
             <Route path="/create-set" element={<CreateSet />} />
             <Route path="/edit-set/:id" element={<EditSet />} />
             <Route path="/library" element={<MyLibrary />} />
-            <Route path="/folder/:id" element={<FolderDetail />} />
             <Route path="/profile" element={<UserProfile />} />
             <Route path="/search" element={<SearchResults />} />
-            <Route path="/esports" element={<Navigate to="/specialized" replace />} />
-            <Route path="/esports-terms" element={<Navigate to="/specialized" replace />} />
             <Route path="/flashcards" element={<FlashcardDashboard />} />
-            <Route path="/textbooks" element={<TextbookHub />} />
-            <Route path="/textbooks/:seriesId" element={<TextbookSeries />} />
-            <Route path="/explanations" element={<ExplanationHub />} />
-            <Route path="/explanations/book/:bookId" element={<ExplanationToc />} />
-            <Route path="/explanations/lesson/:lessonId" element={<ExplanationDetail />} />
-            <Route path="/explanations/:seriesId" element={<ExplanationSeries />} />
             <Route path="/practice-tests" element={<ExamList />} />
             <Route path="/exams" element={<Navigate to="/practice-tests" replace />} />
             <Route path="/exams/create" element={<CreateExam />} />
             <Route path="/exams/:id/edit" element={<EditExam />} />
-            <Route path="/exams/:id" element={<ExamDetail />} />
             <Route path="/live/:id" element={<LiveExamHost />} />
-            <Route path="/live/:id/feedback" element={<LiveExamFeedback />} />
+            <Route path="/live/:id/feedback" element={<LegacyExamRedirect section="results" />} />
             <Route path="/schedule" element={<StudyPlanner />} />
             <Route path="/schedule/settings" element={<CalendarSettings />} />
             <Route path="/dictionary" element={<Navigate to="/" replace />} />
             <Route path="/ai-generator" element={<Navigate to="/" replace />} />
-            <Route path="/lesson-plans" element={<LessonPlanHub />} />
             <Route
               path="/create-folder"
               element={<Navigate to="/library?create=1" replace />}
             />
-            <Route path="/solutions" element={<Navigate to="/explanations" replace />} />
+            {/* Mục Lời giải và trình đọc cũ đã gộp vào Giáo trình */}
+            <Route path="/textbooks/*" element={<Navigate to="/curriculum" replace />} />
+            <Route path="/explanations/*" element={<Navigate to="/curriculum" replace />} />
+            <Route path="/solutions" element={<Navigate to="/curriculum" replace />} />
             <Route path="/ai" element={<Navigate to="/ai-generator" replace />} />
           </Route>
 
           {/* Phòng thi full-bleed — không sidebar/topbar */}
           <Route path="/exams/:id/take" element={<ExamTaking />} />
           <Route path="/live/:id/take" element={<LiveExamTaking />} />
-          <Route path="/live/:id/grade/:participantId" element={<LiveExamGrading />} />
-          <Route path="/specialized">
-            <Route index element={<SpecializedHub />} />
-            <Route path=":fieldId" element={<SpecializedRoadmap />} />
-            <Route path=":fieldId/lessons/:lessonId" element={<SpecializedLesson />} />
-          </Route>
-          <Route path="/lesson-plans/:id/edit" element={<LessonPlanEditor />} />
-          <Route path="/textbooks/read/:bookId" element={<TextbookReader />} />
+          <Route
+            path="/live/:id/grade/:participantId"
+            element={<LegacyExamRedirect section="grading" />}
+          />
         </Route>
-        <Route path="/lesson-plans/:id/present" element={<LessonPlanPresent />} />
-        <Route path="/lesson-plans/:id" element={<LessonPlanViewer />} />
+        {/* Liên kết cũ hoặc gõ sai địa chỉ: về trang chủ thay vì màn hình trắng */}
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </UserSettingsProvider>
     </BrowserRouter>

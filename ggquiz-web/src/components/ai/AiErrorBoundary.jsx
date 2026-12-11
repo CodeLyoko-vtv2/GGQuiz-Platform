@@ -11,7 +11,7 @@ class AiErrorBoundary extends Component {
   }
 
   componentDidCatch(error) {
-    console.error("Trợ thủ AI crashed:", error);
+    console.error("Trợ thủ crashed:", error);
   }
 
   render() {
@@ -19,7 +19,7 @@ class AiErrorBoundary extends Component {
       return (
         <aside className="flex h-full flex-col items-center justify-center gap-3 px-4 text-center">
           <p className="text-sm font-semibold text-slate-700">
-            Trợ thủ AI gặp lỗi khi xử lý tệp.
+            Trợ thủ gặp lỗi khi xử lý tệp.
           </p>
           <button
             type="button"

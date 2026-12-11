@@ -49,7 +49,7 @@ function SearchResults() {
   }, [q]);
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-gray-50 px-8 py-8">
+    <div className="min-h-[calc(100vh-4rem)] bg-gg-bg px-8 py-8 text-gg-text">
       <div className="mx-auto max-w-5xl">
         <header className="mb-6">
           <h1 className="text-2xl font-extrabold text-gray-900">Kết quả tìm kiếm</h1>

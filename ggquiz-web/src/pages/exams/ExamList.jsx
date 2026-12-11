@@ -1,29 +1,45 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import {
   Bookmark,
   BookOpen,
   CircleHelp,
+  ClipboardCheck,
   ClipboardList,
   Clock,
-  DoorOpen,
-  Plus,
+  Download,
   User,
-  Users,
 } from "lucide-react";
-import toast from "react-hot-toast";
-import api, { getApiErrorMessage } from "../../api/client";
-import LibraryFilterDropdown from "../../components/LibraryFilterDropdown";
-import JoinExamModal from "../../components/exams/JoinExamModal";
+import api, { getApiErrorMessage, getStoredUser } from "../../api/client";
+import LibraryFilterDropdown, { LIBRARY_FILTERS } from "../../components/LibraryFilterDropdown";
+import JoinExamButton from "../../components/exams/JoinExamButton";
+import QuickCreateMenu from "../../components/common/QuickCreateMenu";
+import ResourceActionMenu from "../../components/common/ResourceActionMenu";
+import StatBadge from "../../components/common/StatBadge";
+
+// Hai bộ lọc cuối chỉ có ở trang Đề thi, các thư viện khác không dùng
+const EXAM_FILTERS = [
+  ...LIBRARY_FILTERS,
+  { key: "taken", label: "Đã thi thật" },
+  { key: "hosted", label: "Đã tổ chức thi" },
+];
+
+// [tiêu đề, gợi ý] khi bộ lọc không có đề nào
+const EMPTY_TEXT = {
+  all: ["Chưa có đề thi nào", "Tạo đề đầu tiên để bắt đầu luyện tập."],
+  created: ["Bạn chưa tạo đề thi nào", "Tạo đề đầu tiên để bắt đầu luyện tập."],
+  saved: ["Bạn chưa lưu đề thi nào", "Duyệt mục Tất cả và lưu hoặc mở đề thi bạn quan tâm."],
+  recent: ["Chưa có lịch sử xem gần đây", "Duyệt mục Tất cả và lưu hoặc mở đề thi bạn quan tâm."],
+  taken: ["Bạn chưa dự thi thật đề nào", "Bấm Vào phòng thi rồi nhập mã phòng giám thị đưa."],
+  hosted: ["Bạn chưa tổ chức phòng thi nào", "Mở một đề bạn đã tạo rồi bấm Tổ chức thi."],
+};
 
 function ExamList() {
-  const navigate = useNavigate();
   const [filter, setFilter] = useState("all");
   const [exams, setExams] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [savingId, setSavingId] = useState(null);
-  const [joinOpen, setJoinOpen] = useState(false);
+  const myId = getStoredUser()?.id;
 
   useEffect(() => {
     let cancelled = false;
@@ -50,68 +66,15 @@ function ExamList() {
     };
   }, [filter]);
 
-  const handleToggleSave = async (event, exam) => {
-    event.preventDefault();
-    event.stopPropagation();
-    if (savingId === exam.id) return;
+  const patchExam = (examId, patch) =>
+    setExams((list) => list.map((item) => (item.id === examId ? { ...item, ...patch } : item)));
+  const removeExam = (examId) => setExams((list) => list.filter((item) => item.id !== examId));
 
-    setSavingId(exam.id);
-    const prevSaved = exam.isSaved;
-    const prevCount = exam.saveCount || 0;
-
-    setExams((list) =>
-      list
-        .map((item) =>
-          item.id === exam.id
-            ? {
-                ...item,
-                isSaved: !prevSaved,
-                saveCount: Math.max(0, prevCount + (prevSaved ? -1 : 1)),
-              }
-            : item
-        )
-        .filter((item) => {
-          if (filter === "saved" && item.id === exam.id && prevSaved) {
-            return false;
-          }
-          return true;
-        })
-    );
-
-    try {
-      const { data } = await api.post(`/exams/${exam.id}/save`);
-      setExams((list) =>
-        list.map((item) =>
-          item.id === exam.id
-            ? {
-                ...item,
-                isSaved: data.isSaved,
-                saveCount: data.saveCount,
-              }
-            : item
-        )
-      );
-    } catch (err) {
-      setExams((list) => {
-        const restored = {
-          ...exam,
-          isSaved: prevSaved,
-          saveCount: prevCount,
-        };
-        const exists = list.some((item) => item.id === exam.id);
-        if (!exists && filter === "saved" && prevSaved) {
-          return [restored, ...list];
-        }
-        return list.map((item) => (item.id === exam.id ? restored : item));
-      });
-      toast.error(getApiErrorMessage(err));
-    } finally {
-      setSavingId(null);
-    }
-  };
+  // Ở bộ lọc "Đã lưu", thẻ vừa bỏ lưu được ẩn đi; lưu lỗi thì tự hiện lại
+  const visibleExams = filter === "saved" ? exams.filter((item) => item.isSaved) : exams;
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-gradient-to-b from-purple-50 via-white to-violet-50/40 px-4 py-8 sm:px-8">
+    <div className="min-h-[calc(100vh-4rem)] bg-gg-bg px-4 py-8 text-gg-text sm:px-8">
       <div className="mx-auto max-w-6xl">
         <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
@@ -123,28 +86,18 @@ function ExamList() {
               lưỡng — sẵn sàng chinh phục mọi kỳ thi phía trước.
             </p>
           </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setJoinOpen(true)}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-white px-5 py-3 text-sm font-semibold text-indigo-700 shadow-sm transition hover:bg-indigo-50"
-            >
-              <DoorOpen className="h-4 w-4" />
-              Vào phòng thi
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate("/exams/create")}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-purple-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-purple-700"
-            >
-              <Plus className="h-4 w-4" />
-              Tạo đề thi
-            </button>
+          <div className="flex shrink-0 flex-wrap items-stretch gap-2">
+            <JoinExamButton className="pr-4" />
+            <QuickCreateMenu
+              tool="exam"
+              className="flex flex-col"
+              buttonClassName="inline-flex h-full items-center justify-center gap-2 rounded-xl bg-purple-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-purple-700"
+            />
           </div>
         </header>
 
         <div className="mt-8">
-          <LibraryFilterDropdown value={filter} onChange={setFilter} />
+          <LibraryFilterDropdown value={filter} onChange={setFilter} options={EXAM_FILTERS} />
         </div>
 
         <div className="mt-6">
@@ -161,59 +114,31 @@ function ExamList() {
             <p className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-700">
               {error}
             </p>
-          ) : exams.length === 0 ? (
+          ) : visibleExams.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white/70 px-6 py-16 text-center">
               <ClipboardList className="mx-auto h-10 w-10 text-slate-300" />
-              <p className="mt-3 text-base font-semibold text-slate-800">
-                {filter === "saved" && "Bạn chưa lưu đề thi nào"}
-                {filter === "recent" && "Chưa có lịch sử xem gần đây"}
-                {filter === "created" && "Bạn chưa tạo đề thi nào"}
-                {filter === "all" && "Chưa có đề thi nào"}
-              </p>
-              <p className="mt-1 text-sm text-slate-500">
-                {filter === "created" || filter === "all"
-                  ? "Tạo đề đầu tiên để bắt đầu luyện tập."
-                  : "Duyệt mục Tất cả và lưu hoặc mở đề thi bạn quan tâm."}
-              </p>
+              <p className="mt-3 text-base font-semibold text-slate-800">{EMPTY_TEXT[filter][0]}</p>
+              <p className="mt-1 text-sm text-slate-500">{EMPTY_TEXT[filter][1]}</p>
               {(filter === "created" || filter === "all") && (
-                <button
-                  type="button"
-                  onClick={() => navigate("/exams/create")}
-                  className="mt-5 inline-flex items-center gap-2 rounded-xl bg-purple-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-purple-700"
-                >
-                  <Plus className="h-4 w-4" />
-                  Tạo đề thi
-                </button>
+                <QuickCreateMenu
+                  tool="exam"
+                  className="mt-5 inline-block"
+                  buttonClassName="inline-flex items-center gap-2 rounded-xl bg-purple-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-purple-700"
+                />
               )}
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {exams.map((exam) => (
+              {visibleExams.map((exam) => {
+                // Đề đã dự thi nhưng chủ đề không cho xem nữa: chỉ còn trang kết quả của mình
+                const resultsOnly = filter === "taken" && exam.canView === false;
+                return (
+                <div key={exam.id} className="relative flex">
                 <Link
-                  key={exam.id}
-                  to={`/exams/${exam.id}`}
-                  className="group relative flex cursor-pointer flex-col rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-purple-200 hover:shadow-md"
+                  to={resultsOnly ? `/exams/${exam.id}/results` : `/exams/${exam.id}`}
+                  className="group relative flex min-w-0 flex-1 cursor-pointer flex-col rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:border-purple-200 hover:shadow-md"
                 >
-                  <button
-                    type="button"
-                    title={exam.isSaved ? "Bỏ lưu" : "Lưu đề thi"}
-                    aria-label={exam.isSaved ? "Bỏ lưu" : "Lưu đề thi"}
-                    disabled={savingId === exam.id}
-                    onClick={(event) => handleToggleSave(event, exam)}
-                    className={`absolute right-3 top-3 rounded-lg p-2 transition ${
-                      exam.isSaved
-                        ? "bg-amber-50 text-amber-600 hover:bg-amber-100"
-                        : "text-slate-300 hover:bg-slate-100 hover:text-slate-500"
-                    } disabled:opacity-60`}
-                  >
-                    <Bookmark
-                      className="h-5 w-5"
-                      fill={exam.isSaved ? "currentColor" : "none"}
-                      strokeWidth={exam.isSaved ? 0 : 2}
-                    />
-                  </button>
-
-                  <h2 className="pr-10 text-lg font-bold leading-snug text-slate-900 group-hover:text-purple-800">
+                  <h2 className="pr-10 text-lg font-bold leading-snug [overflow-wrap:anywhere] text-slate-900 group-hover:text-purple-800">
                     {exam.title}
                   </h2>
                   {exam.description ? (
@@ -241,15 +166,10 @@ function ExamList() {
                     </span>
                   </p>
 
-                  <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-4 text-sm text-slate-500">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Users className="h-4 w-4" />
-                      {exam.attemptCount?.toLocaleString("vi-VN") || 0} lượt thi
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <Bookmark className="h-4 w-4" />
-                      {exam.saveCount?.toLocaleString("vi-VN") || 0} lượt lưu
-                    </span>
+                  <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-4 text-xs text-slate-500">
+                    <StatBadge icon={ClipboardCheck} value={exam.myPracticeCount} label="lượt thi thử của bạn" />
+                    <StatBadge icon={Download} value={exam.downloadCount} label="lượt tải" />
+                    <StatBadge icon={Bookmark} value={exam.saveCount} label="lượt lưu" active={exam.isSaved} />
                   </div>
 
                   <div className="mt-3 flex items-end justify-between gap-3">
@@ -260,16 +180,28 @@ function ExamList() {
                       </span>
                     </p>
                     <span className="shrink-0 text-sm font-semibold text-purple-600 transition group-hover:text-purple-700">
-                      Xem chi tiết ➔
+                      {resultsOnly ? "Xem kết quả" : "Xem chi tiết"} ➔
                     </span>
                   </div>
                 </Link>
-              ))}
+                {resultsOnly ? null : (
+                  <div className="absolute top-3 right-3">
+                    <ResourceActionMenu
+                      type="exam"
+                      resource={exam}
+                      isOwner={Boolean(myId) && Number(myId) === exam.userId}
+                      onChange={(patch) => patchExam(exam.id, patch)}
+                      onDeleted={() => removeExam(exam.id)}
+                    />
+                  </div>
+                )}
+                </div>
+                );
+              })}
             </div>
           )}
         </div>
       </div>
-      <JoinExamModal open={joinOpen} onClose={() => setJoinOpen(false)} />
     </div>
   );
 }

@@ -1,21 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import {
-  Bell,
-  ClipboardList,
-  DoorOpen,
-  FolderPlus,
-  Layers3,
-  Menu,
-  NotebookPen,
-  Plus,
-  Search,
-} from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Bell, Menu, Search } from "lucide-react";
 import { usePlannerNotifications } from "../../context/PlannerNotificationsContext";
 import { useUserSettings } from "../../context/UserSettingsContext";
+import JoinExamButton from "../exams/JoinExamButton";
 import AvatarMark from "../profile/AvatarMark";
 import ProfileDropdown from "../profile/ProfileDropdown";
-import JoinExamModal from "../exams/JoinExamModal";
 
 function Topbar({
   onOpenMobileMenu = () => {},
@@ -26,24 +16,20 @@ function Topbar({
   const navigate = useNavigate();
   const { user, openModal, isPremium, upgradePending } = useUserSettings();
   const [profileOpen, setProfileOpen] = useState(false);
-  const [addOpen, setAddOpen] = useState(false);
-  const [joinOpen, setJoinOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const profileRef = useRef(null);
-  const addRef = useRef(null);
   const bellRef = useRef(null);
   const plannerNotes = usePlannerNotifications();
   const unreadCount = plannerNotes?.unreadCount || 0;
+  // Trợ thủ mở trên màn hình hẹp thì nhường chỗ cho tìm kiếm; nâng cấp vẫn có trong menu ảnh đại diện
+  const premiumRoom = aiOpen ? "max-xl:hidden!" : "";
   const notifications = plannerNotes?.notifications || [];
 
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (profileRef.current && !profileRef.current.contains(event.target)) {
         setProfileOpen(false);
-      }
-      if (addRef.current && !addRef.current.contains(event.target)) {
-        setAddOpen(false);
       }
       if (bellRef.current && !bellRef.current.contains(event.target)) {
         setBellOpen(false);
@@ -64,7 +50,7 @@ function Topbar({
 
   return (
     <header
-      className={`fixed top-0 left-0 z-40 flex h-16 items-center gap-3 border-b border-gray-200 bg-white/90 px-3 backdrop-blur transition-all duration-300 sm:px-4 md:gap-4 md:px-6 dark:border-slate-800 dark:bg-slate-950/80 ${
+      className={`fixed top-0 left-0 z-40 flex h-16 items-center gap-2 border-b border-gg-accent/20 bg-gg-surface px-3 transition-all duration-300 sm:gap-3 sm:px-4 md:gap-4 md:px-6 ${
         isCollapsed ? "md:left-20" : "md:left-64"
       }`}
       style={{
@@ -74,7 +60,7 @@ function Topbar({
       <button
         type="button"
         onClick={onOpenMobileMenu}
-        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-gray-200 text-gray-700 transition hover:bg-gray-50 md:hidden"
+        className="gg-cut-sm flex h-10 w-10 shrink-0 items-center justify-center border border-gg-accent/30 text-gg-text transition hover:border-gg-accent md:hidden"
         aria-label="Mở menu"
       >
         <Menu className="h-5 w-5" />
@@ -89,94 +75,44 @@ function Topbar({
             onChange={(event) => setSearchQuery(event.target.value)}
             onKeyDown={handleSearchKeyDown}
             placeholder="Tìm học phần..."
-            className="w-full rounded-full border border-gray-200 bg-gray-50 py-2.5 pr-4 pl-10 text-sm outline-none transition focus:border-purple-500 focus:bg-white focus:ring-2 focus:ring-purple-200"
+            className="w-full border border-gg-accent/25 bg-gg-input py-2.5 pr-4 pl-10 text-sm text-gg-text outline-none transition placeholder:text-gg-muted focus:border-gg-accent"
           />
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-2">
-        <button
-          type="button"
-          onClick={() => setJoinOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-100 sm:px-4"
-        >
-          <DoorOpen className="h-4 w-4" />
-          <span className="hidden sm:inline">Vào phòng thi</span>
-        </button>
-        <div className="relative" ref={addRef}>
-          <button
-            type="button"
-            onClick={() => setAddOpen((open) => !open)}
-            className="inline-flex items-center gap-1 rounded-full border border-gray-200 px-3 py-2 text-sm font-semibold text-gray-800 hover:bg-gray-50 sm:px-4"
-            aria-expanded={addOpen}
-            aria-label="Tạo nhanh"
-          >
-            <Plus className="h-4 w-4" />
-            <span className="hidden sm:inline">Thêm</span>
-          </button>
-          {addOpen ? (
-            <div className="absolute right-0 z-50 mt-2 w-56 rounded-xl border border-gray-200 bg-white p-2 shadow-lg">
-              <Link
-                to="/library?create=1"
-                onClick={() => setAddOpen(false)}
-                className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-gray-800 transition hover:bg-purple-50 hover:text-purple-700"
-              >
-                <FolderPlus className="h-4 w-4 text-gray-600" />
-                Tạo thư mục
-              </Link>
-              <Link
-                to="/create-set"
-                onClick={() => setAddOpen(false)}
-                className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-gray-800 transition hover:bg-purple-50 hover:text-purple-700"
-              >
-                <Layers3 className="h-4 w-4 text-gray-600" />
-                Tạo học phần
-              </Link>
-              <Link
-                to="/exams/create"
-                onClick={() => setAddOpen(false)}
-                className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-gray-800 transition hover:bg-purple-50 hover:text-purple-700"
-              >
-                <ClipboardList className="h-4 w-4 text-gray-600" />
-                Tạo đề thi
-              </Link>
-              <Link
-                to="/lesson-plans?create=1"
-                onClick={() => setAddOpen(false)}
-                className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-gray-800 transition hover:bg-purple-50 hover:text-purple-700"
-              >
-                <NotebookPen className="h-4 w-4 text-gray-600" />
-                Soạn giáo án
-              </Link>
-            </div>
-          ) : null}
-        </div>
-        <JoinExamModal open={joinOpen} onClose={() => setJoinOpen(false)} />
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        {/* Khung Trợ thủ chiếm bớt chiều ngang nên chỉ màn hình rộng mới đủ chỗ cho chữ */}
+        <JoinExamButton
+          className={`h-10 pr-1.5 ${aiOpen ? "2xl:pr-3" : "lg:pr-3"}`}
+          labelClassName={aiOpen ? "hidden 2xl:inline" : "hidden lg:inline"}
+        />
 
         <button
           type="button"
           disabled={upgradePending && !isPremium}
           onClick={() => openModal("premium")}
-          className={`hidden items-center whitespace-nowrap rounded-full px-5 py-2 text-sm font-bold shadow-sm transition lg:inline-flex lg:px-6 ${
+          // Dùng "!" vì .gg-btn-primary đặt display riêng, đè lên class ẩn thông thường
+          className={`hidden items-center whitespace-nowrap px-5 py-2 font-display text-sm font-bold tracking-[0.08em] uppercase transition max-lg:hidden! lg:inline-flex lg:px-6 ${premiumRoom} ${
             isPremium
-              ? "bg-slate-900 text-amber-300"
+              ? "gg-cut-sm border border-gg-accent bg-gg-bg text-gg-accent"
               : upgradePending
-                ? "cursor-not-allowed bg-slate-200 text-slate-500"
-                : "bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-400 text-gray-900 shadow-[0_0_16px_rgba(251,191,36,0.45)] hover:brightness-105"
+                ? "gg-cut-sm cursor-not-allowed border border-gg-muted/40 bg-gg-panel text-gg-muted"
+                : "gg-btn-primary"
           }`}
         >
           {isPremium ? "Premium" : upgradePending ? "Đang xử lý" : "Nâng cấp Premium"}
         </button>
+        {/* Điện thoại không đủ chỗ: nâng cấp Premium đã có trong menu ảnh đại diện */}
         <button
           type="button"
           disabled={upgradePending && !isPremium}
           onClick={() => openModal("premium")}
-          className={`inline-flex whitespace-nowrap rounded-full px-3 py-2 text-xs font-bold shadow-sm lg:hidden ${
+          className={`inline-flex whitespace-nowrap px-3 py-2 font-display text-xs font-bold tracking-[0.08em] uppercase max-sm:hidden! lg:hidden! ${premiumRoom} ${
             isPremium
-              ? "bg-slate-900 text-amber-300"
+              ? "gg-cut-sm border border-gg-accent bg-gg-bg text-gg-accent"
               : upgradePending
-                ? "cursor-not-allowed bg-slate-200 text-slate-500"
-                : "bg-gradient-to-r from-amber-400 to-orange-400 text-gray-900"
+                ? "gg-cut-sm cursor-not-allowed border border-gg-muted/40 bg-gg-panel text-gg-muted"
+                : "gg-btn-primary"
           }`}
         >
           {isPremium ? "Premium" : upgradePending ? "Chờ duyệt" : "Nâng cấp Premium"}
@@ -192,7 +128,7 @@ function Topbar({
                 Notification.requestPermission().catch(() => {});
               }
             }}
-            className="relative flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 text-gray-700 hover:bg-gray-50"
+            className="gg-cut-sm relative flex h-10 w-10 items-center justify-center border border-gg-accent/30 text-gg-text hover:border-gg-accent"
           >
             <Bell className="h-5 w-5" />
             {unreadCount > 0 ? (
@@ -202,9 +138,9 @@ function Topbar({
             ) : null}
           </button>
           {bellOpen ? (
-            <div className="absolute right-0 z-50 mt-2 w-80 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl">
-              <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
-                <p className="text-sm font-extrabold text-gray-900">Thông báo</p>
+            <div className="absolute right-0 z-50 mt-2 w-80 overflow-hidden border border-gg-accent/30 bg-gg-panel">
+              <div className="flex items-center justify-between border-b border-gg-accent/20 px-4 py-3">
+                <p className="font-display text-sm font-bold tracking-wide text-gg-text uppercase">Thông báo</p>
                 {unreadCount > 0 ? (
                   <button
                     type="button"
@@ -250,7 +186,7 @@ function Topbar({
             aria-label="Hồ sơ"
             aria-expanded={profileOpen}
             onClick={() => setProfileOpen((open) => !open)}
-            className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-purple-600 text-sm font-bold text-white"
+            className="gg-avatar flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-[#8E97FD] text-sm font-bold text-[#121216]"
           >
             <AvatarMark user={user} />
           </button>

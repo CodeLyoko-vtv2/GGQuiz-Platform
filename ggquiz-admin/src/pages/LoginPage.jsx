@@ -13,12 +13,12 @@ export default function LoginPage() {
   return (
     <div className="login-shell">
       <section className="login-hero">
-        <Typography.Text style={{ color: "#93c5fd", letterSpacing: 2 }}>
+        <Typography.Text style={{ color: "#8E97FD", letterSpacing: 2 }}>
           GGQUIZ CONTROL CENTER
         </Typography.Text>
         <h1>Hệ thống quản trị nội dung chính quy</h1>
         <p>
-          Điều khiển giáo trình, lời giải, người dùng và báo cáo vi phạm trên toàn bộ
+          Điều khiển giáo trình, người dùng và báo cáo vi phạm trên toàn bộ
           hệ sinh thái GGQuiz.
         </p>
       </section>

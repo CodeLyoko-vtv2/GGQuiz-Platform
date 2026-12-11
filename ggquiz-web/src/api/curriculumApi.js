@@ -1,0 +1,19 @@
+import api from "./client";
+
+/** Các sách đã công bố. */
+export async function listTextbooks() {
+  const { data } = await api.get("/curriculum/textbooks");
+  return data.textbooks || [];
+}
+
+/** Một cuốn sách kèm mục lục: units -> lessons. */
+export async function getTextbook(bookId) {
+  const { data } = await api.get(`/curriculum/textbooks/${bookId}`);
+  return data.textbook;
+}
+
+/** Một tiểu mục kèm bài tập và lời giải. */
+export async function getTextbookLesson(bookId, lessonId) {
+  const { data } = await api.get(`/curriculum/textbooks/${bookId}/lessons/${lessonId}`);
+  return data.lesson;
+}

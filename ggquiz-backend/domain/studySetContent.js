@@ -1,0 +1,179 @@
+// Nội dung học phần 1:n: mỗi thuật ngữ có 1–4 định nghĩa theo thứ tự ngôn ngữ đích (hàm thuần túy)
+const { languageName } = require("./languages");
+
+const MAX_TARGET_LANGUAGES = 4;
+const MAX_DRAFT_CARDS = 100;
+// "vi", "en", "pt-br"...
+const LANGUAGE_CODE = /^[a-z]{2,3}(-[a-z]{2,4})?$/;
+
+const text = (value) => String(value ?? "").trim();
+
+/** Chữ thuần, cắt bớt: bỏ thẻ HTML mà model có thể chèn vào. */
+const plainText = (value, max = 4000) =>
+  String(value ?? "")
+    .replace(/<\/?[a-zA-Z][^>]*>/g, "")
+    .trim()
+    .slice(0, max);
+
+/** Mã hợp lệ viết thường; "" nếu chưa chọn ("auto" của bản cũ cũng là chưa chọn). */
+function languageCode(value) {
+  const code = text(value).toLowerCase();
+  return code !== "auto" && LANGUAGE_CODE.test(code) ? code : "";
+}
+
+/* ---------- Dữ liệu đọc ra ---------- */
+
+/** Luôn có ít nhất một phần tử; [""] là học phần cũ chưa khai báo ngôn ngữ. */
+function targetLanguagesOf(set) {
+  if (set?.targetLanguages?.length) return set.targetLanguages;
+  return [languageCode(set?.targetLanguage)];
+}
+
+const languagesOf = (set) => ({
+  sourceLanguage: set?.sourceLanguage || null,
+  targetLanguages: targetLanguagesOf(set),
+});
+
+/** definitions dài đúng bằng số ngôn ngữ đích, phần tử đầu luôn là trường definition. */
+function presentCard(card, count) {
+  const stored = card.definitions || [];
+  const definitions = Array.from({ length: count }, (_, i) => (i === 0 ? card.definition : stored[i] || ""));
+  return { ...card, definitions };
+}
+
+function presentStudySet(set) {
+  const languages = languagesOf(set);
+  const cards = set.cards?.map((card) => presentCard(card, languages.targetLanguages.length));
+  return { ...set, ...languages, ...(cards ? { cards } : {}) };
+}
+
+/* ---------- Dữ liệu gửi lên ---------- */
+
+/**
+ * Ngôn ngữ của yêu cầu tạo / sửa. Trả về { sourceLanguage, targetLanguages } hoặc { error }.
+ * Trình duyệt còn mở bản cũ chỉ gửi termLang / defLang thì không được ghi đè ngôn ngữ đã khai báo.
+ */
+function readLanguages(body = {}, current = {}) {
+  const modern = body.sourceLanguage !== undefined || body.targetLanguages !== undefined;
+  const saved = current.targetLanguages || [];
+  const source = modern ? body.sourceLanguage : current.sourceLanguage || body.termLang;
+  const targets = modern ? body.targetLanguages ?? saved : saved.length ? saved : [body.defLang];
+  if (!Array.isArray(targets)) return { error: "Danh sách ngôn ngữ đích không hợp lệ" };
+
+  const list = targets.map(languageCode);
+  if (list.length > MAX_TARGET_LANGUAGES) {
+    return { error: `Chỉ chọn tối đa ${MAX_TARGET_LANGUAGES} ngôn ngữ đích` };
+  }
+  if (list.length > 1) {
+    if (list.some((code) => !code)) return { error: "Hãy chọn đủ ngôn ngữ cho từng cột định nghĩa" };
+    if (new Set(list).size !== list.length) return { error: "Các ngôn ngữ đích không được trùng nhau" };
+  }
+  return {
+    sourceLanguage: languageCode(source) || null,
+    // Chưa khai báo thì lưu mảng rỗng
+    targetLanguages: list.some(Boolean) ? list : [],
+  };
+}
+
+/**
+ * Làm sạch danh sách thẻ. Dòng không có thuật ngữ hoặc không có định nghĩa nào thì bỏ qua;
+ * thẻ điền dở thì báo lỗi để không âm thầm mất dữ liệu.
+ * `existing` (Map id -> thẻ đang lưu) giữ lại các định nghĩa phụ khi chỉ gửi `definition`.
+ * Trả về { cards } hoặc { error }.
+ */
+function readCards(cards, targetLanguages, existing = new Map()) {
+  const count = Math.max(1, targetLanguages.length);
+  const result = [];
+  for (const card of cards) {
+    const id = card?.id ? Number(card.id) : null;
+    const term = text(card?.term);
+    const sent = Array.isArray(card?.definitions)
+      ? card.definitions
+      : [card?.definition, ...(existing.get(id)?.definitions || []).slice(1)];
+    const definitions = Array.from({ length: count }, (_, i) => text(sent[i]));
+    if (!term || definitions.every((value) => !value)) continue;
+
+    const missing = definitions.indexOf("");
+    if (missing >= 0) {
+      const name = targetLanguages[missing] ? languageName(targetLanguages[missing]) : `số ${missing + 1}`;
+      return { error: `Thẻ “${term}” còn thiếu định nghĩa ${name}` };
+    }
+    result.push({
+      id,
+      term,
+      definition: definitions[0],
+      definitions,
+      position: result.length,
+      image: card.image ? String(card.image) : null,
+      termImage: card.termImage ? String(card.termImage) : null,
+    });
+  }
+  return result.length ? { cards: result } : { error: "Mỗi thẻ cần có thuật ngữ và định nghĩa" };
+}
+
+/* ---------- Bản nháp của Trợ thủ ---------- */
+
+/** Tùy chọn ngôn ngữ ở khung nhanh; phần bỏ trống để Trợ thủ tự quyết. */
+function readDraftLanguages(raw) {
+  const count = Math.min(MAX_TARGET_LANGUAGES, Math.max(0, Math.trunc(Number(raw?.count)) || 0));
+  const targets = (Array.isArray(raw?.targets) ? raw.targets : []).slice(0, count || 1).map(languageCode);
+  return { source: languageCode(raw?.source), count, targets };
+}
+
+/** Câu dặn thêm cho model về những ngôn ngữ người dùng đã chọn; "" nếu không chọn gì. */
+function draftLanguageRule({ source, count, targets }) {
+  const lines = [];
+  if (source) lines.push(`sourceLanguage là "${source}" (${languageName(source)}).`);
+  if (count) lines.push(`targetLanguages có đúng ${count} phần tử và mỗi thẻ có đúng ${count} định nghĩa.`);
+  targets.forEach((code, i) => {
+    if (code) lines.push(`targetLanguages[${i}] là "${code}" (${languageName(code)}).`);
+  });
+  return lines.length ? `Ngôn ngữ người dùng đã chọn (bắt buộc):\n- ${lines.join("\n- ")}` : "";
+}
+
+/** Bản nháp học phần từ JSON của model, hoặc null nếu không dùng được. */
+function buildStudySetDraft(data, requested = readDraftLanguages()) {
+  const raw = Array.isArray(data.cards) ? data.cards : [];
+  const stated = (Array.isArray(data.targetLanguages) ? data.targetLanguages : []).map(languageCode);
+  const longest = Math.max(0, ...raw.map((card) => (Array.isArray(card?.definitions) ? card.definitions.length : 0)));
+  const count = Math.min(MAX_TARGET_LANGUAGES, requested.count || stated.length || longest || 1);
+
+  const targetLanguages = Array.from({ length: count }, (_, i) => requested.targets[i] || stated[i] || "");
+  // Một cột mà không rõ ngôn ngữ: mặc định của Trợ thủ là nghĩa tiếng Việt
+  if (count === 1) targetLanguages[0] ||= "vi";
+  if (count > 1 && (targetLanguages.includes("") || new Set(targetLanguages).size !== count)) return null;
+
+  const seen = new Set();
+  const cards = [];
+  for (const card of raw) {
+    const term = plainText(card?.term, 500);
+    const sent = Array.isArray(card?.definitions) ? card.definitions : [card?.definition];
+    const definitions = Array.from({ length: count }, (_, i) => plainText(sent[i], 1000));
+    const key = term.toLowerCase();
+    if (!term || definitions.includes("") || seen.has(key)) continue;
+    seen.add(key);
+    cards.push({ term, definition: definitions[0], definitions });
+    if (cards.length >= MAX_DRAFT_CARDS) break;
+  }
+  if (!cards.length) return null;
+  return {
+    title: plainText(data.title, 200) || "Học phần mới",
+    description: plainText(data.description, 500),
+    sourceLanguage: requested.source || languageCode(data.sourceLanguage) || null,
+    targetLanguages,
+    cards,
+  };
+}
+
+module.exports = {
+  MAX_TARGET_LANGUAGES,
+  plainText,
+  languageCode,
+  languagesOf,
+  presentStudySet,
+  readLanguages,
+  readCards,
+  readDraftLanguages,
+  draftLanguageRule,
+  buildStudySetDraft,
+};

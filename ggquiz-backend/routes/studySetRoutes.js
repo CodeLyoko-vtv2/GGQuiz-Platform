@@ -23,10 +23,10 @@ const router = express.Router();
 router.get("/", getAllStudySets);
 router.get("/dashboard", authMiddleware, getDashboardStudySets);
 router.get("/me", authMiddleware, getMyStudySets);
-router.get("/search", searchStudySets);
-// Public: anyone with a shared link can view a study set (no JWT)
+router.get("/search", optionalAuthMiddleware, searchStudySets);
+// Không bắt buộc đăng nhập: controller tự chặn học phần riêng tư với người không phải chủ
 router.post("/:id/results", authMiddleware, saveResult);
-router.get("/:id/leaderboard", getLeaderboard);
+router.get("/:id/leaderboard", optionalAuthMiddleware, getLeaderboard);
 router.post("/:id/save", authMiddleware, toggleSaveStudySet);
 router.post("/:id/view", optionalAuthMiddleware, recordStudySetView);
 router.get("/:id", optionalAuthMiddleware, getStudySetById);

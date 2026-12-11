@@ -1,5 +1,6 @@
 const bcrypt = require("bcryptjs");
 const { PrismaClient } = require("@prisma/client");
+const { countVisibleItems } = require("../services/visibility");
 
 const prisma = new PrismaClient();
 
@@ -68,12 +69,11 @@ function rankFromXp(xp) {
   return { ...current, xp, progress };
 }
 
-function buildBadges({ studySetCount, quizAttemptCount, examCount, lessonCount, averageAccuracy, xp }) {
+function buildBadges({ studySetCount, quizAttemptCount, examCount, averageAccuracy, xp }) {
   return [
     { id: "rookie", name: "Tân binh", hint: "Tạo tài khoản GGQuiz", earned: true },
     { id: "collector", name: "Nhà sưu tập", hint: "Tạo 3 bộ thẻ", earned: studySetCount >= 3 },
     { id: "examinee", name: "Thí sinh", hint: "Tạo hoặc làm 1 đề thi", earned: examCount + quizAttemptCount >= 1 },
-    { id: "planner", name: "Giáo án sư", hint: "Soạn 1 giáo án", earned: lessonCount >= 1 },
     { id: "sniper", name: "Xạ thủ", hint: "Độ chính xác ≥ 80%", earned: averageAccuracy >= 80 },
     { id: "elite", name: "Cao thủ", hint: "Đạt rank Vàng", earned: xp >= 700 },
   ];
@@ -194,11 +194,10 @@ exports.getUserStats = async (req, res) => {
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user) return res.status(404).json({ message: "Không tìm thấy người dùng" });
 
-    const [studySetCount, quizAttemptCount, examCount, lessonCount, quizAggregates] = await Promise.all([
+    const [studySetCount, quizAttemptCount, examCount, quizAggregates] = await Promise.all([
       prisma.studySet.count({ where: { userId } }),
       prisma.quizResult.count({ where: { userId } }),
       prisma.exam.count({ where: { userId } }),
-      prisma.lessonPlan.count({ where: { userId } }),
       prisma.quizResult.aggregate({
         where: { userId },
         _avg: { score: true, accuracy: true },
@@ -209,7 +208,7 @@ exports.getUserStats = async (req, res) => {
       quizAggregates._avg.score != null ? Math.round(quizAggregates._avg.score * 10) / 10 : 0;
     const averageAccuracy =
       quizAggregates._avg.accuracy != null ? Math.round(quizAggregates._avg.accuracy * 10) / 10 : 0;
-    const xp = studySetCount * 40 + quizAttemptCount * 25 + examCount * 50 + lessonCount * 35;
+    const xp = studySetCount * 40 + quizAttemptCount * 25 + examCount * 50;
     const rank = rankFromXp(xp);
 
     return res.status(200).json({
@@ -218,7 +217,6 @@ exports.getUserStats = async (req, res) => {
         studySetCount,
         quizAttemptCount,
         examCount,
-        lessonCount,
         averageScore,
         averageAccuracy,
         xp,
@@ -227,7 +225,6 @@ exports.getUserStats = async (req, res) => {
           studySetCount,
           quizAttemptCount,
           examCount,
-          lessonCount,
           averageAccuracy,
           xp,
         }),
@@ -236,5 +233,194 @@ exports.getUserStats = async (req, res) => {
   } catch (error) {
     console.error("Get user stats error:", error);
     return res.status(500).json({ message: "Lỗi máy chủ" });
+  }
+};
+
+// ───────────── Hồ sơ công khai: xem hồ sơ và nội dung của bất kỳ người dùng nào ─────────────
+// Không bao giờ trả email/vai trò/cài đặt riêng tư của chủ hồ sơ ở các endpoint này.
+
+/**
+ * Tìm chủ hồ sơ theo :id và cho biết người xem có phải chính chủ không.
+ * Tự trả lỗi 400/404 và trả về null khi id không hợp lệ hoặc không có hồ sơ công khai.
+ */
+async function loadProfileOwner(req, res) {
+  const id = Number(req.params.id);
+  // id là Int 32-bit trong DB: số lớn hơn sẽ làm Prisma báo lỗi (500) thay vì "không tìm thấy"
+  if (!Number.isInteger(id) || id <= 0 || id > 2147483647) {
+    res.status(400).json({ message: "ID người dùng không hợp lệ" });
+    return null;
+  }
+
+  const owner = await prisma.user.findUnique({
+    where: { id },
+    select: { id: true, name: true, avatar: true, status: true, privacy: true },
+  });
+  // Tài khoản bị khóa coi như không còn hồ sơ công khai
+  if (!owner || owner.status === "banned") {
+    res.status(404).json({ message: "Không tìm thấy người dùng" });
+    return null;
+  }
+
+  const viewerId = Number(req.user?.id);
+  return {
+    owner,
+    isOwner: Number.isInteger(viewerId) && viewerId === owner.id,
+    profilePublic: sanitizePrivacy(owner.privacy).profilePublic,
+  };
+}
+
+/** Như loadProfileOwner, nhưng chặn người ngoài khi chủ hồ sơ đặt hồ sơ ở chế độ riêng tư. */
+async function loadProfileContentAccess(req, res) {
+  const access = await loadProfileOwner(req, res);
+  if (!access) return null;
+  if (!access.isOwner && !access.profilePublic) {
+    res.status(403).json({ message: "Hồ sơ này ở chế độ riêng tư" });
+    return null;
+  }
+  return access;
+}
+
+/** GET /users/:id — tên, ảnh đại diện và trạng thái hồ sơ (ai cũng xem được). */
+exports.getPublicProfile = async (req, res) => {
+  try {
+    const access = await loadProfileOwner(req, res);
+    if (!access) return undefined;
+    const { owner, isOwner, profilePublic } = access;
+    return res.json({
+      user: {
+        id: owner.id,
+        name: owner.name,
+        avatar: owner.avatar || "",
+        isOwner,
+        profilePublic,
+      },
+    });
+  } catch (error) {
+    console.error("Get public profile error:", error);
+    return res.status(500).json({ message: "Không thể tải hồ sơ người dùng" });
+  }
+};
+
+/** GET /users/:id/studysets — học phần công khai của người dùng; chính chủ thấy tất cả. */
+exports.getProfileStudySets = async (req, res) => {
+  try {
+    const access = await loadProfileContentAccess(req, res);
+    if (!access) return undefined;
+
+    const where = { userId: access.owner.id };
+    // "unlisted" chỉ mở được bằng liên kết nên không liệt kê trên hồ sơ
+    if (!access.isOwner) where.visibility = "public";
+
+    const sets = await prisma.studySet.findMany({
+      where,
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        createdAt: true,
+        viewCount: true,
+        saveCount: true,
+        visibility: true,
+        _count: { select: { cards: true } },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    return res.json({
+      studySets: sets.map((set) => ({
+        id: set.id,
+        title: set.title,
+        description: set.description || "",
+        createdAt: set.createdAt,
+        viewCount: set.viewCount ?? 0,
+        saveCount: set.saveCount ?? 0,
+        cardCount: set._count.cards,
+        visibility: set.visibility,
+      })),
+    });
+  } catch (error) {
+    console.error("Get profile study sets error:", error);
+    return res.status(500).json({ message: "Không thể tải danh sách học phần" });
+  }
+};
+
+/** GET /users/:id/exams — đề thi công khai của người dùng; chính chủ thấy cả đề riêng tư. */
+exports.getProfileExams = async (req, res) => {
+  try {
+    const access = await loadProfileContentAccess(req, res);
+    if (!access) return undefined;
+
+    const where = { userId: access.owner.id };
+    if (!access.isOwner) {
+      // Cùng quy tắc với danh sách đề thi chung: chỉ "public", và bỏ đề đã bị quản trị ẩn
+      where.visibility = "public";
+      where.hidden = false;
+    }
+
+    const exams = await prisma.exam.findMany({
+      where,
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        grade: true,
+        durationMinutes: true,
+        attemptCount: true,
+        saveCount: true,
+        visibility: true,
+        createdAt: true,
+        _count: { select: { questions: true } },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    return res.json({
+      exams: exams.map((exam) => ({
+        id: exam.id,
+        title: exam.title,
+        description: exam.description || "",
+        grade: exam.grade,
+        durationMinutes: exam.durationMinutes,
+        attemptCount: exam.attemptCount || 0,
+        saveCount: exam.saveCount || 0,
+        visibility: exam.visibility || "public",
+        createdAt: exam.createdAt,
+        questionCount: exam._count.questions,
+      })),
+    });
+  } catch (error) {
+    console.error("Get profile exams error:", error);
+    return res.status(500).json({ message: "Không thể tải danh sách đề thi" });
+  }
+};
+
+/** GET /users/:id/folders — thư mục công khai của người dùng; chính chủ thấy tất cả. */
+exports.getProfileFolders = async (req, res) => {
+  try {
+    const access = await loadProfileContentAccess(req, res);
+    if (!access) return undefined;
+
+    const where = { userId: access.owner.id };
+    if (!access.isOwner) where.visibility = "public";
+
+    const folders = await prisma.folder.findMany({
+      where,
+      include: { items: { select: { itemType: true, refId: true } } },
+      orderBy: { updatedAt: "desc" },
+    });
+    const counts = await countVisibleItems(prisma, folders, req.user?.id);
+
+    return res.json({
+      folders: folders.map((folder) => ({
+        id: folder.id,
+        title: folder.name,
+        visibility: folder.visibility,
+        updatedAt: folder.updatedAt,
+        itemCount: counts.get(folder.id) || 0,
+      })),
+    });
+  } catch (error) {
+    console.error("Get profile folders error:", error);
+    return res.status(500).json({ message: "Không thể tải danh sách thư mục" });
   }
 };

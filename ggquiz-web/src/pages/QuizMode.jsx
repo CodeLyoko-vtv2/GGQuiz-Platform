@@ -8,6 +8,14 @@ import {
   playVictorySound,
   playWrongSound,
 } from "../utils/audio";
+import AccessDenied from "../components/AccessDenied";
+import {
+  ALL_TARGETS,
+  definitionName,
+  languageName,
+  practiceDefinition,
+  targetLanguagesOf,
+} from "../domain/cardLanguages";
 
 function shuffle(array) {
   const result = [...array];
@@ -18,34 +26,35 @@ function shuffle(array) {
   return result;
 }
 
-function buildQuizQuestions(cards) {
+/** Đáp án lấy theo ngôn ngữ đích đã chọn; "tất cả" thì ghi rõ tên từng ngôn ngữ. */
+function buildQuizQuestions(cards, targets, choice) {
   if (!Array.isArray(cards) || cards.length === 0) {
     return [];
   }
 
-  const uniqueDefs = [...new Set(cards.map((card) => card.definition).filter(Boolean))];
+  const textOf = (card) => practiceDefinition(card, targets, choice, { labelled: true });
+  const uniqueDefs = [...new Set(cards.map(textOf).filter(Boolean))];
   const fillers = ["Không có dữ liệu", "Đáp án phụ A", "Đáp án phụ B", "Đáp án phụ C"];
 
   return shuffle(cards).map((card) => {
-    const distractors = shuffle(
-      uniqueDefs.filter((definition) => definition !== card.definition)
-    ).slice(0, 3);
+    const answer = textOf(card);
+    const distractors = shuffle(uniqueDefs.filter((definition) => definition !== answer)).slice(0, 3);
 
     while (distractors.length < 3) {
       const filler = fillers[distractors.length % fillers.length];
-      if (!distractors.includes(filler) && filler !== card.definition) {
+      if (!distractors.includes(filler) && filler !== answer) {
         distractors.push(filler);
       } else {
         distractors.push(`Lựa chọn ${distractors.length + 1}`);
       }
     }
 
-    const options = shuffle([card.definition, ...distractors.slice(0, 3)]);
+    const options = shuffle([answer, ...distractors.slice(0, 3)]);
 
     return {
       id: card.id,
       term: card.term,
-      correctAnswer: card.definition,
+      correctAnswer: answer,
       options,
     };
   });
@@ -62,12 +71,15 @@ function QuizMode() {
   const [questions, setQuestions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [denied, setDenied] = useState("");
   const [currentIndex, setCurrentIndex] = useState(0);
   const [score, setScore] = useState(0);
   const [selected, setSelected] = useState(null);
   const [finished, setFinished] = useState(false);
   const [saveStatus, setSaveStatus] = useState("");
   const [combo, setCombo] = useState(0);
+  // Cột định nghĩa đang luyện: số thứ tự ngôn ngữ đích hoặc tất cả
+  const [choice, setChoice] = useState(0);
 
   const clearAdvanceTimer = () => {
     if (advanceTimerRef.current) {
@@ -76,12 +88,13 @@ function QuizMode() {
     }
   };
 
-  const startQuiz = useCallback((setData) => {
+  const startQuiz = useCallback((setData, nextChoice = 0) => {
     clearAdvanceTimer();
     resultSavedRef.current = false;
     victoryPlayedRef.current = false;
     setStudySet(setData);
-    setQuestions(buildQuizQuestions(setData.cards || []));
+    setChoice(nextChoice);
+    setQuestions(buildQuizQuestions(setData.cards || [], targetLanguagesOf(setData), nextChoice));
     setCurrentIndex(0);
     setScore(0);
     setSelected(null);
@@ -96,6 +109,7 @@ function QuizMode() {
     const fetchStudySet = async () => {
       setLoading(true);
       setError("");
+      setDenied("");
       try {
         const { data } = await api.get(`/studysets/${id}`);
         if (!cancelled) {
@@ -103,7 +117,8 @@ function QuizMode() {
         }
       } catch (err) {
         if (!cancelled) {
-          setError(getApiErrorMessage(err));
+          if (err.response?.status === 403) setDenied(getApiErrorMessage(err));
+          else setError(getApiErrorMessage(err));
         }
       } finally {
         if (!cancelled) {
@@ -183,7 +198,7 @@ function QuizMode() {
 
   const handleRetry = () => {
     if (!studySet) return;
-    startQuiz(studySet);
+    startQuiz(studySet, choice);
   };
 
   if (loading) {
@@ -193,6 +208,8 @@ function QuizMode() {
       </div>
     );
   }
+
+  if (denied) return <AccessDenied message={denied} />;
 
   if (error) {
     return (
@@ -218,7 +235,7 @@ function QuizMode() {
 
   if (finished) {
     return (
-      <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center bg-gray-50 px-8 py-10">
+      <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center bg-gg-bg px-8 py-10">
         <motion.div
           initial={{ opacity: 0, scale: 0.92 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -272,9 +289,34 @@ function QuizMode() {
     );
   }
 
+  const targets = targetLanguagesOf(studySet);
+  const choiceName =
+    choice === ALL_TARGETS ? "tất cả ngôn ngữ" : languageName(targets[choice]);
+
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-gray-50 px-8 py-8">
+    <div className="min-h-[calc(100vh-4rem)] bg-gg-bg px-8 py-8 text-gg-text">
       <div className="mx-auto max-w-3xl">
+        {targets.length > 1 ? (
+          <div role="group" aria-label="Luyện theo ngôn ngữ" className="mb-4 flex flex-wrap items-center gap-2">
+            <span className="text-sm font-semibold text-gray-600">Luyện theo:</span>
+            {[...targets.keys(), ALL_TARGETS].map((value) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => value !== choice && startQuiz(studySet, value)}
+                aria-pressed={choice === value}
+                title="Đổi ngôn ngữ sẽ bắt đầu lại bài"
+                className={`rounded-full border px-3 py-1.5 text-sm font-semibold transition ${
+                  choice === value
+                    ? "border-purple-600 bg-purple-600 text-white"
+                    : "border-gray-200 bg-white text-gray-700 hover:border-purple-300"
+                }`}
+              >
+                {value === ALL_TARGETS ? "Tất cả" : definitionName(targets[value], value, targets.length)}
+              </button>
+            ))}
+          </div>
+        ) : null}
         <div className="mb-2 flex items-center justify-between text-sm font-semibold text-gray-600">
           <span className="inline-flex items-center gap-2">
             <Zap className="h-4 w-4 text-purple-600" />
@@ -302,7 +344,7 @@ function QuizMode() {
 
         <div className="rounded-2xl border border-gray-200 bg-white p-8 shadow-sm">
           <p className="text-xs font-bold tracking-widest text-purple-600 uppercase">
-            Thuật ngữ nghĩa là gì?
+            Thuật ngữ nghĩa là gì?{choiceName ? ` · ${choiceName}` : ""}
           </p>
           <h2 className="mt-3 text-3xl font-extrabold text-gray-900">{currentQuestion.term}</h2>
         </div>
@@ -331,7 +373,7 @@ function QuizMode() {
                 initial={{ opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: index * 0.1, duration: 0.25 }}
-                className={`rounded-2xl border-2 px-5 py-6 text-left text-base font-semibold transition disabled:cursor-default ${stateClass}`}
+                className={`rounded-2xl border-2 px-5 py-6 text-left text-base font-semibold whitespace-pre-line transition disabled:cursor-default ${stateClass}`}
               >
                 {option}
               </motion.button>
