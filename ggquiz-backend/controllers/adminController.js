@@ -2,6 +2,7 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { PrismaClient } = require("@prisma/client");
 const { ensureAdminUser } = require("../services/adminAccount");
+const { getAttemptStats } = require("../services/attemptStatsService");
 const { IDENTITY_SELECT } = require("../services/users");
 
 const prisma = new PrismaClient();
@@ -31,18 +32,6 @@ function publicAdmin(user) {
     status: user.status || "active",
     createdAt: user.createdAt,
   };
-}
-
-function startOfToday() {
-  const date = new Date();
-  date.setHours(0, 0, 0, 0);
-  return date;
-}
-
-function startOfDaysAgo(days) {
-  const date = startOfToday();
-  date.setDate(date.getDate() - days);
-  return date;
 }
 
 exports.login = async (req, res) => {
@@ -87,27 +76,17 @@ exports.me = async (req, res) => {
 
 exports.stats = async (req, res) => {
   try {
-    const today = startOfToday();
-    const weekAgo = startOfDaysAgo(6);
-
     const [
       userCount,
       examCount,
       flashcardCount,
-      quizToday,
-      liveToday,
       topExams,
       topUsers,
-      recentQuiz,
-      recentLive,
+      attempts,
     ] = await Promise.all([
       prisma.user.count(),
       prisma.exam.count(),
       prisma.studySet.count(),
-      prisma.quizResult.count({ where: { createdAt: { gte: today } } }),
-      prisma.liveExamParticipant.count({
-        where: { submittedAt: { gte: today } },
-      }),
       prisma.exam.findMany({
         orderBy: { attemptCount: "desc" },
         take: 8,
@@ -137,31 +116,8 @@ exports.stats = async (req, res) => {
           },
         },
       }),
-      prisma.quizResult.findMany({
-        where: { createdAt: { gte: weekAgo } },
-        select: { createdAt: true },
-      }),
-      prisma.liveExamParticipant.findMany({
-        where: { submittedAt: { gte: weekAgo } },
-        select: { submittedAt: true },
-      }),
+      getAttemptStats(req.timeZone),
     ]);
-
-    const dayMap = {};
-    for (let i = 6; i >= 0; i -= 1) {
-      const date = startOfDaysAgo(i);
-      const key = date.toISOString().slice(0, 10);
-      dayMap[key] = 0;
-    }
-    recentQuiz.forEach((item) => {
-      const key = new Date(item.createdAt).toISOString().slice(0, 10);
-      if (dayMap[key] != null) dayMap[key] += 1;
-    });
-    recentLive.forEach((item) => {
-      if (!item.submittedAt) return;
-      const key = new Date(item.submittedAt).toISOString().slice(0, 10);
-      if (dayMap[key] != null) dayMap[key] += 1;
-    });
 
     const rankedUsers = topUsers
       .map((user) => ({
@@ -186,9 +142,9 @@ exports.stats = async (req, res) => {
         users: userCount,
         exams: examCount,
         flashcards: flashcardCount,
-        attemptsToday: quizToday + liveToday,
+        attemptsToday: attempts.today,
       },
-      weeklyAttempts: Object.entries(dayMap).map(([date, count]) => ({ date, count })),
+      weeklyAttempts: attempts.weekly,
       topExams,
       topUsers: rankedUsers,
     });

@@ -17,12 +17,14 @@ const adminRoutes = require("./routes/adminRoutes");
 const curriculumRoutes = require("./routes/curriculumRoutes");
 const billingRoutes = require("./routes/billingRoutes");
 const shareRoutes = require("./routes/shareRoutes");
+const timeZoneMiddleware = require("./middleware/timeZoneMiddleware");
 
 const app = express();
 
 // Middleware
 app.use(cors());
 app.use(express.json({ limit: "40mb" }));
+app.use(timeZoneMiddleware);
 // Chỉ phục vụ tĩnh tài liệu giáo trình, không mở cả thư mục uploads.
 // Cho trình đọc PDF thấy các header này để tải sách theo từng đoạn thay vì cả tệp
 app.use(

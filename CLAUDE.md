@@ -58,6 +58,18 @@ Frontend: `VITE_API_URL` (includes the `/api` suffix) and, for web, `VITE_PIXABA
 - **AI**: Gemini calls try a fallback list of model names (`GEMINI_MODELS` in `services/geminiClient.js`). `POST /api/ai/chat` is the chat. `POST /api/ai/draft` (`contentDraftController.js`) returns either a follow-up question or a study set / exam draft and writes nothing to the database; the web saves an accepted draft through the ordinary `POST /api/studysets` and `/api/exams`.
 - **Files**: uploads are written to local `uploads/` and only `/uploads/curriculum` is served statically (with range headers exposed for the PDF reader); the DB stores relative paths. Textbook files go through `POST /api/admin/upload?kind=pdf|cover|audio`, 80 MB at most. `uploads/` is ignored by `ggquiz-backend/.gitignore` (keep that file UTF-8; git cannot read UTF-16), so uploaded files exist only on the machine that received them.
 
+## Time and time zones
+
+The server may run in UTC while users are anywhere, so nothing may depend on the process time zone.
+
+- Instants are stored and sent as ISO-8601 UTC (`toISOString()`). Never send or save a raw `YYYY-MM-DDTHH:mm:ss` without `Z` or an offset. A value from `datetime-local` is wall-clock text: convert it with `fromWall` first.
+- A calendar date (`birthday`) is not an instant: validate it with `parseCalendarDate` and keep it as UTC midnight.
+- The web and admin axios clients send the viewer's IANA zone as `X-Timezone`; `middleware/timeZoneMiddleware.js` puts it on `req.timeZone` (invalid or missing means `Asia/Ho_Chi_Minh`). TTS and other raw `fetch` calls do not send it.
+- Backend day grouping and "today" use `domain/time.js` (`dayKey`, `startOfDay`, `addDays`) with `req.timeZone`; no `setHours(0, 0, 0, 0)` and no slicing of `toISOString()`. `services/attemptStatsService.js` (admin dashboard "Lượt thi") is the example. Text with a date that the server writes itself (notifications) names `DEFAULT_TIME_ZONE`.
+- The planner is client-side, so its rules live in web. Every event has `timeZone` (the zone it was created in; older events get the device zone on load). Recurrence repeats on that zone's wall clock (9:00 stays 9:00 across DST), so a viewer elsewhere sees converted times. All-day events are calendar dates of the event's zone.
+- A "wall date" is a `Date` whose **UTC** fields hold a wall-clock time. Convert with `utils/zonedTime.js` (`toWall`, `fromWall`); read wall dates with `getUTC*` and format them with `timeZone: "UTC"`. `plannerRecurrence` returns instants; `utils/plannerDisplay.js` turns them into the viewer's wall dates. FullCalendar runs with `timeZone="UTC"` and is fed wall strings. Never add 24h to an instant to mean "next day".
+- The viewer's zone comes from `hooks/useTimeZone.js`: the device zone, or the one picked in "Cài đặt lịch" (`localStorage` `gg_time_zone`). A picked zone affects the planner and `X-Timezone`; other timestamps in the web still follow the device.
+
 ## Users: display name and @username
 
 - `User.displayName` is free text, may repeat (Vietnamese, spaces, emoji; 2–80 characters). It is `@map("name")`: the database column is still `name`, so raw SQL uses `name`. There is no `user.name` in Prisma or in API responses.
@@ -65,7 +77,7 @@ Frontend: `VITE_API_URL` (includes the `/api` suffix) and, for web, `VITE_PIXABA
 - Any code that creates a user must set both. Without a chosen username (first admin, a future social login) use `userService.suggestUsername(name, emailPrefix)`. There is no Google / OAuth login yet.
 - `services/userService.js` holds username checks, profile updates and public profiles; `services/authService.js` holds registration. A taken username is a 409 with `field: "username"`.
 - Return other people with `IDENTITY_SELECT` (`services/users.js`: `id`, `displayName`, `username`; no email), adding `avatar` only on detail pages because avatars can be large data URLs.
-- API: `GET /api/users/check-username` (public), `PATCH /api/users/profile` (`PUT /me` is the same handler), `GET /api/users/u/:username` (profile with study sets and exams, empty lists when private). The `/:id` routes remain for folders and old links.
+- API: `GET /api/users/check-username` (public), `PATCH /api/users/profile` (`PUT /me` is the same handler), `GET /api/users/u/:username` (profile with study sets and exams; profile pages are always public, visibility is set per study set, exam and folder). The `/:id` routes remain for folders and old links.
 - Web: the profile is `/u/:username`; `/user/:id` redirects there. Show identity with `components/profile/UserIdentityBadge.jsx` (two lines) or its `AuthorName` (one linked line). On a clickable card, put an `absolute inset-0` link under the content so the author link is not nested inside it. `hooks/useUsernameAvailability.js` + `components/profile/UsernameField.jsx` do the live check.
 - Admin has its own `components/UserIdentityBadge.jsx`; user search matches display name, username and email.
 
@@ -83,7 +95,7 @@ Frontend: `VITE_API_URL` (includes the `/api` suffix) and, for web, `VITE_PIXABA
 - "Thi thử" (practice) is graded and returned on the spot; answers are never stored and it creates no live session, participant or grading rows. Only the counter `ExamPracticeStat` (per user and exam) and `Exam.attemptCount` go up. The exam card shows the viewer's own `myPracticeCount`.
 - `GET /api/exams?filter=` takes `all|created|saved|recent|taken|hosted` (`services/examListService.js`). A taken exam the viewer can no longer open (`canView: false`) links to its results page.
 - An exam an admin hid (`Exam.hidden`) stays listed only for its owner: public lists use `listableExamWhere` / `isHiddenFrom` (`services/visibility.js`). The "taken" filter keeps it. Opening its content (detail, practice, download) goes through `assertCanOpenExam` (`services/examAccess.js`): only the owner and people who took it for real. Use that helper for any new route that returns questions or answers. A hidden exam also gets no new live room, even from its owner (`createOrReuse` in `services/examSessionService.js`); a room already open before it was hidden is reused and can still be joined by code.
-- The "saved" colour shared by the card bookmark and the `⋯` menu is `SAVED_CLASS` in `components/common/savedStyle.js`.
+- A saved item only colours and fills its bookmark icon (card stat row and `⋯` menu) with `SAVED_ICON_CLASS` in `components/common/savedStyle.js`; neither has a box or background.
 
 ## Dictionary ("Từ điển")
 
@@ -98,6 +110,7 @@ A textbook is a PDF with an interactive answer key laid over its table of conten
 - `startPage` and `pdfPage` count pages of the PDF file, not the numbers printed in the book. The book type (Sách học sinh / Sách bài tập / Tài liệu) is stored in `subtitle`.
 - A lesson covers `pdfPage` to `pdfEndPage` (optional; empty means the single page `pdfPage`). The reader offers "Xem lời giải mục này" only while an open page falls in that range and the lesson has at least one exercise (web `utils/lessonPageMatcher.js`).
 - Web: `/curriculum` (library) → `/curriculum/:id` (table of contents) → `/curriculum/:id/read` or `/curriculum/:id/unit/:unitId` (full-screen `BookWorkspace`, PDF or answer key). All need login.
+- The reader shows the PDF exactly as it is, first page to last: page 1 is the front cover and the last page the back cover. `Textbook.coverUrl` is only the thumbnail in book lists; never prepend it, append it or lay it over a PDF page. There is no separate back cover field. With an odd page count `page-flip` shows the last page beside the one before it, not as a closed back cover.
 - The PDF reader is a page-flip book: `pdfjs-dist` (pinned to an exact version) renders pages to images (`hooks/usePdfDocument.js`, `utils/pdfPageImages.js`) and the `page-flip` library animates them (`utils/bookFlip.js`, `components/curriculum/FlipBook.jsx`, `BookPdfViewer.jsx`). Two facing pages on a wide screen, one on a narrow screen. `BookFlip` overrides library internals so the animation loop stops with the component; check it when upgrading `page-flip`. The turning sound is synthesized with Web Audio (`utils/pageFlipSound.js`).
 
 ## Grading and exam results
@@ -116,6 +129,7 @@ Lesson plans ("Giáo án"), specialized language courses ("Ngoại ngữ chuyên
 - Old web links under `/textbooks`, `/explanations` and `/solutions` redirect to `/curriculum`.
 - Old rows can still point at these features: `folderController.js` hides folder items of unknown types, and `notificationController.js` filters out notifications linking to `/lesson-plans`.
 - Files uploaded for lesson plans may remain on disk under `storage/` and `uploads/`.
+- The account-wide privacy dialog (public profile, leaderboard, hide email, friend requests) is gone too. The `User.privacy` column stays in the schema for the same reason and is not read.
 
 ## Web (`ggquiz-web`)
 

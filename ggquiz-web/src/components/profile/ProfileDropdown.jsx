@@ -5,7 +5,6 @@ import {
   LogOut,
   Moon,
   Settings,
-  Shield,
   Sun,
   UserRound,
 } from "lucide-react";
@@ -123,9 +122,6 @@ function ProfileDropdown({ open, onClose }) {
             {copy.appearance}
           </span>
           <span className="text-xs font-bold text-slate-400">{theme === "dark" ? copy.dark : copy.light}</span>
-        </button>
-        <button type="button" onClick={() => go("privacy")} className="menu-row">
-          <Shield className="h-4 w-4" /> {copy.privacy}
         </button>
         <button type="button" onClick={() => go("help")} className="menu-row">
           <HelpCircle className="h-4 w-4" /> {copy.help}

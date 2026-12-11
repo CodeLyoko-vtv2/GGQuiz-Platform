@@ -1,6 +1,7 @@
 const { PrismaClient } = require("@prisma/client");
 
 const { IDENTITY_SELECT } = require("../services/users");
+const { DEFAULT_TIME_ZONE } = require("../domain/time");
 const prisma = new PrismaClient();
 
 const PREMIUM_AMOUNT = 99000;
@@ -192,7 +193,7 @@ async function approveUpgradeRequest(req, res) {
           userId: item.userId,
           type: "billing",
           title: "Premium đã được kích hoạt",
-          body: `Gói Premium có hiệu lực đến ${premiumUntil.toLocaleDateString("vi-VN")}. Cảm ơn bạn đã đồng hành cùng GGQuiz.`,
+          body: `Gói Premium có hiệu lực đến ${premiumUntil.toLocaleDateString("vi-VN", { timeZone: DEFAULT_TIME_ZONE })} (giờ Việt Nam). Cảm ơn bạn đã đồng hành cùng GGQuiz.`,
           link: "/",
           meta: { requestId: item.id },
         },

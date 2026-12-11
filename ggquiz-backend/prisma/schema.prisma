@@ -24,6 +24,7 @@ model User {
   theme             String         @default("light")
   language          String         @default("vi")
   background        Json?
+  // Không còn mã nào đọc; giữ lại để db push không xóa dữ liệu cũ
   privacy           Json?
   plan              String         @default("free")
   premiumUntil      DateTime?

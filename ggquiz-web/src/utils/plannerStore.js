@@ -1,6 +1,7 @@
 import { getStoredUser } from "../api/client";
 import { displayNameOf } from "../domain/username";
 import { PLANNER_CATEGORIES, createDefaultEvents } from "../data/fakePlanner";
+import { deviceTimeZone } from "./timeZonePreference";
 
 const V1_KEY = "ggquiz_planner_events_v1";
 const V2_KEY = "ggquiz_planner_v2";
@@ -55,6 +56,14 @@ export function newEventId() {
   return uid("evt");
 }
 
+/**
+ * Sự kiện lưu trước khi có `timeZone` được nhập theo giờ của thiết bị nên nhận múi giờ đó.
+ */
+function withTimeZones(events) {
+  const zone = deviceTimeZone();
+  return events.map((item) => (item.timeZone ? item : { ...item, timeZone: zone }));
+}
+
 export function defaultCalendarName() {
   return displayNameOf(getStoredUser(), "Lịch của tôi");
 }
@@ -83,7 +92,7 @@ function createDefaultState() {
   }));
   return {
     calendars: [defaultCal, ...extras],
-    events,
+    events: withTimeZones(events),
     notifications: [],
     firedKeys: [],
   };
@@ -139,18 +148,34 @@ function normalizeState(raw) {
       description: item.description || "",
       isDefault: Boolean(item.isDefault),
     })),
-    events: Array.isArray(raw.events) ? raw.events : [],
+    events: Array.isArray(raw.events) ? withTimeZones(raw.events) : [],
     notifications: Array.isArray(raw.notifications) ? raw.notifications : [],
     firedKeys: Array.isArray(raw.firedKeys) ? raw.firedKeys.slice(-400) : [],
   };
 }
 
+/**
+ * Ghi ngay múi giờ vừa gán để nó không đổi theo thiết bị về sau. Không phát sự kiện vì hàm đọc
+ * chạy cả trong lúc render; ghi hỏng thì lần đọc sau làm lại.
+ */
+function backfillTimeZones(state) {
+  try {
+    localStorage.setItem(V2_KEY, JSON.stringify(state));
+  } catch (error) {
+    console.error("Không lưu được múi giờ của sự kiện:", error);
+  }
+}
+
 export function loadPlannerState() {
   try {
     const raw = localStorage.getItem(V2_KEY);
-    if (raw) return normalizeState(JSON.parse(raw));
-    const migrated = migrateV1();
-    const state = migrated || createDefaultState();
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      const state = normalizeState(parsed);
+      if (parsed?.events?.some((item) => !item.timeZone)) backfillTimeZones(state);
+      return state;
+    }
+    const state = normalizeState(migrateV1() || createDefaultState());
     savePlannerState(state);
     return state;
   } catch {

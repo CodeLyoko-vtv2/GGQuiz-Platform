@@ -36,6 +36,8 @@ export function clearAuthSession() {
 }
 
 api.interceptors.request.use((config) => {
+  // Máy chủ nhóm thống kê theo ngày của múi giờ này
+  config.headers["X-Timezone"] = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const token = localStorage.getItem("admin_token");
   if (token && isTokenValid(token)) {
     config.headers.Authorization = `Bearer ${token}`;

@@ -15,34 +15,34 @@ import {
   emptyRecurrence,
   notifyLabel,
 } from "../../utils/plannerStore";
-import { recurrenceLabel, recurrencePresets } from "../../utils/plannerRecurrence";
+import { addDays, dateKey, recurrenceLabel, recurrencePresets } from "../../utils/plannerRecurrence";
+import { fromWall, toWall } from "../../utils/zonedTime";
 import RecurrenceModal from "./RecurrenceModal";
 import NotificationCustomModal from "./NotificationCustomModal";
 
-function pad(n) {
-  return String(n).padStart(2, "0");
-}
+/** "" khi ô nhập đang chứa giá trị không đọc được. */
+const isoOf = (date) => (Number.isNaN(date.getTime()) ? "" : date.toISOString());
 
-function toDateInput(iso) {
+function toDateInput(iso, timeZone) {
   if (!iso) return "";
-  const d = new Date(iso);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return dateKey(toWall(iso, timeZone));
 }
 
-function toDateTimeInput(iso) {
+function toDateTimeInput(iso, timeZone) {
   if (!iso) return "";
-  const d = new Date(iso);
-  return `${toDateInput(iso)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return toWall(iso, timeZone).toISOString().slice(0, 16);
 }
 
-function fromDateTime(value) {
-  return new Date(value).toISOString();
+/** `near`: mốc cũ, để giờ lặp hai lần khi đổi giờ mùa không bị nhảy sang lần kia. */
+function fromDateTime(value, timeZone, near) {
+  return isoOf(fromWall(new Date(`${value}Z`), timeZone, near));
 }
 
-function fromDateOnly(value, endOfDay = false) {
-  const d = new Date(`${value}T00:00:00`);
-  if (endOfDay) d.setDate(d.getDate() + 1);
-  return d.toISOString();
+/** Sự kiện cả ngày: ô ngày là ngày lịch của múi giờ sự kiện; ngày cuối lưu thành 0 giờ hôm sau. */
+function fromDateOnly(value, timeZone, endOfDay = false) {
+  const day = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(day.getTime())) return "";
+  return isoOf(fromWall(endOfDay ? addDays(day, 1) : day, timeZone));
 }
 
 // Đính kèm có tên riêng (vd. học phần) thì hiện tên thay cho đường link thô
@@ -50,20 +50,22 @@ function namedOf(attachment) {
   return attachment?.title && attachment.title !== attachment.url ? attachment : null;
 }
 
-/** Nội dung các ô nhập khi mở form. */
-function formFrom(initial, calendars) {
+/** Nội dung các ô nhập khi mở form. Giờ hiện theo `viewTimeZone`, ngày cả ngày theo sự kiện. */
+function formFrom(initial, calendars, viewTimeZone) {
   const allDay = Boolean(initial.allDay);
-  let end = toDateTimeInput(initial.end);
+  let end = toDateTimeInput(initial.end, viewTimeZone);
   if (allDay) {
     // Mốc kết thúc lưu là 0 giờ hôm sau, ô nhập hiện ngày cuối cùng
     const start = new Date(initial.start);
     const last = new Date(new Date(initial.end || initial.start).getTime() - 1);
-    end = toDateInput((last < start ? start : last).toISOString());
+    end = toDateInput((last < start ? start : last).toISOString(), initial.timeZone);
   }
   return {
     title: initial.title || "",
     allDay,
-    start: allDay ? toDateInput(initial.start) : toDateTimeInput(initial.start),
+    start: allDay
+      ? toDateInput(initial.start, initial.timeZone)
+      : toDateTimeInput(initial.start, viewTimeZone),
     end,
     calendarId: initial.calendarId || calendars[0]?.id || "",
     note: initial.note || "",
@@ -76,13 +78,19 @@ function formFrom(initial, calendars) {
 }
 
 /** Chuyển nội dung các ô nhập thành giá trị lưu của sự kiện. */
-function valuesFrom(form, calendars) {
+function valuesFrom(form, calendars, initial, viewTimeZone) {
+  const { timeZone } = initial;
   const link = form.attachment?.url?.trim();
   const calendar = calendars.find((item) => item.id === form.calendarId) || calendars[0];
   return {
     title: form.title.trim(),
-    start: form.allDay ? fromDateOnly(form.start) : fromDateTime(form.start),
-    end: form.allDay ? fromDateOnly(form.end, true) : fromDateTime(form.end),
+    start: form.allDay
+      ? fromDateOnly(form.start, timeZone)
+      : fromDateTime(form.start, viewTimeZone, initial.start),
+    end: form.allDay
+      ? fromDateOnly(form.end, timeZone, true)
+      : fromDateTime(form.end, viewTimeZone, initial.end),
+    timeZone,
     allDay: form.allDay,
     calendarId: calendar?.id,
     color: calendar?.color,
@@ -95,7 +103,7 @@ function valuesFrom(form, calendars) {
   };
 }
 
-function EventEditorModal({ open, initial, calendars, onClose, onSave, onDelete }) {
+function EventEditorModal({ open, initial, calendars, viewTimeZone, onClose, onSave, onDelete }) {
   const [title, setTitle] = useState("");
   const [allDay, setAllDay] = useState(false);
   const [start, setStart] = useState("");
@@ -108,11 +116,14 @@ function EventEditorModal({ open, initial, calendars, onClose, onSave, onDelete 
   const [recOpen, setRecOpen] = useState(false);
   const [notifyOpen, setNotifyOpen] = useState(false);
   const openedForm = useRef(null);
+  // Chốt múi giờ lúc mở form: đổi múi giờ giữa chừng không được làm lệch giờ đang nhập
+  const [zone, setZone] = useState(viewTimeZone);
 
   useEffect(() => {
     if (!open || !initial) return;
-    const form = formFrom(initial, calendars);
+    const form = formFrom(initial, calendars, viewTimeZone);
     openedForm.current = form;
+    setZone(viewTimeZone);
     setTitle(form.title);
     setAllDay(form.allDay);
     setStart(form.start);
@@ -126,12 +137,20 @@ function EventEditorModal({ open, initial, calendars, onClose, onSave, onDelete 
     // sẽ không được ghi đè nội dung đang nhập dở.
   }, [open, initial]);
 
-  const presets = useMemo(
-    () => recurrencePresets(allDay ? `${start}T09:00:00` : start || initial?.start),
-    [allDay, start, initial]
-  );
+  // Quy tắc lặp tính theo đồng hồ của múi giờ sự kiện, có thể khác múi giờ đang xem
+  const ruleStart = useMemo(() => {
+    if (!initial) return undefined;
+    if (allDay) return start ? isoOf(new Date(`${start}T09:00:00Z`)) : undefined;
+    const instant = start ? fromDateTime(start, zone, initial.start) : initial.start;
+    return isoOf(toWall(instant || initial.start, initial.timeZone));
+  }, [allDay, start, initial, zone]);
+
+  const presets = useMemo(() => recurrencePresets(ruleStart), [ruleStart]);
 
   if (!open || !initial) return null;
+
+  const today = () => toDateInput(new Date().toISOString(), zone);
+  const foreignZone = !allDay && initial.timeZone !== zone;
 
   const namedAttachment = namedOf(attachment);
 
@@ -143,10 +162,10 @@ function EventEditorModal({ open, initial, calendars, onClose, onSave, onDelete 
   const handleAllDay = (checked) => {
     setAllDay(checked);
     if (checked) {
-      setStart(start ? start.slice(0, 10) : toDateInput(new Date().toISOString()));
-      setEnd(end ? end.slice(0, 10) : toDateInput(new Date().toISOString()));
+      setStart(start ? start.slice(0, 10) : today());
+      setEnd(end ? end.slice(0, 10) : today());
     } else {
-      const day = start?.slice(0, 10) || toDateInput(new Date().toISOString());
+      const day = start?.slice(0, 10) || today();
       setStart(`${day}T09:00`);
       setEnd(`${day}T10:00`);
     }
@@ -196,15 +215,21 @@ function EventEditorModal({ open, initial, calendars, onClose, onSave, onDelete 
         notification,
         attachment,
       },
-      calendars
+      calendars,
+      initial,
+      zone
     );
+    if (!values.start || !values.end) {
+      toast.error("Vui lòng chọn thời gian.");
+      return;
+    }
     if (new Date(values.end) <= new Date(values.start)) {
       toast.error("Thời gian kết thúc phải sau thời gian bắt đầu.");
       return;
     }
 
     // Kèm giá trị lúc mở form để biết người dùng đã đổi những gì
-    onSave(values, valuesFrom(openedForm.current, calendars));
+    onSave(values, valuesFrom(openedForm.current, calendars, initial, zone));
   };
 
   const notifyValue = notification
@@ -275,6 +300,12 @@ function EventEditorModal({ open, initial, calendars, onClose, onSave, onDelete 
           </label>
         </div>
 
+        {foreignZone ? (
+          <p className="mt-2 text-xs text-gg-muted">
+            Giờ trong ô nhập theo {zone}. Lịch lặp tính theo {initial.timeZone}.
+          </p>
+        ) : null}
+
         <label className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-slate-700">
           <input
             type="checkbox"
@@ -298,7 +329,7 @@ function EventEditorModal({ open, initial, calendars, onClose, onSave, onDelete 
             {repeatOptions.map((item) => (
               <option key={item.id} value={item.id}>
                 {item.id === "custom" && recurrence.preset === "custom"
-                  ? recurrenceLabel(recurrence, start)
+                  ? recurrenceLabel(recurrence, ruleStart)
                   : item.label}
               </option>
             ))}
@@ -441,7 +472,7 @@ function EventEditorModal({ open, initial, calendars, onClose, onSave, onDelete 
       <RecurrenceModal
         open={recOpen}
         value={recurrence}
-        startIso={allDay ? `${start}T09:00:00` : start}
+        startWall={ruleStart}
         onClose={() => setRecOpen(false)}
         onConfirm={(next) => {
           setRecurrence(next);

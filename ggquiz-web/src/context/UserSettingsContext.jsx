@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import api, { clearAuthSession, getStoredUser, saveAuthSession } from "../api/client";
-import { COPY, DEFAULT_PRIVACY } from "../utils/appearance";
+import { COPY } from "../utils/appearance";
 
 const PREFS_KEY = "ggquiz-appearance";
 const UserSettingsContext = createContext(null);
@@ -24,7 +24,6 @@ export function UserSettingsProvider({ children }) {
   const [theme, setTheme] = useState(local.theme || stored?.theme || "dark");
   const [language, setLanguage] = useState(local.language || stored?.language || "vi");
   const [background, setBackground] = useState(local.background || { type: "none" });
-  const [privacy, setPrivacy] = useState(local.privacy || DEFAULT_PRIVACY);
   const [plan, setPlan] = useState(stored?.plan || "free");
   const [upgradePending, setUpgradePending] = useState(Boolean(stored?.upgradePending));
   const [modal, setModal] = useState("");
@@ -35,7 +34,6 @@ export function UserSettingsProvider({ children }) {
     if (next.theme) setTheme(next.theme);
     if (next.language) setLanguage(next.language);
     if (next.background) setBackground(next.background);
-    if (next.privacy) setPrivacy(next.privacy);
     if (next.plan) setPlan(next.plan);
     if (next.upgradePending != null) setUpgradePending(Boolean(next.upgradePending));
     const token = localStorage.getItem("token");
@@ -43,11 +41,11 @@ export function UserSettingsProvider({ children }) {
   };
 
   useEffect(() => {
-    writePrefs({ theme, language, background, privacy });
+    writePrefs({ theme, language, background });
     document.documentElement.classList.toggle("dark", theme === "dark");
     document.documentElement.classList.toggle("has-wallpaper", background?.type && background.type !== "none");
     document.documentElement.lang = language === "en" ? "en" : "vi";
-  }, [theme, language, background, privacy]);
+  }, [theme, language, background]);
 
   useEffect(() => {
     if (!localStorage.getItem("token")) return undefined;
@@ -81,7 +79,6 @@ export function UserSettingsProvider({ children }) {
       theme,
       language,
       background,
-      privacy,
       plan,
       upgradePending,
       isPremium: plan === "premium",
@@ -101,10 +98,6 @@ export function UserSettingsProvider({ children }) {
         setBackground(next);
         if (localStorage.getItem("token")) persist({ background: next }).catch(() => {});
       },
-      setPrivacy: async (next) => {
-        setPrivacy(next);
-        if (localStorage.getItem("token")) persist({ privacy: next }).catch(() => {});
-      },
       setPlan: async (next) => {
         setPlan(next);
       },
@@ -118,7 +111,7 @@ export function UserSettingsProvider({ children }) {
         setModal("");
       },
     }),
-    [user, theme, language, background, privacy, plan, upgradePending, modal]
+    [user, theme, language, background, plan, upgradePending, modal]
   );
 
   return <UserSettingsContext.Provider value={value}>{children}</UserSettingsContext.Provider>;

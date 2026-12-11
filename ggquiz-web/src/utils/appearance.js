@@ -1,10 +1,3 @@
-export const DEFAULT_PRIVACY = {
-  profilePublic: true,
-  showOnLeaderboard: true,
-  hideEmail: true,
-  allowFriendRequests: true,
-};
-
 export const DEFAULT_AVATARS = [
   { id: "jett", name: "Jett", game: "Valorant", seed: "Jett-GG" },
   { id: "phoenix", name: "Phoenix", game: "Valorant", seed: "Phoenix-GG" },
@@ -121,7 +114,6 @@ export const COPY = {
     profile: "Hồ sơ",
     settings: "Cài đặt",
     appearance: "Giao diện",
-    privacy: "Quyền riêng tư",
     help: "Giúp đỡ và phản hồi",
     premium: "Nâng cấp Premium",
     logout: "Đăng xuất",
@@ -134,7 +126,6 @@ export const COPY = {
     profile: "Profile",
     settings: "Settings",
     appearance: "Appearance",
-    privacy: "Privacy",
     help: "Help & feedback",
     premium: "Upgrade Premium",
     logout: "Log out",

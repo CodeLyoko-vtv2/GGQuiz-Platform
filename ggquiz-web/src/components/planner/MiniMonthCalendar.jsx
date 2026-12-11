@@ -2,19 +2,19 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { monthCells, sameDay, WEEKDAYS } from "../../utils/calendarGrid";
 
 /**
- * `month` là tháng đang xem, `selected` là ngày được chọn; hai giá trị độc lập.
+ * `month` là tháng đang xem, `selected` là ngày được chọn, `today` là hôm nay ở múi giờ đang xem
+ * (cả ba là wall date); `month` và `selected` độc lập.
  * Hôm nay tô xanh đậm, ngày đang chọn (nếu khác hôm nay) tô xanh nhạt.
  */
-function MiniMonthCalendar({ month: shown, selected, onSelect, onMonthChange }) {
-  const year = shown.getFullYear();
-  const month = shown.getMonth();
-  const today = new Date();
+function MiniMonthCalendar({ month: shown, selected, today, onSelect, onMonthChange }) {
+  const year = shown.getUTCFullYear();
+  const month = shown.getUTCMonth();
   const cells = monthCells(year, month);
-  const trailingEmpty = cells.slice(35).every((d) => d.getMonth() !== month);
+  const trailingEmpty = cells.slice(35).every((d) => d.getUTCMonth() !== month);
   const days = trailingEmpty ? cells.slice(0, 35) : cells;
 
   const shiftMonth = (delta) => {
-    onMonthChange(new Date(year, month + delta, 1));
+    onMonthChange(new Date(Date.UTC(year, month + delta, 1)));
   };
   return (
     <div className="gg-mini-cal px-1 py-1">
@@ -48,7 +48,7 @@ function MiniMonthCalendar({ month: shown, selected, onSelect, onMonthChange }) 
           </div>
         ))}
         {days.map((day) => {
-          const outside = day.getMonth() !== month;
+          const outside = day.getUTCMonth() !== month;
           const isToday = sameDay(day, today);
           const isSelected = sameDay(day, selected);
           return (
@@ -66,7 +66,7 @@ function MiniMonthCalendar({ month: shown, selected, onSelect, onMonthChange }) 
                       : "text-slate-700 hover:bg-slate-100"
               }`}
             >
-              {day.getDate()}
+              {day.getUTCDate()}
             </button>
           );
         })}

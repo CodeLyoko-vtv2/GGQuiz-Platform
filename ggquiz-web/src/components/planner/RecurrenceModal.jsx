@@ -10,7 +10,8 @@ const WEEKDAYS = [
   { id: 6, label: "T7" },
 ];
 
-function RecurrenceModal({ open, value, startIso, onClose, onConfirm }) {
+/** `startWall`: giờ bắt đầu theo đồng hồ của múi giờ sự kiện, để chọn sẵn đúng thứ. */
+function RecurrenceModal({ open, value, startWall, onClose, onConfirm }) {
   const [interval, setInterval] = useState(1);
   const [freq, setFreq] = useState("week");
   const [weekdays, setWeekdays] = useState([1]);
@@ -20,16 +21,16 @@ function RecurrenceModal({ open, value, startIso, onClose, onConfirm }) {
 
   useEffect(() => {
     if (!open) return;
-    const start = new Date(startIso || Date.now());
+    const start = new Date(startWall || Date.now());
     setInterval(value?.interval || 1);
     setFreq(value?.freq || "week");
     setWeekdays(
-      value?.weekdays?.length ? value.weekdays : [start.getDay()]
+      value?.weekdays?.length ? value.weekdays : [start.getUTCDay()]
     );
     setEndType(value?.endType || "never");
     setUntil(value?.until || "");
     setCount(value?.count || 13);
-  }, [open, value, startIso]);
+  }, [open, value, startWall]);
 
   if (!open) return null;
 

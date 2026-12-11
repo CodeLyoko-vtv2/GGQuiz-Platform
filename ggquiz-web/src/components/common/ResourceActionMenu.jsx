@@ -14,7 +14,7 @@ import useResourceActions from "../../hooks/useResourceActions";
 import ConfirmDeleteModal from "../ConfirmDeleteModal";
 import CreateFolderModal from "../CreateFolderModal";
 import ShareModal from "../share/ShareModal";
-import { SAVED_CLASS } from "./savedStyle";
+import { SAVED_ICON_CLASS } from "./savedStyle";
 
 const MENU_WIDTH = 192;
 
@@ -41,9 +41,7 @@ const BUTTON_CLASS = {
 };
 
 const ITEM_CLASS =
-  "flex w-full items-center gap-2 border px-3 py-2 text-left text-sm font-medium transition hover:bg-gg-accent/15 focus-visible:bg-gg-accent/15 focus-visible:outline-none";
-// Mục đã lưu luôn sáng; rê chuột / bàn phím thì đậm viền để vẫn thấy đang trỏ vào đâu
-const SAVED_ITEM_CLASS = `${SAVED_CLASS} hover:border-gg-accent focus-visible:border-gg-accent`;
+  "flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-medium transition hover:bg-gg-accent/15 focus-visible:bg-gg-accent/15 focus-visible:outline-none";
 
 /**
  * Menu "..." dùng chung cho thẻ ngoài danh sách và trang chi tiết.
@@ -240,12 +238,15 @@ function ResourceActionMenu({
               {items.map(({ key, icon: Icon, filled, text, to, onSelect, danger }) => {
                 const content = (
                   <>
-                    <Icon className="h-4 w-4 shrink-0" fill={filled ? "currentColor" : "none"} />
+                    <Icon
+                      className={`h-4 w-4 shrink-0 ${filled ? SAVED_ICON_CLASS : ""}`}
+                      fill={filled ? "currentColor" : "none"}
+                    />
                     {text}
                   </>
                 );
                 return to ? (
-                  <Link key={key} to={to} role="menuitem" onClick={closeMenu} className={`${ITEM_CLASS} border-transparent`}>
+                  <Link key={key} to={to} role="menuitem" onClick={closeMenu} className={ITEM_CLASS}>
                     {content}
                   </Link>
                 ) : (
@@ -254,9 +255,7 @@ function ResourceActionMenu({
                     type="button"
                     role="menuitem"
                     onClick={pick(onSelect)}
-                    className={`${ITEM_CLASS} ${filled ? SAVED_ITEM_CLASS : "border-transparent"} ${
-                      danger ? "text-red-600 hover:bg-red-500/10 dark:text-red-400" : ""
-                    }`}
+                    className={`${ITEM_CLASS} ${danger ? "text-red-600 hover:bg-red-500/10 dark:text-red-400" : ""}`}
                   >
                     {content}
                   </button>

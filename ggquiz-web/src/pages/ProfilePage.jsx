@@ -8,7 +8,6 @@ import {
   Clock,
   Folder,
   Layers,
-  Lock,
   Plus,
   RefreshCw,
   Search,
@@ -247,7 +246,7 @@ const readyList = (items) => ({
 });
 
 function ProfileView({ username }) {
-  const { user: me, openModal } = useUserSettings();
+  const { user: me } = useUserSettings();
   const navigate = useNavigate();
   const loggedIn = isTokenValid();
 
@@ -312,7 +311,6 @@ function ProfileView({ username }) {
   };
 
   const isOwner = Boolean(profile?.isOwner);
-  const canSeeContent = loadState === "ready" && (isOwner || profile?.profilePublic !== false);
 
   const loadTab = useCallback(
     async (key) => {
@@ -334,10 +332,10 @@ function ProfileView({ username }) {
 
   // Chỉ tải danh sách của tab đang mở, và chỉ một lần cho mỗi tab
   useEffect(() => {
-    if (!canSeeContent || requestedTabs.current.has(tab)) return;
+    if (loadState !== "ready" || requestedTabs.current.has(tab)) return;
     requestedTabs.current.add(tab);
     loadTab(tab);
-  }, [canSeeContent, tab, loadTab]);
+  }, [loadState, tab, loadTab]);
 
   const retryTab = () => {
     requestedTabs.current.add(tab);
@@ -504,106 +502,82 @@ function ProfileView({ username }) {
       <div className="mx-auto max-w-5xl">
         <ProfileHeader person={person} isOwner={isOwner} />
 
-        {!canSeeContent ? (
-          <Notice icon={Lock} title="Hồ sơ này ở chế độ riêng tư">
-            {person.displayName} đã chọn không chia sẻ nội dung của mình với người khác.
-          </Notice>
-        ) : (
-          <>
-            {isOwner && profile.profilePublic === false ? (
-              <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border border-gg-border bg-gg-panel px-4 py-3 text-sm text-gg-muted">
-                <span className="inline-flex items-center gap-2">
-                  <Lock className="h-4 w-4 shrink-0 text-gg-accent" />
-                  Hồ sơ của bạn đang ở chế độ riêng tư — chỉ bạn xem được nội dung bên dưới.
-                </span>
+        <div
+          role="tablist"
+          aria-label="Nội dung đã tạo"
+          onKeyDown={onTabKeyDown}
+          // Đường kẻ vẽ bằng bóng trong: vạch của tab đang chọn vẫn đè lên khi hàng tab cuộn ngang
+          className="flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_var(--gg-border)]"
+        >
+          {TABS.map((item) => {
+            const active = item.key === tab;
+            return (
+              <button
+                key={item.key}
+                ref={(node) => {
+                  tabRefs.current[item.key] = node;
+                }}
+                type="button"
+                role="tab"
+                id={`profile-tab-${item.key}`}
+                aria-selected={active}
+                aria-controls="profile-panel"
+                tabIndex={active ? 0 : -1}
+                onClick={() => selectTab(item.key)}
+                className={`shrink-0 border-b-2 px-3 py-3 sm:px-4 text-sm font-bold whitespace-nowrap transition-colors ${
+                  active
+                    ? "border-gg-accent text-gg-text"
+                    : "border-transparent text-gg-muted hover:text-gg-text"
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div
+          id="profile-panel"
+          role="tabpanel"
+          aria-labelledby={`profile-tab-${tab}`}
+          className="pt-5"
+        >
+          <div className="flex items-center gap-4">
+            <div role="search" className="relative w-full min-w-0 sm:max-w-md">
+              <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-gg-muted" />
+              <input
+                type="text"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") setQuery("");
+                }}
+                placeholder={activeTab.placeholder}
+                aria-label={activeTab.placeholder}
+                autoComplete="off"
+                enterKeyHint="search"
+                className="h-11 w-full border border-gg-border pr-10 pl-10 text-sm outline-none transition-colors placeholder:text-gg-muted focus:border-gg-accent"
+              />
+              {hasQuery ? (
                 <button
                   type="button"
-                  onClick={() => openModal("privacy")}
-                  className="font-bold text-gg-accent hover:underline"
+                  onClick={() => setQuery("")}
+                  aria-label="Xóa từ khóa"
+                  title="Xóa từ khóa"
+                  className="absolute top-1/2 right-2 flex h-7 w-7 -translate-y-1/2 items-center justify-center text-gg-muted transition-colors hover:text-gg-text"
                 >
-                  Đổi quyền riêng tư
+                  <X className="h-4 w-4" />
                 </button>
-              </div>
-            ) : null}
-
-            <div
-              role="tablist"
-              aria-label="Nội dung đã tạo"
-              onKeyDown={onTabKeyDown}
-              // Đường kẻ vẽ bằng bóng trong: vạch của tab đang chọn vẫn đè lên khi hàng tab cuộn ngang
-              className="flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_var(--gg-border)]"
-            >
-              {TABS.map((item) => {
-                const active = item.key === tab;
-                return (
-                  <button
-                    key={item.key}
-                    ref={(node) => {
-                      tabRefs.current[item.key] = node;
-                    }}
-                    type="button"
-                    role="tab"
-                    id={`profile-tab-${item.key}`}
-                    aria-selected={active}
-                    aria-controls="profile-panel"
-                    tabIndex={active ? 0 : -1}
-                    onClick={() => selectTab(item.key)}
-                    className={`shrink-0 border-b-2 px-3 py-3 sm:px-4 text-sm font-bold whitespace-nowrap transition-colors ${
-                      active
-                        ? "border-gg-accent text-gg-text"
-                        : "border-transparent text-gg-muted hover:text-gg-text"
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                );
-              })}
+              ) : null}
             </div>
+            {/* Số kết quả nằm cùng hàng với ô tìm kiếm nên không làm danh sách bị đẩy xuống */}
+            <p aria-live="polite" className="shrink-0 text-xs font-medium text-gg-muted">
+              {hasQuery && current?.status === "ready" ? `${visibleItems.length} kết quả` : ""}
+            </p>
+          </div>
 
-            <div
-              id="profile-panel"
-              role="tabpanel"
-              aria-labelledby={`profile-tab-${tab}`}
-              className="pt-5"
-            >
-              <div className="flex items-center gap-4">
-                <div role="search" className="relative w-full min-w-0 sm:max-w-md">
-                  <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-gg-muted" />
-                  <input
-                    type="text"
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Escape") setQuery("");
-                    }}
-                    placeholder={activeTab.placeholder}
-                    aria-label={activeTab.placeholder}
-                    autoComplete="off"
-                    enterKeyHint="search"
-                    className="h-11 w-full border border-gg-border pr-10 pl-10 text-sm outline-none transition-colors placeholder:text-gg-muted focus:border-gg-accent"
-                  />
-                  {hasQuery ? (
-                    <button
-                      type="button"
-                      onClick={() => setQuery("")}
-                      aria-label="Xóa từ khóa"
-                      title="Xóa từ khóa"
-                      className="absolute top-1/2 right-2 flex h-7 w-7 -translate-y-1/2 items-center justify-center text-gg-muted transition-colors hover:text-gg-text"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  ) : null}
-                </div>
-                {/* Số kết quả nằm cùng hàng với ô tìm kiếm nên không làm danh sách bị đẩy xuống */}
-                <p aria-live="polite" className="shrink-0 text-xs font-medium text-gg-muted">
-                  {hasQuery && current?.status === "ready" ? `${visibleItems.length} kết quả` : ""}
-                </p>
-              </div>
-
-              <div className="mt-5">{renderList()}</div>
-            </div>
-          </>
-        )}
+          <div className="mt-5">{renderList()}</div>
+        </div>
       </div>
     </div>
   );

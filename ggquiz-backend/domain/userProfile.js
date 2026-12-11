@@ -10,16 +10,6 @@ function sanitizeBackground(raw) {
   };
 }
 
-function sanitizePrivacy(raw) {
-  const src = raw && typeof raw === "object" ? raw : {};
-  return {
-    profilePublic: src.profilePublic !== false,
-    showOnLeaderboard: src.showOnLeaderboard !== false,
-    hideEmail: src.hideEmail !== false,
-    allowFriendRequests: src.allowFriendRequests !== false,
-  };
-}
-
 /** Hồ sơ đầy đủ, chỉ trả cho chính chủ. */
 function formatUser(user) {
   return {
@@ -33,7 +23,6 @@ function formatUser(user) {
     theme: user.theme === "dark" ? "dark" : "light",
     language: user.language === "en" ? "en" : "vi",
     background: sanitizeBackground(user.background),
-    privacy: sanitizePrivacy(user.privacy),
     plan: user.plan === "premium" ? "premium" : "free",
     premiumUntil: user.premiumUntil,
     upgradePending: Boolean(user.upgradePending),
@@ -41,4 +30,4 @@ function formatUser(user) {
   };
 }
 
-module.exports = { sanitizeBackground, sanitizePrivacy, formatUser };
+module.exports = { sanitizeBackground, formatUser };

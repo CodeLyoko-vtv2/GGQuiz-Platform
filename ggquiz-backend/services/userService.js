@@ -2,8 +2,9 @@
 const prisma = require("./prisma");
 const { HttpError } = require("./httpError");
 const { IDENTITY_SELECT } = require("./users");
-const { sanitizeBackground, sanitizePrivacy, formatUser } = require("../domain/userProfile");
+const { sanitizeBackground, formatUser } = require("../domain/userProfile");
 const rules = require("../domain/usernameValidator");
+const { parseCalendarDate } = require("../domain/time");
 
 const USERNAME_TAKEN = "Tên người dùng này đã có người sử dụng.";
 // id là Int 32-bit trong DB: số lớn hơn sẽ làm Prisma báo lỗi (500) thay vì "không tìm thấy"
@@ -73,15 +74,14 @@ function readProfilePatch(current, body) {
   if (body.birthday !== undefined) {
     if (!body.birthday) data.birthday = null;
     else {
-      const date = new Date(body.birthday);
-      if (Number.isNaN(date.getTime())) throw new HttpError(400, "Ngày sinh không hợp lệ");
+      const date = parseCalendarDate(body.birthday);
+      if (!date) throw new HttpError(400, "Ngày sinh không hợp lệ");
       data.birthday = date;
     }
   }
   if (body.theme === "light" || body.theme === "dark") data.theme = body.theme;
   if (body.language === "vi" || body.language === "en") data.language = body.language;
   if (body.background != null) data.background = sanitizeBackground(body.background);
-  if (body.privacy != null) data.privacy = sanitizePrivacy(body.privacy);
   return data;
 }
 
@@ -106,29 +106,27 @@ async function updateProfile(userId, body = {}) {
 }
 
 // ───────────── Hồ sơ công khai ─────────────
-// Không bao giờ trả email/vai trò/cài đặt riêng tư của chủ hồ sơ ở các hàm này.
+// Trang hồ sơ luôn công khai; quyền xem đặt trên từng học phần, đề thi và thư mục.
+// Không bao giờ trả email/vai trò/cài đặt của chủ hồ sơ ở các hàm này.
 
-/** { owner, isOwner, profilePublic, user }; tài khoản không có hoặc bị khóa thì 404. */
+/** { owner, isOwner, user }; tài khoản không có hoặc bị khóa thì 404. */
 async function findProfile(where, viewerId) {
   const owner = await prisma.user.findUnique({
     where,
-    select: { ...IDENTITY_SELECT, avatar: true, status: true, privacy: true },
+    select: { ...IDENTITY_SELECT, avatar: true, status: true },
   });
   if (!owner || owner.status === "banned") throw new HttpError(404, "Không tìm thấy người dùng");
 
   const isOwner = Number(viewerId) === owner.id;
-  const { profilePublic } = sanitizePrivacy(owner.privacy);
   return {
     owner,
     isOwner,
-    profilePublic,
     user: {
       id: owner.id,
       displayName: owner.displayName,
       username: owner.username,
       avatar: owner.avatar || "",
       isOwner,
-      profilePublic,
     },
   };
 }
@@ -139,15 +137,6 @@ function findProfileById(rawId, viewerId) {
     throw new HttpError(400, "ID người dùng không hợp lệ");
   }
   return findProfile({ id }, viewerId);
-}
-
-/** Như findProfileById nhưng chặn người ngoài khi chủ hồ sơ đặt chế độ riêng tư. */
-async function findOpenProfileById(rawId, viewerId) {
-  const profile = await findProfileById(rawId, viewerId);
-  if (!profile.isOwner && !profile.profilePublic) {
-    throw new HttpError(403, "Hồ sơ này ở chế độ riêng tư");
-  }
-  return profile;
 }
 
 /** Học phần công khai của người dùng; chính chủ thấy tất cả. */
@@ -209,15 +198,15 @@ async function listProfileExams({ owner, isOwner }) {
   }));
 }
 
-/** Hồ sơ theo @username kèm học phần và đề thi; hồ sơ riêng tư thì người ngoài nhận danh sách rỗng. */
+/** Hồ sơ theo @username kèm học phần và đề thi. */
 async function getProfileByUsername(rawUsername, viewerId) {
   const username = rules.normalizeUsername(rawUsername);
   if (!username) throw new HttpError(404, "Không tìm thấy người dùng");
   const profile = await findProfile({ username }, viewerId);
-  const open = profile.isOwner || profile.profilePublic;
-  const [studySets, exams] = open
-    ? await Promise.all([listProfileStudySets(profile), listProfileExams(profile)])
-    : [[], []];
+  const [studySets, exams] = await Promise.all([
+    listProfileStudySets(profile),
+    listProfileExams(profile),
+  ]);
   return { user: profile.user, studySets, exams };
 }
 
@@ -228,7 +217,6 @@ module.exports = {
   checkUsername,
   updateProfile,
   findProfileById,
-  findOpenProfileById,
   listProfileStudySets,
   listProfileExams,
   getProfileByUsername,

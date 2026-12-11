@@ -180,7 +180,7 @@ exports.getUserStats = async (req, res) => {
 
 // ───────────── Hồ sơ công khai theo id (liên kết cũ và thư mục) ─────────────
 
-/** GET /users/:id — danh tính, ảnh đại diện và trạng thái hồ sơ (ai cũng xem được). */
+/** GET /users/:id — danh tính và ảnh đại diện (ai cũng xem được). */
 exports.getPublicProfile = async (req, res) => {
   try {
     const { user } = await userService.findProfileById(req.params.id, req.user?.id);
@@ -193,7 +193,7 @@ exports.getPublicProfile = async (req, res) => {
 /** GET /users/:id/studysets — học phần công khai của người dùng; chính chủ thấy tất cả. */
 exports.getProfileStudySets = async (req, res) => {
   try {
-    const profile = await userService.findOpenProfileById(req.params.id, req.user?.id);
+    const profile = await userService.findProfileById(req.params.id, req.user?.id);
     return res.json({ studySets: await userService.listProfileStudySets(profile) });
   } catch (error) {
     return sendError(res, error, "Không thể tải danh sách học phần", "Get profile study sets error");
@@ -203,7 +203,7 @@ exports.getProfileStudySets = async (req, res) => {
 /** GET /users/:id/exams — đề thi công khai của người dùng; chính chủ thấy cả đề riêng tư. */
 exports.getProfileExams = async (req, res) => {
   try {
-    const profile = await userService.findOpenProfileById(req.params.id, req.user?.id);
+    const profile = await userService.findProfileById(req.params.id, req.user?.id);
     return res.json({ exams: await userService.listProfileExams(profile) });
   } catch (error) {
     return sendError(res, error, "Không thể tải danh sách đề thi", "Get profile exams error");
@@ -213,7 +213,7 @@ exports.getProfileExams = async (req, res) => {
 /** GET /users/:id/folders — thư mục công khai của người dùng; chính chủ thấy tất cả. */
 exports.getProfileFolders = async (req, res) => {
   try {
-    const access = await userService.findOpenProfileById(req.params.id, req.user?.id);
+    const access = await userService.findProfileById(req.params.id, req.user?.id);
 
     const where = { userId: access.owner.id };
     if (!access.isOwner) where.visibility = "public";

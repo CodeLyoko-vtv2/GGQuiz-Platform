@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 import ColorPicker from "../components/planner/ColorPicker";
+import TimeZoneSettings from "../components/planner/TimeZoneSettings";
 import {
   CALENDAR_COLORS,
   defaultCalendarName,
@@ -249,6 +250,8 @@ function CalendarSettings() {
                 {mode === "create" ? "Tạo lịch" : "Lưu"}
               </button>
             </div>
+
+            <TimeZoneSettings />
           </div>
         </section>
       </div>

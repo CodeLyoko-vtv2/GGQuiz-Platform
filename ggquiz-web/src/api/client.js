@@ -1,4 +1,5 @@
 import axios from "axios";
+import { activeTimeZone } from "../utils/timeZonePreference";
 
 const api = axios.create({
   baseURL: "http://localhost:5000/api",
@@ -64,6 +65,8 @@ export function handleUnauthorized(message) {
 }
 
 api.interceptors.request.use((config) => {
+  // Máy chủ tính ranh giới ngày theo múi giờ này
+  config.headers["X-Timezone"] = activeTimeZone();
   const token = localStorage.getItem("token");
   if (token && isTokenValid(token)) {
     config.headers.Authorization = `Bearer ${token}`;

@@ -12,38 +12,40 @@ import {
 } from "lucide-react";
 import { sameDay } from "../../utils/calendarGrid";
 
-const DATE_PARTS = { weekday: "long", day: "numeric", month: "long" };
+// Buổi nhận vào là giờ hiển thị (wall date) nên định dạng theo UTC để không quy đổi lần nữa
+const DATE_PARTS = { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" };
 const SHORT_DATE = new Intl.DateTimeFormat("vi-VN", DATE_PARTS);
 const FULL_DATE = new Intl.DateTimeFormat("vi-VN", { ...DATE_PARTS, year: "numeric" });
 const TIME = new Intl.DateTimeFormat("vi-VN", {
   hour: "numeric",
   minute: "2-digit",
   hour12: true,
+  timeZone: "UTC",
 });
 
-function formatDate(date) {
-  const thisYear = date.getFullYear() === new Date().getFullYear();
+function formatDate(date, today) {
+  const thisYear = date.getUTCFullYear() === today.getUTCFullYear();
   return (thisYear ? SHORT_DATE : FULL_DATE).format(date);
 }
 
 /** [dòng ngày, dòng giờ] của một buổi. */
-function formatWhen({ start, end, allDay }) {
+function formatWhen({ start, end, allDay }, today) {
   const from = new Date(start);
   const to = new Date(end || start);
   if (allDay) {
     // Mốc kết thúc của sự kiện cả ngày là 0 giờ hôm sau
     const last = new Date(Math.max(to.getTime() - 1, from.getTime()));
     const dates = sameDay(from, last)
-      ? formatDate(from)
-      : `${formatDate(from)} – ${formatDate(last)}`;
+      ? formatDate(from, today)
+      : `${formatDate(from, today)} – ${formatDate(last, today)}`;
     return [dates, "Cả ngày"];
   }
   if (sameDay(from, to)) {
-    return [formatDate(from), `${TIME.format(from)} – ${TIME.format(to)}`];
+    return [formatDate(from, today), `${TIME.format(from)} – ${TIME.format(to)}`];
   }
   return [
-    `${formatDate(from)}, ${TIME.format(from)}`,
-    `đến ${formatDate(to)}, ${TIME.format(to)}`,
+    `${formatDate(from, today)}, ${TIME.format(from)}`,
+    `đến ${formatDate(to, today)}, ${TIME.format(to)}`,
   ];
 }
 
@@ -76,6 +78,7 @@ function Row({ icon: Icon, label, children }) {
  */
 function EventDetailPopover({
   event,
+  today,
   calendar,
   recurrenceText,
   anchor,
@@ -88,7 +91,7 @@ function EventDetailPopover({
   onOpenAttachment,
 }) {
   const ref = useRef(null);
-  const [dateLine, timeLine] = formatWhen(event);
+  const [dateLine, timeLine] = formatWhen(event, today);
   const { attachment } = event;
   const note = String(event.note || "").trim();
 
