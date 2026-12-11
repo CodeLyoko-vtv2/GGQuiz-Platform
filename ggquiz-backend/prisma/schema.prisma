@@ -10,7 +10,10 @@ datasource db {
 
 model User {
   id                Int            @id @default(autoincrement())
-  name              String
+  // Tên hiển thị: được trùng, có dấu và emoji. Cột trong DB vẫn là "name" nên không mất dữ liệu cũ
+  displayName       String         @map("name")
+  // Định danh duy nhất (@handle), quy tắc ở domain/usernameValidator.js
+  username          String         @unique
   email             String         @unique
   password          String
   role              String         @default("STUDENT")

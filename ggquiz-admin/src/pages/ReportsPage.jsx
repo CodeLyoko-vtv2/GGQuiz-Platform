@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Button, Card, Select, Space, Table, Tag, Typography, message } from "antd";
 import dayjs from "dayjs";
 import api, { getApiErrorMessage } from "../api/client";
+import UserIdentityBadge from "../components/UserIdentityBadge";
 
 const STATUS_COLOR = { pending: "gold", resolved: "green", dismissed: "default" };
 
@@ -89,7 +90,7 @@ export default function ReportsPage() {
             ),
           }}
           columns={[
-            { title: "Người báo cáo", dataIndex: ["reporter", "name"] },
+            { title: "Người báo cáo", render: (_, row) => <UserIdentityBadge user={row.reporter} /> },
             { title: "Loại", dataIndex: "targetType", width: 110 },
             { title: "Lý do", dataIndex: "reason" },
             {

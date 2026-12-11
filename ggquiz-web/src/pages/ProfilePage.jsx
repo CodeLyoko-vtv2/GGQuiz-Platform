@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import {
   BookOpen,
   ChevronRight,
@@ -18,12 +18,15 @@ import {
 } from "lucide-react";
 import api, { isTokenValid } from "../api/client";
 import AvatarMark from "../components/profile/AvatarMark";
+import UserIdentityBadge from "../components/profile/UserIdentityBadge";
 import VisibilityBadge from "../components/VisibilityBadge";
 import { useUserSettings } from "../context/UserSettingsContext";
+import { displayNameOf } from "../domain/username";
 
 /**
- * Trang hồ sơ người dùng: dùng chung cho hồ sơ của chính mình và của tác giả khác (/user/:id).
- * Dữ liệu lấy từ /users/:id và /users/:id/{studysets,exams,folders}.
+ * Trang hồ sơ người dùng (/u/:username): dùng chung cho hồ sơ của chính mình và của người khác.
+ * /users/u/:username trả hồ sơ kèm học phần và đề thi; thư mục tải khi mở tab.
+ * /user/:id (liên kết cũ) chuyển sang địa chỉ theo username.
  */
 
 const TABS = [
@@ -217,21 +220,35 @@ function Notice({ icon: Icon, title, children, action }) {
 }
 
 function ProfileHeader({ person, isOwner }) {
+  const { openModal } = useUserSettings();
   return (
     <header className="flex items-center gap-5 pb-8 sm:gap-6">
       <AvatarMark user={person} size="xl" className="shrink-0 sm:h-28 sm:w-28 sm:text-4xl" />
       <div className="min-w-0">
-        <h1 className="text-3xl leading-tight font-bold [overflow-wrap:anywhere] text-gg-text sm:text-4xl">
-          {person.name || "Người dùng"}
-        </h1>
-        {isOwner ? <p className="mt-1 text-sm text-gg-muted">Hồ sơ của bạn</p> : null}
+        <UserIdentityBadge user={person} size="lg" copyable as="h1" />
+        {isOwner ? (
+          <button
+            type="button"
+            onClick={() => openModal("settings")}
+            className="mt-2 text-sm font-semibold text-gg-accent hover:underline"
+          >
+            Chỉnh sửa hồ sơ
+          </button>
+        ) : null}
       </div>
     </header>
   );
 }
 
-function ProfileView({ userId }) {
+const readyList = (items) => ({
+  status: "ready",
+  items: (items || []).map((item) => ({ ...item, hay: searchHaystack(item) })),
+  message: "",
+});
+
+function ProfileView({ username }) {
   const { user: me, openModal } = useUserSettings();
+  const navigate = useNavigate();
   const loggedIn = isTokenValid();
 
   const [profile, setProfile] = useState(null);
@@ -249,17 +266,23 @@ function ProfileView({ userId }) {
   useEffect(() => {
     let cancelled = false;
     api
-      .get(`/users/${encodeURIComponent(userId)}`, { skipAuthHandler: true })
+      .get(`/users/u/${encodeURIComponent(username)}`, { skipAuthHandler: true })
       .then(({ data }) => {
         if (cancelled) return;
         setProfile(data.user);
+        // Học phần và đề thi đã có sẵn trong phản hồi nên tab không phải tải lại
+        requestedTabs.current.add("sets").add("exams");
+        setLists((prev) => ({
+          ...prev,
+          sets: readyList(data.studySets),
+          exams: readyList(data.exams),
+        }));
         setLoadState("ready");
       })
       .catch((err) => {
         if (cancelled) return;
-        const status = err.response?.status;
-        // 400/404 có thông điệp từ máy chủ = id sai hoặc người dùng không tồn tại
-        if ((status === 400 || status === 404) && err.response?.data?.message) {
+        // 404 có thông điệp từ máy chủ = người dùng không tồn tại
+        if (err.response?.status === 404 && err.response.data?.message) {
           setLoadState("notfound");
           return;
         }
@@ -269,7 +292,19 @@ function ProfileView({ userId }) {
     return () => {
       cancelled = true;
     };
-  }, [userId, reloadKey]);
+  }, [username, reloadKey]);
+
+  const profileId = profile?.id;
+
+  // Vừa đổi username trong phần Cài đặt khi đang đứng ở hồ sơ của mình: chuyển sang địa chỉ mới
+  const myUsername = useRef(me?.username);
+  useEffect(() => {
+    const previous = myUsername.current;
+    myUsername.current = me?.username;
+    if (previous && me?.username && previous !== me.username && profile?.username === previous) {
+      navigate(`/u/${me.username}`, { replace: true });
+    }
+  }, [me?.username, profile?.username, navigate]);
 
   const retryProfile = () => {
     setLoadState("loading");
@@ -285,14 +320,8 @@ function ProfileView({ userId }) {
       if (!def) return;
       setLists((prev) => ({ ...prev, [key]: { status: "loading", items: [], message: "" } }));
       try {
-        const { data } = await api.get(`/users/${encodeURIComponent(userId)}/${def.path}`, {
-          skipAuthHandler: true,
-        });
-        const items = (data[def.field] || []).map((item) => ({
-          ...item,
-          hay: searchHaystack(item),
-        }));
-        setLists((prev) => ({ ...prev, [key]: { status: "ready", items, message: "" } }));
+        const { data } = await api.get(`/users/${profileId}/${def.path}`, { skipAuthHandler: true });
+        setLists((prev) => ({ ...prev, [key]: readyList(data[def.field]) }));
       } catch (err) {
         setLists((prev) => ({
           ...prev,
@@ -300,7 +329,7 @@ function ProfileView({ userId }) {
         }));
       }
     },
-    [userId]
+    [profileId]
   );
 
   // Chỉ tải danh sách của tab đang mở, và chỉ một lần cho mỗi tab
@@ -398,7 +427,12 @@ function ProfileView({ userId }) {
   // Hồ sơ của chính mình luôn phản ánh ngay thay đổi tên/ảnh từ phần Cài đặt
   const person =
     isOwner && me
-      ? { ...profile, name: me.name || profile.name, avatar: me.avatar ?? profile.avatar }
+      ? {
+          ...profile,
+          displayName: displayNameOf(me, profile.displayName),
+          username: me.username || profile.username,
+          avatar: me.avatar ?? profile.avatar,
+        }
       : profile;
 
   const renderList = () => {
@@ -472,7 +506,7 @@ function ProfileView({ userId }) {
 
         {!canSeeContent ? (
           <Notice icon={Lock} title="Hồ sơ này ở chế độ riêng tư">
-            {person.name || "Người dùng này"} đã chọn không chia sẻ nội dung của mình với người khác.
+            {person.displayName} đã chọn không chia sẻ nội dung của mình với người khác.
           </Notice>
         ) : (
           <>
@@ -575,10 +609,41 @@ function ProfileView({ userId }) {
   );
 }
 
+/** Liên kết cũ /user/:id: tra username rồi chuyển hướng. */
+function LegacyProfileRedirect({ userId }) {
+  const [target, setTarget] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .get(`/users/${encodeURIComponent(userId)}`, { skipAuthHandler: true })
+      .then(({ data }) => {
+        if (!cancelled) setTarget(`/u/${data.user.username}`);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(loadErrorMessage(err));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+
+  if (target) return <Navigate to={target} replace />;
+  return (
+    <div className="min-h-[calc(100vh-4rem)] bg-gg-bg px-4 py-8 text-gg-text sm:px-8">
+      <div className="mx-auto max-w-3xl pt-8">
+        {error ? <Notice icon={UserX} title={error} /> : <ListSkeleton />}
+      </div>
+    </div>
+  );
+}
+
 function ProfilePage() {
-  const { id } = useParams();
-  // key={id}: đổi sang hồ sơ khác thì dựng lại, không giữ tab/từ khóa/dữ liệu của người trước
-  return <ProfileView key={id} userId={id} />;
+  const { id, username } = useParams();
+  if (!username) return <LegacyProfileRedirect key={id} userId={id} />;
+  // key: đổi sang hồ sơ khác thì dựng lại, không giữ tab/từ khóa/dữ liệu của người trước
+  return <ProfileView key={username} username={username} />;
 }
 
 export default ProfilePage;

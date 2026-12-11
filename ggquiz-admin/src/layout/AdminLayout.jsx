@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Avatar, Breadcrumb, Dropdown, Layout, Menu, Typography } from "antd";
+import { Avatar, Breadcrumb, Dropdown, Layout, Menu } from "antd";
 import {
   AlertOutlined,
   BookOutlined,
@@ -11,6 +11,7 @@ import {
   UserOutlined,
 } from "@ant-design/icons";
 import { useAuth } from "../auth/AuthContext";
+import UserIdentityBadge from "../components/UserIdentityBadge";
 
 const { Header, Sider, Content } = Layout;
 
@@ -88,7 +89,7 @@ export default function AdminLayout() {
             <div className="admin-user">
               <Avatar src={user?.avatar || undefined} icon={<UserOutlined />} />
               <div className="admin-user-meta">
-                <Typography.Text strong>{user?.name || "Admin"}</Typography.Text>
+                <UserIdentityBadge user={user} fallback="Admin" />
                 <div className="admin-user-role">{user?.role}</div>
               </div>
             </div>

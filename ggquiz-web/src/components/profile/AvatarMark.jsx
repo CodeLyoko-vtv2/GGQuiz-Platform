@@ -1,11 +1,13 @@
+import { displayNameOf } from "../../domain/username";
+
 function AvatarMark({ user, size = "md", className = "" }) {
-  const initial = (user?.name || "U").trim().charAt(0).toUpperCase();
+  const initial = Array.from(displayNameOf(user, "U"))[0].toUpperCase();
   const box = size === "lg" ? "h-16 w-16 text-2xl" : size === "xl" ? "h-24 w-24 text-3xl" : "h-10 w-10 text-sm";
   if (user?.avatar) {
     return (
       <img
         src={user.avatar}
-        alt={user.name || "Avatar"}
+        alt={displayNameOf(user, "Avatar")}
         className={`gg-avatar ${box} rounded-full object-cover ring-2 ring-[#8E97FD]/70 ${className}`}
       />
     );

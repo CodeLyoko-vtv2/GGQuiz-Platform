@@ -1,5 +1,6 @@
 // Vòng đời phòng thi thật: mở phòng, vào phòng, làm bài, nộp và kết thúc.
 const prisma = require("./prisma");
+const { IDENTITY_SELECT } = require("./users");
 const { HttpError, parseId } = require("./httpError");
 const { scoreSubmission } = require("../domain/participantScoring");
 const { PART_MAX_POINTS } = require("../domain/examScoringEngine");
@@ -75,6 +76,12 @@ function formatQuestionPrivate(question) {
   };
 }
 
+/** "Tên hiển thị (@username)" để phân biệt thí sinh trùng tên trong thông báo. */
+function studentLabel(participant) {
+  const { displayName = "Thí sinh", username } = participant.user || {};
+  return username ? `${displayName} (@${username})` : displayName;
+}
+
 /** Thí sinh chỉ thấy điểm sau khi công bố; giám thị thấy cả điểm tạm tính. */
 function formatParticipant(participant, session, { forHost = false } = {}) {
   const published = isPublished(participant);
@@ -83,7 +90,8 @@ function formatParticipant(participant, session, { forHost = false } = {}) {
   return {
     id: participant.id,
     userId: participant.userId,
-    name: participant.user?.name || "Thí sinh",
+    displayName: participant.user?.displayName || "Thí sinh",
+    username: participant.user?.username || "",
     status: displayStatus(participant, session),
     rawStatus: participant.status,
     violationCount: participant.violationCount || 0,
@@ -127,7 +135,7 @@ function formatSession(session, { userId = null } = {}) {
           questionCount: session.exam._count?.questions ?? session.exam.questions?.length ?? 0,
         }
       : null,
-    host: session.host ? { id: session.host.id, name: session.host.name } : null,
+    host: session.host || null,
     isHost,
     participants: isHost ? participants : undefined,
     stats: isHost
@@ -157,9 +165,9 @@ async function loadSession(id) {
           _count: { select: { questions: true } },
         },
       },
-      host: { select: { id: true, name: true } },
+      host: { select: IDENTITY_SELECT },
       participants: {
-        include: { user: { select: { id: true, name: true } } },
+        include: { user: { select: IDENTITY_SELECT } },
         orderBy: { createdAt: "asc" },
       },
     },
@@ -431,6 +439,7 @@ async function submit(sessionId, userId, { answers, quit = false } = {}) {
 }
 
 module.exports = {
+  studentLabel,
   isFinished,
   isPublished,
   displayStatus,

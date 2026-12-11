@@ -4,6 +4,8 @@ const jwt = require("jsonwebtoken");
 const { PrismaClient } = require("@prisma/client");
 const { isMailConfigured, sendVerificationEmail, sendResetCode } = require("../services/mailer");
 const { findUserByEmail } = require("../services/users");
+const { isPendingVerification, createPendingUser } = require("../services/authService");
+const { sendError } = require("../services/httpError");
 
 const prisma = new PrismaClient();
 
@@ -58,8 +60,6 @@ function passwordError(password) {
   return "";
 }
 
-const isPendingVerification = (user) => !user.isVerified && Boolean(user.verificationToken);
-
 const expiresIn = (ms) => new Date(Date.now() + ms);
 
 function hashCode(userId, code) {
@@ -77,7 +77,8 @@ function signAuthToken(user) {
       userId: user.id,
       email: user.email,
       role: user.role,
-      name: user.name,
+      displayName: user.displayName,
+      username: user.username,
     },
     process.env.JWT_SECRET,
     { expiresIn: "7d" }
@@ -86,7 +87,8 @@ function signAuthToken(user) {
 
 const publicUser = (user) => ({
   id: user.id,
-  name: user.name,
+  displayName: user.displayName,
+  username: user.username,
   email: user.email,
   role: user.role,
   avatar: user.avatar || "",
@@ -97,48 +99,28 @@ const publicUser = (user) => ({
 
 exports.register = async (req, res) => {
   try {
-    const name = asText(req.body.name).replace(/\s+/g, " ").trim();
     const email = asText(req.body.email).trim().toLowerCase();
     const password = asText(req.body.password);
+    const displayName = asText(req.body.displayName);
+    const username = asText(req.body.username);
 
-    if (!name || !email || !password) {
+    if (!displayName.trim() || !username.trim() || !email || !password) {
       return res.status(400).json({ message: "Vui lòng điền đầy đủ thông tin" });
-    }
-    if (name.length < 2 || name.length > 50) {
-      return res.status(400).json({ message: "Tên người dùng phải từ 2 đến 50 ký tự." });
     }
     const invalid = emailError(email) || passwordError(password);
     if (invalid) return res.status(400).json({ message: invalid });
     if (!isMailConfigured()) return res.status(503).json({ message: MAIL_NOT_CONFIGURED });
 
-    const existing = await findUserByEmail(prisma, email);
-    if (existing) {
-      const pending = isPendingVerification(existing);
-      return res.status(409).json({
-        message: pending
-          ? "Email này đã đăng ký nhưng chưa xác nhận. Hãy mở hộp thư hoặc gửi lại email xác nhận."
-          : "Email đã được sử dụng",
-        requiresVerification: pending,
-        email: existing.email,
-      });
-    }
-
-    const verificationToken = crypto.randomBytes(32).toString("hex");
-    const user = await prisma.user.create({
-      data: {
-        name,
-        email,
-        password: await bcrypt.hash(password, 10),
-        isVerified: false,
-        verificationToken,
-        authCodes: {
-          create: { purpose: "verify", expiresAt: expiresIn(VERIFY_HOURS * 3600 * 1000) },
-        },
-      },
+    const user = await createPendingUser({
+      displayName,
+      username,
+      email,
+      password,
+      verifyExpiresAt: expiresIn(VERIFY_HOURS * 3600 * 1000),
     });
 
     try {
-      await sendVerificationEmail(user.email, user.name, verifyUrlFor(verificationToken));
+      await sendVerificationEmail(user.email, user.displayName, verifyUrlFor(user.verificationToken));
     } catch (mailError) {
       console.error("Send verification email error:", mailError);
       await prisma.user.delete({ where: { id: user.id } });
@@ -151,10 +133,8 @@ exports.register = async (req, res) => {
       requiresVerification: true,
     });
   } catch (error) {
-    if (error?.code === "P2002") {
-      return res.status(409).json({ message: "Email đã được sử dụng" });
-    }
-    return handleError(res, error, "Register error");
+    if (isDatabaseUnavailable(error)) return handleError(res, error, "Register error");
+    return sendError(res, error, "Lỗi máy chủ. Vui lòng thử lại.", "Register error");
   }
 };
 
@@ -187,7 +167,7 @@ exports.resendVerification = async (req, res) => {
     ]);
 
     try {
-      await sendVerificationEmail(user.email, user.name, verifyUrlFor(verificationToken));
+      await sendVerificationEmail(user.email, user.displayName, verifyUrlFor(verificationToken));
     } catch (mailError) {
       console.error("Resend verification email error:", mailError);
       await prisma.authCode.deleteMany({ where: { userId: user.id, purpose: "verify" } });
@@ -317,7 +297,7 @@ exports.forgotPassword = async (req, res) => {
     });
 
     try {
-      await sendResetCode(user.email, user.name, code, RESET_MINUTES);
+      await sendResetCode(user.email, user.displayName, code, RESET_MINUTES);
     } catch (mailError) {
       console.error("Send reset code error:", mailError);
       await prisma.authCode.deleteMany({ where: { userId: user.id, purpose: "reset" } });

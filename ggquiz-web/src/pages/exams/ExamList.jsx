@@ -11,6 +11,7 @@ import {
   User,
 } from "lucide-react";
 import api, { getApiErrorMessage, getStoredUser } from "../../api/client";
+import { AuthorName } from "../../components/profile/UserIdentityBadge";
 import LibraryFilterDropdown, { LIBRARY_FILTERS } from "../../components/LibraryFilterDropdown";
 import JoinExamButton from "../../components/exams/JoinExamButton";
 import QuickCreateMenu from "../../components/common/QuickCreateMenu";
@@ -134,10 +135,8 @@ function ExamList() {
                 const resultsOnly = filter === "taken" && exam.canView === false;
                 return (
                 <div key={exam.id} className="relative flex">
-                <Link
-                  to={resultsOnly ? `/exams/${exam.id}/results` : `/exams/${exam.id}`}
-                  className="group relative flex min-w-0 flex-1 cursor-pointer flex-col rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:border-purple-200 hover:shadow-md"
-                >
+                <div className="group relative flex min-w-0 flex-1 cursor-pointer flex-col rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:border-purple-200 hover:shadow-md">
+                  <Link to={resultsOnly ? `/exams/${exam.id}/results` : `/exams/${exam.id}`} aria-label={exam.title} className="absolute inset-0" />
                   <h2 className="pr-10 text-lg font-bold leading-snug [overflow-wrap:anywhere] text-slate-900 group-hover:text-purple-800">
                     {exam.title}
                   </h2>
@@ -175,15 +174,13 @@ function ExamList() {
                   <div className="mt-3 flex items-end justify-between gap-3">
                     <p className="inline-flex min-w-0 items-center gap-1.5 text-xs text-slate-500">
                       <User className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate">
-                        {exam.user?.name || "Người dùng"}
-                      </span>
+                      <AuthorName user={exam.user} className="truncate" />
                     </p>
                     <span className="shrink-0 text-sm font-semibold text-purple-600 transition group-hover:text-purple-700">
                       {resultsOnly ? "Xem kết quả" : "Xem chi tiết"} ➔
                     </span>
                   </div>
-                </Link>
+                </div>
                 {resultsOnly ? null : (
                   <div className="absolute top-3 right-3">
                     <ResourceActionMenu

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Button, Card, Select, Space, Table, Tag, Typography, message } from "antd";
 import dayjs from "dayjs";
 import api, { getApiErrorMessage } from "../api/client";
+import UserIdentityBadge from "../components/UserIdentityBadge";
 
 const STATUS = {
   pending: { color: "gold", label: "Chờ duyệt" },
@@ -96,7 +97,7 @@ export default function UpgradeRequestsPage() {
               title: "Người dùng",
               render: (_, row) => (
                 <div>
-                  <div style={{ fontWeight: 600 }}>{row.user?.name || "—"}</div>
+                  <UserIdentityBadge user={row.user} />
                   <div style={{ color: "#A1A1AA", fontSize: 12 }}>{row.user?.email}</div>
                 </div>
               ),

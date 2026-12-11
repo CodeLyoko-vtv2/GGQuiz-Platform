@@ -1,5 +1,6 @@
 const { PrismaClient } = require("@prisma/client");
 const { canView } = require("../services/visibility");
+const { IDENTITY_SELECT } = require("../services/users");
 
 const prisma = new PrismaClient();
 
@@ -55,9 +56,7 @@ exports.saveResult = async (req, res) => {
         studySetId,
       },
       include: {
-        user: {
-          select: { id: true, name: true, email: true },
-        },
+        user: { select: IDENTITY_SELECT },
       },
     });
 
@@ -95,12 +94,7 @@ exports.getLeaderboard = async (req, res) => {
     const results = await prisma.quizResult.findMany({
       where: { studySetId },
       include: {
-        user: {
-          select: {
-            id: true,
-            name: true,
-          },
-        },
+        user: { select: IDENTITY_SELECT },
       },
       orderBy: [{ score: "desc" }, { createdAt: "desc" }],
       take: 5,
@@ -114,7 +108,8 @@ exports.getLeaderboard = async (req, res) => {
       accuracy: item.accuracy,
       createdAt: item.createdAt,
       userId: item.userId,
-      username: item.user?.name || "Người chơi",
+      displayName: item.user?.displayName || "Người chơi",
+      username: item.user?.username || "",
     }));
 
     return res.status(200).json({ leaderboard });

@@ -93,7 +93,8 @@ function AuthTokenHandler() {
         id: payload?.userId,
         email: payload?.email,
         role: payload?.role || "STUDENT",
-        name: payload?.name || "Người dùng",
+        displayName: payload?.displayName || "Người dùng",
+        username: payload?.username || "",
       },
     });
 
@@ -202,6 +203,8 @@ function App() {
           <Route path="/set/:id" element={<StudySetDetail />} />
           <Route path="/set/:id/quiz" element={<QuizMode />} />
           {/* Hồ sơ người dùng: công khai để bấm từ tên tác giả của học phần */}
+          <Route path="/u/:username" element={<ProfilePage />} />
+          {/* Liên kết cũ theo id: chuyển sang /u/:username */}
           <Route path="/user/:id" element={<ProfilePage />} />
           {/* Thư mục công khai / chỉ có liên kết xem được khi chưa đăng nhập; quyền do máy chủ kiểm tra */}
           <Route path="/folder/:id" element={<FolderDetail />} />

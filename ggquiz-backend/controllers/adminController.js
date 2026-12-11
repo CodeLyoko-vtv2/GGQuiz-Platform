@@ -2,6 +2,7 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { PrismaClient } = require("@prisma/client");
 const { ensureAdminUser } = require("../services/adminAccount");
+const { IDENTITY_SELECT } = require("../services/users");
 
 const prisma = new PrismaClient();
 
@@ -11,7 +12,8 @@ function signAuthToken(user) {
       userId: user.id,
       email: user.email,
       role: user.role,
-      name: user.name,
+      displayName: user.displayName,
+      username: user.username,
     },
     process.env.JWT_SECRET,
     { expiresIn: "7d" }
@@ -21,7 +23,8 @@ function signAuthToken(user) {
 function publicAdmin(user) {
   return {
     id: user.id,
-    name: user.name,
+    displayName: user.displayName,
+    username: user.username,
     email: user.email,
     role: user.role,
     avatar: user.avatar || "",
@@ -113,14 +116,14 @@ exports.stats = async (req, res) => {
           title: true,
           grade: true,
           attemptCount: true,
-          user: { select: { name: true } },
+          user: { select: IDENTITY_SELECT },
         },
       }),
       prisma.user.findMany({
         take: 12,
         select: {
           id: true,
-          name: true,
+          ...IDENTITY_SELECT,
           email: true,
           avatar: true,
           role: true,
@@ -163,7 +166,8 @@ exports.stats = async (req, res) => {
     const rankedUsers = topUsers
       .map((user) => ({
         id: user.id,
-        name: user.name,
+        displayName: user.displayName,
+        username: user.username,
         email: user.email,
         avatar: user.avatar || "",
         role: user.role,
@@ -205,7 +209,8 @@ exports.listUsers = async (req, res) => {
     const where = {};
     if (q) {
       where.OR = [
-        { name: { contains: q, mode: "insensitive" } },
+        { displayName: { contains: q, mode: "insensitive" } },
+        { username: { contains: q.replace(/^@/, ""), mode: "insensitive" } },
         { email: { contains: q, mode: "insensitive" } },
       ];
     }
@@ -220,8 +225,7 @@ exports.listUsers = async (req, res) => {
         skip: (page - 1) * pageSize,
         take: pageSize,
         select: {
-          id: true,
-          name: true,
+          ...IDENTITY_SELECT,
           email: true,
           role: true,
           status: true,
@@ -260,8 +264,7 @@ exports.updateUser = async (req, res) => {
       where: { id },
       data,
       select: {
-        id: true,
-        name: true,
+        ...IDENTITY_SELECT,
         email: true,
         role: true,
         status: true,
@@ -293,7 +296,7 @@ exports.listReports = async (req, res) => {
         skip: (page - 1) * pageSize,
         take: pageSize,
         include: {
-          reporter: { select: { id: true, name: true, email: true, avatar: true } },
+          reporter: { select: { ...IDENTITY_SELECT, email: true, avatar: true } },
         },
       }),
     ]);
@@ -383,7 +386,7 @@ exports.updateReport = async (req, res) => {
       where: { id },
       data: { status, action: action || report.action },
       include: {
-        reporter: { select: { id: true, name: true, email: true, avatar: true } },
+        reporter: { select: { ...IDENTITY_SELECT, email: true, avatar: true } },
       },
     });
     return res.json({ report: next });

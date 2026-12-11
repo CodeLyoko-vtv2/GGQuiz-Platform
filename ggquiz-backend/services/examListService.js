@@ -3,12 +3,13 @@ const prisma = require("./prisma");
 const { HttpError } = require("./httpError");
 const { listableExamWhere, isHiddenFrom } = require("./visibility");
 const { TAKEN_WHERE } = require("./examAccess");
+const { IDENTITY_SELECT } = require("./users");
 
 // taken: đã từng dự thi thật; hosted: đã mở phòng thi cho đề đó
 const FILTERS = ["all", "created", "saved", "recent", "taken", "hosted"];
 
 const LIST_INCLUDE = {
-  user: { select: { id: true, name: true } },
+  user: { select: IDENTITY_SELECT },
   _count: { select: { questions: true } },
 };
 const WITH_EXAM = { exam: { include: LIST_INCLUDE } };

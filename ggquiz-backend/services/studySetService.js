@@ -2,6 +2,7 @@
 const prisma = require("./prisma");
 const { HttpError, parseId } = require("./httpError");
 const { parseVisibility, canView } = require("./visibility");
+const { IDENTITY_SELECT } = require("./users");
 const { presentStudySet, readLanguages, readCards } = require("../domain/studySetContent");
 
 const CARDS_IN_ORDER = { orderBy: [{ position: "asc" }, { id: "asc" }] };
@@ -35,7 +36,7 @@ async function getForViewer(rawId, viewerId) {
     where: { id },
     include: {
       // Ảnh đại diện để hiện cụm "Tạo bởi" ở trang chi tiết (chỉ 1 người nên nhẹ)
-      user: { select: { id: true, name: true, email: true, avatar: true } },
+      user: { select: { ...IDENTITY_SELECT, avatar: true } },
       cards: CARDS_IN_ORDER,
     },
   });
@@ -115,7 +116,7 @@ async function update(userId, rawId, body = {}) {
 
   const studySet = await prisma.studySet.findUnique({
     where: { id },
-    include: { cards: CARDS_IN_ORDER, user: { select: { id: true, name: true, email: true } } },
+    include: { cards: CARDS_IN_ORDER, user: { select: IDENTITY_SELECT } },
   });
   return presentStudySet(studySet);
 }

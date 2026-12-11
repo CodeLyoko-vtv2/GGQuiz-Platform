@@ -6,6 +6,7 @@ const {
   countVisibleItems,
 } = require("../services/visibility");
 
+const { IDENTITY_SELECT } = require("../services/users");
 const prisma = new PrismaClient();
 
 const ITEM_TYPES = new Set(["STUDY_SET", "EXAM"]);
@@ -37,7 +38,7 @@ async function resolveFolderItems(folder, viewerId) {
       ? prisma.studySet.findMany({
           where: { id: { in: studySetIds } },
           include: {
-            user: { select: { id: true, name: true } },
+            user: { select: IDENTITY_SELECT },
             cards: { select: { id: true } },
           },
         })
@@ -45,7 +46,7 @@ async function resolveFolderItems(folder, viewerId) {
     examIds.length
       ? prisma.exam.findMany({
           where: { id: { in: examIds } },
-          include: { user: { select: { id: true, name: true } } },
+          include: { user: { select: IDENTITY_SELECT } },
         })
       : [],
   ]);
@@ -259,7 +260,7 @@ exports.getFolderById = async (req, res) => {
       where: { id },
       include: {
         items: { orderBy: { createdAt: "desc" } },
-        user: { select: { id: true, name: true, avatar: true } },
+        user: { select: { ...IDENTITY_SELECT, avatar: true } },
       },
     });
 
@@ -428,7 +429,7 @@ exports.getMyExams = async (req, res) => {
 
     const exams = await prisma.exam.findMany({
       where: { userId },
-      include: { user: { select: { id: true, name: true } } },
+      include: { user: { select: IDENTITY_SELECT } },
       orderBy: { createdAt: "desc" },
     });
 

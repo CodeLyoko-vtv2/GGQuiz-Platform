@@ -185,7 +185,8 @@ async function getSessionOverview(target, hostId) {
     const finished = sessions.isFinished(participant);
     return {
       id: participant.id,
-      name: participant.user?.name || "Thí sinh",
+      displayName: participant.user?.displayName || "Thí sinh",
+      username: participant.user?.username || "",
       status: sessions.displayStatus(participant, session),
       finished,
       published,
@@ -234,7 +235,8 @@ async function getParticipantSheet(target, hostId) {
     },
     participant: {
       id: participant.id,
-      name: participant.user?.name || "Thí sinh",
+      displayName: participant.user?.displayName || "Thí sinh",
+      username: participant.user?.username || "",
       status: participant.status,
       submittedAt: participant.submittedAt,
       violationCount: participant.violationCount || 0,
@@ -363,7 +365,7 @@ async function publishSession(target, hostId) {
 
   const incomplete = targets.filter((item) => item.result.pendingCount > 0);
   if (incomplete.length) {
-    const names = incomplete.slice(0, 5).map((item) => item.participant.user?.name || "Thí sinh");
+    const names = incomplete.slice(0, 5).map((item) => sessions.studentLabel(item.participant));
     const more = incomplete.length > names.length ? ` và ${incomplete.length - names.length} người khác` : "";
     throw new HttpError(
       400,

@@ -1,3 +1,6 @@
+/** Danh tính công khai của một người dùng. Không kèm email; trang chi tiết thêm `avatar` khi cần. */
+const IDENTITY_SELECT = { id: true, displayName: true, username: true };
+
 /**
  * Tìm tài khoản theo email: khớp chính xác trước (tài khoản cũ có thể không phải email chuẩn),
  * rồi mới bỏ qua chữ hoa/thường.
@@ -15,4 +18,4 @@ async function findUserByEmail(prisma, email) {
   return rows.find((row) => row.email.toLowerCase() === lower) || null;
 }
 
-module.exports = { findUserByEmail };
+module.exports = { IDENTITY_SELECT, findUserByEmail };

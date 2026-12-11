@@ -12,7 +12,9 @@ import {
 import { useNavigate } from "react-router-dom";
 import api, { decodeJwtPayload } from "../../api/client";
 import { useUserSettings } from "../../context/UserSettingsContext";
+import { profilePath } from "../../domain/username";
 import AvatarMark from "./AvatarMark";
+import UserIdentityBadge from "./UserIdentityBadge";
 
 const RANK_COLOR = {
   iron: "from-slate-400 to-slate-600",
@@ -56,7 +58,7 @@ function ProfileDropdown({ open, onClose }) {
   const myId = user?.id ?? decodeJwtPayload(localStorage.getItem("token") || "")?.userId;
   const openProfile = () => {
     onClose();
-    if (myId) navigate(`/user/${myId}`);
+    if (myId) navigate(profilePath({ ...user, id: myId }));
   };
 
   return (
@@ -65,8 +67,7 @@ function ProfileDropdown({ open, onClose }) {
         <div className="flex items-center gap-3">
           <AvatarMark user={user} size="lg" className="ring-white/80" />
           <div className="min-w-0">
-            <p className="truncate text-base font-extrabold">{user?.name || "Người dùng"}</p>
-            <p className="truncate text-xs text-white/80">{user?.email}</p>
+            <UserIdentityBadge user={user} size="md" inverse />
             {isPremium ? (
               <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-300/90 px-2 py-0.5 text-[10px] font-black text-slate-900">
                 <Crown className="h-3 w-3" /> PREMIUM

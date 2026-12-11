@@ -1,5 +1,6 @@
 const { PrismaClient } = require("@prisma/client");
 
+const { IDENTITY_SELECT } = require("../services/users");
 const prisma = new PrismaClient();
 
 const PREMIUM_AMOUNT = 99000;
@@ -38,7 +39,8 @@ function formatRequest(item) {
     user: item.user
       ? {
           id: item.user.id,
-          name: item.user.name,
+          displayName: item.user.displayName,
+          username: item.user.username,
           email: item.user.email,
           plan: item.user.plan,
         }
@@ -95,7 +97,7 @@ async function createUpgradeRequest(req, res) {
         durationDays: PREMIUM_DAYS,
         status: "pending",
       },
-      include: { user: { select: { id: true, name: true, email: true, plan: true } } },
+      include: { user: { select: { ...IDENTITY_SELECT, email: true, plan: true } } },
     });
 
     await prisma.appNotification.create({
@@ -134,7 +136,7 @@ async function listUpgradeRequests(req, res) {
         orderBy: { createdAt: "desc" },
         skip: (page - 1) * pageSize,
         take: pageSize,
-        include: { user: { select: { id: true, name: true, email: true, plan: true } } },
+        include: { user: { select: { ...IDENTITY_SELECT, email: true, plan: true } } },
       }),
     ]);
 
@@ -179,7 +181,7 @@ async function approveUpgradeRequest(req, res) {
           reviewedAt: now,
           note: String(req.body?.note || "").slice(0, 500) || null,
         },
-        include: { user: { select: { id: true, name: true, email: true, plan: true } } },
+        include: { user: { select: { ...IDENTITY_SELECT, email: true, plan: true } } },
       }),
       prisma.user.update({
         where: { id: item.userId },
@@ -224,7 +226,7 @@ async function rejectUpgradeRequest(req, res) {
         reviewedAt: new Date(),
         note: String(req.body?.note || "").slice(0, 500) || null,
       },
-      include: { user: { select: { id: true, name: true, email: true, plan: true } } },
+      include: { user: { select: { ...IDENTITY_SELECT, email: true, plan: true } } },
     });
 
     await prisma.appNotification.create({

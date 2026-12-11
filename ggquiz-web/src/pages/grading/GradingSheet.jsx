@@ -16,6 +16,7 @@ import { isBlankAnswer } from "../../domain/examScoringEngine";
 import ConfirmModal from "../../components/common/ConfirmModal";
 import PartScoreTable from "../../components/exams/PartScoreTable";
 import GradingBadge from "../../components/grading/GradingBadge";
+import UserIdentityBadge from "../../components/profile/UserIdentityBadge";
 import QuestionPaper from "../../components/grading/QuestionPaper";
 import ScorePanel, { ReviewRequestNote } from "../../components/grading/ScorePanel";
 import { formatDateTime } from "../../utils/dateFormat";
@@ -199,7 +200,7 @@ function Sheet({ examId, sessionId, participantId }) {
             Danh sách thí sinh
           </button>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="truncate text-lg font-extrabold">{participant.name}</h1>
+            <UserIdentityBadge user={participant} size="md" as="h1" />
             {pendingRequests.length ? <GradingBadge tone="danger" label="Cần phúc khảo" /> : null}
             {published ? <GradingBadge tone="success" label="Đã công bố" /> : null}
             {quit ? <GradingBadge tone="danger" label="Bỏ cuộc" /> : null}

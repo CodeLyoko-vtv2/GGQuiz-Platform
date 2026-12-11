@@ -1,4 +1,5 @@
 import { getStoredUser } from "../api/client";
+import { displayNameOf } from "../domain/username";
 import { PLANNER_CATEGORIES, createDefaultEvents } from "../data/fakePlanner";
 
 const V1_KEY = "ggquiz_planner_events_v1";
@@ -55,7 +56,7 @@ export function newEventId() {
 }
 
 export function defaultCalendarName() {
-  return getStoredUser()?.name?.trim() || "Lịch của tôi";
+  return displayNameOf(getStoredUser(), "Lịch của tôi");
 }
 
 function createDefaultState() {

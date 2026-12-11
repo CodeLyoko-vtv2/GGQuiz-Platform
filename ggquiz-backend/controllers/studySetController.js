@@ -1,6 +1,7 @@
 const { PrismaClient } = require("@prisma/client");
 const { canView, listableWhere } = require("../services/visibility");
 const { sendError } = require("../services/httpError");
+const { IDENTITY_SELECT } = require("../services/users");
 const studySetService = require("../services/studySetService");
 const { languagesOf } = require("../domain/studySetContent");
 
@@ -16,13 +17,7 @@ exports.createStudySet = async (req, res) => {
 };
 
 const listInclude = {
-  user: {
-    select: {
-      id: true,
-      name: true,
-      email: true,
-    },
-  },
+  user: { select: IDENTITY_SELECT },
   cards: {
     select: {
       id: true,
@@ -347,13 +342,7 @@ exports.getMyStudySets = async (req, res) => {
     const studySets = await prisma.studySet.findMany({
       where: { userId },
       include: {
-        user: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-          },
-        },
+        user: { select: IDENTITY_SELECT },
         cards: {
           select: {
             id: true,
@@ -391,13 +380,7 @@ exports.searchStudySets = async (req, res) => {
         ...listableWhere(req.user?.id),
       },
       include: {
-        user: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-          },
-        },
+        user: { select: IDENTITY_SELECT },
         cards: {
           select: {
             id: true,

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Search } from "lucide-react";
 import api, { getApiErrorMessage } from "../api/client";
+import { AuthorName } from "../components/profile/UserIdentityBadge";
 
 function SearchResults() {
   const [searchParams] = useSearchParams();
@@ -89,11 +90,11 @@ function SearchResults() {
         ) : (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
             {studySets.map((item) => (
-              <Link
+              <div
                 key={item.id}
-                to={`/set/${item.id}`}
-                className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition hover:border-purple-200 hover:shadow-md"
+                className="relative rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition hover:border-purple-200 hover:shadow-md"
               >
+                <Link to={`/set/${item.id}`} aria-label={item.title} className="absolute inset-0" />
                 <p className="text-xs font-semibold tracking-wide text-purple-600 uppercase">
                   Học phần
                 </p>
@@ -102,9 +103,9 @@ function SearchResults() {
                   <p className="mt-2 line-clamp-2 text-sm text-gray-500">{item.description}</p>
                 ) : null}
                 <p className="mt-4 text-sm text-gray-500">
-                  {item.cardCount} thuật ngữ · {item.user?.name || "Người dùng"}
+                  {item.cardCount} thuật ngữ · <AuthorName user={item.user} />
                 </p>
-              </Link>
+              </div>
             ))}
           </div>
         )}

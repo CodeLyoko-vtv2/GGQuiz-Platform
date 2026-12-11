@@ -109,7 +109,8 @@ async function getMine(target, userId) {
     session: info,
     participant: {
       id: participant.id,
-      name: participant.user?.name || "Thí sinh",
+      displayName: participant.user?.displayName || "Thí sinh",
+      username: participant.user?.username || "",
       quit: participant.status === "quit",
       submittedAt: participant.submittedAt,
       score: participant.score,
@@ -165,7 +166,7 @@ async function createReviewRequest(params, userId, { questionId = null, reason }
         participantId: participant.id,
         examId: session.examId,
         examTitle: session.exam.title,
-        studentName: participant.user?.name || "Thí sinh",
+        studentName: sessions.studentLabel(participant),
         questionNumber,
       }),
     ]),

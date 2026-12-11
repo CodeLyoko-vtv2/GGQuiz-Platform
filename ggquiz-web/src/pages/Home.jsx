@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ClipboardList, Layers3, Sparkles } from "lucide-react";
 import api, { getApiErrorMessage } from "../api/client";
+import { AuthorName } from "../components/profile/UserIdentityBadge";
 import { listTextbooks } from "../api/curriculumApi";
 import { openAssistant } from "../components/ai/openAssistant";
 import BookCatalogCard from "../components/curriculum/BookCatalogCard";
@@ -58,7 +59,8 @@ function Home() {
           key: `set-${item.id}`,
           kind: "set",
           title: item.title,
-          meta: `${item.cardCount || 0} thuật ngữ · ${item.user?.name || "Bạn"}`,
+          meta: `${item.cardCount || 0} thuật ngữ`,
+          author: item.user,
           href: `/set/${item.id}`,
           at: new Date(item.viewedAt || item.lastAccessedAt || item.createdAt || 0).getTime(),
         }));
@@ -66,7 +68,8 @@ function Home() {
           key: `exam-${item.id}`,
           kind: "exam",
           title: item.title,
-          meta: `${item.durationMinutes || 45} phút · ${item.user?.name || "Bạn"}`,
+          meta: `${item.durationMinutes || 45} phút`,
+          author: item.user,
           href: `/exams/${item.id}`,
           at: new Date(item.viewedAt || item.lastAccessedAt || item.createdAt || 0).getTime(),
         }));
@@ -145,11 +148,8 @@ function Home() {
             ) : (
               <div className="grid gap-3 sm:grid-cols-2">
                 {recents.map((item) => (
-                  <Link
-                    key={item.key}
-                    to={item.href}
-                    className="gg-card flex items-center gap-3 px-4 py-3.5"
-                  >
+                  <div key={item.key} className="gg-card relative flex items-center gap-3 px-4 py-3.5">
+                    <Link to={item.href} aria-label={item.title} className="absolute inset-0" />
                     <span className="gg-cut-sm flex h-11 w-11 shrink-0 items-center justify-center bg-[#8E97FD]/15 text-[#8E97FD]">
                       {item.kind === "exam" ? (
                         <ClipboardList className="h-5 w-5" />
@@ -159,9 +159,11 @@ function Home() {
                     </span>
                     <span className="min-w-0">
                       <span className="block truncate font-semibold text-gg-text">{item.title}</span>
-                      <span className="mt-0.5 block truncate text-xs text-gg-muted">{item.meta}</span>
+                      <span className="mt-0.5 block truncate text-xs text-gg-muted">
+                        {item.meta} · <AuthorName user={item.author} fallback="Bạn" />
+                      </span>
                     </span>
-                  </Link>
+                  </div>
                 ))}
               </div>
             )}

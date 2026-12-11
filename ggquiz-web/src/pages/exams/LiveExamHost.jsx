@@ -12,6 +12,7 @@ import {
   WifiOff,
 } from "lucide-react";
 import api, { getApiErrorMessage } from "../../api/client";
+import UserIdentityBadge from "../../components/profile/UserIdentityBadge";
 import { formatPoints } from "../../utils/scoreFormat";
 
 const STATUS_META = {
@@ -83,7 +84,7 @@ function LiveExamHost() {
       const scoreA = a.score ?? -1;
       const scoreB = b.score ?? -1;
       if (scoreB !== scoreA) return scoreB - scoreA;
-      return String(a.name).localeCompare(String(b.name), "vi");
+      return String(a.displayName).localeCompare(String(b.displayName), "vi");
     });
   }, [session]);
 
@@ -296,9 +297,9 @@ function LiveExamHost() {
                           onClick={() => navigate(`/exams/${session.exam?.id}/grading/${id}/${row.id}`)}
                           disabled={!FINISHED.includes(row.status)}
                           title={FINISHED.includes(row.status) ? "Chấm bài" : "Thí sinh chưa nộp bài"}
-                          className="font-bold text-indigo-700 hover:underline disabled:cursor-default disabled:text-slate-800 disabled:no-underline"
+                          className="hover:underline disabled:cursor-default disabled:no-underline"
                         >
-                          {row.name}
+                          <UserIdentityBadge user={row} />
                         </button>
                       </td>
                       <td className="px-5 py-3">

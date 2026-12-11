@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Crosshair, Gamepad2, Mail, Target, Trophy, User } from "lucide-react";
 import api, { getApiErrorMessage, getStoredUser } from "../api/client";
+import UserIdentityBadge from "../components/profile/UserIdentityBadge";
+import { useUserSettings } from "../context/UserSettingsContext";
+import { displayNameOf } from "../domain/username";
 
 function UserProfile() {
   const storedUser = useMemo(() => getStoredUser(), []);
+  const { user: me } = useUserSettings();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [profile, setProfile] = useState(null);
@@ -36,9 +40,9 @@ function UserProfile() {
     };
   }, []);
 
-  const user = profile?.user || storedUser;
+  const user = { ...storedUser, ...profile?.user, ...me };
   const stats = profile?.stats;
-  const initial = (user?.name || "U").trim().charAt(0).toUpperCase();
+  const initial = Array.from(displayNameOf(user, "U"))[0].toUpperCase();
 
   if (loading) {
     return (
@@ -74,12 +78,14 @@ function UserProfile() {
               <p className="text-xs font-bold tracking-[0.25em] text-cyan-300 uppercase">
                 Player Profile
               </p>
-              <h1 className="mt-2 text-3xl font-black">{user?.name || "Tuyển thủ GGQuiz"}</h1>
+              <div className="mt-2">
+                <UserIdentityBadge user={user} size="lg" inverse copyable as="h1" />
+              </div>
               <p className="mt-2 inline-flex items-center gap-2 text-sm text-slate-300">
                 <Mail className="h-4 w-4 text-purple-300" />
                 {user?.email || "—"}
               </p>
-              <p className="mt-3 inline-flex items-center gap-2 rounded-full border border-purple-400/40 bg-purple-500/10 px-3 py-1 text-xs font-semibold text-purple-200">
+              <p className="mt-3 inline-flex items-center gap-2 rounded-full sm:ml-3 border border-purple-400/40 bg-purple-500/10 px-3 py-1 text-xs font-semibold text-purple-200">
                 <User className="h-3.5 w-3.5" />
                 {user?.role || "STUDENT"}
               </p>
@@ -95,7 +101,7 @@ function UserProfile() {
         <section className="mt-8">
           <div className="mb-4 flex items-center gap-2">
             <Crosshair className="h-5 w-5 text-cyan-400" />
-            <h2 className="text-lg font-extrabold tracking-wide text-white uppercase">
+            <h2 className="text-lg font-extrabold tracking-wide text-gg-text uppercase">
               Bảng thông số
             </h2>
           </div>

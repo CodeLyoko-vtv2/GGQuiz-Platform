@@ -70,7 +70,7 @@ export function UserSettingsProvider({ children }) {
   }, [upgradePending, user?.id]);
 
   const persist = async (patch) => {
-    const { data } = await api.put("/users/me", patch);
+    const { data } = await api.patch("/users/profile", patch);
     applyUser(data.user);
     return data.user;
   };

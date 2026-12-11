@@ -130,7 +130,7 @@ exports.shareByEmail = async (req, res) => {
 
     const sender = await prisma.user.findUnique({
       where: { id: userId },
-      select: { name: true, status: true },
+      select: { displayName: true, status: true },
     });
     if (!sender || sender.status === "banned") {
       return res.status(403).json({ message: "Tài khoản của bạn không gửi được email" });
@@ -155,7 +155,7 @@ exports.shareByEmail = async (req, res) => {
     }
 
     const mail = {
-      senderName: oneLine(sender.name, 80) || "Một người dùng GGQuiz",
+      senderName: oneLine(sender.displayName, 80) || "Một người dùng GGQuiz",
       kind: resource.kind,
       title: oneLine(content.title, 150),
       description: oneLine(content.description, 300),

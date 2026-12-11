@@ -28,9 +28,11 @@ export default function UsersPage() {
     }
   }
 
+  const [searchKey, setSearchKey] = useState(0);
+
   useEffect(() => {
     load();
-  }, [page, pageSize, role, status]);
+  }, [page, pageSize, role, status, searchKey]);
 
   async function patch(id, body) {
     try {
@@ -51,11 +53,11 @@ export default function UsersPage() {
         <Space wrap style={{ marginBottom: 16 }}>
           <Input.Search
             allowClear
-            placeholder="Tìm tên hoặc email"
-            style={{ width: 280 }}
+            placeholder="Tìm tên hiển thị, @username, email"
+            style={{ width: 320 }}
             onSearch={() => {
               setPage(1);
-              load();
+              setSearchKey((value) => value + 1);
             }}
             onChange={(event) => setQ(event.target.value)}
           />
@@ -89,6 +91,7 @@ export default function UsersPage() {
         </Space>
         <Table
           rowKey="id"
+          scroll={{ x: 950 }}
           loading={loading}
           dataSource={rows}
           pagination={{
@@ -104,21 +107,27 @@ export default function UsersPage() {
           }}
           columns={[
             {
-              title: "Người dùng",
+              title: "Tên hiển thị",
               render: (_, row) => (
                 <Space>
-                  <Avatar src={row.avatar || undefined}>{row.name?.[0]}</Avatar>
+                  <Avatar src={row.avatar || undefined}>{Array.from(row.displayName || "")[0]}</Avatar>
                   <div>
-                    <div>{row.name}</div>
+                    <div>{row.displayName}</div>
                     <Typography.Text type="secondary">{row.email}</Typography.Text>
                   </div>
                 </Space>
               ),
             },
             {
+              title: "@username",
+              dataIndex: "username",
+              width: 190,
+              render: (value) => <Typography.Text copyable={{ text: value }}>@{value}</Typography.Text>,
+            },
+            {
               title: "Role",
               dataIndex: "role",
-              width: 180,
+              width: 170,
               render: (value, row) => (
                 <Select
                   value={value}
@@ -135,13 +144,13 @@ export default function UsersPage() {
             {
               title: "Ngày đăng ký",
               dataIndex: "createdAt",
-              width: 160,
+              width: 130,
               render: (value) => dayjs(value).format("DD/MM/YYYY"),
             },
             {
               title: "Trạng thái",
               dataIndex: "status",
-              width: 120,
+              width: 110,
               render: (value) => (
                 <Tag color={value === "banned" ? "red" : "green"}>
                   {value === "banned" ? "Đã khóa" : "Hoạt động"}
@@ -150,7 +159,7 @@ export default function UsersPage() {
             },
             {
               title: "",
-              width: 130,
+              width: 100,
               render: (_, row) => (
                 <Button
                   danger={row.status !== "banned"}

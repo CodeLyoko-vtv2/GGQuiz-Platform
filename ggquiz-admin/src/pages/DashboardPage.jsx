@@ -17,6 +17,7 @@ import {
 } from "recharts";
 import dayjs from "dayjs";
 import api, { getApiErrorMessage } from "../api/client";
+import UserIdentityBadge from "../components/UserIdentityBadge";
 
 export default function DashboardPage() {
   const [data, setData] = useState(null);
@@ -93,8 +94,8 @@ export default function DashboardPage() {
                 { title: "Khối", dataIndex: "grade", width: 110 },
                 {
                   title: "Tác giả",
-                  dataIndex: ["user", "name"],
-                  width: 140,
+                  width: 160,
+                  render: (_, row) => <UserIdentityBadge user={row.user} strong={false} />,
                 },
                 {
                   title: "Lượt thi",
@@ -114,7 +115,7 @@ export default function DashboardPage() {
               pagination={false}
               dataSource={data?.topUsers || []}
               columns={[
-                { title: "Người dùng", dataIndex: "name" },
+                { title: "Người dùng", render: (_, row) => <UserIdentityBadge user={row} /> },
                 { title: "Email", dataIndex: "email" },
                 {
                   title: "Điểm hoạt động",

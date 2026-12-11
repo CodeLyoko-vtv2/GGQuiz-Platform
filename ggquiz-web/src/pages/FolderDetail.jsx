@@ -16,6 +16,8 @@ import LibraryFilterDropdown from "../components/LibraryFilterDropdown";
 import VisibilityBadge from "../components/VisibilityBadge";
 import ResourceActionMenu from "../components/common/ResourceActionMenu";
 import AuthorLink from "../components/profile/AuthorLink";
+import { AuthorName } from "../components/profile/UserIdentityBadge";
+import { displayNameOf } from "../domain/username";
 
 const MATERIAL_TABS = [
   { key: "sets", label: "Thẻ ghi nhớ", itemType: "STUDY_SET" },
@@ -317,7 +319,8 @@ function FolderDetail() {
                 >
                   <TypeIcon itemType={item.itemType} />
                 </div>
-                <Link to={itemHref(item)} className="min-w-0 flex-1 transition hover:opacity-80">
+                <div className="min-w-0 flex-1">
+                  <Link to={itemHref(item)} className="block transition hover:opacity-80">
                   <p className="flex flex-wrap items-center gap-2 text-xs font-semibold tracking-wide text-purple-600 uppercase">
                     {typeLabel(item.itemType)}
                     {isOwner && isShared ? (
@@ -329,12 +332,12 @@ function FolderDetail() {
                   <h3 className="mt-1 truncate text-lg font-bold text-gray-900">
                     {item.title}
                   </h3>
+                  </Link>
                   <p className="mt-1 text-sm text-gray-500">
-                    {item.itemType === "STUDY_SET"
-                      ? `${item.cardCount || 0} thuật ngữ · ${item.user?.name || "Bạn"}`
-                      : item.user?.name || "Bạn"}
+                    {item.itemType === "STUDY_SET" ? `${item.cardCount || 0} thuật ngữ · ` : ""}
+                    <AuthorName user={item.user} fallback="Bạn" />
                   </p>
-                </Link>
+                </div>
                 {isOwner ? (
                   <button
                     type="button"
@@ -420,7 +423,7 @@ function FolderDetail() {
                           <p className="text-xs text-gray-500">
                             {currentItemType === "STUDY_SET"
                               ? `${item.cardCount || 0} thuật ngữ`
-                              : item.user?.name || "Bạn"}
+                              : displayNameOf(item.user, "Bạn")}
                           </p>
                         </div>
                         <button

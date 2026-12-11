@@ -1,5 +1,6 @@
 const { PrismaClient } = require("@prisma/client");
 const { gradePractice } = require("../services/practiceService");
+const { IDENTITY_SELECT } = require("../services/users");
 const examList = require("../services/examListService");
 const { assertCanOpenExam } = require("../services/examAccess");
 const { sendError, parseId } = require("../services/httpError");
@@ -170,7 +171,7 @@ exports.getExamById = async (req, res) => {
       where: { id },
       include: {
         // Ảnh đại diện cho cụm "Tạo bởi" ở trang chi tiết
-        user: { select: { id: true, name: true, avatar: true } },
+        user: { select: { ...IDENTITY_SELECT, avatar: true } },
         questions: { orderBy: { sortOrder: "asc" } },
         _count: { select: { questions: true } },
       },
@@ -291,7 +292,7 @@ exports.createExam = async (req, res) => {
         },
       },
       include: {
-        user: { select: { id: true, name: true } },
+        user: { select: IDENTITY_SELECT },
         questions: { orderBy: { sortOrder: "asc" } },
         _count: { select: { questions: true } },
       },
@@ -467,7 +468,7 @@ exports.updateExam = async (req, res) => {
       where: { id },
       data,
       include: {
-        user: { select: { id: true, name: true } },
+        user: { select: IDENTITY_SELECT },
         questions: { orderBy: { sortOrder: "asc" } },
         _count: { select: { questions: true } },
       },

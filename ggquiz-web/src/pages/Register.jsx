@@ -3,14 +3,20 @@ import { Link, useNavigate } from "react-router-dom";
 import { X } from "lucide-react";
 import api from "../api/client";
 import PasswordInput from "../components/auth/PasswordInput";
+import UsernameField from "../components/profile/UsernameField";
+import { DISPLAY_NAME_MAX, slugifyUsername, usernameFormatError } from "../domain/username";
+import useUsernameAvailability from "../hooks/useUsernameAvailability";
 import { authError, emailError, inputClass, passwordError } from "../utils/authForm";
 
 const labelClass = "mb-1.5 block text-sm font-medium text-gg-muted";
 
-function validate({ name, email, password, confirmPassword }) {
-  const cleanName = name.replace(/\s+/g, " ").trim();
-  if (cleanName.length < 2 || cleanName.length > 50) return "Tên người dùng phải từ 2 đến 50 ký tự.";
+function validate({ displayName, username, email, password, confirmPassword }) {
+  const length = Array.from(displayName.replace(/\s+/g, " ").trim()).length;
+  if (length < 2 || length > DISPLAY_NAME_MAX) {
+    return `Tên hiển thị phải từ 2 đến ${DISPLAY_NAME_MAX} ký tự.`;
+  }
   return (
+    usernameFormatError(username) ||
     emailError(email) ||
     passwordError(password) ||
     (password !== confirmPassword ? "Mật khẩu nhập lại không khớp." : "")
@@ -20,7 +26,7 @@ function validate({ name, email, password, confirmPassword }) {
 function Register() {
   const navigate = useNavigate();
   const [form, setForm] = useState({
-    name: "",
+    displayName: "",
     email: "",
     password: "",
     confirmPassword: "",
@@ -28,6 +34,24 @@ function Register() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [pendingEmail, setPendingEmail] = useState("");
+  // Chưa tự gõ username thì lấy gợi ý từ tên hiển thị, không có thì từ tiền tố email
+  const [typed, setTyped] = useState(null);
+  const [replacement, setReplacement] = useState({ base: "", value: "" });
+  const fromName = slugifyUsername(form.displayName);
+  const fromEmail = slugifyUsername(form.email.split("@")[0]);
+  const base = [fromName, fromEmail].find((slug) => slug.length >= 3) || "";
+  const username = typed ?? (replacement.base === base ? replacement.value : base);
+  const availability = useUsernameAvailability(username);
+
+  // Gợi ý tự động bị trùng thì đổi sang tên còn trống mà máy chủ đề xuất
+  if (typed === null && availability.status === "taken" && availability.suggestion) {
+    setReplacement({ base, value: availability.suggestion });
+  }
+
+  const handleUsername = (value) => {
+    setTyped(value);
+    setError("");
+  };
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -39,7 +63,9 @@ function Register() {
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (loading) return;
-    const invalid = validate(form);
+    const invalid =
+      validate({ ...form, username }) ||
+      (availability.status === "taken" ? availability.message : "");
     if (invalid) {
       setError(invalid);
       return;
@@ -51,7 +77,12 @@ function Register() {
     try {
       const { data } = await api.post(
         "/auth/register",
-        { name: form.name, email: form.email.trim(), password: form.password },
+        {
+          displayName: form.displayName,
+          username,
+          email: form.email.trim(),
+          password: form.password,
+        },
         { skipAuthHandler: true }
       );
       navigate("/verify-email", { state: { email: data.email, justSent: true } });
@@ -86,21 +117,32 @@ function Register() {
 
         <form className="space-y-4" onSubmit={handleSubmit} noValidate>
           <div>
-            <label htmlFor="name" className={labelClass}>
-              Tên người dùng
+            <label htmlFor="displayName" className={labelClass}>
+              Tên hiển thị
             </label>
             <input
-              id="name"
-              name="name"
+              id="displayName"
+              name="displayName"
               type="text"
               autoComplete="name"
-              maxLength={50}
-              value={form.name}
+              maxLength={DISPLAY_NAME_MAX}
+              value={form.displayName}
               onChange={handleChange}
-              placeholder="Nhập tên của bạn"
+              placeholder="Nguyễn Văn A"
               className={inputClass}
             />
+            <p className="mt-1 text-xs text-gg-muted">
+              Hiện trên trang cá nhân, học phần và đề thi. Có thể trùng với người khác.
+            </p>
           </div>
+
+          <UsernameField
+            id="username"
+            value={username}
+            onChange={handleUsername}
+            availability={availability}
+            labelClassName="block text-sm font-medium text-gg-muted"
+          />
 
           <div>
             <label htmlFor="email" className={labelClass}>

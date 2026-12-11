@@ -24,6 +24,7 @@ Four independent npm projects with no root `package.json` or workspace tooling. 
 npm run dev                 # plain `node server.js`; restart manually after edits
 npx prisma generate
 npx prisma db push          # the repo has no migrations folder
+node scripts/backfill-usernames.js [--apply]   # once, before db push, on a database without User.username
 
 # web / admin
 npm run dev
@@ -46,7 +47,7 @@ Frontend: `VITE_API_URL` (includes the `/api` suffix) and, for web, `VITE_PIXABA
 
 ## Backend
 
-`server.js` mounts one router per domain under `/api/*`, following `routes/xRoutes.js` → `controllers/xController.js`. Textbooks, grading, exam results, live exams, notifications, practice runs, the exam list and study set read / create / update go further, `routes` → `controllers` → `services` → Prisma: the controller only handles HTTP, the service holds the rules and throws `HttpError` (`services/httpError.js`), and pure logic with no I/O sits in `domain/`. Write new code that way. The older controllers (admin, auth, billing, exam, folder, quiz result, share, study set, user) still query Prisma directly for the rest. `services/` also holds shared helpers (mail, visibility, Gemini client, document and web page reading, and `translatedPdf.js`, which uses Puppeteer).
+`server.js` mounts one router per domain under `/api/*`, following `routes/xRoutes.js` → `controllers/xController.js`. Textbooks, grading, exam results, live exams, notifications, practice runs, the exam list, study set read / create / update, registration and user profiles go further, `routes` → `controllers` → `services` → Prisma: the controller only handles HTTP, the service holds the rules and throws `HttpError` (`services/httpError.js`), and pure logic with no I/O sits in `domain/`. Write new code that way. The older controllers (admin, auth, billing, exam, folder, quiz result, share, study set, user) still query Prisma directly for the rest. `services/` also holds shared helpers (mail, visibility, Gemini client, document and web page reading, and `translatedPdf.js`, which uses Puppeteer).
 
 - **Auth**: `authMiddleware` (JWT required; sets `req.user.id` from the token's `userId`), `optionalAuthMiddleware` (public routes that personalise when logged in), and `adminMiddleware(roles)`, which re-reads the user from the DB to check role and ban status and sets `req.admin`.
 - **Roles**: `STUDENT` (default), `TEACHER`, `ADMIN`. All back-office endpoints live in `routes/adminRoutes.js`, even those implemented in curriculum or billing controllers. `TEACHER` gets most content editing; deletes, users, reports and upgrade approvals are `ADMIN` only.
@@ -56,6 +57,17 @@ Frontend: `VITE_API_URL` (includes the `/api` suffix) and, for web, `VITE_PIXABA
 - **Premium**: manual bank transfer. The user creates an `UpgradeRequest`, an admin approves it, and `plan`/`premiumUntil` are set. The "is premium" check lives in `billingController.js`.
 - **AI**: Gemini calls try a fallback list of model names (`GEMINI_MODELS` in `services/geminiClient.js`). `POST /api/ai/chat` is the chat. `POST /api/ai/draft` (`contentDraftController.js`) returns either a follow-up question or a study set / exam draft and writes nothing to the database; the web saves an accepted draft through the ordinary `POST /api/studysets` and `/api/exams`.
 - **Files**: uploads are written to local `uploads/` and only `/uploads/curriculum` is served statically (with range headers exposed for the PDF reader); the DB stores relative paths. Textbook files go through `POST /api/admin/upload?kind=pdf|cover|audio`, 80 MB at most. `uploads/` is ignored by `ggquiz-backend/.gitignore` (keep that file UTF-8; git cannot read UTF-16), so uploaded files exist only on the machine that received them.
+
+## Users: display name and @username
+
+- `User.displayName` is free text, may repeat (Vietnamese, spaces, emoji; 2–80 characters). It is `@map("name")`: the database column is still `name`, so raw SQL uses `name`. There is no `user.name` in Prisma or in API responses.
+- `User.username` is unique and required: lowercase `a-z 0-9 _ .`, 3–30 characters, starting and ending with a letter or digit, no `..`, not a reserved word. The rules live in backend `domain/usernameValidator.js`; web `domain/username.js` repeats the format part (not the reserved list), so change both. A new top-level web route should be added to `RESERVED_USERNAMES`.
+- Any code that creates a user must set both. Without a chosen username (first admin, a future social login) use `userService.suggestUsername(name, emailPrefix)`. There is no Google / OAuth login yet.
+- `services/userService.js` holds username checks, profile updates and public profiles; `services/authService.js` holds registration. A taken username is a 409 with `field: "username"`.
+- Return other people with `IDENTITY_SELECT` (`services/users.js`: `id`, `displayName`, `username`; no email), adding `avatar` only on detail pages because avatars can be large data URLs.
+- API: `GET /api/users/check-username` (public), `PATCH /api/users/profile` (`PUT /me` is the same handler), `GET /api/users/u/:username` (profile with study sets and exams, empty lists when private). The `/:id` routes remain for folders and old links.
+- Web: the profile is `/u/:username`; `/user/:id` redirects there. Show identity with `components/profile/UserIdentityBadge.jsx` (two lines) or its `AuthorName` (one linked line). On a clickable card, put an `absolute inset-0` link under the content so the author link is not nested inside it. `hooks/useUsernameAvailability.js` + `components/profile/UsernameField.jsx` do the live check.
+- Admin has its own `components/UserIdentityBadge.jsx`; user search matches display name, username and email.
 
 ## Flashcards (one term, 1–4 definitions)
 

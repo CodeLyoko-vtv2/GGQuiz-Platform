@@ -9,7 +9,10 @@ import {
   parseBackgroundInput,
   resizeImageFile,
 } from "../../utils/appearance";
+import { DISPLAY_NAME_MAX, displayNameOf } from "../../domain/username";
+import useUsernameAvailability from "../../hooks/useUsernameAvailability";
 import AvatarMark from "./AvatarMark";
+import UsernameField from "./UsernameField";
 
 const TABS = [
   { id: "profile", label: "Hồ sơ" },
@@ -22,7 +25,8 @@ function SettingsModal() {
   const { modal, closeModal, user, persist, theme, setTheme, language, setLanguage, background, setBackground, logout } =
     settings;
   const [tab, setTab] = useState("profile");
-  const [name, setName] = useState(user?.name || "");
+  const [displayName, setDisplayName] = useState(displayNameOf(user, ""));
+  const [username, setUsername] = useState(user?.username || "");
   const [birthday, setBirthday] = useState(user?.birthday ? String(user.birthday).slice(0, 10) : "");
   const [avatar, setAvatar] = useState(user?.avatar || "");
   const [bgInput, setBgInput] = useState(background?.url || background?.videoId || "");
@@ -30,20 +34,37 @@ function SettingsModal() {
   const [confirmDelete, setConfirmDelete] = useState("");
   const [busy, setBusy] = useState("");
 
+  const availability = useUsernameAvailability(modal === "settings" ? username : "", {
+    currentUsername: user?.username,
+  });
+  const saved = {
+    displayName: displayNameOf(user, ""),
+    username: user?.username || "",
+    birthday: user?.birthday ? String(user.birthday).slice(0, 10) : "",
+    avatar: user?.avatar || "",
+    background: background?.url || background?.videoId || "",
+  };
+
+  // Hồ sơ được tải lại định kỳ: chỉ đổ lại ô nhập khi giá trị thật sự đổi, kẻo mất chữ đang gõ
   useEffect(() => {
     if (modal !== "settings") return;
-    setName(user?.name || "");
-    setBirthday(user?.birthday ? String(user.birthday).slice(0, 10) : "");
-    setAvatar(user?.avatar || "");
-    setBgInput(background?.url || background?.videoId || "");
-  }, [modal, user, background]);
+    setDisplayName(saved.displayName);
+    setUsername(saved.username);
+    setBirthday(saved.birthday);
+    setAvatar(saved.avatar);
+    setBgInput(saved.background);
+  }, [modal, saved.displayName, saved.username, saved.birthday, saved.avatar, saved.background]);
 
   if (modal !== "settings") return null;
 
   const saveProfile = async () => {
+    if (!username) return toast.error("Vui lòng nhập tên người dùng.");
+    if (availability.status === "invalid" || availability.status === "taken") {
+      return toast.error(availability.message);
+    }
     setBusy("profile");
     try {
-      await persist({ name, birthday: birthday || null, avatar });
+      await persist({ displayName, username, birthday: birthday || null, avatar });
       toast.success("Đã lưu hồ sơ");
     } catch (err) {
       toast.error(getApiErrorMessage(err));
@@ -115,7 +136,7 @@ function SettingsModal() {
           {tab === "profile" ? (
             <div className="space-y-5">
               <div className="flex items-center gap-4">
-                <AvatarMark user={{ ...user, avatar }} size="xl" />
+                <AvatarMark user={{ ...user, displayName, avatar }} size="xl" />
                 <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold dark:border-slate-700">
                   <ImagePlus className="h-4 w-4" />
                   Tải ảnh từ máy
@@ -154,14 +175,30 @@ function SettingsModal() {
                   ))}
                 </div>
               </div>
-              <label className="block text-sm font-semibold">
-                Tên người dùng
+              <div>
+                <label htmlFor="settings-display-name" className="block text-sm font-semibold">
+                  Tên hiển thị
+                </label>
                 <input
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  id="settings-display-name"
+                  value={displayName}
+                  maxLength={DISPLAY_NAME_MAX}
+                  autoComplete="name"
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  aria-describedby="settings-display-name-hint"
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 font-medium outline-none dark:border-slate-700 dark:bg-slate-800"
                 />
-              </label>
+                <p id="settings-display-name-hint" className="mt-1 text-xs text-gg-muted">
+                  Tên hiển thị trên trang cá nhân, thẻ học phần và đề thi. Có thể trùng với người khác.
+                </p>
+              </div>
+              <UsernameField
+                id="settings-username"
+                value={username}
+                onChange={setUsername}
+                availability={availability}
+                labelClassName="block text-sm font-semibold"
+              />
               <label className="block text-sm font-semibold">
                 Ngày sinh
                 <input

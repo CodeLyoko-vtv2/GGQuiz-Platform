@@ -8,6 +8,7 @@ import { SESSION_STATUS } from "../../domain/gradingStatus";
 import { formatDateTime } from "../../utils/dateFormat";
 import { formatPoints } from "../../utils/scoreFormat";
 import ConfirmModal from "../common/ConfirmModal";
+import UserIdentityBadge from "../profile/UserIdentityBadge";
 import GradingBadge from "./GradingBadge";
 
 // Phòng còn mở thì thí sinh vẫn đang nộp bài, tự làm mới danh sách
@@ -30,7 +31,7 @@ function ParticipantRow({ row, sheetPath, highlighted }) {
   return (
     <tr className={`border-t border-gg-border ${highlighted ? "bg-amber-50 dark:bg-amber-500/10" : ""}`}>
       <th scope="row" className="px-4 py-3 text-left">
-        <span className="font-bold [overflow-wrap:anywhere]">{row.name}</span>
+        <UserIdentityBadge user={row} />
         <span className="block text-xs font-medium text-gg-muted">
           {row.finished ? `Nộp lúc ${formatDateTime(row.submittedAt)}` : ""}
           {row.violationCount ? ` · ${row.violationCount} cảnh báo` : ""}

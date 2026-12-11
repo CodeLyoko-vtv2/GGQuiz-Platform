@@ -1,6 +1,7 @@
 // Tài khoản quản trị đầu tiên: được tạo ở lần đăng nhập đầu nếu chưa có ai là ADMIN
 const bcrypt = require("bcryptjs");
 const prisma = require("./prisma");
+const { suggestUsername } = require("./userService");
 
 async function ensureAdminUser() {
   const existing = await prisma.user.findFirst({ where: { role: "ADMIN" } });
@@ -20,7 +21,8 @@ async function ensureAdminUser() {
 
   return prisma.user.create({
     data: {
-      name: "Quản trị viên",
+      displayName: "Quản trị viên",
+      username: await suggestUsername("Quản trị viên"),
       email,
       password: hashed,
       role: "ADMIN",
