@@ -7,6 +7,8 @@ import GradeField from "../../components/exams/GradeField";
 import { joinGrade, splitGrade } from "../../utils/examGrades";
 import ExamPrivacyModal from "../../components/exams/ExamPrivacyModal";
 import { visibilityLabel } from "../../utils/examVisibility";
+import { t } from "../../i18n";
+import ThematicLoader from "../../components/common/ThematicLoader";
 
 function EditExam() {
   const { id } = useParams();
@@ -32,7 +34,7 @@ function EditExam() {
         const exam = data.exam;
         if (!exam) throw new Error("missing");
         if (meId == null || Number(meId) !== Number(exam.userId)) {
-          toast.error("Chỉ người tạo đề mới được chỉnh sửa.");
+          toast.error(t("Chỉ người tạo bí kíp mới được chỉnh sửa."));
           navigate(`/exams/${id}`, { replace: true });
           return;
         }
@@ -64,18 +66,18 @@ function EditExam() {
     event.preventDefault();
     if (saving) return;
     if (!title.trim()) {
-      toast.error("Vui lòng nhập tên đề thi.");
+      toast.error(t("Vui lòng nhập tên bí kíp."));
       return;
     }
     if (!visibility) {
-      toast.error("Hãy chọn quyền riêng tư trước khi lưu.");
+      toast.error(t("Hãy chọn quyền riêng tư trước khi lưu."));
       setPrivacyOpen(true);
       return;
     }
 
     const grade = joinGrade(gradeOption, customGrade);
     if (!grade) {
-      toast.error("Vui lòng nhập khối / lớp.");
+      toast.error(t("Vui lòng nhập khối / lớp."));
       return;
     }
 
@@ -88,7 +90,7 @@ function EditExam() {
         durationMinutes: Number(durationMinutes) || 45,
         visibility,
       });
-      toast.success("Đã cập nhật đề thi.");
+      toast.success(t("Đã cập nhật bí kíp."));
       navigate(`/exams/${id}`);
     } catch (err) {
       toast.error(getApiErrorMessage(err));
@@ -100,7 +102,7 @@ function EditExam() {
   if (loading) {
     return (
       <div className="bg-gray-50 px-8 py-12">
-        <p className="text-center text-sm text-gray-500">Đang tải đề thi...</p>
+        <ThematicLoader size="page" label={t("Đang tải bí kíp...")} />
       </div>
     );
   }
@@ -112,9 +114,9 @@ function EditExam() {
       <form onSubmit={handleSubmit} className="mx-auto max-w-3xl">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-extrabold text-gray-900">Chỉnh sửa đề thi</h1>
+            <h1 className="text-2xl font-extrabold text-gray-900">{t("Chỉnh sửa bí kíp")}</h1>
             <p className="mt-1 text-sm text-gray-500">
-              Cập nhật thông tin chung và quyền riêng tư. Nội dung câu hỏi giữ nguyên.
+              {t("Cập nhật thông tin chung và quyền riêng tư. Nội dung câu hỏi giữ nguyên.")}
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
@@ -124,14 +126,14 @@ function EditExam() {
               className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700 shadow-sm hover:bg-slate-50"
             >
               <Lock className="h-4 w-4" />
-              {visibility ? visibilityLabel(visibility) : "Quyền riêng tư"}
+              {visibility ? visibilityLabel(visibility) : t("Quyền riêng tư")}
             </button>
             <button
               type="submit"
               disabled={saving || !visibility}
               className="rounded-xl bg-purple-600 px-5 py-3 text-sm font-bold text-white shadow-md hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {saving ? "Đang lưu..." : "Lưu thay đổi"}
+              {saving ? t("Đang lưu...") : t("Lưu thay đổi")}
             </button>
           </div>
         </div>
@@ -139,7 +141,7 @@ function EditExam() {
         <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
           <label className="block">
             <span className="mb-1.5 block text-sm font-semibold text-gray-700">
-              Tên đề thi
+              {t("Tên bí kíp")}
             </span>
             <input
               type="text"
@@ -151,7 +153,7 @@ function EditExam() {
           </label>
           <label className="mt-4 block">
             <span className="mb-1.5 block text-sm font-semibold text-gray-700">
-              Mô tả đề thi
+              {t("Mô tả bí kíp")}
             </span>
             <textarea
               value={description}
@@ -163,7 +165,7 @@ function EditExam() {
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <label>
               <span className="mb-1.5 block text-sm font-semibold text-gray-700">
-                Thời gian làm bài (phút)
+                {t("Thời gian làm bài (phút)")}
               </span>
               <input
                 type="number"
@@ -185,14 +187,14 @@ function EditExam() {
 
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
           <Link to={`/exams/${id}`} className="text-sm font-semibold text-slate-500 hover:text-slate-800">
-            Hủy
+            {t("Hủy")}
           </Link>
           <button
             type="submit"
             disabled={saving || !visibility}
             className="rounded-xl bg-purple-600 px-8 py-3 text-sm font-bold text-white shadow-md hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {saving ? "Đang lưu..." : "Lưu thay đổi"}
+            {saving ? t("Đang lưu...") : t("Lưu thay đổi")}
           </button>
         </div>
       </form>

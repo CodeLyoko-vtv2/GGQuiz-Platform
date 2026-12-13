@@ -4,22 +4,25 @@ import { Alert, Button, Card, Input, Popconfirm, Select, Space, Switch, Table, T
 import { DeleteOutlined, EditOutlined, FileImageOutlined, PlusOutlined } from "@ant-design/icons";
 import { useAuth } from "../auth/AuthContext";
 import { mediaUrl } from "../api/client";
-import { deleteTextbook, listTextbooks, updateTextbook } from "../api/curriculumApi";
+import { deleteTextbook, listBookshelves, listTextbooks, updateTextbook } from "../api/curriculumApi";
 import TextbookFormModal from "../components/curriculum/TextbookFormModal";
 import { GRADES } from "../domain/textbook";
 import useRemote from "../hooks/useRemote";
 import { runAction } from "../utils/runAction";
 
-export default function TextbooksPage() {
+/** Thẻ "Sách điện tử" của trang Ngục cổ ngữ. */
+export default function TextbooksPanel() {
   const navigate = useNavigate();
   const { isAdmin } = useAuth();
   const [params, setParams] = useSearchParams();
   const grade = params.get("grade") || "";
   const q = params.get("q") || "";
   const published = params.get("published") || "";
+  const bookshelfId = params.get("shelf") || "";
   const { data, error, loading, reload, setData } = useRemote(
-    useCallback(() => listTextbooks({ grade, q, published }), [grade, q, published])
+    useCallback(() => listTextbooks({ grade, q, published, bookshelfId }), [grade, q, published, bookshelfId])
   );
+  const { data: shelves } = useRemote(listBookshelves);
   const [editing, setEditing] = useState(null); // { book } khi đang mở form
   const [busyId, setBusyId] = useState(null);
   // Chữ đang gõ giữ riêng, chỉ đưa lên địa chỉ khi nhấn Enter; địa chỉ đổi thì ô đổi theo
@@ -73,6 +76,12 @@ export default function TextbooksPage() {
       ),
     },
     { title: "Khối", dataIndex: "grade", width: 90 },
+    {
+      title: "Kệ sách",
+      width: 160,
+      render: (_, book) =>
+        book.bookshelf ? book.bookshelf.title : <Typography.Text type="secondary">Chưa xếp kệ</Typography.Text>,
+    },
     { title: "Mục lục", dataIndex: "unitCount", width: 100, render: (count) => `${count || 0} Unit` },
     {
       title: "PDF",
@@ -121,12 +130,9 @@ export default function TextbooksPage() {
 
   return (
     <div>
-      <Space style={{ width: "100%", justifyContent: "space-between", marginBottom: 16 }} wrap>
-        <Typography.Title level={3} style={{ margin: 0 }}>
-          Quản lý giáo trình
-        </Typography.Title>
+      <Space style={{ width: "100%", justifyContent: "flex-end", marginBottom: 16 }} wrap>
         <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditing({ book: null })}>
-          Thêm sách
+          Thêm sách điện tử
         </Button>
       </Space>
 
@@ -150,6 +156,17 @@ export default function TextbooksPage() {
               { value: "false", label: "Bản nháp" },
             ]}
           />
+          <Select
+            style={{ width: 200 }}
+            value={bookshelfId}
+            onChange={(value) => filter("shelf", value)}
+            aria-label="Lọc theo kệ sách"
+            options={[
+              { value: "", label: "Mọi kệ sách" },
+              { value: "none", label: "Chưa xếp kệ" },
+              ...(shelves || []).map((shelf) => ({ value: String(shelf.id), label: shelf.title })),
+            ]}
+          />
           <Input.Search
             style={{ width: 280 }}
             value={search}
@@ -169,8 +186,8 @@ export default function TextbooksPage() {
           dataSource={data || []}
           columns={columns}
           pagination={{ pageSize: 10, hideOnSinglePage: true }}
-          scroll={{ x: 900 }}
-          locale={{ emptyText: grade || q || published ? "Không có sách phù hợp" : "Chưa có sách nào. Bấm “Thêm sách” để bắt đầu." }}
+          scroll={{ x: 1060 }}
+          locale={{ emptyText: grade || q || published || bookshelfId ? "Không có sách phù hợp" : "Chưa có sách nào. Bấm “Thêm sách” để bắt đầu." }}
         />
       </Card>
 

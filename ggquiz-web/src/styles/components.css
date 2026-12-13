@@ -1,0 +1,301 @@
+/*
+ * Khung chung của các thành phần: chỉ bố cục và màu theo token.
+ * Nét riêng của từng phong cách nằm ở valorant.css và fantasy.css, gắn vào cùng các lớp này:
+ *   gg-card  gg-btn  gg-btn-primary  gg-tool  gg-hero  gg-dialog  gg-menu  gg-empty  gg-topbar  gg-nav  gg-ai
+ */
+
+.gg-cut {
+  clip-path: var(--gg-cut);
+  border-radius: var(--gg-radius) !important;
+}
+
+.gg-cut-sm {
+  clip-path: var(--gg-cut-sm);
+  border-radius: var(--gg-radius) !important;
+}
+
+.gg-card {
+  position: relative;
+  background: var(--gg-panel);
+  color: var(--gg-text);
+  border: 1px solid var(--gg-border);
+  border-radius: var(--gg-radius) !important;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.gg-card:hover {
+  border-color: var(--gg-accent);
+}
+
+.gg-btn,
+.gg-btn-primary {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: var(--gg-radius) !important;
+  box-shadow: none !important;
+  font-family: var(--gg-font-display);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease, filter 0.15s ease;
+}
+
+.gg-btn {
+  border: 1px solid color-mix(in srgb, var(--gg-accent) 55%, transparent);
+  background: transparent;
+  color: var(--gg-text);
+}
+
+.gg-btn:hover {
+  border-color: var(--gg-accent);
+  background: color-mix(in srgb, var(--gg-accent) 12%, transparent);
+  color: var(--gg-text);
+}
+
+.gg-btn-primary {
+  border: 1px solid var(--gg-accent);
+  background: var(--gg-accent);
+  color: var(--gg-on-accent);
+}
+
+.gg-btn-primary:hover {
+  filter: brightness(1.08);
+}
+
+/* —— Nút công cụ (biểu tượng hoặc biểu tượng + chữ); aria-pressed là đang bật —— */
+.gg-tool {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--gg-border);
+  border-radius: var(--gg-radius);
+  background: var(--gg-panel);
+  color: var(--gg-text);
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.gg-tool:hover:not(:disabled) {
+  border-color: var(--gg-accent);
+  color: var(--gg-accent-text);
+}
+
+.gg-tool[aria-pressed="true"] {
+  border-color: var(--gg-accent);
+  background: color-mix(in srgb, var(--gg-accent) 16%, var(--gg-panel));
+  color: var(--gg-accent-text);
+}
+
+.gg-tool:focus-visible {
+  outline: 2px solid var(--gg-accent-2);
+  outline-offset: 1px;
+}
+
+.gg-tool:disabled {
+  opacity: 0.4;
+}
+
+[data-style="fantasy"] .gg-tool {
+  border-color: color-mix(in srgb, var(--gg-accent-2) 45%, var(--gg-border));
+}
+
+[data-style="fantasy"] .gg-tool:hover:not(:disabled) {
+  border-color: var(--gg-accent-2);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--gg-accent-2) 28%, transparent);
+}
+
+/* —— Banner đầu trang: luôn là khung tối theo token hero —— */
+.gg-hero {
+  position: relative;
+  overflow: hidden;
+  background: var(--gg-hero-bg);
+  color: var(--gg-hero-text);
+  border: 1px solid color-mix(in srgb, var(--gg-accent) 45%, transparent);
+  clip-path: var(--gg-cut);
+  border-radius: var(--gg-radius) !important;
+}
+
+.gg-hero > * {
+  position: relative;
+  z-index: 1;
+}
+
+.gg-hero::before,
+.gg-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.gg-hero__muted {
+  color: var(--gg-hero-muted);
+}
+
+.gg-hero__eyebrow {
+  color: var(--gg-hero-accent);
+}
+
+.gg-hero__gold {
+  color: var(--gg-accent-2);
+}
+
+.gg-hero .gg-btn {
+  color: var(--gg-hero-text);
+}
+
+/* —— Hộp thoại, menu nổi, trạng thái trống —— */
+.gg-dialog {
+  background-color: var(--gg-panel);
+  color: var(--gg-text);
+  border: 1px solid var(--gg-border);
+  border-radius: var(--gg-radius) !important;
+}
+
+.gg-menu {
+  background-color: var(--gg-panel);
+  color: var(--gg-text);
+  border: 1px solid var(--gg-border);
+  border-radius: var(--gg-radius) !important;
+  box-shadow: 0 16px 36px rgb(0 0 0 / 0.22);
+}
+
+.gg-empty {
+  position: relative;
+  border: 1px dashed color-mix(in srgb, var(--gg-accent) 40%, var(--gg-border));
+  border-radius: var(--gg-radius) !important;
+  background-color: color-mix(in srgb, var(--gg-panel) 70%, transparent);
+}
+
+/* Mục của thanh điều hướng trái: thanh chỉ báo nằm sát cạnh trái của mục đang chọn */
+.gg-nav {
+  position: relative;
+  border: 1px solid transparent;
+  border-radius: var(--gg-radius);
+  color: var(--gg-muted);
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.gg-nav:hover {
+  color: var(--gg-text);
+  background-color: color-mix(in srgb, var(--gg-accent) 7%, transparent);
+}
+
+.gg-nav:is([data-active="true"], [aria-current="page"]) {
+  color: var(--gg-text);
+  font-weight: 700;
+  background-color: color-mix(in srgb, var(--gg-accent) 14%, transparent);
+}
+
+.gg-nav:is([data-active="true"], [aria-current="page"])::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -1px;
+  width: 3px;
+  background: var(--gg-nav-bar);
+}
+
+.gg-nav:is([data-active="true"], [aria-current="page"]) > svg {
+  color: var(--gg-accent-text);
+}
+
+/* —— Điểm nhấn hai màu của icon Bí kíp và Trang bị (components/icons) —— */
+[data-style="valorant"] {
+  --gg-icon-hot: #ff4655;
+  --gg-icon-cool: var(--gg-accent-2);
+}
+
+[data-style="fantasy"][data-theme="light"] {
+  --gg-icon-hot: #a86a08;
+  --gg-icon-cool: #7c4a03;
+}
+
+[data-style="fantasy"][data-theme="dark"] {
+  --gg-icon-hot: #f2b737;
+  --gg-icon-cool: #ffd978;
+}
+
+.gg-art__hot {
+  fill: var(--gg-icon-hot);
+}
+
+.gg-art__cool {
+  fill: var(--gg-icon-cool);
+}
+
+/* Trên nền màu nhấn thì icon một màu theo chữ, không chìm vào nền */
+.gg-btn-primary :is(.gg-art__hot, .gg-art__cool) {
+  fill: currentColor;
+}
+
+/* —— Nút chọn góc cạnh (ô ngôn ngữ, tab chế độ); data-active là đang chọn, data-empty là ô trống —— */
+.gg-seg {
+  position: relative;
+  border: 1px solid var(--gg-border);
+  border-radius: 0;
+  background: var(--gg-panel);
+  color: var(--gg-text);
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+.gg-seg:hover:not(:disabled) {
+  border-color: var(--gg-accent);
+}
+.gg-seg[data-empty="true"] {
+  border-style: dashed;
+  color: var(--gg-muted);
+}
+.gg-seg[data-active="true"] {
+  border-color: var(--gg-accent);
+  background: color-mix(in srgb, var(--gg-accent) 13%, var(--gg-panel));
+  color: var(--gg-accent-text);
+}
+.gg-seg:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+/* Valorant: thanh nhấn đỏ dưới chân và tam giác ở góc */
+[data-style="valorant"] .gg-seg[data-active="true"] {
+  box-shadow: inset 0 -3px 0 var(--gg-accent);
+}
+[data-style="valorant"] .gg-seg[data-active="true"]::after {
+  content: "";
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 8px;
+  height: 8px;
+  pointer-events: none;
+  background: var(--gg-accent);
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+}
+/* Fantasy: thẻ khắc viền kép ánh đồng, điểm nhấn bốn góc */
+[data-style="fantasy"] .gg-seg {
+  border-radius: 4px;
+  border-color: color-mix(in srgb, var(--gg-accent-2) 70%, var(--gg-border));
+  box-shadow:
+    inset 0 0 0 2px var(--gg-panel),
+    inset 0 0 0 3px color-mix(in srgb, var(--gg-accent-2) 40%, transparent);
+}
+[data-style="fantasy"] .gg-seg[data-active="true"] {
+  border-color: var(--gg-accent-2);
+  color: var(--gg-accent-text);
+}
+[data-style="fantasy"] .gg-seg::after {
+  --dot: radial-gradient(circle, var(--gg-accent-2) 1.8px, transparent 2.4px);
+  content: "";
+  position: absolute;
+  inset: 1px;
+  pointer-events: none;
+  background:
+    var(--dot) left top / 5px 5px no-repeat,
+    var(--dot) right top / 5px 5px no-repeat,
+    var(--dot) left bottom / 5px 5px no-repeat,
+    var(--dot) right bottom / 5px 5px no-repeat;
+}

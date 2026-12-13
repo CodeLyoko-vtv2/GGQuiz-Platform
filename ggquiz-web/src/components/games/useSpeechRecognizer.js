@@ -7,7 +7,8 @@ const getRecognition = () => window.SpeechRecognition || window.webkitSpeechReco
 
 /**
  * `active` bật/tắt bộ nhận diện, `meter` bật/tắt đo âm lượng, `resetKey` đổi thì nghe lại từ đầu.
- * `onResult({ heard, candidates })`: câu đã nghe được và các cách hiểu để so đáp án.
+ * `onResult({ heard, candidates, segments })`: câu đã nghe được và các cách hiểu để so đáp án.
+ * `segments`: các đoạn vừa đổi, { key, alternatives } — `key` giữ nguyên khi một đoạn được nghe thêm.
  * `status`: idle | listening | denied | unsupported | error (mã lỗi ở `error`).
  */
 export default function useSpeechRecognizer({ active, meter, lang, resetKey, onResult }) {
@@ -15,6 +16,7 @@ export default function useSpeechRecognizer({ active, meter, lang, resetKey, onR
   const [attempt, setAttempt] = useState(0);
   const resultRef = useRef(onResult);
   const meterRef = useRef(null);
+  const streamRef = useRef(0);
 
   useLayoutEffect(() => {
     resultRef.current = onResult;
@@ -29,6 +31,8 @@ export default function useSpeechRecognizer({ active, meter, lang, resetKey, onR
 
     const listen = () => {
       let failed = false;
+      streamRef.current += 1;
+      const stream = streamRef.current;
       recognition = new Recognition();
       recognition.lang = lang;
       recognition.interimResults = true;
@@ -46,7 +50,11 @@ export default function useSpeechRecognizer({ active, meter, lang, resetKey, onR
           heard,
           ...results.slice(event.resultIndex).flatMap((result) => Array.from(result, (item) => item.transcript)),
         ];
-        resultRef.current({ heard, candidates });
+        const segments = results.slice(event.resultIndex).map((result, offset) => ({
+          key: `${stream}:${event.resultIndex + offset}`,
+          alternatives: Array.from(result, (item) => item.transcript.trim()).filter(Boolean),
+        }));
+        resultRef.current({ heard, candidates, segments });
       };
       recognition.onerror = (event) => {
         // Im lặng hoặc tự mình hủy thì cứ nghe lại

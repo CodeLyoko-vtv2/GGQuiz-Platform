@@ -1,16 +1,17 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import api from "../../api/client";
+import { msg, t } from "../../i18n";
 
-const FAILED = "Không tạo được tệp PDF. Vui lòng thử lại.";
+const FAILED = msg("Không tạo được tệp PDF. Vui lòng thử lại.");
 
 // Yêu cầu nhận tệp (blob) nên thông báo lỗi dạng JSON cũng nằm trong blob
 async function errorMessage(error) {
   try {
     const body = JSON.parse(await error.response.data.text());
-    return body.message || FAILED;
+    return body.message || t(FAILED);
   } catch {
-    return FAILED;
+    return t(FAILED);
   }
 }
 

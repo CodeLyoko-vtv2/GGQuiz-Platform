@@ -7,14 +7,18 @@ import InteractiveSolutionView from "../../components/curriculum/InteractiveSolu
 import useBookReader from "../../hooks/useBookReader";
 import useLessonContent from "../../hooks/useLessonContent";
 import { unitLabel } from "../../domain/textbook";
+import { FEATURES } from "../../domain/features";
 import { solvedLessonsOnPages } from "../../utils/lessonPageMatcher";
+import { t } from "../../i18n";
+import ThematicLoader from "../../components/common/ThematicLoader";
+import StageBar from "../../components/roadmap/StageBar";
 
 // Dưới mức này mục lục phủ lên trang sách nên mặc định đóng
 const WIDE_SCREEN = "(min-width: 1024px)";
 
 const MODES = [
-  { id: "pdf", label: "Xem sách PDF", icon: FileText },
-  { id: "solution", label: "Xem lời giải chi tiết", icon: Lightbulb },
+  { id: "pdf", get label() { return t("Xem sách PDF"); }, icon: FileText },
+  { id: "solution", get label() { return t("Xem lời giải chi tiết"); }, icon: Lightbulb },
 ];
 
 // Mỗi tiểu mục có lời giải trên các trang đang mở một nút; hai mục trở lên thì ghi tên để phân biệt
@@ -30,7 +34,7 @@ function SolutionButtons({ lessons, onOpen }) {
           className="gg-btn-primary gg-pop-in px-4 py-3 text-sm"
         >
           <Lightbulb className="h-4 w-4" />
-          Xem lời giải mục này
+          {t("Xem lời giải mục này")}
           {lessons.length > 1 ? (
             <span className="max-w-40 truncate text-xs font-medium normal-case opacity-80">
               {lesson.sectionTag || lesson.title}
@@ -47,6 +51,7 @@ function BookWorkspace() {
   const reader = useBookReader();
   const { book, units, unit, lesson, mode } = reader;
   const [tocOpen, setTocOpen] = useState(() => window.matchMedia(WIDE_SCREEN).matches);
+  const [lastPage, setLastPage] = useState(0);
   const { content, error, retry } = useLessonContent(book?.id, mode === "solution" ? lesson?.id : null);
 
   if (!book) {
@@ -58,11 +63,11 @@ function BookWorkspace() {
               {reader.error}
             </p>
             <Link to="/curriculum" className="gg-btn px-4 py-2 text-sm">
-              Thư viện giáo trình
+              {FEATURES.library.label}
             </Link>
           </>
         ) : (
-          <p className="text-sm text-gg-muted">Đang mở sách...</p>
+          <ThematicLoader label={t("Đang mở sách...")} />
         )}
       </div>
     );
@@ -92,8 +97,8 @@ function BookWorkspace() {
           <Link
             to={`/curriculum/${book.id}`}
             className="gg-btn shrink-0 p-2"
-            aria-label="Về mục lục sách"
-            title="Về mục lục sách"
+            aria-label={t("Về mục lục sách")}
+            title={t("Về mục lục sách")}
           >
             <ArrowLeft className="h-4 w-4" />
           </Link>
@@ -102,13 +107,13 @@ function BookWorkspace() {
               type="button"
               onClick={() => setTocOpen(true)}
               className="gg-btn shrink-0 p-2"
-              aria-label="Mở mục lục"
-              title="Mở mục lục"
+              aria-label={t("Mở mục lục")}
+              title={t("Mở mục lục")}
             >
               <PanelLeftOpen className="h-4 w-4" />
             </button>
           )}
-          <nav aria-label="Vị trí trong sách" className="min-w-0 text-sm">
+          <nav aria-label={t("Vị trí trong sách")} className="min-w-0 text-sm">
             <ol className="flex min-w-0 items-center gap-1">
               <li className="min-w-0 truncate font-bold">
                 <Link to={`/curriculum/${book.id}`} className="hover:text-gg-accent">
@@ -130,7 +135,7 @@ function BookWorkspace() {
             </ol>
           </nav>
         </div>
-        <div role="group" aria-label="Chế độ xem" className="flex shrink-0">
+        <div role="group" aria-label={t("Chế độ xem")} className="flex shrink-0">
           {MODES.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
@@ -139,7 +144,7 @@ function BookWorkspace() {
               aria-pressed={mode === id}
               className={`inline-flex items-center gap-1.5 border px-3 py-1.5 font-display text-sm font-bold tracking-wide uppercase transition ${
                 mode === id
-                  ? "border-gg-accent bg-gg-accent text-[#121216]"
+                  ? "border-gg-accent bg-gg-accent text-gg-on-accent"
                   : "border-gg-border text-gg-muted hover:text-gg-text"
               }`}
             >
@@ -149,6 +154,12 @@ function BookWorkspace() {
           ))}
         </div>
       </header>
+
+      <StageBar
+        lastPage={mode === "pdf" && book.pdfUrl ? lastPage || reader.page : reader.page}
+        totalPages={reader.numPages}
+        className="border-x-0 border-t-0"
+      />
 
       <div className="relative flex min-h-0 flex-1">
         {tocOpen ? (
@@ -182,6 +193,7 @@ function BookWorkspace() {
               onLoad={reader.registerPdf}
               onPageChange={reader.setPage}
               onZoomChange={reader.setZoom}
+              onLastPageChange={setLastPage}
               overlay={(openPageList) => (
                 <SolutionButtons
                   lessons={solvedLessonsOnPages(reader.lessons, openPageList)}
@@ -191,7 +203,7 @@ function BookWorkspace() {
             />
           ) : (
             <p className="px-6 py-16 text-center text-sm text-gg-muted">
-              Sách này chưa có tệp PDF. Chọn “Xem lời giải chi tiết” để học theo từng bài.
+              {t("Sách này chưa có tệp PDF. Chọn “Xem lời giải chi tiết” để học theo từng bài.")}
             </p>
           )}
         </main>

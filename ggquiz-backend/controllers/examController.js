@@ -164,7 +164,7 @@ exports.getExamById = async (req, res) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) {
-      return res.status(400).json({ message: "ID đề thi không hợp lệ" });
+      return res.status(400).json({ message: "ID bí kíp không hợp lệ" });
     }
 
     const exam = await prisma.exam.findUnique({
@@ -178,7 +178,7 @@ exports.getExamById = async (req, res) => {
     });
 
     if (!exam) {
-      return res.status(404).json({ message: "Không tìm thấy đề thi" });
+      return res.status(404).json({ message: "Không tìm thấy bí kíp" });
     }
 
     const viewerId = req.user?.id;
@@ -225,12 +225,12 @@ exports.createExam = async (req, res) => {
     const visibility = parseVisibility(req.body?.visibility, { required: true });
 
     if (!title) {
-      return res.status(400).json({ message: "Vui lòng nhập tên đề thi" });
+      return res.status(400).json({ message: "Vui lòng nhập tên bí kíp" });
     }
 
     if (!visibility) {
       return res.status(400).json({
-        message: "Vui lòng chọn quyền riêng tư trước khi tạo đề thi",
+        message: "Vui lòng chọn quyền riêng tư trước khi tạo bí kíp",
       });
     }
 
@@ -299,7 +299,7 @@ exports.createExam = async (req, res) => {
     });
 
     return res.status(201).json({
-      message: "Tạo đề thi thành công",
+      message: "Tạo bí kíp thành công",
       exam: formatExam(exam, { includeQuestions: true }),
     });
   } catch (error) {
@@ -318,12 +318,12 @@ exports.toggleSaveExam = async (req, res) => {
     }
 
     if (!Number.isInteger(id) || id <= 0) {
-      return res.status(400).json({ message: "ID đề thi không hợp lệ" });
+      return res.status(400).json({ message: "ID bí kíp không hợp lệ" });
     }
 
     const exam = await prisma.exam.findUnique({ where: { id } });
     if (!exam) {
-      return res.status(404).json({ message: "Không tìm thấy đề thi" });
+      return res.status(404).json({ message: "Không tìm thấy bí kíp" });
     }
 
     const existing = await prisma.examSave.findUnique({
@@ -377,7 +377,7 @@ exports.toggleSaveExam = async (req, res) => {
     }
 
     return res.status(200).json({
-      message: isSaved ? "Đã lưu đề thi" : "Đã bỏ lưu đề thi",
+      message: isSaved ? "Đã lưu bí kíp" : "Đã bỏ lưu bí kíp",
       isSaved,
       saveCount,
       examId: id,
@@ -392,7 +392,7 @@ exports.recordExamDownload = async (req, res) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) {
-      return res.status(400).json({ message: "ID đề thi không hợp lệ" });
+      return res.status(400).json({ message: "ID bí kíp không hợp lệ" });
     }
 
     const exam = await prisma.exam.findUnique({
@@ -400,7 +400,7 @@ exports.recordExamDownload = async (req, res) => {
       select: { id: true, userId: true, visibility: true, hidden: true },
     });
     if (!exam) {
-      return res.status(404).json({ message: "Không tìm thấy đề thi" });
+      return res.status(404).json({ message: "Không tìm thấy bí kíp" });
     }
     await assertCanOpenExam(exam, req.user?.id);
 
@@ -424,19 +424,19 @@ exports.updateExam = async (req, res) => {
     const id = Number(req.params.id);
     if (!userId) return res.status(401).json({ message: "Chưa đăng nhập" });
     if (!Number.isInteger(id) || id <= 0) {
-      return res.status(400).json({ message: "ID đề thi không hợp lệ" });
+      return res.status(400).json({ message: "ID bí kíp không hợp lệ" });
     }
 
     const exam = await prisma.exam.findUnique({ where: { id } });
-    if (!exam) return res.status(404).json({ message: "Không tìm thấy đề thi" });
+    if (!exam) return res.status(404).json({ message: "Không tìm thấy bí kíp" });
     if (exam.userId !== userId) {
-      return res.status(403).json({ message: "Chỉ người tạo đề mới được chỉnh sửa" });
+      return res.status(403).json({ message: "Chỉ người tạo bí kíp mới được chỉnh sửa" });
     }
 
     const data = {};
     if (req.body?.title != null) {
       const title = String(req.body.title).trim();
-      if (!title) return res.status(400).json({ message: "Vui lòng nhập tên đề thi" });
+      if (!title) return res.status(400).json({ message: "Vui lòng nhập tên bí kíp" });
       data.title = title;
     }
     if (req.body?.description != null) {
@@ -475,7 +475,7 @@ exports.updateExam = async (req, res) => {
     });
 
     return res.json({
-      message: "Đã cập nhật đề thi",
+      message: "Đã cập nhật bí kíp",
       exam: formatExam(updated, { includeQuestions: true }),
     });
   } catch (error) {
@@ -490,28 +490,28 @@ exports.deleteExam = async (req, res) => {
     const id = Number(req.params.id);
     if (!userId) return res.status(401).json({ message: "Chưa đăng nhập" });
     if (!Number.isInteger(id) || id <= 0) {
-      return res.status(400).json({ message: "ID đề thi không hợp lệ" });
+      return res.status(400).json({ message: "ID bí kíp không hợp lệ" });
     }
 
     const exam = await prisma.exam.findUnique({ where: { id } });
-    if (!exam) return res.status(404).json({ message: "Không tìm thấy đề thi" });
+    if (!exam) return res.status(404).json({ message: "Không tìm thấy bí kíp" });
     if (exam.userId !== userId) {
-      return res.status(403).json({ message: "Chỉ người tạo đề mới được xóa" });
+      return res.status(403).json({ message: "Chỉ người tạo bí kíp mới được xóa" });
     }
 
     await prisma.exam.delete({ where: { id } });
-    return res.json({ message: "Đã xóa đề thi" });
+    return res.json({ message: "Đã xóa bí kíp" });
   } catch (error) {
     console.error("Delete exam error:", error);
     return res.status(500).json({ message: "Lỗi máy chủ" });
   }
 };
 
-/** Nộp bài thi thử: chấm ngay theo thang 10, tự luận do Trợ thủ chấm. */
+/** Nộp bài thi thử: chấm ngay theo thang 10, tự luận do Thần thú hộ mệnh chấm. */
 exports.submitPractice = async (req, res) => {
   try {
     const payload = await gradePractice({
-      examId: parseId(req.params.id, "ID đề thi"),
+      examId: parseId(req.params.id, "ID bí kíp"),
       userId: req.user.id,
       answers: req.body?.answers,
       regrade: Boolean(req.body?.regrade),

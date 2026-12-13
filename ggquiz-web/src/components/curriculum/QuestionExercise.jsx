@@ -1,5 +1,6 @@
 import { Check } from "lucide-react";
 import { splitBlanks } from "../../domain/textbook";
+import { t } from "../../i18n";
 
 const LETTERS = "ABCDEFGH";
 const ANSWER_CLASS = "font-bold text-emerald-600 dark:text-emerald-400";
@@ -8,7 +9,7 @@ function Correct({ children }) {
   return (
     <span className={ANSWER_CLASS}>
       {children}
-      <Check className="ml-1 inline h-4 w-4 align-[-2px]" aria-label="Đáp án đúng" />
+      <Check className="ml-1 inline h-4 w-4 align-[-2px]" aria-label={t("Đáp án đúng")} />
     </span>
   );
 }
@@ -28,7 +29,7 @@ function FillBlank({ item, shown }) {
             </span>
           ) : (
             <span key={index} className="mx-1 inline-block w-24 border-b-2 border-dotted border-gg-muted">
-              <span className="sr-only">chỗ trống</span>&nbsp;
+              <span className="sr-only">{t("chỗ trống")}</span>&nbsp;
             </span>
           );
         })}
@@ -70,7 +71,7 @@ function Rewrite({ item, shown }) {
   return (
     <>
       <p className="leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{item.question}</p>
-      {item.hint ? <p className="mt-1 text-sm text-gg-muted">Gợi ý: {item.hint}</p> : null}
+      {item.hint ? <p className="mt-1 text-sm text-gg-muted">{t("Gợi ý: {hint}", { hint: item.hint })}</p> : null}
       {shown ? (
         <p className="mt-2 border-l-4 border-emerald-500 pl-3 whitespace-pre-wrap [overflow-wrap:anywhere]">
           <Correct>{item.answer}</Correct>
@@ -98,7 +99,7 @@ function QuestionExercise({ exercise, isShown, onToggle }) {
               <Body item={item} shown={shown} />
               {shown && item.explanation ? (
                 <p className="mt-2 border border-gg-accent/30 bg-gg-accent/10 px-3 py-2 text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
-                  <span className="font-bold">Giải thích: </span>
+                  <span className="font-bold">{t("Giải thích:")}{" "}</span>
                   {item.explanation}
                 </p>
               ) : null}
@@ -107,11 +108,11 @@ function QuestionExercise({ exercise, isShown, onToggle }) {
               type="button"
               onClick={() => onToggle(index)}
               aria-pressed={shown}
-              aria-label={`${shown ? "Ẩn" : "Xem"} đáp án câu ${index + 1}`}
-              title={shown ? "Ẩn đáp án" : "Xem đáp án"}
+              aria-label={t("{value} đáp án câu {value2}", { value: shown ? t("Ẩn") : t("Xem"), value2: index + 1 })}
+              title={shown ? t("Ẩn đáp án") : t("Xem đáp án")}
               className={`flex h-8 w-8 shrink-0 items-center justify-center border text-base font-black transition ${
                 shown
-                  ? "border-gg-accent bg-gg-accent text-[#121216]"
+                  ? "border-gg-accent bg-gg-accent text-gg-on-accent"
                   : "border-gg-border text-gg-accent hover:border-gg-accent"
               }`}
             >

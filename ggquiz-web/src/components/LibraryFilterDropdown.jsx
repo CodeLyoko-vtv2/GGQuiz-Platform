@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { t } from "../i18n";
 
 export const LIBRARY_FILTERS = [
-  { key: "all", label: "Tất cả" },
-  { key: "created", label: "Đã tạo" },
-  { key: "saved", label: "Đã lưu" },
-  { key: "recent", label: "Gần đây" },
+  { key: "all", get label() { return t("Tất cả"); } },
+  { key: "created", get label() { return t("Đã tạo"); } },
+  { key: "saved", get label() { return t("Đã lưu"); } },
+  { key: "recent", get label() { return t("Gần đây"); } },
 ];
 
 export const FOLDER_SORT_OPTIONS = [
-  { key: "recent", label: "Gần đây" },
-  { key: "name", label: "Theo tên (A-Z)" },
+  { key: "recent", get label() { return t("Gần đây"); } },
+  { key: "name", get label() { return t("Theo tên (A-Z)"); } },
 ];
 
 /**
@@ -21,7 +22,7 @@ function LibraryFilterDropdown({
   value,
   onChange,
   options = LIBRARY_FILTERS,
-  prefix = "Hiển thị:",
+  prefix = t("Hiển thị:"),
   defaultLabel,
 }) {
   const [open, setOpen] = useState(false);
@@ -57,7 +58,7 @@ function LibraryFilterDropdown({
         />
       </button>
       {open ? (
-        <ul className="absolute left-0 z-20 mt-1.5 min-w-[11rem] overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
+        <ul className="gg-menu absolute left-0 z-20 mt-1.5 min-w-[11rem] overflow-hidden py-1">
           {options.map((f) => (
             <li key={f.key}>
               <button

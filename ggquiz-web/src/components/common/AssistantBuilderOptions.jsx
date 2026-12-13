@@ -11,9 +11,12 @@ import {
   targetSlots,
   toggleKind,
 } from "../../domain/assistantOptions";
-import { ALL_LANGUAGES } from "../../data/languages";
+import { ALL_LANGUAGES, sortByName } from "../../data/languages";
+import { gradeLabel } from "../../domain/dataLabels";
+import { t } from "../../i18n";
 
-const LANGUAGE_OPTIONS = ALL_LANGUAGES.map(({ code, name }) => ({ value: code, label: name }));
+const languageOptions = () =>
+  sortByName(ALL_LANGUAGES).map(({ code, name }) => ({ value: code, label: name }));
 
 function Chip({ active, onClick, children }) {
   return (
@@ -23,7 +26,7 @@ function Chip({ active, onClick, children }) {
       aria-pressed={active}
       className={`border px-2 py-1 text-[11px] font-semibold whitespace-nowrap transition ${
         active
-          ? "border-gg-accent bg-gg-accent text-[#121216]"
+          ? "border-gg-accent bg-gg-accent text-gg-on-accent"
           : "border-gg-accent/30 text-gg-text hover:border-gg-accent"
       }`}
     >
@@ -50,10 +53,10 @@ function Select({ label, value, options, onChange }) {
         onChange={(event) => onChange(event.target.value || undefined)}
         className="min-w-0 flex-1 border border-gg-accent/30 px-1.5 py-1 text-xs outline-none focus:border-gg-accent"
       >
-        <option value="">Tự chọn</option>
+        <option value="">{t("Tự chọn")}</option>
         {options.map((option) => (
           <option key={option.value ?? option} value={option.value ?? option}>
-            {option.label ?? option}
+            {option.label ?? gradeLabel(option)}
           </option>
         ))}
       </select>
@@ -65,6 +68,7 @@ function Select({ label, value, options, onChange }) {
 const toggleValue = (value, key, next) => ({ ...value, [key]: value[key] === next ? undefined : next });
 
 function StudySetOptions({ value, onChange }) {
+  const languages = languageOptions();
   const slots = Array.from(
     { length: targetSlots(value) },
     (_, i) => value.targetLanguages?.[i] || ""
@@ -80,12 +84,12 @@ function StudySetOptions({ value, onChange }) {
   return (
     <>
       <Select
-        label="Nguồn"
+        label={t("Nguồn")}
         value={value.sourceLanguage}
-        options={LANGUAGE_OPTIONS}
+        options={languages}
         onChange={(sourceLanguage) => onChange({ ...value, sourceLanguage })}
       />
-      <Row label="Số đích">
+      <Row label={t("Số đích")}>
         {TARGET_COUNTS.map((count) => (
           <Chip
             key={count}
@@ -99,22 +103,22 @@ function StudySetOptions({ value, onChange }) {
       {slots.map((code, index) => (
         <Select
           key={index}
-          label={slots.length > 1 ? `Đích ${index + 1}` : "Đích"}
+          label={slots.length > 1 ? t("Đích {value}", { value: index + 1 }) : t("Đích")}
           value={code}
           // Ngôn ngữ đã chọn ở ô khác thì không chọn lại được
-          options={LANGUAGE_OPTIONS.filter(
+          options={languages.filter(
             (option) => option.value === code || !slots.includes(option.value)
           )}
           onChange={(next) => setTarget(index, next)}
         />
       ))}
       <Select
-        label="Trình độ"
+        label={t("Trình độ")}
         value={value.level}
         options={LEVELS}
         onChange={(level) => onChange({ ...value, level })}
       />
-      <Row label="Số thẻ">
+      <Row label={t("Số thẻ")}>
         {CARD_COUNTS.map((count) => (
           <Chip key={count} active={value.count === count} onClick={() => onChange(toggleValue(value, "count", count))}>
             {count}
@@ -129,12 +133,12 @@ function ExamOptions({ value, onChange }) {
   return (
     <>
       <Select
-        label="Khối / Lớp"
+        label={t("Khối / Lớp")}
         value={value.grade}
         options={EXAM_GRADES}
         onChange={(grade) => onChange({ ...value, grade })}
       />
-      <Row label="Thời gian">
+      <Row label={t("Thời gian")}>
         {DURATIONS.map((duration) => (
           <Chip
             key={duration}
@@ -145,7 +149,7 @@ function ExamOptions({ value, onChange }) {
           </Chip>
         ))}
       </Row>
-      <Row label="Dạng câu">
+      <Row label={t("Dạng câu")}>
         {QUESTION_KINDS.map((kind) => (
           <Chip
             key={kind.id}
@@ -156,7 +160,7 @@ function ExamOptions({ value, onChange }) {
           </Chip>
         ))}
       </Row>
-      <Row label="Số câu">
+      <Row label={t("Số câu")}>
         {QUESTION_COUNTS.map((count) => (
           <Chip key={count} active={value.count === count} onClick={() => onChange(toggleValue(value, "count", count))}>
             {count}
@@ -167,7 +171,7 @@ function ExamOptions({ value, onChange }) {
   );
 }
 
-/** Thanh tùy chọn nhanh phía trên ô nhập của Trợ thủ khi đang tạo học phần / đề thi. */
+/** Thanh tùy chọn nhanh phía trên ô nhập của Thần thú hộ mệnh khi đang tạo học phần / đề thi. */
 function AssistantBuilderOptions({ tool, value = {}, onChange }) {
   const [open, setOpen] = useState(true);
   const Fields = tool === "exam" ? ExamOptions : StudySetOptions;
@@ -181,7 +185,7 @@ function AssistantBuilderOptions({ tool, value = {}, onChange }) {
       >
         <span className="inline-flex items-center gap-1.5">
           <SlidersHorizontal className="h-3.5 w-3.5" />
-          Tùy chọn nhanh (không bắt buộc)
+          {t("Tùy chọn nhanh (không bắt buộc)")}
         </span>
         {open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
       </button>

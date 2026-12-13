@@ -9,6 +9,8 @@ import { formatPoints } from "../../utils/scoreFormat";
 import ExamReview from "../exams/ExamReview";
 import GradingBadge from "../grading/GradingBadge";
 import ReviewRequestModal from "./ReviewRequestModal";
+import { t } from "../../i18n";
+import ThematicLoader from "../common/ThematicLoader";
 
 function WaitingPanel({ title, message, action }) {
   return (
@@ -25,7 +27,7 @@ function RequestList({ requests, labelOf }) {
   if (!requests.length) return null;
   return (
     <section className="border border-gg-border bg-gg-panel p-5">
-      <h2 className="text-base font-extrabold">Yêu cầu phúc khảo của bạn</h2>
+      <h2 className="text-base font-extrabold">{t("Yêu cầu phúc khảo của bạn")}</h2>
       <ul className="mt-3 space-y-3">
         {requests.map((request) => {
           const pending = request.status === "pending";
@@ -35,7 +37,7 @@ function RequestList({ requests, labelOf }) {
                 <p className="font-bold">{labelOf(request.questionId)}</p>
                 <GradingBadge
                   tone={pending ? "warning" : "success"}
-                  label={pending ? "Đang chờ xử lý" : "Đã xử lý"}
+                  label={pending ? t("Đang chờ xử lý") : t("Đã xử lý")}
                 />
                 <span className="text-xs text-gg-muted">{formatDateTime(request.createdAt)}</span>
               </div>
@@ -44,12 +46,12 @@ function RequestList({ requests, labelOf }) {
                 <div className="mt-1.5 text-gg-muted">
                   <p>
                     {request.previousScore === request.newScore
-                      ? `Điểm giữ nguyên ${request.newScore}/10.`
-                      : `Điểm đổi từ ${request.previousScore} thành ${request.newScore}/10.`}
+                      ? t("Điểm giữ nguyên {newScore}/10.", { newScore: request.newScore })
+                      : t("Điểm đổi từ {previousScore} thành {newScore}/10.", { previousScore: request.previousScore, newScore: request.newScore })}
                   </p>
                   {request.response ? (
                     <p className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">
-                      Giáo viên phản hồi: {request.response}
+                      {t("Giáo viên phản hồi: {response}", { response: request.response })}
                     </p>
                   ) : null}
                 </div>
@@ -67,9 +69,9 @@ function PublishedResult({ data, onRequest }) {
   const pendingFor = (questionId) =>
     reviewRequests.some((item) => item.status === "pending" && item.questionId === questionId);
   const labelOf = (questionId) => {
-    if (!questionId) return "Toàn bài";
+    if (!questionId) return t("Toàn bài");
     const index = questions.findIndex((item) => item.id === questionId);
-    return index >= 0 ? `Câu ${index + 1}` : "Một câu hỏi";
+    return index >= 0 ? t("Câu {value}", { value: index + 1 }) : t("Một câu hỏi");
   };
   const answers = Object.fromEntries(questions.map((question) => [question.id, question.studentAnswer]));
 
@@ -77,26 +79,26 @@ function PublishedResult({ data, onRequest }) {
     <div className="mt-5 space-y-5">
       <section className="flex flex-wrap items-center justify-between gap-4 border border-gg-border bg-gg-panel p-5">
         <div>
-          <p className="text-xs font-bold tracking-wide text-gg-muted uppercase">Điểm tổng kết</p>
+          <p className="text-xs font-bold tracking-wide text-gg-muted uppercase">{t("Điểm tổng kết")}</p>
           <p className="text-5xl font-black tabular-nums">
             {formatPoints(participant.score)}
             <span className="text-xl font-bold text-gg-muted">/{participant.maxScore}</span>
           </p>
           {participant.quit ? (
-            <p className="mt-1 text-sm text-rose-600">Bạn đã rời phòng thi trước khi nộp bài.</p>
+            <p className="mt-1 text-sm text-rose-600">{t("Bạn đã rời phòng thi trước khi nộp bài.")}</p>
           ) : null}
           {legacy ? (
-            <p className="mt-1 text-sm text-gg-muted">Bài này được chấm theo cách tính cũ.</p>
+            <p className="mt-1 text-sm text-gg-muted">{t("Bài này được chấm theo cách tính cũ.")}</p>
           ) : null}
         </div>
         <button
           type="button"
-          onClick={() => onRequest({ questionId: null, label: "toàn bài" })}
+          onClick={() => onRequest({ questionId: null, label: t("toàn bài") })}
           disabled={pendingFor(null)}
           className="gg-btn px-4 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50"
         >
           <MessageSquareWarning className="h-4 w-4" />
-          {pendingFor(null) ? "Đã gửi phúc khảo" : "Gửi yêu cầu phúc khảo"}
+          {pendingFor(null) ? t("Đã gửi phúc khảo") : t("Gửi yêu cầu phúc khảo")}
         </button>
       </section>
 
@@ -111,14 +113,14 @@ function PublishedResult({ data, onRequest }) {
         showScores={!legacy}
         renderQuestionAction={(question, number) =>
           pendingFor(question.id) ? (
-            <GradingBadge tone="warning" label="Đã gửi phúc khảo câu này" />
+            <GradingBadge tone="warning" label={t("Đã gửi phúc khảo câu này")} />
           ) : (
             <button
               type="button"
-              onClick={() => onRequest({ questionId: question.id, label: `câu ${number}` })}
+              onClick={() => onRequest({ questionId: question.id, label: t("câu {number}", { number }) })}
               className="gg-btn px-3 py-1.5 text-xs"
             >
-              Phúc khảo câu này
+              {t("Phúc khảo câu này")}
             </button>
           )
         }
@@ -165,7 +167,7 @@ function AttemptResult({ examId, sessionId, onChanged }) {
         {error}
       </p>
     ) : (
-      <p className="mt-6 text-sm text-gg-muted">Đang tải kết quả...</p>
+      <ThematicLoader label={t("Đang tải kết quả...")} />
     );
   }
 
@@ -174,8 +176,8 @@ function AttemptResult({ examId, sessionId, onChanged }) {
   return (
     <>
       <p className="mt-5 text-sm text-gg-muted">
-        Mã phòng <span className="font-mono font-bold text-gg-text">{data.session.code}</span>
-        {submittedAt ? ` · Nộp lúc ${formatDateTime(submittedAt)}` : ""}
+        {t("Mã phòng")}{" "}<span className="font-mono font-bold text-gg-text">{data.session.code}</span>
+        {submittedAt ? t(" · Nộp lúc {formatDateTime}", { formatDateTime: formatDateTime(submittedAt) }) : ""}
       </p>
 
       {error ? (
@@ -188,18 +190,18 @@ function AttemptResult({ examId, sessionId, onChanged }) {
         <PublishedResult data={data} onRequest={setTarget} />
       ) : data.state === "ongoing" ? (
         <WaitingPanel
-          title="Đợt thi đang diễn ra"
-          message="Hoàn thành và nộp bài trong phòng thi trước khi xem kết quả."
+          title={t("Đợt thi đang diễn ra")}
+          message={t("Hoàn thành và nộp bài trong phòng thi trước khi xem kết quả.")}
           action={
             <Link to={`/live/${data.session.id}/take`} className="gg-btn-primary px-4 py-2 text-sm">
-              Vào lại phòng
+              {t("Vào lại phòng")}
             </Link>
           }
         />
       ) : (
         <WaitingPanel
-          title="Đang chờ chấm điểm"
-          message="Bạn sẽ nhận được thông báo khi giáo viên công bố kết quả."
+          title={t("Đang chờ chấm điểm")}
+          message={t("Bạn sẽ nhận được thông báo khi giáo viên công bố kết quả.")}
           action={
             <button
               type="button"
@@ -209,7 +211,7 @@ function AttemptResult({ examId, sessionId, onChanged }) {
               }}
               className="gg-btn px-4 py-2 text-sm"
             >
-              Kiểm tra lại
+              {t("Kiểm tra lại")}
             </button>
           }
         />

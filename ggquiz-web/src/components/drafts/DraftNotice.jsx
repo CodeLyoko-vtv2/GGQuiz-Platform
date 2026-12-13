@@ -1,4 +1,5 @@
 import { FileClock, Trash2 } from "lucide-react";
+import { t } from "../../i18n";
 
 function DraftNotice({ onClear }) {
   return (
@@ -8,7 +9,7 @@ function DraftNotice({ onClear }) {
     >
       <p className="inline-flex items-center gap-2 text-sm font-semibold text-purple-800 dark:text-white">
         <FileClock className="h-4 w-4 shrink-0" />
-        Đã khôi phục từ bản nháp
+        {t("Đã khôi phục từ bản nháp")}
       </p>
       <button
         type="button"
@@ -16,7 +17,7 @@ function DraftNotice({ onClear }) {
         className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-bold text-rose-600 transition hover:bg-rose-50 dark:hover:bg-white/10"
       >
         <Trash2 className="h-3.5 w-3.5" />
-        Xóa nháp
+        {t("Xóa nháp")}
       </button>
     </div>
   );

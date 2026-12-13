@@ -10,13 +10,17 @@ import {
 } from "../../utils/examFormats";
 import SelectDropdown from "../SelectDropdown";
 import { parseSmartExam } from "../../utils/parseSmartExam";
+import { t } from "../../i18n";
+
+// Ký hiệu cú pháp của khung soạn câu hỏi
+const Syntax = ({ children }) => <span className="font-semibold text-gray-500">{children}</span>;
 
 function previewLabel(item, format) {
   if (format.hasOptions > 0) {
-    return item.correctKey ? `đáp án ${item.correctKey}` : "chưa gắn *";
+    return item.correctKey ? t("đáp án {correctKey}", { correctKey: item.correctKey }) : t("chưa gắn *");
   }
-  if (item.correctKey) return `đáp án: ${item.correctKey}`;
-  return "đã nhận đề";
+  if (item.correctKey) return t("đáp án: {correctKey}", { correctKey: item.correctKey });
+  return t("đã nhận đề");
 }
 
 function TaskEditor({ task, index, total, onChange, onRemove, onAudioFile }) {
@@ -27,13 +31,13 @@ function TaskEditor({ task, index, total, onChange, onRemove, onAudioFile }) {
   return (
     <div className="rounded-2xl border border-gray-200 bg-slate-50/80 p-4 sm:p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-sm font-bold text-gray-900">Đề bài {index + 1}</h4>
+        <h4 className="text-sm font-bold text-gray-900">{t("Đề bài")}{" "}{index + 1}</h4>
         <div className="flex items-center gap-2">
           <SelectDropdown
             options={EXAM_FORMATS}
             value={format.id}
             onChange={(next) => onChange(applyFormatChange(task, next))}
-            ariaLabel={`Dạng bài của đề bài ${index + 1}`}
+            ariaLabel={t("Dạng bài của đề bài {value}", { value: index + 1 })}
             align="right"
             className="w-64 max-w-[16rem] sm:w-72 sm:max-w-xs"
             buttonClassName="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs sm:text-sm"
@@ -43,7 +47,7 @@ function TaskEditor({ task, index, total, onChange, onRemove, onAudioFile }) {
             onClick={onRemove}
             disabled={total <= 1}
             className="rounded-lg p-2 text-gray-400 transition hover:bg-red-50 hover:text-red-500 disabled:opacity-40"
-            aria-label={`Xóa đề bài ${index + 1}`}
+            aria-label={t("Xóa đề bài {value}", { value: index + 1 })}
           >
             <Trash2 className="h-4 w-4" />
           </button>
@@ -52,7 +56,7 @@ function TaskEditor({ task, index, total, onChange, onRemove, onAudioFile }) {
 
       <label className="mb-4 block">
         <span className="mb-1.5 block text-sm font-semibold text-gray-700">
-          Đề bài chung
+          {t("Đề bài chung")}
         </span>
         <textarea
           value={task.instruction}
@@ -60,8 +64,8 @@ function TaskEditor({ task, index, total, onChange, onRemove, onAudioFile }) {
           rows={isListeningFormat(task.type) || format.hasPassage ? 3 : 2}
           placeholder={
             format.hasPassage
-              ? "Câu lệnh hướng dẫn hoặc đoạn văn dùng chung cho đề bài này..."
-              : "VD: Mark the letter A, B, C or D to indicate the correct answer..."
+              ? t("Câu lệnh hướng dẫn hoặc đoạn văn dùng chung cho đề bài này...")
+              : t("VD: {example}", { example: "Mark the letter A, B, C or D to indicate the correct answer..." })
           }
           className="w-full resize-y rounded-xl border border-gray-200 bg-white px-4 py-3 outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-200"
         />
@@ -70,7 +74,7 @@ function TaskEditor({ task, index, total, onChange, onRemove, onAudioFile }) {
       {isListeningFormat(task.type) ? (
         <label className="mb-4 block">
           <span className="mb-1.5 block text-sm font-semibold text-gray-700">
-            File nghe
+            {t("File nghe")}
           </span>
           <input
             type="file"
@@ -80,7 +84,7 @@ function TaskEditor({ task, index, total, onChange, onRemove, onAudioFile }) {
           />
           {task.audioUrl ? (
             <audio controls src={task.audioUrl} className="mt-2 w-full">
-              Trình duyệt không hỗ trợ audio.
+              {t("Trình duyệt không hỗ trợ audio.")}
             </audio>
           ) : null}
         </label>
@@ -88,7 +92,7 @@ function TaskEditor({ task, index, total, onChange, onRemove, onAudioFile }) {
 
       <div className="mb-3 rounded-xl border border-slate-200 bg-slate-100/80 px-3.5 py-3">
         <p className="mb-1.5 text-[11px] font-bold tracking-wide text-slate-500 uppercase">
-          Hướng dẫn định dạng
+          {t("Hướng dẫn định dạng")}
         </p>
         <pre className="max-h-48 overflow-auto font-mono text-[12px] leading-relaxed whitespace-pre-wrap text-slate-700 select-text">
           {hint}
@@ -97,37 +101,39 @@ function TaskEditor({ task, index, total, onChange, onRemove, onAudioFile }) {
 
       <label className="block">
         <span className="mb-1.5 block text-sm font-semibold text-gray-700">
-          Nội dung bộ câu hỏi
+          {t("Nội dung bộ câu hỏi")}
         </span>
         <textarea
           value={task.body}
           onChange={(e) => onChange({ ...task, body: e.target.value })}
           rows={10}
-          placeholder="Dán hoặc soạn bộ câu hỏi theo mẫu phía trên..."
+          placeholder={t("Dán hoặc soạn bộ câu hỏi theo mẫu phía trên...")}
           spellCheck={false}
           className="w-full resize-y rounded-2xl border border-gray-200 bg-white px-4 py-4 font-mono text-sm leading-relaxed text-gray-800 outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-200"
         />
       </label>
 
       <p className="mt-2 text-xs leading-relaxed text-gray-400">
-        Dùng <span className="font-semibold text-gray-500">Câu 1:</span> để tách câu,{" "}
-        <span className="font-semibold text-gray-500">A. B. C. D.</span> cho đáp án,{" "}
-        <span className="font-semibold text-gray-500">*</span> cuối đáp án đúng,{" "}
-        <span className="font-semibold text-gray-500">**</span> hoặc{" "}
-        <span className="font-semibold text-gray-500">Lời giải:</span> cho phần giải thích.
+        {t("Dùng {question} để tách câu, {options} cho đáp án, {star} cuối đáp án đúng, {doubleStar} hoặc {explain} cho phần giải thích.", {
+          question: <Syntax>{t("Câu 1:")}</Syntax>,
+          options: <Syntax>A. B. C. D.</Syntax>,
+          star: <Syntax>*</Syntax>,
+          doubleStar: <Syntax>**</Syntax>,
+          explain: <Syntax>{t("Lời giải:")}</Syntax>,
+        })}
       </p>
 
       {parsed.questions.length > 0 ? (
         <div className="mt-3 flex flex-wrap gap-1.5">
           <span className="rounded-full bg-purple-50 px-2.5 py-1 text-[11px] font-semibold text-purple-700">
-            {parsed.questions.length} câu đã nhận
+            {t("{length} câu đã nhận", { length: parsed.questions.length })}
           </span>
           {parsed.questions.map((item, qIndex) => (
             <span
               key={`${task.id}-pv-${qIndex}`}
               className="rounded-full bg-white px-2.5 py-1 text-[11px] font-medium text-gray-600 ring-1 ring-gray-200"
             >
-              Câu {qIndex + 1}: {previewLabel(item, format)}
+              {t("Câu {number}", { number: qIndex + 1 })}: {previewLabel(item, format)}
             </span>
           ))}
         </div>
@@ -171,13 +177,13 @@ function QuestionEditorCard({
   return (
     <article className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
       <div className="mb-5 flex items-center justify-between gap-3">
-        <h3 className="text-base font-bold text-gray-900">Phần {index + 1}</h3>
+        <h3 className="text-base font-bold text-gray-900">{t("Phần {number}", { number: index + 1 })}</h3>
         <button
           type="button"
           onClick={onRemove}
           disabled={total <= 1}
           className="rounded-lg p-2 text-gray-400 transition hover:bg-red-50 hover:text-red-500 disabled:opacity-40"
-          aria-label="Xóa phần thi"
+          aria-label={t("Xóa phần thi")}
         >
           <Trash2 className="h-4 w-4" />
         </button>
@@ -185,13 +191,13 @@ function QuestionEditorCard({
 
       <label className="mb-5 block">
         <span className="mb-1.5 block text-sm font-semibold text-gray-700">
-          Phần thi <span className="text-red-500">*</span>
+          {t("Phần thi")}{" "}<span className="text-red-500">*</span>
         </span>
         <input
           type="text"
           value={section.sectionTitle}
           onChange={(e) => onChange({ ...section, sectionTitle: e.target.value })}
-          placeholder="VD: Phần I: Đọc hiểu, Phần II: Nghe hiểu..."
+          placeholder={t("VD: Phần I: Đọc hiểu, Phần II: Nghe hiểu...")}
           required
           className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 outline-none focus:border-purple-500 focus:bg-white focus:ring-2 focus:ring-purple-200"
         />
@@ -217,7 +223,7 @@ function QuestionEditorCard({
         className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-white px-4 py-3 text-sm font-bold text-slate-600 transition hover:border-purple-400 hover:bg-purple-50 hover:text-purple-700"
       >
         <Plus className="h-4 w-4" />
-        Thêm đề bài mới
+        {t("Thêm đề bài mới")}
       </button>
     </article>
   );

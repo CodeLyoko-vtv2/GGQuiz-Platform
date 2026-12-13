@@ -5,13 +5,15 @@ import {
   DETECT_LANG,
   POPULAR_LANGUAGES,
   getLanguageLabel,
+  sortByName,
 } from "../data/languages";
+import { t } from "../i18n";
 
 function LanguageSelectDropdown({
   value,
   onChange,
   allowDetect = false,
-  placeholder = "CHỌN NGÔN NGỮ",
+  placeholder = t("CHỌN NGÔN NGỮ"),
   align = "left",
   disabledCodes = [],
   ariaLabel,
@@ -57,8 +59,9 @@ function LanguageSelectDropdown({
 
   const filteredAll = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return ALL_LANGUAGES;
-    return ALL_LANGUAGES.filter(
+    const languages = sortByName(ALL_LANGUAGES);
+    if (!q) return languages;
+    return languages.filter(
       (lang) =>
         lang.name.toLowerCase().includes(q) || lang.code.toLowerCase().includes(q)
     );
@@ -92,7 +95,7 @@ function LanguageSelectDropdown({
       >
         <span>{lang.name}</span>
         {value === lang.code ? <Check className="h-4 w-4" /> : null}
-        {taken ? <span className="text-xs">Đã chọn</span> : null}
+        {taken ? <span className="text-xs">{t("Đã chọn")}</span> : null}
       </button>
     );
   };
@@ -131,7 +134,7 @@ function LanguageSelectDropdown({
 
       {open ? (
         <div
-          className={`absolute top-full z-20 mt-2 w-[min(100vw-2rem,22rem)] overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl ${
+          className={`absolute top-full z-20 mt-2 w-[min(100vw-2rem,22rem)] gg-menu overflow-hidden ${
             align === "right" ? "right-0" : "left-0"
           }`}
         >
@@ -143,7 +146,7 @@ function LanguageSelectDropdown({
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Tìm ngôn ngữ..."
+                placeholder={t("Tìm ngôn ngữ...")}
                 className="w-full rounded-xl border border-gray-200 bg-gray-50 py-2.5 pr-3 pl-9 text-sm outline-none transition focus:border-purple-500 focus:bg-white focus:ring-2 focus:ring-purple-200"
               />
             </div>
@@ -171,7 +174,7 @@ function LanguageSelectDropdown({
             {filteredPopular.length > 0 ? (
               <>
                 <p className="px-3 pt-2 pb-1 text-[11px] font-bold tracking-wider text-gray-400 uppercase">
-                  Ngôn ngữ phổ biến
+                  {t("Ngôn ngữ phổ biến")}
                 </p>
                 {filteredPopular.map(renderOption("popular"))}
               </>
@@ -180,7 +183,7 @@ function LanguageSelectDropdown({
             {filteredAll.length > 0 ? (
               <>
                 <p className="px-3 pt-3 pb-1 text-[11px] font-bold tracking-wider text-gray-400 uppercase">
-                  Tất cả ngôn ngữ
+                  {t("Tất cả ngôn ngữ")}
                 </p>
                 {filteredAll.map(renderOption("all"))}
               </>
@@ -188,7 +191,7 @@ function LanguageSelectDropdown({
 
             {!showDetect && filteredPopular.length === 0 && filteredAll.length === 0 ? (
               <p className="px-3 py-6 text-center text-sm text-gray-400">
-                Không tìm thấy ngôn ngữ
+                {t("Không tìm thấy ngôn ngữ")}
               </p>
             ) : null}
           </div>

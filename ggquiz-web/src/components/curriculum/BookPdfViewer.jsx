@@ -6,6 +6,8 @@ import usePdfDocument from "../../hooks/usePdfDocument";
 import { openPages } from "../../utils/lessonPageMatcher";
 import { isPageFlipSoundOn, preparePageFlipSound, setPageFlipSoundOn } from "../../utils/pageFlipSound";
 import FlipBook from "./FlipBook";
+import { t } from "../../i18n";
+import ThematicLoader from "../common/ThematicLoader";
 
 const ZOOM_STEP = 0.25;
 const GUTTER = 32;
@@ -66,7 +68,7 @@ function PageJump({ page, numPages, onPageChange }) {
       }}
       className="flex items-center gap-1.5 text-sm font-semibold"
     >
-      <label htmlFor="book-page">Trang</label>
+      <label htmlFor="book-page">{t("Trang")}</label>
       <input
         id="book-page"
         name="page"
@@ -83,10 +85,11 @@ function PageJump({ page, numPages, onPageChange }) {
 }
 
 /**
+ * `onLastPageChange(page)` báo trang xa nhất đang mở.
  * Sách PDF lật trang ở giữa, thanh công cụ ở dưới: lật, nhảy trang, phóng to, âm thanh, toàn màn hình.
  * `overlay(pages)` trả về phần nổi trên sách cho các trang đang mở (nút xem lời giải).
  */
-function BookPdfViewer({ pdfUrl, page, numPages, zoom, onLoad, onPageChange, onZoomChange, overlay }) {
+function BookPdfViewer({ pdfUrl, page, numPages, zoom, onLoad, onPageChange, onZoomChange, overlay, onLastPageChange }) {
   const shellRef = useRef(null);
   const bookRef = useRef(null);
   const [frameRef, stage] = useStageSize();
@@ -97,11 +100,19 @@ function BookPdfViewer({ pdfUrl, page, numPages, zoom, onLoad, onPageChange, onZ
 
   const fit = fitPage(stage, ratio);
   const pageWidth = Math.max(160, Math.floor(fit.width * zoom));
+  // Sách vừa khung thì không cho cuộn: bìa đóng được dời vào giữa nên nửa trống của khung lòi ra ngoài
+  const scrollable = pageWidth > fit.width;
   const total = pdf?.numPages || numPages;
   const current = total ? Math.min(page, total) : page;
   const open = openPages(current, { spread: fit.spread, numPages: total });
 
+  const lastOpen = open[open.length - 1];
+
   useEffect(() => preparePageFlipSound(), []);
+
+  useEffect(() => {
+    onLastPageChange?.(lastOpen);
+  }, [lastOpen, onLastPageChange]);
 
   useEffect(() => {
     if (pdf) onLoad(pdf.numPages);
@@ -136,13 +147,13 @@ function BookPdfViewer({ pdfUrl, page, numPages, zoom, onLoad, onPageChange, onZ
   return (
     <div ref={shellRef} className="flex h-full min-h-0 flex-col bg-gg-bg text-gg-text">
       <div ref={frameRef} className="relative min-h-0 flex-1">
-        <div className="absolute inset-0 overflow-auto">
+        <div className={`absolute inset-0 ${scrollable ? "overflow-auto" : "overflow-clip"}`}>
           <div className="flex min-h-full w-max min-w-full items-center justify-center p-4">
             {error ? (
               <div className="text-center text-sm">
-                <p className="font-semibold text-rose-600">Không mở được tệp PDF của sách này.</p>
+                <p className="font-semibold text-rose-600">{t("Không mở được tệp PDF của sách này.")}</p>
                 <a href={file} target="_blank" rel="noreferrer" className="gg-btn mt-3 px-3 py-2 text-sm">
-                  Mở tệp trực tiếp
+                  {t("Mở tệp trực tiếp")}
                 </a>
               </div>
             ) : pdf && stage.width ? (
@@ -156,7 +167,7 @@ function BookPdfViewer({ pdfUrl, page, numPages, zoom, onLoad, onPageChange, onZ
                 onPageChange={onPageChange}
               />
             ) : (
-              <p className="text-sm text-gg-muted">Đang tải sách PDF...</p>
+              <ThematicLoader label={t("Đang tải sách điện tử...")} />
             )}
           </div>
         </div>
@@ -171,7 +182,7 @@ function BookPdfViewer({ pdfUrl, page, numPages, zoom, onLoad, onPageChange, onZ
             onClick={() => bookRef.current?.prev()}
             disabled={!pdf || open[0] <= 1}
             className="gg-btn p-2 disabled:opacity-40"
-            aria-label="Trang trước"
+            aria-label={t("Trang trước")}
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -181,7 +192,7 @@ function BookPdfViewer({ pdfUrl, page, numPages, zoom, onLoad, onPageChange, onZ
             onClick={() => bookRef.current?.next()}
             disabled={!pdf || open[open.length - 1] >= total}
             className="gg-btn p-2 disabled:opacity-40"
-            aria-label="Trang sau"
+            aria-label={t("Trang sau")}
           >
             <ChevronRight className="h-4 w-4" />
           </button>
@@ -192,7 +203,7 @@ function BookPdfViewer({ pdfUrl, page, numPages, zoom, onLoad, onPageChange, onZ
             onClick={() => onZoomChange(zoom - ZOOM_STEP)}
             disabled={zoom <= ZOOM_MIN}
             className="gg-btn p-2 disabled:opacity-40"
-            aria-label="Thu nhỏ"
+            aria-label={t("Thu nhỏ")}
           >
             <Minus className="h-4 w-4" />
           </button>
@@ -200,7 +211,7 @@ function BookPdfViewer({ pdfUrl, page, numPages, zoom, onLoad, onPageChange, onZ
             type="button"
             onClick={() => onZoomChange(1)}
             className="w-14 text-center text-sm font-semibold tabular-nums"
-            title="Về vừa khung"
+            title={t("Về vừa khung")}
           >
             {Math.round(zoom * 100)}%
           </button>
@@ -209,7 +220,7 @@ function BookPdfViewer({ pdfUrl, page, numPages, zoom, onLoad, onPageChange, onZ
             onClick={() => onZoomChange(zoom + ZOOM_STEP)}
             disabled={zoom >= ZOOM_MAX}
             className="gg-btn p-2 disabled:opacity-40"
-            aria-label="Phóng to"
+            aria-label={t("Phóng to")}
           >
             <Plus className="h-4 w-4" />
           </button>
@@ -220,8 +231,8 @@ function BookPdfViewer({ pdfUrl, page, numPages, zoom, onLoad, onPageChange, onZ
             onClick={toggleSound}
             className="gg-btn p-2"
             aria-pressed={sound}
-            aria-label="Âm thanh lật sách"
-            title={sound ? "Tắt âm thanh lật sách" : "Bật âm thanh lật sách"}
+            aria-label={t("Âm thanh lật sách")}
+            title={sound ? t("Tắt âm thanh lật sách") : t("Bật âm thanh lật sách")}
           >
             {sound ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
           </button>
@@ -229,8 +240,8 @@ function BookPdfViewer({ pdfUrl, page, numPages, zoom, onLoad, onPageChange, onZ
             type="button"
             onClick={toggleFullscreen}
             className="gg-btn p-2"
-            aria-label={fullscreen ? "Thoát toàn màn hình" : "Toàn màn hình"}
-            title={fullscreen ? "Thoát toàn màn hình" : "Toàn màn hình"}
+            aria-label={fullscreen ? t("Thoát toàn màn hình") : t("Toàn màn hình")}
+            title={fullscreen ? t("Thoát toàn màn hình") : t("Toàn màn hình")}
           >
             {fullscreen ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}
           </button>

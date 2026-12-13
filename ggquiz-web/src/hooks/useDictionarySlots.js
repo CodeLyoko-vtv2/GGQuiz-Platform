@@ -2,6 +2,7 @@
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { ALL_LANGUAGES, DETECT_LANG, resolveBrowserLanguage } from "../data/languages";
+import { t } from "../i18n";
 
 export const SLOT_COUNT = 3;
 const AUTO = DETECT_LANG.code;
@@ -58,7 +59,7 @@ function save(state) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch (error) {
     console.warn("Không lưu được ngôn ngữ của Từ điển:", error);
-    toast.error("Trình duyệt không cho lưu nên lựa chọn ngôn ngữ sẽ mất khi tải lại trang.", {
+    toast.error(t("Trình duyệt không cho lưu nên lựa chọn ngôn ngữ sẽ mất khi tải lại trang."), {
       id: "dictionary-slots",
     });
   }

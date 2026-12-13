@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import api, { getApiErrorMessage } from "../../api/client";
+import { t } from "../../i18n";
 
 /** Vào phòng thi bằng mã: dùng chung cho hộp thoại và thẻ nhanh trên thanh điều hướng. */
 export default function useJoinExam(onJoined) {
@@ -11,7 +12,7 @@ export default function useJoinExam(onJoined) {
   const join = async (rawCode) => {
     const code = String(rawCode || "").trim().toUpperCase();
     if (code.length < 4) {
-      toast.error("Vui lòng nhập mã phòng thi.");
+      toast.error(t("Vui lòng nhập mã phòng thi."));
       return;
     }
     setLoading(true);
@@ -24,7 +25,7 @@ export default function useJoinExam(onJoined) {
         navigate(`/exams/${session.exam.id}/results/${session.id}`);
         return;
       }
-      toast.success("Đã vào phòng thi.");
+      toast.success(t("Đã vào phòng thi."));
       navigate(`/live/${session.id}/take`);
     } catch (err) {
       toast.error(getApiErrorMessage(err));

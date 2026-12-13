@@ -244,8 +244,8 @@ async function requireSession(id) {
 /** Chấm thi và kết quả chỉ xem trong phạm vi một đề, nên đợt thi phải đúng đề trên đường dẫn. */
 async function requireSessionOfExam(sessionId, examId) {
   const session = await requireSession(parseId(sessionId, "Mã đợt thi"));
-  if (session.examId !== parseId(examId, "Mã đề thi")) {
-    throw new HttpError(404, "Không tìm thấy đợt thi của đề này");
+  if (session.examId !== parseId(examId, "Mã bí kíp")) {
+    throw new HttpError(404, "Không tìm thấy đợt thi của bí kíp này");
   }
   return session;
 }
@@ -265,9 +265,9 @@ async function createOrReuse(examId, hostId) {
     where: { id: examId },
     include: { _count: { select: { questions: true } } },
   });
-  if (!exam) throw new HttpError(404, "Không tìm thấy đề thi");
-  if (exam.userId !== hostId) throw new HttpError(403, "Chỉ người tạo đề mới tổ chức được kỳ thi");
-  if (!exam._count.questions) throw new HttpError(400, "Đề thi chưa có câu hỏi");
+  if (!exam) throw new HttpError(404, "Không tìm thấy bí kíp");
+  if (exam.userId !== hostId) throw new HttpError(403, "Chỉ người tạo bí kíp mới tổ chức được kỳ thi");
+  if (!exam._count.questions) throw new HttpError(400, "Bí kíp chưa có câu hỏi");
 
   const existing = await prisma.liveExamSession.findFirst({
     where: { examId, hostId, status: { in: ["lobby", "live"] } },
@@ -283,7 +283,7 @@ async function createOrReuse(examId, hostId) {
 
   // Kiểm tra sau khi tìm phòng cũ: phòng đã mở trước khi đề bị ẩn vẫn vào lại được để kết thúc, chấm
   if (exam.hidden) {
-    throw new HttpError(403, "Đề thi này đã bị quản trị viên ẩn nên không mở được phòng thi mới");
+    throw new HttpError(403, "Bí kíp này đã bị quản trị viên ẩn nên không mở được phòng thi mới");
   }
 
   const row = await prisma.liveExamSession.create({

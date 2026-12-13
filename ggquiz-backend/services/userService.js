@@ -2,7 +2,7 @@
 const prisma = require("./prisma");
 const { HttpError } = require("./httpError");
 const { IDENTITY_SELECT } = require("./users");
-const { sanitizeBackground, formatUser } = require("../domain/userProfile");
+const { SUPPORTED_LANGUAGES, formatUser } = require("../domain/userProfile");
 const rules = require("../domain/usernameValidator");
 const { parseCalendarDate } = require("../domain/time");
 
@@ -80,8 +80,7 @@ function readProfilePatch(current, body) {
     }
   }
   if (body.theme === "light" || body.theme === "dark") data.theme = body.theme;
-  if (body.language === "vi" || body.language === "en") data.language = body.language;
-  if (body.background != null) data.background = sanitizeBackground(body.background);
+  if (SUPPORTED_LANGUAGES.includes(body.language)) data.language = body.language;
   return data;
 }
 

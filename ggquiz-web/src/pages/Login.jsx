@@ -1,19 +1,21 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import { X } from "lucide-react";
 import api, { saveAuthSession } from "../api/client";
 import ForgotPasswordModal from "../components/auth/ForgotPasswordModal";
+import AuthShell from "../components/auth/AuthShell";
 import PasswordInput from "../components/auth/PasswordInput";
 import { useUserSettings } from "../context/UserSettingsContext";
 import { authError, inputClass, safeNextPath } from "../utils/authForm";
+import { t } from "../i18n";
+import ThematicLoader from "../components/common/ThematicLoader";
 
 const VERIFY_MESSAGES = {
-  invalid: "Liên kết xác nhận không hợp lệ hoặc đã được dùng.",
-  missing: "Liên kết xác nhận không hợp lệ.",
-  expired: "Liên kết xác nhận đã quá 24 giờ. Hãy đăng nhập rồi bấm gửi lại email.",
-  banned: "Tài khoản đã bị khóa.",
-  error: "Có lỗi khi xác nhận email. Vui lòng thử lại.",
+  get invalid() { return t("Liên kết xác nhận không hợp lệ hoặc đã được dùng."); },
+  get missing() { return t("Liên kết xác nhận không hợp lệ."); },
+  get expired() { return t("Liên kết xác nhận đã quá 24 giờ. Hãy đăng nhập rồi bấm gửi lại email."); },
+  get banned() { return t("Tài khoản đã bị khóa."); },
+  get error() { return t("Có lỗi khi xác nhận email. Vui lòng thử lại."); },
 };
 
 function Login() {
@@ -45,7 +47,7 @@ function Login() {
     event.preventDefault();
     if (loading) return;
     if (!form.email.trim() || !form.password) {
-      setError("Vui lòng nhập email và mật khẩu.");
+      setError(t("Vui lòng nhập email và mật khẩu."));
       return;
     }
     setLoading(true);
@@ -62,7 +64,7 @@ function Login() {
       saveAuthSession({ token: data.token, user: data.user });
       const { theme, language, ...account } = data.user;
       applyUser(account);
-      toast.success("Đăng nhập thành công!");
+      toast.success(t("Đăng nhập thành công!"));
       navigate(safeNextPath(searchParams.get("next")), { replace: true });
     } catch (err) {
       setError(authError(err));
@@ -75,26 +77,7 @@ function Login() {
   const next = searchParams.get("next");
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gg-bg px-4 py-10">
-      <div className="gg-card relative w-full max-w-md p-8">
-        <Link
-          to="/"
-          aria-label="Quay về trang chủ"
-          className="gg-cut-sm absolute top-4 right-4 flex h-9 w-9 items-center justify-center text-gg-muted transition hover:border hover:border-gg-accent hover:text-gg-text"
-        >
-          <X className="h-5 w-5" />
-        </Link>
-
-        <div className="mb-8 text-center">
-          <p className="mb-2 font-display text-xs font-bold tracking-[0.25em] text-[#8E97FD] uppercase">
-            GGQuiz
-          </p>
-          <h1 className="font-display text-2xl font-bold tracking-wide text-gg-text uppercase">Đăng nhập</h1>
-          <p className="mt-2 text-sm text-gg-muted">
-            Tiếp tục hành trình chinh phục kiến thức
-          </p>
-        </div>
-
+    <AuthShell code="LOGIN" title={t("Đăng nhập")} subtitle={t("Tiếp tục hành trình chinh phục kiến thức")}>
         <form className="space-y-4" onSubmit={handleSubmit} noValidate>
           <div>
             <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-gg-muted">
@@ -116,7 +99,7 @@ function Login() {
 
           <div>
             <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-gg-muted">
-              Mật khẩu
+              {t("Mật khẩu")}
             </label>
             <PasswordInput
               id="password"
@@ -124,7 +107,7 @@ function Login() {
               autoComplete="current-password"
               value={form.password}
               onChange={handleChange}
-              placeholder="Nhập mật khẩu"
+              placeholder={t("Nhập mật khẩu")}
             />
             <div className="mt-2 flex justify-end">
               <button
@@ -132,7 +115,7 @@ function Login() {
                 onClick={() => setForgot(true)}
                 className="text-sm font-medium text-gg-accent hover:text-gg-text"
               >
-                Quên mật khẩu?
+                {t("Quên mật khẩu?")}
               </button>
             </div>
           </div>
@@ -146,7 +129,7 @@ function Login() {
                   state={{ email: pendingEmail }}
                   className="mt-1 block font-semibold text-gg-accent underline"
                 >
-                  Gửi lại email xác nhận
+                  {t("Gửi lại email xác nhận")}
                 </Link>
               ) : null}
             </div>
@@ -157,17 +140,17 @@ function Login() {
             disabled={loading}
             className="gg-btn-primary mt-2 w-full px-4 py-3 disabled:cursor-not-allowed disabled:opacity-70"
           >
-            {loading ? "Đang đăng nhập..." : "Đăng nhập"}
+            {loading ? <ThematicLoader size="inline" /> : null}
+            {loading ? t("Đang đăng nhập...") : t("Đăng nhập")}
           </button>
         </form>
 
         <p className="mt-6 text-center text-sm text-gg-muted">
-          Mới sử dụng GGQuiz?{" "}
+          {t("Mới sử dụng GGQuiz?")}{" "}
           <Link to={next ? `/register?next=${encodeURIComponent(next)}` : "/register"} className="font-semibold text-gg-accent hover:text-gg-text">
-            Tạo tài khoản
+            {t("Tạo tài khoản")}
           </Link>
         </p>
-      </div>
 
       {forgot ? (
         <ForgotPasswordModal
@@ -181,7 +164,7 @@ function Login() {
           }}
         />
       ) : null}
-    </div>
+    </AuthShell>
   );
 }
 

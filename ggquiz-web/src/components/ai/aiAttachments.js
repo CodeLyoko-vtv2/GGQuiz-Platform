@@ -1,3 +1,5 @@
+import { msg, t } from "../../i18n";
+
 export const MAX_ATTACHMENTS = 15;
 const MAX_BYTES = {
   image: 8 * 1024 * 1024,
@@ -15,8 +17,7 @@ const GEMINI_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "im
 export const FILE_ACCEPT =
   "image/*,.jpg,.jpeg,.png,.webp,.docx,.pdf,.pptx,.xlsx,audio/*,.txt,.md,.csv,.json,application/pdf,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
-export const UNSUPPORTED_FILE_MESSAGE =
-  "Định dạng tệp chưa được hỗ trợ. Vui lòng chỉ tải lên hình ảnh (.jpg, .jpeg, .png, .webp, .gif, .bmp), âm thanh (.mp3, .wav, .m4a, .aac, .ogg, .opus, .flac, .aiff), tài liệu (.docx, .pdf, .pptx, .xlsx) hoặc tệp văn bản (.txt, .md, .csv, .json).";
+export const UNSUPPORTED_FILE_MESSAGE = msg("Định dạng tệp chưa được hỗ trợ. Vui lòng chỉ tải lên hình ảnh (.jpg, .jpeg, .png, .webp, .gif, .bmp), âm thanh (.mp3, .wav, .m4a, .aac, .ogg, .opus, .flac, .aiff), tài liệu (.docx, .pdf, .pptx, .xlsx) hoặc tệp văn bản (.txt, .md, .csv, .json).");
 
 // Chỉ những loại âm thanh Gemini đọc được; .wma, .mid... báo ngay thay vì lỗi lúc gửi
 const AUDIO_NAME = /\.(mp3|wav|m4a|aac|ogg|oga|opus|flac|aiff?|weba|webm)$/i;
@@ -53,7 +54,7 @@ function readAsDataUrl(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ""));
-    reader.onerror = () => reject(reader.error || new Error("Không đọc được tệp"));
+    reader.onerror = () => reject(reader.error || new Error(t("Không đọc được tệp")));
     reader.readAsDataURL(file);
   });
 }
@@ -62,7 +63,7 @@ function readAsText(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ""));
-    reader.onerror = () => reject(reader.error || new Error("Không đọc được tệp"));
+    reader.onerror = () => reject(reader.error || new Error(t("Không đọc được tệp")));
     reader.readAsText(file);
   });
 }
@@ -127,7 +128,7 @@ export async function fileToAttachment(
   { textLimit = 20000, unsupportedMessage = UNSUPPORTED_FILE_MESSAGE } = {}
 ) {
   if (!file) {
-    throw new Error("Không đọc được tệp.");
+    throw new Error(t("Không đọc được tệp."));
   }
   const kind = classifyFile(file);
   if (!kind) {
@@ -136,7 +137,7 @@ export async function fileToAttachment(
 
   const limit = MAX_BYTES[kind] || MAX_BYTES.text;
   if (file.size > limit) {
-    throw new Error(`Tệp "${file.name}" quá lớn (tối đa ${Math.round(limit / 1024 / 1024)}MB).`);
+    throw new Error(t("Tệp \"{name}\" quá lớn (tối đa {round}MB).", { name: file.name, round: Math.round(limit / 1024 / 1024) }));
   }
 
   const id = `att-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -256,7 +257,7 @@ export function toMessageAttachments(items) {
   return (Array.isArray(items) ? items : [])
     .filter((item) => item && typeof item === "object")
     .map((item) => ({
-      name: String(item.name || "Tệp"),
+      name: String(item.name || t("Tệp")),
       kind: String(item.kind || "file"),
       mimeType: item.mimeType || "",
       previewUrl:
@@ -296,7 +297,7 @@ export function sanitizeChats(chats) {
   const list = Array.isArray(chats) ? chats : [];
   return list.slice(0, 20).map((chat) => ({
     id: chat?.id || `chat-${Date.now()}`,
-    title: String(chat?.title || "Cuộc trò chuyện").slice(0, 80),
+    title: String(chat?.title || t("Cuộc trò chuyện")).slice(0, 80),
     updatedAt: chat?.updatedAt || new Date().toISOString(),
     messages: (Array.isArray(chat?.messages) ? chat.messages : [])
       .filter(Boolean)
@@ -308,12 +309,12 @@ export function sanitizeChats(chats) {
         createdAt: msg.createdAt || new Date().toISOString(),
         // Bản nháp học phần / đề thi: giữ để còn lưu được sau khi tải lại trang
         ...(msg.draft ? { draft: msg.draft } : {}),
-        // Trợ thủ đang chờ thêm thông tin để biên soạn
+        // Thần thú hộ mệnh đang chờ thêm thông tin để biên soạn
         ...(msg.asking ? { asking: msg.asking } : {}),
         // Tùy chọn nhanh đã gửi kèm tin nhắn nhờ soạn
         ...(msg.options ? { options: msg.options } : {}),
         // Bản nháp của công cụ đã gỡ khỏi GGQuiz thì không còn mở được
-        ...(msg.lesson ? { content: "_Bản nháp này thuộc một công cụ đã được gỡ khỏi GGQuiz._" } : {}),
+        ...(msg.lesson ? { content: t("_Bản nháp này thuộc một công cụ đã được gỡ khỏi GGQuiz._") } : {}),
         attachments: toMessageAttachments(msg.attachments).map((item) => ({
           name: item.name,
           kind: item.kind,

@@ -1,5 +1,6 @@
 import axios from "axios";
 import { activeTimeZone } from "../utils/timeZonePreference";
+import { t } from "../i18n";
 
 const api = axios.create({
   baseURL: "http://localhost:5000/api",
@@ -44,7 +45,7 @@ export function handleUnauthorized(message) {
   clearAuthSession();
 
   const text =
-    message || "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
+    message || t("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
 
   import("react-hot-toast")
     .then(({ default: toast }) => toast.error(text))
@@ -85,7 +86,7 @@ api.interceptors.response.use(
     // Chỉ 401 mới là hết phiên; thông báo lỗi khác có chữ "đăng nhập"/"hết hạn" không được đăng xuất người dùng
     if (status === 401 && !error.config?.skipAuthHandler) {
       handleUnauthorized(
-        message || "Token không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại."
+        message || t("Token không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.")
       );
     }
 
@@ -101,7 +102,7 @@ export function getApiErrorMessage(error) {
       ? error.response.data.errors.join(", ")
       : null) ||
     error.message ||
-    "Đã xảy ra lỗi. Vui lòng thử lại."
+    t("Đã xảy ra lỗi. Vui lòng thử lại.")
   );
 }
 

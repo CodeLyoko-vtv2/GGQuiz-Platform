@@ -1,0 +1,134 @@
+/*
+ * FANTASY — thư viện cổ: góc khung sách chạm khắc, viền vàng đồng, ánh tím ma pháp, bo góc mềm.
+ */
+
+[data-style="fantasy"] .font-display {
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+
+/* Tiêu đề trang: ngôi sao vàng đứng trước */
+[data-style="fantasy"] .gg-main h1:not(.gg-no-mark)::before {
+  content: "✦";
+  margin-right: 0.4em;
+  color: var(--gg-accent-2);
+  font-size: 0.72em;
+  vertical-align: 0.1em;
+}
+
+/* Nền trang: hai quầng sáng ấm rất nhẹ */
+[data-style="fantasy"] .gg-main > * {
+  background-image:
+    radial-gradient(60% 40% at 85% 0%, color-mix(in srgb, var(--gg-accent-2) 9%, transparent), transparent 70%),
+    radial-gradient(50% 45% at 0% 100%, color-mix(in srgb, var(--gg-accent) 8%, transparent), transparent 70%);
+  background-attachment: fixed;
+}
+
+/* —— Góc trang trí kiểu khung sách cổ (SVG mảnh, tô bằng màu vàng của chủ đề) —— */
+[data-style="fantasy"] {
+  --gg-orn-tl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26' fill='none' stroke='%23000' stroke-width='1.2' stroke-linecap='round'%3E%3Cpath d='M1 25V10C1 5 5 1 10 1H25'/%3E%3Cpath d='M5.5 25V13C5.5 9 9 5.5 13 5.5H25' opacity='.5'/%3E%3Ccircle cx='13' cy='13' r='1.7' fill='%23000' stroke='none'/%3E%3C/svg%3E");
+  --gg-orn-tr: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26' fill='none' stroke='%23000' stroke-width='1.2' stroke-linecap='round'%3E%3Cg transform='translate(26 0) scale(-1 1)'%3E%3Cpath d='M1 25V10C1 5 5 1 10 1H25'/%3E%3Cpath d='M5.5 25V13C5.5 9 9 5.5 13 5.5H25' opacity='.5'/%3E%3Ccircle cx='13' cy='13' r='1.7' fill='%23000' stroke='none'/%3E%3C/g%3E%3C/svg%3E");
+  --gg-orn-bl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26' fill='none' stroke='%23000' stroke-width='1.2' stroke-linecap='round'%3E%3Cg transform='translate(0 26) scale(1 -1)'%3E%3Cpath d='M1 25V10C1 5 5 1 10 1H25'/%3E%3Cpath d='M5.5 25V13C5.5 9 9 5.5 13 5.5H25' opacity='.5'/%3E%3Ccircle cx='13' cy='13' r='1.7' fill='%23000' stroke='none'/%3E%3C/g%3E%3C/svg%3E");
+  --gg-orn-br: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26' fill='none' stroke='%23000' stroke-width='1.2' stroke-linecap='round'%3E%3Cg transform='translate(26 26) scale(-1 -1)'%3E%3Cpath d='M1 25V10C1 5 5 1 10 1H25'/%3E%3Cpath d='M5.5 25V13C5.5 9 9 5.5 13 5.5H25' opacity='.5'/%3E%3Ccircle cx='13' cy='13' r='1.7' fill='%23000' stroke='none'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+[data-style="fantasy"] :is(.gg-card, .gg-ornate, .gg-empty) {
+  position: relative;
+  --gg-orn: 16px;
+}
+
+[data-style="fantasy"] .gg-hero.gg-ornate {
+  --gg-orn: 34px;
+}
+
+[data-style="fantasy"] :is(.gg-card, .gg-ornate, .gg-empty)::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  z-index: 2;
+  pointer-events: none;
+  background: var(--gg-accent-2);
+  opacity: 0.75;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: var(--gg-orn) var(--gg-orn);
+  mask-size: var(--gg-orn) var(--gg-orn);
+  -webkit-mask-position: top left, top right, bottom left, bottom right;
+  mask-position: top left, top right, bottom left, bottom right;
+  -webkit-mask-image: var(--gg-orn-tl), var(--gg-orn-tr), var(--gg-orn-bl), var(--gg-orn-br);
+  mask-image: var(--gg-orn-tl), var(--gg-orn-tr), var(--gg-orn-bl), var(--gg-orn-br);
+}
+
+[data-style="fantasy"] .gg-card:hover {
+  box-shadow: 0 0 18px color-mix(in srgb, var(--gg-accent-2) 22%, transparent);
+}
+
+[data-style="fantasy"] .gg-btn-primary:hover {
+  box-shadow: 0 0 16px color-mix(in srgb, var(--gg-accent) 45%, transparent) !important;
+}
+
+[data-style="fantasy"] :is(input, textarea, select):not(.bg-transparent):focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--gg-accent-2) 70%, transparent);
+  outline-offset: 0;
+}
+
+/* Banner: quầng sáng vàng và tím */
+[data-style="fantasy"] .gg-hero::before {
+  background:
+    radial-gradient(60% 90% at 88% 0%, color-mix(in srgb, var(--gg-accent-2) 22%, transparent), transparent 70%),
+    radial-gradient(50% 80% at 0% 100%, color-mix(in srgb, var(--gg-accent) 30%, transparent), transparent 70%);
+}
+
+/* —— Hộp thoại và menu nổi: viền vàng đôi —— */
+[data-style="fantasy"] :is(.gg-dialog, .gg-menu) {
+  border-color: color-mix(in srgb, var(--gg-accent-2) 60%, var(--gg-border));
+  outline: 1px solid color-mix(in srgb, var(--gg-accent-2) 35%, transparent);
+  outline-offset: -5px;
+}
+
+[data-style="fantasy"] .gg-dialog {
+  box-shadow:
+    0 24px 60px rgb(0 0 0 / 0.38),
+    0 0 40px color-mix(in srgb, var(--gg-accent) 22%, transparent);
+}
+
+/* —— Thanh trên cùng và thanh điều hướng —— */
+[data-style="fantasy"] .gg-topbar::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px 0;
+  height: 1px;
+  background: linear-gradient(to right, transparent, var(--gg-accent-2) 20%, var(--gg-accent-2) 80%, transparent);
+}
+
+[data-style="fantasy"] .gg-nav-title::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  margin-left: 0.6em;
+  background: linear-gradient(to right, color-mix(in srgb, var(--gg-accent-2) 60%, transparent), transparent);
+}
+
+/* —— Thần thú hộ mệnh: trang giấy da với viền vàng —— */
+[data-style="fantasy"] .gg-ai__header {
+  border-bottom: 1px solid color-mix(in srgb, var(--gg-accent-2) 65%, transparent);
+}
+
+[data-style="fantasy"] .gg-bubble--bot {
+  border: 1px solid color-mix(in srgb, var(--gg-accent-2) 45%, var(--gg-border));
+  border-radius: 4px 14px 14px 14px !important;
+}
+
+[data-style="fantasy"] .gg-bubble--user {
+  border-radius: 14px 4px 14px 14px !important;
+}
+
+[data-style="fantasy"] .gg-composer {
+  border: 1px solid color-mix(in srgb, var(--gg-accent-2) 45%, var(--gg-border));
+  border-radius: 10px !important;
+}
+
+[data-style="fantasy"] .gg-composer:focus-within {
+  border-color: var(--gg-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gg-accent) 22%, transparent);
+}

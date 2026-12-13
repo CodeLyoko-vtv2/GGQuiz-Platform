@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { DoorOpen } from "lucide-react";
+import { DoorOpen } from "../icons";
 import { isTokenValid } from "../../api/client";
 import JoinExamModal from "./JoinExamModal";
+import { t } from "../../i18n";
 
 /** Nút "Vào phòng thi" bằng mã, dùng ở thanh trên cùng và đầu trang Đề thi. */
 function JoinExamButton({ className = "", labelClassName = "" }) {
@@ -24,14 +25,12 @@ function JoinExamButton({ className = "", labelClassName = "" }) {
       <button
         type="button"
         onClick={handleClick}
-        title="Vào phòng thi"
-        aria-label="Vào phòng thi"
-        className={`gg-btn pl-1.5 text-sm whitespace-nowrap ${className}`}
+        title={t("Vào phòng thi")}
+        aria-label={t("Vào phòng thi")}
+        className={`gg-btn gap-2! px-3 text-sm whitespace-nowrap ${className}`}
       >
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center bg-gg-accent text-[#121216]">
-          <DoorOpen className="h-[18px] w-[18px]" strokeWidth={2.4} />
-        </span>
-        <span className={labelClassName}>Vào phòng thi</span>
+        <DoorOpen className="h-5 w-5 shrink-0" />
+        <span className={labelClassName}>{t("Vào phòng thi")}</span>
       </button>
       <JoinExamModal open={open} onClose={() => setOpen(false)} />
     </>

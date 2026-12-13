@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { t } from "../../i18n";
 
 function NotificationCustomModal({ open, value, onClose, onConfirm }) {
   const [amount, setAmount] = useState(30);
@@ -17,17 +18,17 @@ function NotificationCustomModal({ open, value, onClose, onConfirm }) {
       <button
         type="button"
         className="absolute inset-0 bg-slate-900/40"
-        aria-label="Đóng"
+        aria-label={t("Đóng")}
         onClick={onClose}
       />
-      <div className="relative w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl">
-        <h3 className="text-base font-extrabold text-slate-900">Thông báo tùy chỉnh</h3>
+      <div className="gg-dialog relative w-full max-w-sm p-5 shadow-2xl">
+        <h3 className="text-base font-extrabold text-slate-900">{t("Thông báo tùy chỉnh")}</h3>
         <div className="mt-4 flex items-center gap-2">
           <select
             defaultValue="notify"
             className="rounded-lg border border-slate-200 px-2 py-2 text-sm outline-none"
           >
-            <option value="notify">Thông báo</option>
+            <option value="notify">{t("Thông báo")}</option>
           </select>
           <input
             type="number"
@@ -41,9 +42,9 @@ function NotificationCustomModal({ open, value, onClose, onConfirm }) {
             onChange={(e) => setUnit(e.target.value)}
             className="rounded-lg border border-slate-200 px-2 py-2 text-sm outline-none focus:border-blue-500"
           >
-            <option value="minutes">phút</option>
-            <option value="hours">giờ</option>
-            <option value="days">ngày</option>
+            <option value="minutes">{t("phút")}</option>
+            <option value="hours">{t("giờ")}</option>
+            <option value="days">{t("ngày")}</option>
           </select>
         </div>
         <div className="mt-5 flex justify-end gap-2">
@@ -52,14 +53,14 @@ function NotificationCustomModal({ open, value, onClose, onConfirm }) {
             onClick={onClose}
             className="rounded-full px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100"
           >
-            Hủy
+            {t("Hủy")}
           </button>
           <button
             type="button"
             onClick={() => onConfirm({ amount, unit })}
             className="rounded-full bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-blue-700"
           >
-            Xong
+            {t("Xong")}
           </button>
         </div>
       </div>

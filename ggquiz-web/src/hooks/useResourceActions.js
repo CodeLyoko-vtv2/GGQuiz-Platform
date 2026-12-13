@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { getApiErrorMessage, isTokenValid } from "../api/client";
 import { RESOURCES, deleteResource, toggleSaveResource } from "../api/resourceApi";
+import { t } from "../i18n";
 
 /**
  * Nghiệp vụ của menu "...": lưu/bỏ lưu, thêm vào lịch, xóa.
@@ -17,12 +18,12 @@ export default function useResourceActions({ type, resource, onChange, onDeleted
   // Trang tài liệu có thể xem khi chưa đăng nhập, còn các thao tác này thì không
   const requireLogin = (action) => {
     if (isTokenValid()) return true;
-    toast.error(`Vui lòng đăng nhập để ${action}.`);
+    toast.error(t("Vui lòng đăng nhập để {action}.", { action }));
     return false;
   };
 
   const toggleSave = async () => {
-    if (savingRef.current || !requireLogin(`lưu ${noun}`)) return;
+    if (savingRef.current || !requireLogin(t("lưu {noun}", { noun }))) return;
     savingRef.current = true;
     const previous = {
       isSaved: Boolean(resource.isSaved),
@@ -36,7 +37,7 @@ export default function useResourceActions({ type, resource, onChange, onDeleted
     try {
       const result = await toggleSaveResource(type, resource.id);
       onChange?.(result);
-      toast.success(result.isSaved ? `Đã lưu ${noun}` : `Đã bỏ lưu ${noun}`);
+      toast.success(result.isSaved ? t("Đã lưu {noun}", { noun }) : t("Đã bỏ lưu {noun}", { noun }));
     } catch (error) {
       onChange?.(previous);
       toast.error(getApiErrorMessage(error));
@@ -46,7 +47,7 @@ export default function useResourceActions({ type, resource, onChange, onDeleted
   };
 
   const addToCalendar = () => {
-    if (!requireLogin("thêm vào lịch")) return;
+    if (!requireLogin(t("thêm vào lịch"))) return;
     const params = new URLSearchParams({
       [plannerParam]: String(resource.id),
       title: resource.title || "",
@@ -59,7 +60,7 @@ export default function useResourceActions({ type, resource, onChange, onDeleted
     setDeleting(true);
     try {
       await deleteResource(type, resource.id);
-      toast.success(`Đã xóa ${noun}.`);
+      toast.success(t("Đã xóa {noun}.", { noun }));
       onDeleted?.(resource);
       return true;
     } catch (error) {

@@ -1,3 +1,5 @@
+import { t } from "../i18n";
+
 const PIXABAY_API_KEY = import.meta.env.VITE_PIXABAY_API_KEY;
 const CACHE_PREFIX = "ggquiz_img_cache_v1:";
 const CACHE_TTL_MS = 30 * 60 * 1000; // 30 phút — giảm gọi lại khi Pixabay rate-limit
@@ -70,7 +72,7 @@ async function searchOpenverseImages(query, { page = 1, perPage = 12 } = {}) {
 
   const response = await fetch(url.toString());
   if (!response.ok) {
-    throw new Error(`Openverse lỗi ${response.status}`);
+    throw new Error(t("Openverse lỗi {status}", { status: response.status }));
   }
 
   const data = await response.json();
@@ -127,7 +129,7 @@ export async function searchPixabayImages(query, { page = 1, perPage = 12 } = {}
       return fallback;
     } catch {
       throw new Error(
-        "Không kết nối được kho ảnh. Hãy restart frontend (npm run dev) hoặc thử lại sau."
+        t("Không kết nối được kho ảnh. Hãy restart frontend (npm run dev) hoặc thử lại sau.")
       );
     }
   }
@@ -143,7 +145,7 @@ export async function searchPixabayImages(query, { page = 1, perPage = 12 } = {}
       // fall through
     }
     throw new Error(
-      "Pixabay đang giới hạn số lần gọi (429). Đã thử nguồn dự phòng nhưng chưa có ảnh. Đợi vài phút hoặc dùng nút Tải lên."
+      t("Pixabay đang giới hạn số lần gọi (429). Đã thử nguồn dự phòng nhưng chưa có ảnh. Đợi vài phút hoặc dùng nút Tải lên.")
     );
   }
 
@@ -157,13 +159,13 @@ export async function searchPixabayImages(query, { page = 1, perPage = 12 } = {}
     } catch {
       // fall through
     }
-    throw new Error(`Kho ảnh lỗi ${response.status}. Thử lại hoặc dùng Tải lên.`);
+    throw new Error(t("Kho ảnh lỗi {status}. Thử lại hoặc dùng Tải lên.", { status: response.status }));
   }
 
   const contentType = response.headers.get("content-type") || "";
   if (!contentType.includes("application/json")) {
     throw new Error(
-      "Pixabay trả về dữ liệu không hợp lệ. Hãy restart Vite (npm run dev)."
+      t("Pixabay trả về dữ liệu không hợp lệ. Hãy restart Vite (npm run dev).")
     );
   }
 

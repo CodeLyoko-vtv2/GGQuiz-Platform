@@ -13,32 +13,13 @@ const ALIASES = {
   "Europe/Kiev": "Europe/Kyiv",
 };
 
-export const COMMON_TIME_ZONES = [
-  { id: "Asia/Ho_Chi_Minh", label: "Việt Nam" },
-  { id: "Asia/Bangkok", label: "Thái Lan" },
-  { id: "Asia/Singapore", label: "Singapore" },
-  { id: "Asia/Shanghai", label: "Trung Quốc" },
-  { id: "Asia/Taipei", label: "Đài Loan" },
-  { id: "Asia/Tokyo", label: "Nhật Bản" },
-  { id: "Asia/Seoul", label: "Hàn Quốc" },
-  { id: "Asia/Kolkata", label: "Ấn Độ" },
-  { id: "Asia/Dubai", label: "UAE" },
-  { id: "Europe/Moscow", label: "Nga (Moskva)" },
-  { id: "Europe/Berlin", label: "Đức" },
-  { id: "Europe/Paris", label: "Pháp" },
-  { id: "Europe/London", label: "Anh" },
-  { id: "America/New_York", label: "Mỹ (miền Đông)" },
-  { id: "America/Chicago", label: "Mỹ (miền Trung)" },
-  { id: "America/Denver", label: "Mỹ (miền Núi)" },
-  { id: "America/Los_Angeles", label: "Mỹ (miền Tây)" },
-  { id: "Australia/Sydney", label: "Úc (Sydney)" },
-  { id: "Pacific/Auckland", label: "New Zealand" },
-];
+/** Đổi tên cũ của múi giờ sang tên đang dùng. */
+export const canonicalTimeZone = (zone) => ALIASES[zone] || zone;
 
 export function deviceTimeZone() {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   if (!zone || !isValidTimeZone(zone)) return DEFAULT_TIME_ZONE;
-  return ALIASES[zone] || zone;
+  return canonicalTimeZone(zone);
 }
 
 /** Múi giờ đã chọn tay; "" nghĩa là tự động theo thiết bị. */

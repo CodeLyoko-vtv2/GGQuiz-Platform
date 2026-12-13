@@ -37,6 +37,23 @@ export default class BookFlip extends PageFlip {
     this.getFlipController().flip({ x: rect.left + 10, y });
   }
 
+  /**
+   * Cuốn sách mở đôi đang đóng ở bìa "front" / "back", hay đang mở ("").
+   * `step` = 1 hoặc -1 để biết trước kết quả của cú lật tới hoặc lui.
+   */
+  closedSide(step = 0) {
+    const pages = this.getPageCollection();
+    const index = pages.getCurrentSpreadIndex() + step;
+    if (index <= 0) return "front";
+    return index >= pages.getSpread().length - 1 ? "back" : "";
+  }
+
+  /** Hướng của cú lật đang diễn ra: 1 là lật tới, -1 là lật lui. */
+  flipStep() {
+    // FlipDirection của thư viện: 0 là tới, 1 là lui
+    return this.getFlipController().getCalculation()?.getDirection() === 1 ? -1 : 1;
+  }
+
   /** Cho hoạt ảnh đang chạy xong ngay. */
   settle() {
     this.getRender().finishAnimation();

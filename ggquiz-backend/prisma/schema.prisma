@@ -23,6 +23,7 @@ model User {
   birthday          DateTime?
   theme             String         @default("light")
   language          String         @default("vi")
+  // Tính năng hình nền đã gỡ: không còn mã nào đọc; giữ lại để db push không xóa dữ liệu cũ
   background        Json?
   // Không còn mã nào đọc; giữ lại để db push không xóa dữ liệu cũ
   privacy           Json?
@@ -34,6 +35,7 @@ model User {
   studySets         StudySet[]
   quizResults       QuizResult[]
   folders           Folder[]
+  stageProgress     FolderItemProgress[]
   exams             Exam[]
   examSaves         ExamSave[]
   examViews         ExamView[]
@@ -202,6 +204,8 @@ model Card {
   // Thứ tự người soạn sắp xếp; thẻ cũ cùng là 0 nên xếp tiếp theo id
   position    Int      @default(0)
   image       String?
+  // Ảnh của từng định nghĩa, cùng thứ tự với definitions ("" là không có); image luôn bằng phần tử đầu
+  definitionImages String[] @default([])
   termImage   String?
   studySetId  Int
   studySet    StudySet @relation(fields: [studySetId], references: [id], onDelete: Cascade)
@@ -227,20 +231,44 @@ model Folder {
   lastAccessedAt DateTime?
   // Thư mục có từ trước chỉ chủ xem được, nên mặc định là riêng tư
   visibility     String       @default("private")
+  // Mẫu balo (domain/folderItem.js: BACKPACKS); "" là hành trang cũ chưa chọn
+  backpack       String       @default("")
   userId         Int
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   items          FolderItem[]
 }
 
+// Một chặng trên lộ trình của hành trang. itemType: STUDY_SET | SET_GAME | EXAM | TEXTBOOK
 model FolderItem {
   id        Int      @id @default(autoincrement())
   folderId  Int
   itemType  String
   refId     Int
+  // Phân biệt hai chặng cùng một học liệu: mã trò chơi (SET_GAME), "từ-đến" (TEXTBOOK), "" cho loại khác
+  variant   String               @default("")
+  // Phạm vi trang của TEXTBOOK, đếm theo trang tệp PDF; cùng null là cả cuốn
+  pageFrom  Int?
+  pageTo    Int?
+  // Thứ tự chặng; dòng cũ cùng là 0 nên xếp tiếp theo createdAt
+  position  Int                  @default(0)
   createdAt DateTime @default(now())
   folder    Folder   @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  progress  FolderItemProgress[]
 
-  @@unique([folderId, itemType, refId])
+  @@unique([folderId, itemType, refId, variant])
+}
+
+// Chặng người học đã đánh dấu hoàn thành (tiến độ riêng của từng người xem)
+model FolderItemProgress {
+  id          Int        @id @default(autoincrement())
+  itemId      Int
+  userId      Int
+  completedAt DateTime   @default(now())
+  item        FolderItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([itemId, userId])
+  @@index([userId])
 }
 
 model Exam {
@@ -578,7 +606,22 @@ model Solution {
   @@index([createdBy])
 }
 
-// Giáo trình: sách PDF kèm lời giải tương tác. Sách -> Unit/Review -> Tiểu mục -> Bài tập.
+// Kệ sách của Thư viện, gom các Sách mềm (Textbook). Xóa kệ thì sách chỉ rời khỏi kệ.
+model Bookshelf {
+  id           Int        @id @default(autoincrement())
+  title        String
+  description  String     @default("")
+  thumbnailUrl String?
+  order        Int        @default(0) // thứ tự hiển thị, nhỏ đứng trước
+  isPublished  Boolean    @default(false)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  books        Textbook[]
+
+  @@index([isPublished, order])
+}
+
+// Sách mềm: sách PDF kèm lời giải tương tác. Sách -> Unit/Review -> Tiểu mục -> Bài tập.
 model Textbook {
   id          Int            @id @default(autoincrement())
   title       String
@@ -591,9 +634,13 @@ model Textbook {
   isPublished Boolean        @default(false)
   createdAt   DateTime       @default(now())
   updatedAt   DateTime       @updatedAt
+  // Để trống được: sách tạo trước khi có kệ vẫn giữ nguyên
+  bookshelfId Int?
+  bookshelf   Bookshelf?     @relation(fields: [bookshelfId], references: [id], onDelete: SetNull)
   units       TextbookUnit[]
 
   @@index([isPublished, grade])
+  @@index([bookshelfId])
 }
 
 model TextbookUnit {

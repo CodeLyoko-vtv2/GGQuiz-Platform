@@ -5,6 +5,7 @@ const admin = require("../controllers/adminController");
 const curriculum = require("../controllers/curriculumController");
 const uploadController = require("../controllers/uploadController");
 const billing = require("../controllers/billingController");
+const bookshelves = require("../controllers/bookshelfController");
 const { uploadSingleFile } = require("../middleware/uploadMiddleware");
 
 const router = express.Router();
@@ -19,7 +20,14 @@ router.get("/stats", ...staff, admin.stats);
 
 router.post("/upload", ...staff, uploadSingleFile, uploadController.uploadFile);
 
-// Giáo trình: sách -> Unit -> tiểu mục -> bài tập
+// Ngục cổ ngữ: kệ sách chứa các sách điện tử
+router.get("/bookshelves", ...staff, bookshelves.list);
+router.post("/bookshelves", ...staff, bookshelves.create);
+router.put("/bookshelves/:id", ...staff, bookshelves.update);
+router.post("/bookshelves/:id/move", ...staff, bookshelves.move);
+router.delete("/bookshelves/:id", ...admins, bookshelves.remove);
+
+// Sách điện tử: sách -> Unit -> tiểu mục -> bài tập
 router.get("/textbooks", ...staff, curriculum.listTextbooks);
 router.post("/textbooks", ...staff, curriculum.createTextbook);
 router.get("/textbooks/:id", ...staff, curriculum.getTextbook);

@@ -1,7 +1,8 @@
 import { useMemo } from "react";
-import { monthCells, sameDay, WEEKDAYS } from "../../utils/calendarGrid";
+import { monthCells, monthTitle, sameDay, WEEKDAYS } from "../../utils/calendarGrid";
 import { addDays, dateKey, startOfDay } from "../../utils/plannerRecurrence";
 import { occurrencesInView, toDisplay } from "../../utils/plannerDisplay";
+import { t } from "../../i18n";
 
 /** Gom sự kiện của cả năm theo từng ngày: ngày -> { count, colors }. */
 function markDays(events, year, colorOf, timeZone) {
@@ -42,12 +43,12 @@ function YearView({ year, selected, today, timeZone, events, colorOf, onSelectDa
       {Array.from({ length: 12 }, (_, month) => (
         <div key={month} data-month={month + 1}>
           <h2 className="mb-1 px-1 text-sm font-bold text-gray-900">
-            Tháng {month + 1}
+            {monthTitle(month)}
           </h2>
           <div className="grid grid-cols-7 text-center">
             {WEEKDAYS.map((label) => (
               <div key={label} className="py-0.5 text-[10px] font-semibold text-slate-400">
-                {label}
+                {t(label)}
               </div>
             ))}
             {monthCells(year, month).map((day) => {
@@ -62,19 +63,13 @@ function YearView({ year, selected, today, timeZone, events, colorOf, onSelectDa
                   key={dateKey(day)}
                   type="button"
                   onClick={() => onSelectDay(day)}
-                  title={mark ? `${label} · ${mark.count} sự kiện` : label}
+                  title={mark ? t("{label} · {count} sự kiện", { label, count: mark.count }) : label}
                   aria-current={isToday ? "date" : undefined}
-                  className={`relative mx-auto flex h-8 w-8 items-center justify-center rounded-full text-[12px] transition ${
-                    isToday
-                      ? "bg-blue-600 font-bold text-white"
-                      : isSelected
-                        ? "bg-blue-100 font-bold text-blue-700"
-                        : outside
-                          ? "text-slate-300 hover:bg-slate-100 dark:opacity-35"
-                          : mark
-                            ? "bg-slate-100 font-bold text-slate-900 hover:bg-slate-200"
-                            : "text-slate-700 hover:bg-slate-100"
-                  }`}
+                  data-today={isToday || undefined}
+                  data-selected={(!isToday && isSelected) || undefined}
+                  data-outside={outside || undefined}
+                  data-marked={Boolean(mark) || undefined}
+                  className="gg-cal-day h-8 w-8"
                 >
                   {day.getUTCDate()}
                   {mark ? (
@@ -83,8 +78,8 @@ function YearView({ year, selected, today, timeZone, events, colorOf, onSelectDa
                         <span
                           key={color}
                           data-event-dot
-                          className="h-1 w-1 rounded-full"
-                          style={{ backgroundColor: isToday ? "#fff" : color }}
+                          className="h-1 w-1 rotate-45"
+                          style={{ backgroundColor: isToday ? "var(--gg-on-accent)" : color }}
                         />
                       ))}
                     </span>

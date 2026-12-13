@@ -98,7 +98,7 @@ export default function UpgradeRequestsPage() {
               render: (_, row) => (
                 <div>
                   <UserIdentityBadge user={row.user} />
-                  <div style={{ color: "#A1A1AA", fontSize: 12 }}>{row.user?.email}</div>
+                  <div style={{ color: "var(--gg-muted)", fontSize: 12 }}>{row.user?.email}</div>
                 </div>
               ),
             },

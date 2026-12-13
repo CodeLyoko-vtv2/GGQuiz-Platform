@@ -1,14 +1,7 @@
 // Dạng dữ liệu của hồ sơ người dùng: làm sạch cài đặt và dựng phản hồi cho chính chủ.
 
-function sanitizeBackground(raw) {
-  if (!raw || typeof raw !== "object") return { type: "none" };
-  const type = ["none", "image", "youtube"].includes(raw.type) ? raw.type : "none";
-  return {
-    type,
-    url: String(raw.url || "").slice(0, 2000),
-    videoId: String(raw.videoId || "").slice(0, 32),
-  };
-}
+// Phải khớp danh sách ngôn ngữ của web (ggquiz-web/src/i18n/locales.js)
+const SUPPORTED_LANGUAGES = ["vi", "en", "zh", "ko", "ja"];
 
 /** Hồ sơ đầy đủ, chỉ trả cho chính chủ. */
 function formatUser(user) {
@@ -21,8 +14,7 @@ function formatUser(user) {
     avatar: user.avatar || "",
     birthday: user.birthday,
     theme: user.theme === "dark" ? "dark" : "light",
-    language: user.language === "en" ? "en" : "vi",
-    background: sanitizeBackground(user.background),
+    language: SUPPORTED_LANGUAGES.includes(user.language) ? user.language : "vi",
     plan: user.plan === "premium" ? "premium" : "free",
     premiumUntil: user.premiumUntil,
     upgradePending: Boolean(user.upgradePending),
@@ -30,4 +22,4 @@ function formatUser(user) {
   };
 }
 
-module.exports = { sanitizeBackground, formatUser };
+module.exports = { SUPPORTED_LANGUAGES, formatUser };

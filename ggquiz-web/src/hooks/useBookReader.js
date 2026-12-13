@@ -58,9 +58,13 @@ export default function useBookReader() {
       : pageLesson;
   const unit = lesson?.unit || unitAtPage(units, page) || routeUnit;
 
+  // Đang học một chặng của hành trang thì giữ đường quay lại khi lật trang
+  const backpack = params.get("backpack");
+  const stage = params.get("stage");
+
   const go = useCallback(
     (next) => {
-      const search = new URLSearchParams();
+      const search = new URLSearchParams(backpack && stage ? { backpack, stage } : {});
       if (next.mode === "solution") search.set("mode", "solution");
       if (next.lessonId) search.set("lesson", next.lessonId);
       if (next.page) search.set("page", next.page);
@@ -68,7 +72,7 @@ export default function useBookReader() {
       // replace: nút Quay lại của trình duyệt về mục lục thay vì lật ngược từng trang
       navigate(`${path}?${search}`, { replace: true });
     },
-    [bookId, navigate]
+    [bookId, navigate, backpack, stage]
   );
 
   const setPage = (value) => {

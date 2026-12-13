@@ -7,6 +7,7 @@ import CreateFolderModal from "../CreateFolderModal";
 import { isTokenValid } from "../../api/client";
 import AiAssistantShell, { AI_SIDEBAR_WIDTH } from "../ai/AiAssistantShell";
 import AiErrorBoundary from "../ai/AiErrorBoundary";
+import { FEATURES } from "../../domain/features";
 import { PlannerNotificationsProvider } from "../../context/PlannerNotificationsContext";
 
 function MainLayout({ children }) {
@@ -18,10 +19,10 @@ function MainLayout({ children }) {
   const navigate = useNavigate();
   const closeFolder = useCallback(() => setFolderOpen(false), []);
 
-  // Khách đang xem trang công khai: đăng nhập rồi mở hộp thoại ở Thư viện
+  // Khách đang xem trang công khai: đăng nhập rồi mở hộp thoại ở Hành trang thám hiểm
   const createFolder = () => {
     if (isTokenValid()) setFolderOpen(true);
-    else navigate(`/login?next=${encodeURIComponent("/library?create=1")}`);
+    else navigate(`/login?next=${encodeURIComponent(`${FEATURES.inventory.path}?create=1`)}`);
   };
 
   useEffect(() => {
@@ -50,7 +51,7 @@ function MainLayout({ children }) {
         aiSidebarWidth={AI_SIDEBAR_WIDTH}
       />
       <main
-        className={`pt-16 transition-all duration-300 ${
+        className={`gg-main pt-16 transition-all duration-300 ${
           isCollapsed ? "md:ml-20" : "md:ml-64"
         }`}
         style={{

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
-import { Check, Copy, Download, Loader2, X } from "lucide-react";
+import { Check, Copy, Download, X } from "lucide-react";
 import { renderTranslatedImage } from "../../utils/imageTranslation";
+import { t } from "../../i18n";
+import ThematicLoader from "../common/ThematicLoader";
 
 const toolClass =
   "inline-flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-slate-700 transition hover:bg-blue-50 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-slate-700";
@@ -75,8 +77,8 @@ function PictureFrame({ src, alt, caption, busy = false }) {
               role="status"
               className="m-3 flex items-center gap-2 rounded-lg bg-slate-900/85 px-4 py-2.5 text-sm font-semibold text-white"
             >
-              <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
-              Đang đọc chữ trong ảnh và dịch...
+              <ThematicLoader size="inline" />
+              {t("Đang đọc chữ trong ảnh và dịch...")}
             </p>
           </div>
         ) : null}
@@ -124,7 +126,7 @@ function ImageTranslateView({ image, fileName, loading, error, data, targetLang,
               className={`gg-keep-white absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${showOriginal ? "left-[18px]" : "left-0.5"}`}
             />
           </span>
-          Hiện bản gốc
+          {t("Hiện bản gốc")}
         </button>
 
         <div className="ml-auto flex flex-wrap items-center gap-1">
@@ -133,27 +135,27 @@ function ImageTranslateView({ image, fileName, loading, error, data, targetLang,
             onClick={() => onCopy(text)}
             disabled={busy || !text}
             className={toolClass}
-            title="Sao chép văn bản"
+            title={t("Sao chép văn bản")}
           >
             {copied ? <Check className="h-4 w-4 text-green-600" /> : <Copy className="h-4 w-4" />}
-            <span className="max-sm:sr-only">Sao chép văn bản</span>
+            <span className="max-sm:sr-only">{t("Sao chép văn bản")}</span>
           </button>
           <button
             type="button"
             onClick={download}
             disabled={busy || !url}
             className={toolClass}
-            title="Tải bản dịch xuống"
+            title={t("Tải bản dịch xuống")}
           >
             <Download className="h-4 w-4" />
-            <span className="max-sm:sr-only">Tải bản dịch xuống</span>
+            <span className="max-sm:sr-only">{t("Tải bản dịch xuống")}</span>
           </button>
           <button
             type="button"
             onClick={onClose}
             className="inline-flex h-10 w-10 items-center justify-center rounded-full text-gray-500 transition hover:bg-gray-100 hover:text-gray-800"
-            title="Đóng ảnh"
-            aria-label="Đóng ảnh"
+            title={t("Đóng ảnh")}
+            aria-label={t("Đóng ảnh")}
           >
             <X className="h-5 w-5" />
           </button>
@@ -163,7 +165,7 @@ function ImageTranslateView({ image, fileName, loading, error, data, targetLang,
       <div className="@container min-h-0 flex-1 overflow-y-auto bg-slate-50 p-4">
         {error ? <p className="mb-3 text-center text-sm text-red-600">{error}</p> : null}
         {noText ? (
-          <p className="mb-3 text-center text-sm text-slate-500">Không tìm thấy chữ nào trong ảnh.</p>
+          <p className="mb-3 text-center text-sm text-slate-500">{t("Không tìm thấy chữ nào trong ảnh.")}</p>
         ) : null}
         {/*
           Tắt "Hiện bản gốc": một khung ở giữa chứa ảnh đã dịch. Bật: hai cột đặt cạnh nhau,
@@ -187,13 +189,13 @@ function ImageTranslateView({ image, fileName, loading, error, data, targetLang,
           }}
         >
           {showOriginal ? (
-            <PictureFrame key="original" src={image.url} alt="Ảnh gốc" caption="Bản gốc" />
+            <PictureFrame key="original" src={image.url} alt={t("Ảnh gốc")} caption={t("Bản gốc")} />
           ) : null}
           <PictureFrame
             key="result"
             src={url || image.url}
-            alt={url ? "Ảnh đã dịch" : "Ảnh gốc"}
-            caption={showOriginal ? "Bản dịch" : ""}
+            alt={url ? t("Ảnh đã dịch") : t("Ảnh gốc")}
+            caption={showOriginal ? t("Bản dịch") : ""}
             busy={busy}
           />
         </div>

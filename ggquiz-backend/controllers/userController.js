@@ -30,7 +30,7 @@ function buildBadges({ studySetCount, quizAttemptCount, examCount, averageAccura
   return [
     { id: "rookie", name: "Tân binh", hint: "Tạo tài khoản GGQuiz", earned: true },
     { id: "collector", name: "Nhà sưu tập", hint: "Tạo 3 bộ thẻ", earned: studySetCount >= 3 },
-    { id: "examinee", name: "Thí sinh", hint: "Tạo hoặc làm 1 đề thi", earned: examCount + quizAttemptCount >= 1 },
+    { id: "examinee", name: "Thí sinh", hint: "Tạo hoặc làm 1 bí kíp", earned: examCount + quizAttemptCount >= 1 },
     { id: "sniper", name: "Xạ thủ", hint: "Độ chính xác ≥ 80%", earned: averageAccuracy >= 80 },
     { id: "elite", name: "Cao thủ", hint: "Đạt rank Vàng", earned: xp >= 700 },
   ];
@@ -196,7 +196,7 @@ exports.getProfileStudySets = async (req, res) => {
     const profile = await userService.findProfileById(req.params.id, req.user?.id);
     return res.json({ studySets: await userService.listProfileStudySets(profile) });
   } catch (error) {
-    return sendError(res, error, "Không thể tải danh sách học phần", "Get profile study sets error");
+    return sendError(res, error, "Không thể tải danh sách bộ thẻ", "Get profile study sets error");
   }
 };
 
@@ -206,7 +206,7 @@ exports.getProfileExams = async (req, res) => {
     const profile = await userService.findProfileById(req.params.id, req.user?.id);
     return res.json({ exams: await userService.listProfileExams(profile) });
   } catch (error) {
-    return sendError(res, error, "Không thể tải danh sách đề thi", "Get profile exams error");
+    return sendError(res, error, "Không thể tải danh sách bí kíp", "Get profile exams error");
   }
 };
 
@@ -220,7 +220,7 @@ exports.getProfileFolders = async (req, res) => {
 
     const folders = await prisma.folder.findMany({
       where,
-      include: { items: { select: { itemType: true, refId: true } } },
+      include: { items: { select: { itemType: true, refId: true, variant: true } } },
       orderBy: { updatedAt: "desc" },
     });
     const counts = await countVisibleItems(prisma, folders, req.user?.id);
@@ -229,12 +229,13 @@ exports.getProfileFolders = async (req, res) => {
       folders: folders.map((folder) => ({
         id: folder.id,
         title: folder.name,
+        backpack: folder.backpack,
         visibility: folder.visibility,
         updatedAt: folder.updatedAt,
         itemCount: counts.get(folder.id) || 0,
       })),
     });
   } catch (error) {
-    return sendError(res, error, "Không thể tải danh sách thư mục", "Get profile folders error");
+    return sendError(res, error, "Không thể tải danh sách hành trang", "Get profile folders error");
   }
 };

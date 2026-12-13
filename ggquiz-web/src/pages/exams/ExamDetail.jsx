@@ -25,13 +25,17 @@ import {
   isOpenFormat,
   sanitizeHtml,
 } from "../../utils/examFormats";
+import { t } from "../../i18n";
+import { gradeLabel } from "../../domain/dataLabels";
+import ThematicLoader from "../../components/common/ThematicLoader";
+import StageBar from "../../components/roadmap/StageBar";
 
 function QuestionPreview({ question, index, showAnswer, exam, instruction }) {
   const format = getFormat(question.type);
   return (
     <article className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
       <p className="text-sm font-bold text-purple-700">
-        Câu {index + 1}
+        {t("Câu {number}", { number: index + 1 })}
         <span className="ml-2 text-xs font-semibold text-slate-400">
           {format.shortLabel}
         </span>
@@ -41,10 +45,10 @@ function QuestionPreview({ question, index, showAnswer, exam, instruction }) {
         <div className="mt-3 rounded-xl border border-gray-100 bg-gray-50 p-3">
           <p className="mb-2 inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-gray-500 uppercase">
             <Volume2 className="h-3.5 w-3.5" />
-            Bài nghe
+            {t("Bài nghe")}
           </p>
           <audio controls src={question.audioUrl} className="w-full">
-            Trình duyệt không hỗ trợ audio.
+            {t("Trình duyệt không hỗ trợ audio.")}
           </audio>
         </div>
       ) : null}
@@ -68,7 +72,7 @@ function QuestionPreview({ question, index, showAnswer, exam, instruction }) {
 
       {question.meta?.starter ? (
         <p className="mt-2 text-sm text-slate-500">
-          Gợi ý: <span className="font-semibold text-slate-700">{question.meta.starter}</span>
+          {t("Gợi ý:")}{" "}<span className="font-semibold text-slate-700">{question.meta.starter}</span>
         </p>
       ) : null}
 
@@ -89,7 +93,7 @@ function QuestionPreview({ question, index, showAnswer, exam, instruction }) {
                   <span className="mr-2 font-bold">{opt.key}.</span>
                   {opt.text}
                 </span>
-                {isCorrect ? <Check className="h-4 w-4 shrink-0" aria-label="Đáp án đúng" /> : null}
+                {isCorrect ? <Check className="h-4 w-4 shrink-0" aria-label={t("Đáp án đúng")} /> : null}
               </li>
             );
           })}
@@ -162,10 +166,10 @@ function ExamDetail() {
           prev ? { ...prev, downloadCount: (prev.downloadCount || 0) + 1 } : prev
         );
       }
-      toast.success("Đã tải file Word của đề thi.");
+      toast.success(t("Đã tải file Word của bí kíp."));
     } catch (err) {
       console.error(err);
-      toast.error("Không thể xuất file Word. Vui lòng thử lại.");
+      toast.error(t("Không thể xuất file Word. Vui lòng thử lại."));
     } finally {
       setExporting(false);
     }
@@ -174,7 +178,7 @@ function ExamDetail() {
   if (loading) {
     return (
       <div className="bg-gray-50 px-8 py-12">
-        <p className="text-center text-sm text-gray-500">Đang tải đề thi...</p>
+        <ThematicLoader size="page" label={t("Đang tải bí kíp...")} />
       </div>
     );
   }
@@ -186,7 +190,7 @@ function ExamDetail() {
         <div className="mx-auto max-w-md rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm">
           <Lock className="mx-auto h-8 w-8 text-slate-400" />
           <h1 className="mt-3 text-lg font-extrabold text-slate-900">
-            {isPrivate ? "Đề thi riêng tư" : "Không xem được đề thi"}
+            {isPrivate ? t("Bí kíp riêng tư") : t("Không xem được bí kíp")}
           </h1>
           <p className="mt-2 text-sm text-slate-500">{error}</p>
           <div className="mt-5 flex flex-wrap justify-center gap-2">
@@ -194,12 +198,12 @@ function ExamDetail() {
               to="/practice-tests"
               className="inline-flex rounded-xl bg-purple-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-purple-700"
             >
-              Về trang Đề thi
+              {t("Về trang Bí kíp luyện rồng")}
             </Link>
             {/* Đề riêng tư thường được thi bằng mã phòng: người đã thi vẫn xem được kết quả của mình */}
             {isPrivate ? (
               <Link to={`/exams/${id}/results`} className="gg-btn px-4 py-2.5 text-sm">
-                Xem kết quả thi của bạn
+                {t("Xem kết quả thi của bạn")}
               </Link>
             ) : null}
           </div>
@@ -211,7 +215,7 @@ function ExamDetail() {
   if (!exam) {
     return (
       <div className="bg-gray-50 px-8 py-12">
-        <p className="text-center text-sm text-gray-500">Không tìm thấy đề thi.</p>
+        <p className="text-center text-sm text-gray-500">{t("Không tìm thấy bí kíp.")}</p>
       </div>
     );
   }
@@ -225,6 +229,7 @@ function ExamDetail() {
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-gg-bg px-4 py-8 text-gg-text sm:px-8">
       <div className="mx-auto max-w-5xl">
+        <StageBar className="mb-4" />
         <header className="mb-6 rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
           <div className="flex items-start justify-between gap-4">
             <h1 className="min-w-0 text-2xl font-extrabold tracking-tight [overflow-wrap:anywhere] text-gray-900 sm:text-3xl">
@@ -235,11 +240,11 @@ function ExamDetail() {
                 type="button"
                 onClick={handleDownload}
                 disabled={exporting}
-                aria-label="Tải về file Word"
+                aria-label={t("Tải về file Word")}
                 className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-70 sm:px-4"
               >
                 <Download className="h-4 w-4" />
-                <span className="hidden sm:inline">{exporting ? "Đang xuất..." : "Tải về"}</span>
+                <span className="hidden sm:inline">{exporting ? t("Đang xuất...") : t("Tải về")}</span>
               </button>
               <ResourceActionMenu
                 type="exam"
@@ -255,20 +260,20 @@ function ExamDetail() {
           <div className="mt-3 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
             <div className="min-w-0 flex-1 basis-64">
               <p className="max-w-3xl text-sm leading-relaxed text-slate-500 sm:text-base">
-                {exam.description?.trim() ? exam.description : "Chưa có mô tả"}
+                {exam.description?.trim() ? exam.description : t("Chưa có mô tả")}
               </p>
               <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-slate-500">
                 <span className="inline-flex items-center gap-1">
                   <BookOpen className="h-3.5 w-3.5 text-purple-500" />
-                  {exam.grade}
+                  {gradeLabel(exam.grade)}
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <Clock className="h-3.5 w-3.5 text-purple-500" />
-                  {exam.durationMinutes} phút
+                  {t("{durationMinutes} phút", { durationMinutes: exam.durationMinutes })}
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <CircleHelp className="h-3.5 w-3.5 text-purple-500" />
-                  {questionCount} câu
+                  {t("{questionCount} câu", { questionCount })}
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <Lock className="h-3.5 w-3.5 text-purple-500" />
@@ -285,8 +290,8 @@ function ExamDetail() {
         <section>
           <div className="mb-4 flex gap-2 border-b border-gray-200">
             {[
-              { id: "questions", label: "Đề bài" },
-              { id: "answers", label: "Xem đáp án" },
+              { id: "questions", label: t("Đề bài") },
+              { id: "answers", label: t("Xem đáp án") },
             ].map((item) => (
               <button
                 key={item.id}
@@ -307,9 +312,9 @@ function ExamDetail() {
             <div className="mb-5 flex items-start gap-3 rounded-xl border border-purple-200 bg-purple-50 px-4 py-3 dark:border-gg-border dark:bg-white/5">
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-purple-600" />
               <p className="text-sm leading-relaxed text-slate-700">
-                Đề này gồm các câu thực hành, không có đáp án trắc nghiệm cố định. Hãy tự làm bài,
-                đối chiếu với tiêu chí chấm dưới mỗi câu, rồi bấm{" "}
-                <span className="font-bold">Tạo đáp án mẫu với Trợ thủ</span> để tham khảo.
+                {t("Bí kíp này gồm các câu thực hành, không có đáp án trắc nghiệm cố định. Hãy tự làm bài, đối chiếu với tiêu chí chấm dưới mỗi câu, rồi bấm {action} để tham khảo.", {
+                  action: <span className="font-bold">{t("Tạo đáp án mẫu với Thần thú hộ mệnh")}</span>,
+                })}
               </p>
             </div>
           ) : null}

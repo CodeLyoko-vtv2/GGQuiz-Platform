@@ -1,4 +1,5 @@
 import { Component } from "react";
+import { t } from "../../i18n";
 
 class AiErrorBoundary extends Component {
   constructor(props) {
@@ -11,7 +12,7 @@ class AiErrorBoundary extends Component {
   }
 
   componentDidCatch(error) {
-    console.error("Trợ thủ crashed:", error);
+    console.error("Thần thú hộ mệnh crashed:", error);
   }
 
   render() {
@@ -19,14 +20,14 @@ class AiErrorBoundary extends Component {
       return (
         <aside className="flex h-full flex-col items-center justify-center gap-3 px-4 text-center">
           <p className="text-sm font-semibold text-slate-700">
-            Trợ thủ gặp lỗi khi xử lý tệp.
+            {t("Thần thú hộ mệnh gặp lỗi khi xử lý tệp.")}
           </p>
           <button
             type="button"
             onClick={() => this.setState({ failed: false })}
             className="rounded-xl bg-purple-600 px-4 py-2 text-sm font-bold text-white hover:bg-purple-700"
           >
-            Thử lại
+            {t("Thử lại")}
           </button>
         </aside>
       );

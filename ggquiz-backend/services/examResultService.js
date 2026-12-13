@@ -18,7 +18,7 @@ function stateOf(participant, sessionStatus) {
 
 /** Các lượt thi thật của chính người xem trong một đề. */
 async function listMine(examId, userId) {
-  const id = parseId(examId, "Mã đề thi");
+  const id = parseId(examId, "Mã bí kíp");
   const live = await prisma.liveExamParticipant.findMany({
     where: { userId, session: { examId: id, status: "live" } },
     select: { sessionId: true },
@@ -48,7 +48,7 @@ async function listMine(examId, userId) {
   });
   // Đề riêng tư mà chưa từng dự thi thì coi như không tồn tại
   if (!exam || (!rows.length && !canView(exam, userId))) {
-    throw new HttpError(404, "Không tìm thấy đề thi");
+    throw new HttpError(404, "Không tìm thấy bí kíp");
   }
 
   const results = rows.map((row) => {
@@ -145,7 +145,7 @@ async function createReviewRequest(params, userId, { questionId = null, reason }
   if (questionId !== null && questionId !== undefined && questionId !== "") {
     target = Number(questionId);
     questionNumber = (session.exam.questions || []).findIndex((item) => item.id === target) + 1;
-    if (!questionNumber) throw new HttpError(400, "Câu hỏi không thuộc đề thi này.");
+    if (!questionNumber) throw new HttpError(400, "Câu hỏi không thuộc bí kíp này.");
   }
 
   const duplicate = await prisma.examReviewRequest.findFirst({

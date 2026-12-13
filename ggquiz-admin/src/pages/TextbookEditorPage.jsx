@@ -12,6 +12,7 @@ import TocPanel from "../components/curriculum/TocPanel";
 import { findLesson, suggestLesson, suggestUnit } from "../domain/textbook";
 import useRemote from "../hooks/useRemote";
 import { runAction } from "../utils/runAction";
+import ThematicLoader from "../components/loader/ThematicLoader";
 
 const MOVE = { unit: moveUnit, lesson: moveLesson };
 const REMOVE = { unit: deleteUnit, lesson: deleteLesson };
@@ -19,7 +20,7 @@ const REMOVE = { unit: deleteUnit, lesson: deleteLesson };
 function Editor({ bookId }) {
   const { isAdmin } = useAuth();
   const [params, setParams] = useSearchParams();
-  const { data: book, error, loading, reload } = useRemote(useCallback(() => getTextbook(bookId), [bookId]));
+  const { data: book, error, reload } = useRemote(useCallback(() => getTextbook(bookId), [bookId]));
   const [editingInfo, setEditingInfo] = useState(false);
   const [node, setNode] = useState(null); // Unit / mục đang thêm hoặc sửa
   const [publishing, setPublishing] = useState(false);
@@ -46,12 +47,12 @@ function Editor({ bookId }) {
         action={
           <Space>
             <Button onClick={reload}>Thử lại</Button>
-            <Link to="/curriculum">Về danh sách sách</Link>
+            <Link to="/curriculum?tab=books">Về danh sách sách</Link>
           </Space>
         }
       />
     ) : (
-      <Card className="page-card" loading={loading} />
+      <ThematicLoader label="Đang tải sách điện tử..." />
     );
   }
 
@@ -59,14 +60,14 @@ function Editor({ bookId }) {
     <div>
       <Space wrap style={{ width: "100%", justifyContent: "space-between", marginBottom: 16 }}>
         <Space wrap>
-          <Link to="/curriculum">
+          <Link to="/curriculum?tab=books">
             <Button icon={<ArrowLeftOutlined />}>Danh sách sách</Button>
           </Link>
           <Typography.Title level={3} style={{ margin: 0 }}>
             {book.title}
           </Typography.Title>
           <Tag>{book.subtitle}</Tag>
-          <Tag color="purple">{book.grade}</Tag>
+          <Tag color="cyan">{book.grade}</Tag>
         </Space>
         <Space wrap>
           <Switch

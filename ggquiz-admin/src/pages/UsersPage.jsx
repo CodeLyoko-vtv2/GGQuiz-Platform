@@ -54,7 +54,7 @@ export default function UsersPage() {
           <Input.Search
             allowClear
             placeholder="Tìm tên hiển thị, @username, email"
-            style={{ width: 320 }}
+            style={{ width: "min(320px, 70vw)" }}
             onSearch={() => {
               setPage(1);
               setSearchKey((value) => value + 1);

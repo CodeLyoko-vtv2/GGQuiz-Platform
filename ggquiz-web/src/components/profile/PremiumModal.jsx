@@ -1,33 +1,35 @@
 import { useEffect, useState } from "react";
-import { Check, Copy, Crown, Loader2, Lock, ShieldCheck, Sparkles, X } from "lucide-react";
+import { Check, Copy, Crown, Lock, ShieldCheck, Sparkles, X } from "lucide-react";
 import toast from "react-hot-toast";
 import api, { getApiErrorMessage } from "../../api/client";
 import { useUserSettings } from "../../context/UserSettingsContext";
+import { intlLocale, msg, t } from "../../i18n";
+import ThematicLoader from "../common/ThematicLoader";
 
-const PRICE_LABEL = "99.000đ/tháng";
+const PRICE_LABEL = msg("99.000đ/tháng");
 
 const FREE_PERKS = [
-  { ok: true, text: "Thẻ ghi nhớ và làm đề cơ bản" },
-  { ok: true, text: "Tạo học phần và đề thi" },
-  { ok: false, text: "Trợ thủ giới hạn lượt hỏi" },
-  { ok: false, text: "Lời giải chi tiết bị khóa" },
-  { ok: false, text: "Phòng thi thật bị giới hạn" },
+  { ok: true, get text() { return t("Thẻ bài ma thuật và luyện bí kíp cơ bản"); } },
+  { ok: true, get text() { return t("Tạo bộ thẻ và bí kíp"); } },
+  { ok: false, get text() { return t("Thần thú hộ mệnh giới hạn lượt hỏi"); } },
+  { ok: false, get text() { return t("Lời giải chi tiết bị khóa"); } },
+  { ok: false, get text() { return t("Phòng thi thật bị giới hạn"); } },
 ];
 
 const PREMIUM_PERKS = [
-  { ok: true, text: "Mở khóa Trợ thủ không giới hạn" },
-  { ok: true, text: "Xem lời giải chi tiết đầy đủ" },
-  { ok: true, text: "Tạo phòng thi thật không giới hạn" },
-  { ok: true, text: "Ưu tiên hỗ trợ và huy hiệu Premium" },
+  { ok: true, get text() { return t("Mở khóa Thần thú hộ mệnh không giới hạn"); } },
+  { ok: true, get text() { return t("Xem lời giải chi tiết đầy đủ"); } },
+  { ok: true, get text() { return t("Tạo phòng thi thật không giới hạn"); } },
+  { ok: true, get text() { return t("Ưu tiên hỗ trợ và huy hiệu Premium"); } },
 ];
 
 function CopyRow({ label, value }) {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(value);
-      toast.success(`Đã sao chép ${label.toLowerCase()}`);
+      toast.success(t("Đã sao chép {label}", { label: label.toLowerCase() }));
     } catch {
-      toast.error("Không sao chép được. Hãy chọn và copy thủ công.");
+      toast.error(t("Không sao chép được. Hãy chọn và copy thủ công."));
     }
   };
 
@@ -93,7 +95,7 @@ function PremiumModal() {
       if (data.user) applyUser(data.user);
       setBilling((prev) => ({ ...prev, upgradePending: true }));
       setStep("pending");
-      toast.success("Đã gửi yêu cầu. Chúng tôi sẽ kích hoạt sau khi nhận tiền.");
+      toast.success(t("Đã gửi yêu cầu. Chúng tôi sẽ kích hoạt sau khi nhận tiền."));
     } catch (err) {
       toast.error(getApiErrorMessage(err));
       if (err.response?.status === 409) setStep("pending");
@@ -105,19 +107,19 @@ function PremiumModal() {
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/65 px-4" onClick={closeModal}>
       <div
-        className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-[28px] bg-white shadow-2xl"
+        className="gg-dialog max-h-[92vh] w-full max-w-4xl overflow-y-auto shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="relative overflow-hidden bg-gradient-to-br from-amber-400 via-orange-400 to-rose-400 px-6 py-5 text-slate-900">
+        <div className="relative overflow-hidden bg-gradient-to-br from-amber-400 via-orange-400 to-rose-400 px-6 py-5 text-black">
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="inline-flex items-center gap-1 text-xs font-black tracking-wide uppercase">
                 <Crown className="h-4 w-4" />
                 GGQuiz Premium
               </p>
-              <h2 className="mt-1 text-2xl font-black">Học sâu hơn, dạy nhanh hơn</h2>
-              <p className="mt-1 text-sm font-medium text-slate-800/80">
-                Thanh toán chuyển khoản VietQR · Kích hoạt thủ công trong vài phút
+              <h2 className="mt-1 text-2xl font-black">{t("Học sâu hơn, dạy nhanh hơn")}</h2>
+              <p className="mt-1 text-sm font-medium text-black/70">
+                {t("Thanh toán chuyển khoản VietQR · Kích hoạt thủ công trong vài phút")}
               </p>
             </div>
             <button type="button" onClick={closeModal} className="rounded-full bg-white/30 p-2 hover:bg-white/50">
@@ -134,7 +136,7 @@ function PremiumModal() {
                   <Sparkles className="h-6 w-6 text-slate-400" />
                   <h3 className="mt-3 text-lg font-extrabold text-slate-900">Free</h3>
                   <p className="text-3xl font-black text-slate-900">
-                    0đ<span className="text-sm font-semibold text-slate-400"> /mãi mãi</span>
+                    0đ<span className="text-sm font-semibold text-slate-400">{" "}{t("/mãi mãi")}</span>
                   </p>
                   <ul className="mt-4 space-y-2 text-sm">
                     {FREE_PERKS.map((item) => (
@@ -149,7 +151,7 @@ function PremiumModal() {
                   <Crown className="h-6 w-6 text-amber-500" />
                   <h3 className="mt-3 text-lg font-extrabold text-slate-900">Premium</h3>
                   <p className="text-3xl font-black text-slate-900">
-                    99.000đ<span className="text-sm font-semibold text-slate-400"> /tháng</span>
+                    99.000đ<span className="text-sm font-semibold text-slate-400">{" "}{t("/tháng")}</span>
                   </p>
                   <ul className="mt-4 space-y-2 text-sm text-slate-700">
                     {PREMIUM_PERKS.map((item) => (
@@ -163,9 +165,9 @@ function PremiumModal() {
                     type="button"
                     disabled={pending || premium}
                     onClick={() => setStep("checkout")}
-                    className="mt-5 w-full rounded-2xl bg-slate-900 py-3 text-sm font-bold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="gg-btn-primary mt-5 w-full py-3 text-sm disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {premium ? "Bạn đang dùng Premium" : pending ? "Đang chờ đối chiếu" : `Nâng cấp ngay - ${PRICE_LABEL}`}
+                    {premium ? t("Bạn đang dùng Premium") : pending ? t("Đang chờ đối chiếu") : t("Nâng cấp ngay - {PRICE_LABEL}", { PRICE_LABEL: t(PRICE_LABEL) })}
                   </button>
                 </article>
               </div>
@@ -176,23 +178,25 @@ function PremiumModal() {
             <div className="mx-auto max-w-lg">
               <div className="mb-4 flex items-center gap-2 text-xs font-semibold text-emerald-700">
                 <ShieldCheck className="h-4 w-4" />
-                Chuyển khoản đúng nội dung để admin đối chiếu chính xác
+                {t("Chuyển khoản đúng nội dung để admin đối chiếu chính xác")}
               </div>
-              <div className="rounded-3xl border border-slate-200 bg-[#fafafa] p-5">
+              <div className="rounded-3xl border border-slate-200 bg-gg-input p-5">
                 <img
                   src="/vietqr.png"
                   alt="VietQR BIDV NGUYEN VU HUY"
                   className="gg-keep-white mx-auto w-full max-w-[280px] rounded-2xl bg-white p-3 shadow-sm"
                 />
                 <div className="mt-4 space-y-2">
-                  <CopyRow label="Chủ tài khoản" value={bank.accountName} />
-                  <CopyRow label="Số tài khoản" value={bank.accountNumber} />
-                  <CopyRow label="Ngân hàng" value={bank.bankName} />
-                  <CopyRow label="Nội dung chuyển khoản" value={transferCode} />
+                  <CopyRow label={t("Chủ tài khoản")} value={bank.accountName} />
+                  <CopyRow label={t("Số tài khoản")} value={bank.accountNumber} />
+                  <CopyRow label={t("Ngân hàng")} value={bank.bankName} />
+                  <CopyRow label={t("Nội dung chuyển khoản")} value={transferCode} />
                 </div>
                 <p className="mt-4 rounded-2xl bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-900">
-                  Số tiền: <strong>99.000đ</strong>. Bắt buộc ghi đúng nội dung{" "}
-                  <strong>{transferCode}</strong> để hệ thống nhận diện giao dịch của bạn.
+                  {t("Số tiền: {amount}. Bắt buộc ghi đúng nội dung {code} để hệ thống nhận diện giao dịch của bạn.", {
+                    amount: <strong>99.000đ</strong>,
+                    code: <strong>{transferCode}</strong>,
+                  })}
                 </p>
               </div>
               <div className="mt-4 flex gap-2">
@@ -201,7 +205,7 @@ function PremiumModal() {
                   onClick={() => setStep("pricing")}
                   className="flex-1 rounded-2xl border border-slate-200 py-3 text-sm font-bold text-slate-600"
                 >
-                  Quay lại
+                  {t("Quay lại")}
                 </button>
                 <button
                   type="button"
@@ -209,7 +213,7 @@ function PremiumModal() {
                   onClick={confirmTransfer}
                   className="flex-[2] rounded-2xl bg-emerald-600 py-3 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
                 >
-                  {busy ? "Đang gửi..." : "Tôi đã chuyển khoản"}
+                  {busy ? t("Đang gửi...") : t("Tôi đã chuyển khoản")}
                 </button>
               </div>
             </div>
@@ -218,19 +222,19 @@ function PremiumModal() {
           {step === "pending" ? (
             <div className="mx-auto max-w-lg py-6 text-center">
               <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-amber-100 text-amber-600">
-                <Loader2 className="h-7 w-7 animate-spin" />
+                <ThematicLoader size="inline" className="h-7! w-7!" />
               </div>
-              <h3 className="mt-4 text-xl font-black text-slate-900">Yêu cầu đang được xử lý</h3>
+              <h3 className="mt-4 text-xl font-black text-slate-900">{t("Yêu cầu đang được xử lý")}</h3>
               <p className="mt-2 text-sm leading-relaxed text-slate-600">
-                Chúng tôi sẽ kích hoạt Premium ngay sau khi nhận được thanh toán. Nút nâng cấp đã tạm khóa để tránh gửi trùng yêu cầu.
+                {t("Chúng tôi sẽ kích hoạt Premium ngay sau khi nhận được thanh toán. Nút nâng cấp đã tạm khóa để tránh gửi trùng yêu cầu.")}
               </p>
-              <p className="mt-3 font-mono text-sm font-bold text-slate-900">Nội dung: {transferCode}</p>
+              <p className="mt-3 font-mono text-sm font-bold text-slate-900">{t("Nội dung: {transferCode}", { transferCode })}</p>
               <button
                 type="button"
                 onClick={closeModal}
-                className="mt-6 rounded-2xl bg-slate-900 px-5 py-2.5 text-sm font-bold text-white"
+                className="gg-btn-primary mt-6 px-5 py-2.5 text-sm"
               >
-                Đã hiểu
+                {t("Đã hiểu")}
               </button>
             </div>
           ) : null}
@@ -238,21 +242,21 @@ function PremiumModal() {
           {step === "done" ? (
             <div className="mx-auto max-w-lg py-6 text-center">
               <Crown className="mx-auto h-10 w-10 text-amber-500" />
-              <h3 className="mt-3 text-xl font-black text-slate-900">Bạn đang dùng Premium</h3>
+              <h3 className="mt-3 text-xl font-black text-slate-900">{t("Bạn đang dùng Premium")}</h3>
               <p className="mt-2 text-sm text-slate-600">
-                Toàn bộ Trợ thủ, lời giải chi tiết và phòng thi thật đã được mở khóa.
+                {t("Toàn bộ Thần thú hộ mệnh, lời giải chi tiết và phòng thi thật đã được mở khóa.")}
               </p>
               {billing?.premiumUntil ? (
                 <p className="mt-2 text-xs text-slate-400">
-                  Hiệu lực đến {new Date(billing.premiumUntil).toLocaleDateString("vi-VN")}
+                  {t("Hiệu lực đến {value}", { value: new Date(billing.premiumUntil).toLocaleDateString(intlLocale()) })}
                 </p>
               ) : null}
               <button
                 type="button"
                 onClick={closeModal}
-                className="mt-6 rounded-2xl bg-slate-900 px-5 py-2.5 text-sm font-bold text-white"
+                className="gg-btn-primary mt-6 px-5 py-2.5 text-sm"
               >
-                Tiếp tục học
+                {t("Tiếp tục học")}
               </button>
             </div>
           ) : null}

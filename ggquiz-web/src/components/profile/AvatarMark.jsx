@@ -8,13 +8,13 @@ function AvatarMark({ user, size = "md", className = "" }) {
       <img
         src={user.avatar}
         alt={displayNameOf(user, "Avatar")}
-        className={`gg-avatar ${box} rounded-full object-cover ring-2 ring-[#8E97FD]/70 ${className}`}
+        className={`gg-avatar ${box} rounded-full object-cover ring-2 ring-gg-accent/70 ${className}`}
       />
     );
   }
   return (
     <span
-      className={`gg-avatar inline-flex ${box} items-center justify-center rounded-full bg-[#8E97FD] font-bold text-[#121216] ${className}`}
+      className={`gg-avatar inline-flex ${box} items-center justify-center rounded-full bg-gg-accent font-bold text-gg-on-accent ${className}`}
     >
       {initial}
     </span>

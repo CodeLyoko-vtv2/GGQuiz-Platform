@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { Alert, Button, Card, Dropdown, Empty, Space, Spin, Tag, Typography } from "antd";
+import { Alert, Button, Card, Dropdown, Empty, Space, Tag, Typography } from "antd";
 import { DownOutlined, FileTextOutlined, PlusOutlined } from "@ant-design/icons";
 import { mediaUrl } from "../../api/client";
 import { deleteExercise, getLesson, moveExercise } from "../../api/curriculumApi";
@@ -9,6 +9,7 @@ import { runAction } from "../../utils/runAction";
 import ExerciseCard from "./ExerciseCard";
 import ExerciseDrawer from "./ExerciseDrawer";
 import ImportLessonModal from "./ImportLessonModal";
+import ThematicLoader from "../loader/ThematicLoader";
 
 /** Bài tập và lời giải của một mục. `onChanged` để mục lục cập nhật số bài. */
 export default function LessonEditor({ lesson, pdfUrl, canDelete, onChanged }) {
@@ -32,7 +33,7 @@ export default function LessonEditor({ lesson, pdfUrl, canDelete, onChanged }) {
       <Card className="page-card">
         <Typography.Text type="secondary">{unitLabel(lesson.unit)}</Typography.Text>
         <div>
-          {lesson.sectionTag ? <Tag color="purple">{lesson.sectionTag}</Tag> : null}
+          {lesson.sectionTag ? <Tag color="cyan">{lesson.sectionTag}</Tag> : null}
           <Typography.Title level={4} style={{ display: "inline", margin: 0 }}>
             {lesson.title}
           </Typography.Title>
@@ -60,7 +61,7 @@ export default function LessonEditor({ lesson, pdfUrl, canDelete, onChanged }) {
       </Card>
 
       {error ? <Alert type="error" showIcon message={error} action={<Button onClick={reload}>Thử lại</Button>} /> : null}
-      {loading ? <Spin /> : null}
+      {loading ? <ThematicLoader label="Đang tải bài tập..." /> : null}
       {data && !exercises.length ? (
         <Card className="page-card">
           <Empty description="Mục này chưa có bài tập nào" image={Empty.PRESENTED_IMAGE_SIMPLE} />

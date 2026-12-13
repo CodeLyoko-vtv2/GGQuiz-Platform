@@ -314,7 +314,7 @@ exports.updateReport = async (req, res) => {
             userId: exam.userId,
             type: "warning",
             title: "Cảnh cáo nội dung",
-            body: `Đề thi "${exam.title}" đã bị báo cáo và đang được xem xét.`,
+            body: `Bí kíp "${exam.title}" đã bị báo cáo và đang được xem xét.`,
             link: `/exams/${exam.id}`,
           },
         });

@@ -1,4 +1,5 @@
 import { formatPoints } from "../../utils/scoreFormat";
+import { t } from "../../i18n";
 
 /** Bảng điểm từng Phần thi (thang 10) và điểm tổng kết, từ kết quả của bộ máy tính điểm. */
 function PartScoreTable({ result }) {
@@ -14,13 +15,13 @@ function PartScoreTable({ result }) {
   return (
     <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white shadow-sm">
       <table className="w-full min-w-[26rem] text-sm">
-        <caption className="sr-only">Bảng điểm từng phần thi</caption>
+        <caption className="sr-only">{t("Bảng điểm từng phần thi")}</caption>
         <thead>
           <tr className="border-b border-gray-200 text-xs font-bold tracking-wide text-slate-500 uppercase">
-            <th scope="col" className="px-4 py-3 text-left">Phần thi</th>
-            <th scope="col" className="px-3 py-3 text-right">Trắc nghiệm</th>
-            <th scope="col" className="px-3 py-3 text-right">Tự luận</th>
-            <th scope="col" className="px-4 py-3 text-right">Điểm /10</th>
+            <th scope="col" className="px-4 py-3 text-left">{t("Phần thi")}</th>
+            <th scope="col" className="px-3 py-3 text-right">{t("Trắc nghiệm")}</th>
+            <th scope="col" className="px-3 py-3 text-right">{t("Tự luận")}</th>
+            <th scope="col" className="px-4 py-3 text-right">{t("Điểm /10")}</th>
           </tr>
         </thead>
         <tbody>
@@ -39,7 +40,7 @@ function PartScoreTable({ result }) {
                 {formatPoints(part.score)}
                 {part.pendingCount ? (
                   <span className="block text-xs font-semibold text-amber-600">
-                    Còn {part.pendingCount} câu chờ chấm
+                    {t("Còn {pendingCount} câu chờ chấm", { pendingCount: part.pendingCount })}
                   </span>
                 ) : null}
               </td>
@@ -49,9 +50,9 @@ function PartScoreTable({ result }) {
         <tfoot>
           <tr>
             <th scope="row" colSpan={3} className="px-4 py-3 text-left font-bold text-gray-900">
-              Điểm tổng kết
+              {t("Điểm tổng kết")}
               <span className="ml-1 text-xs font-medium text-slate-500">
-                (trung bình cộng {parts.length} phần)
+                {t("(trung bình cộng {length} phần)", { length: parts.length })}
               </span>
             </th>
             <td className="px-4 py-3 text-right text-lg font-black tabular-nums text-purple-700">

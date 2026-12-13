@@ -1,9 +1,9 @@
 import { useState } from "react";
 import useTimeZone from "../../hooks/useTimeZone";
-import { COMMON_TIME_ZONES, setManualTimeZone } from "../../utils/timeZonePreference";
-import { offsetLabel } from "../../utils/zonedTime";
-
-const nameWithOffset = (zone, now) => `${zone} (${offsetLabel(zone, now)})`;
+import { setManualTimeZone } from "../../utils/timeZonePreference";
+import { timeZoneOption } from "../../utils/timeZoneList";
+import TimeZoneSelect from "./TimeZoneSelect";
+import { t } from "../../i18n";
 
 function Choice({ checked, onSelect, title, children }) {
   return (
@@ -29,46 +29,31 @@ function TimeZoneSettings() {
   // Độ lệch đổi theo mùa nên tính tại thời điểm mở trang
   const [now] = useState(() => Date.now());
 
-  const options =
-    !manual || COMMON_TIME_ZONES.some((item) => item.id === manual)
-      ? COMMON_TIME_ZONES
-      : [...COMMON_TIME_ZONES, { id: manual, label: "Đã chọn" }];
-
   return (
     <section aria-labelledby="time-zone-heading" className="mt-8 border-t border-gg-border pt-6">
       <h2 id="time-zone-heading" className="text-base font-extrabold text-gg-text">
-        Múi giờ hiển thị
+        {t("Múi giờ hiển thị")}
       </h2>
       <p className="mt-1 text-sm text-gg-muted">
-        Áp dụng ngay cho Thời khóa biểu. Sự kiện lặp lại vẫn giữ đúng giờ ở múi giờ lúc tạo.
+        {t("Áp dụng ngay cho Đồng hồ thời không. Sự kiện lặp lại vẫn giữ đúng giờ ở múi giờ lúc tạo.")}
       </p>
 
       <div className="mt-3 space-y-2">
-        <Choice checked={!manual} onSelect={() => setManualTimeZone("")} title="Tự động theo thiết bị">
-          <p className="text-sm text-gg-muted">{nameWithOffset(device, now)}</p>
+        <Choice checked={!manual} onSelect={() => setManualTimeZone("")} title={t("Tự động theo thiết bị")}>
+          <p className="text-sm text-gg-muted">{timeZoneOption(device, now).label}</p>
         </Choice>
         <Choice
           checked={Boolean(manual)}
           onSelect={() => setManualTimeZone(timeZone)}
-          title="Chọn thủ công"
+          title={t("Chọn thủ công")}
         >
-          <select
+          <TimeZoneSelect
             value={timeZone}
-            onChange={(event) => setManualTimeZone(event.target.value)}
+            onChange={setManualTimeZone}
+            now={now}
             disabled={!manual}
-            aria-label="Múi giờ"
-            className="w-full border border-gg-border px-3 py-2 text-sm outline-none focus:border-gg-accent disabled:opacity-50"
-          >
-            {/* Thiết bị ở múi ngoài danh sách thì ô đang tắt vẫn phải hiện đúng tên */}
-            {options.some((item) => item.id === timeZone) ? null : (
-              <option value={timeZone}>{nameWithOffset(timeZone, now)}</option>
-            )}
-            {options.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.label} — {nameWithOffset(item.id, now)}
-              </option>
-            ))}
-          </select>
+            ariaLabel={t("Múi giờ")}
+          />
         </Choice>
       </div>
     </section>

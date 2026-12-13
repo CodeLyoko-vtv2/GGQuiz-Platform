@@ -4,15 +4,16 @@
  * Các hàm làm việc với "ngày" nhận wall date (xem utils/zonedTime).
  */
 import { DAY_MS, fromWall, toWall } from "./zonedTime";
+import { getLocale, msg, t } from "../i18n";
 
 const WEEKDAY_FULL = [
-  "Chủ nhật",
-  "Thứ hai",
-  "Thứ ba",
-  "Thứ tư",
-  "Thứ năm",
-  "Thứ sáu",
-  "Thứ bảy",
+  msg("Chủ nhật"),
+  msg("Thứ hai"),
+  msg("Thứ ba"),
+  msg("Thứ tư"),
+  msg("Thứ năm"),
+  msg("Thứ sáu"),
+  msg("Thứ bảy"),
 ];
 
 export function isLastWeekdayOfMonth(date) {
@@ -134,45 +135,47 @@ function matchesRule(cursor, start, rule) {
 /** `startWall`: giờ bắt đầu theo đồng hồ của múi giờ sự kiện. */
 export function recurrencePresets(startWall) {
   const start = new Date(startWall || Date.now());
-  const wd = WEEKDAY_FULL[start.getUTCDay()];
+  // Chỉ tiếng Việt viết thường tên thứ khi đứng giữa câu
+  const name = t(WEEKDAY_FULL[start.getUTCDay()]);
+  const wd = getLocale() === "vi" ? name.toLowerCase() : name;
   const options = [
-    { id: "none", label: "Không lặp lại" },
-    { id: "daily", label: "Hằng ngày" },
-    { id: "weekly", label: `Hằng tuần vào ${wd.toLowerCase()}` },
-    { id: "monthly", label: `Hằng tháng vào ngày ${start.getUTCDate()}` },
+    { id: "none", label: t("Không lặp lại") },
+    { id: "daily", label: t("Hằng ngày") },
+    { id: "weekly", label: t("Hằng tuần vào {wd}", { wd }) },
+    { id: "monthly", label: t("Hằng tháng vào ngày {getUTCDate}", { getUTCDate: start.getUTCDate() }) },
   ];
   if (isLastWeekdayOfMonth(start)) {
     options.push({
       id: "monthly_last_weekday",
-      label: `Hằng tháng vào ${wd.toLowerCase()} cuối cùng`,
+      label: t("Hằng tháng vào {wd} cuối cùng", { wd }),
     });
   }
   options.push(
     {
       id: "yearly",
-      label: `Hằng năm vào ngày ${start.getUTCDate()} tháng ${start.getUTCMonth() + 1}`,
+      label: t("Hằng năm vào ngày {getUTCDate} tháng {value}", { getUTCDate: start.getUTCDate(), value: start.getUTCMonth() + 1 }),
     },
-    { id: "weekdays", label: "Mỗi ngày trong tuần (Thứ Hai đến Thứ Sáu)" },
-    { id: "custom", label: "Tùy chỉnh..." }
+    { id: "weekdays", label: t("Mỗi ngày trong tuần (Thứ Hai đến Thứ Sáu)") },
+    { id: "custom", label: t("Tùy chỉnh...") }
   );
   return options;
 }
+
+/** "Mỗi N ngày/tuần/tháng/năm": một câu riêng cho từng đơn vị để ngôn ngữ khác chia số ít, số nhiều đúng. */
+const CUSTOM_EVERY = {
+  day: msg("Mỗi {value} ngày"),
+  week: msg("Mỗi {value} tuần"),
+  month: msg("Mỗi {value} tháng"),
+  year: msg("Mỗi {value} năm"),
+};
 
 export function recurrenceLabel(recurrence, startWall) {
   const presets = recurrencePresets(startWall);
   const rec = recurrence || { preset: "none" };
   if (rec.preset === "custom") {
-    const unit =
-      rec.freq === "day"
-        ? "ngày"
-        : rec.freq === "month"
-          ? "tháng"
-          : rec.freq === "year"
-            ? "năm"
-            : "tuần";
-    return `Mỗi ${rec.interval || 1} ${unit}`;
+    return t(CUSTOM_EVERY[rec.freq] ?? CUSTOM_EVERY.week, { value: rec.interval || 1 });
   }
-  return presets.find((item) => item.id === rec.preset)?.label || "Không lặp lại";
+  return presets.find((item) => item.id === rec.preset)?.label || t("Không lặp lại");
 }
 
 /** Khóa ngày (YYYY-MM-DD) của một wall date, dùng để đánh dấu từng buổi của chuỗi. */

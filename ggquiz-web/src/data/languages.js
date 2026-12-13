@@ -1,51 +1,79 @@
+import { getLocale, intlLocale, t } from "../i18n";
+
+// Tiếng Việt dùng tên ghi ở đây; ngôn ngữ giao diện khác lấy tên từ Intl
+function displayName(code, vietnameseName) {
+  if (getLocale() === "vi") return vietnameseName;
+  const locale = intlLocale();
+  const name = new Intl.DisplayNames([locale], { type: "language" }).of(code);
+  return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1);
+}
+
+const language = (code, vietnameseName) => ({
+  code,
+  vietnameseName,
+  get name() {
+    return displayName(code, vietnameseName);
+  },
+});
+
 export const DETECT_LANG = {
   code: "auto",
-  name: "Phát hiện ngôn ngữ",
+  get name() {
+    return t("Phát hiện ngôn ngữ");
+  },
 };
 
 export const POPULAR_LANGUAGES = [
-  { code: "en", name: "Tiếng Anh" },
-  { code: "vi", name: "Tiếng Việt" },
-  { code: "ko", name: "Tiếng Hàn" },
-  { code: "ja", name: "Tiếng Nhật" },
-  { code: "zh", name: "Tiếng Trung" },
-  { code: "fr", name: "Tiếng Pháp" },
-  { code: "es", name: "Tiếng Tây Ban Nha" },
-  { code: "de", name: "Tiếng Đức" },
+  language("en", "Tiếng Anh"),
+  language("vi", "Tiếng Việt"),
+  language("ko", "Tiếng Hàn"),
+  language("ja", "Tiếng Nhật"),
+  language("zh", "Tiếng Trung"),
+  language("fr", "Tiếng Pháp"),
+  language("es", "Tiếng Tây Ban Nha"),
+  language("de", "Tiếng Đức"),
 ];
 
 export const ALL_LANGUAGES = [
-  { code: "en", name: "Tiếng Anh" },
-  { code: "vi", name: "Tiếng Việt" },
-  { code: "ko", name: "Tiếng Hàn" },
-  { code: "ja", name: "Tiếng Nhật" },
-  { code: "zh", name: "Tiếng Trung" },
-  { code: "fr", name: "Tiếng Pháp" },
-  { code: "es", name: "Tiếng Tây Ban Nha" },
-  { code: "de", name: "Tiếng Đức" },
-  { code: "pt", name: "Tiếng Bồ Đào Nha" },
-  { code: "it", name: "Tiếng Ý" },
-  { code: "ru", name: "Tiếng Nga" },
-  { code: "ar", name: "Tiếng Ả Rập" },
-  { code: "hi", name: "Tiếng Hindi" },
-  { code: "th", name: "Tiếng Thái" },
-  { code: "id", name: "Tiếng Indonesia" },
-  { code: "ms", name: "Tiếng Mã Lai" },
-  { code: "tl", name: "Tiếng Filipino" },
-  { code: "nl", name: "Tiếng Hà Lan" },
-  { code: "pl", name: "Tiếng Ba Lan" },
-  { code: "tr", name: "Tiếng Thổ Nhĩ Kỳ" },
-  { code: "uk", name: "Tiếng Ukraina" },
-  { code: "sv", name: "Tiếng Thụy Điển" },
-  { code: "no", name: "Tiếng Na Uy" },
-  { code: "da", name: "Tiếng Đan Mạch" },
-  { code: "fi", name: "Tiếng Phần Lan" },
-  { code: "cs", name: "Tiếng Séc" },
-  { code: "el", name: "Tiếng Hy Lạp" },
-  { code: "he", name: "Tiếng Do Thái" },
-  { code: "ro", name: "Tiếng Romania" },
-  { code: "hu", name: "Tiếng Hungary" },
-].sort((a, b) => a.name.localeCompare(b.name, "vi"));
+  language("en", "Tiếng Anh"),
+  language("vi", "Tiếng Việt"),
+  language("ko", "Tiếng Hàn"),
+  language("ja", "Tiếng Nhật"),
+  language("zh", "Tiếng Trung"),
+  language("fr", "Tiếng Pháp"),
+  language("es", "Tiếng Tây Ban Nha"),
+  language("de", "Tiếng Đức"),
+  language("pt", "Tiếng Bồ Đào Nha"),
+  language("it", "Tiếng Ý"),
+  language("ru", "Tiếng Nga"),
+  language("ar", "Tiếng Ả Rập"),
+  language("hi", "Tiếng Hindi"),
+  language("th", "Tiếng Thái"),
+  language("id", "Tiếng Indonesia"),
+  language("ms", "Tiếng Mã Lai"),
+  language("tl", "Tiếng Filipino"),
+  language("nl", "Tiếng Hà Lan"),
+  language("pl", "Tiếng Ba Lan"),
+  language("tr", "Tiếng Thổ Nhĩ Kỳ"),
+  language("uk", "Tiếng Ukraina"),
+  language("sv", "Tiếng Thụy Điển"),
+  language("no", "Tiếng Na Uy"),
+  language("da", "Tiếng Đan Mạch"),
+  language("fi", "Tiếng Phần Lan"),
+  language("cs", "Tiếng Séc"),
+  language("el", "Tiếng Hy Lạp"),
+  language("he", "Tiếng Do Thái"),
+  language("ro", "Tiếng Romania"),
+  language("hu", "Tiếng Hungary"),
+].sort((a, b) => a.vietnameseName.localeCompare(b.vietnameseName, "vi"));
+
+/** Sắp theo tên đang hiển thị. */
+export const sortByName = (list) =>
+  [...list].sort((a, b) => a.name.localeCompare(b.name, intlLocale()));
+
+/** Tên tiếng Việt, dùng cho nội dung gửi cho Thần thú hộ mệnh (không đổi theo giao diện). */
+export const vietnameseLanguageName = (code) =>
+  ALL_LANGUAGES.find((item) => item.code === code)?.vietnameseName || code;
 
 // Mã đầy đủ (vi -> vi-VN) cho bộ đọc và bộ nhận diện giọng nói
 export const LOCALES = {
@@ -58,7 +86,7 @@ export const LOCALES = {
 /** "auto" hoặc mã đã đủ vùng (en-GB) thì giữ nguyên. */
 export const speechLocale = (lang) => LOCALES[lang] || lang || "auto";
 
-export function getLanguageLabel(code, { placeholder = "CHỌN NGÔN NGỮ", allowDetect = false } = {}) {
+export function getLanguageLabel(code, { placeholder = t("CHỌN NGÔN NGỮ"), allowDetect = false } = {}) {
   if (!code) return placeholder;
   if (code === DETECT_LANG.code) {
     return allowDetect || code === "auto" ? DETECT_LANG.name : placeholder;

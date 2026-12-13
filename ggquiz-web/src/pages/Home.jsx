@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ClipboardList, Layers3, Sparkles } from "lucide-react";
+import { CreateDeck, CreateScroll, Decks, ScrollText, Sparkles } from "../components/icons";
 import api, { getApiErrorMessage } from "../api/client";
 import { AuthorName } from "../components/profile/UserIdentityBadge";
 import { listTextbooks } from "../api/curriculumApi";
 import { openAssistant } from "../components/ai/openAssistant";
 import BookCatalogCard from "../components/curriculum/BookCatalogCard";
+import { FEATURES } from "../domain/features";
+import { t } from "../i18n";
+import ThematicLoader from "../components/common/ThematicLoader";
 
 function AdSpace({ className = "" }) {
   return (
@@ -14,7 +17,7 @@ function AdSpace({ className = "" }) {
     >
       <div>
         <p className="text-xs font-bold tracking-[0.2em] text-gg-muted uppercase">Ad Space</p>
-        <p className="mt-2 text-sm font-semibold text-gg-muted">Không gian Quảng cáo</p>
+        <p className="mt-2 text-sm font-semibold text-gg-muted">{t("Không gian Quảng cáo")}</p>
       </div>
     </div>
   );
@@ -28,7 +31,7 @@ function Home() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // Tải riêng: mục giáo trình lỗi thì chỉ ẩn mục đó, phần còn lại của trang vẫn hiện
+  // Tải riêng: mục sách điện tử lỗi thì chỉ ẩn mục đó, phần còn lại của trang vẫn hiện
   useEffect(() => {
     let cancelled = false;
     listTextbooks()
@@ -59,7 +62,7 @@ function Home() {
           key: `set-${item.id}`,
           kind: "set",
           title: item.title,
-          meta: `${item.cardCount || 0} thuật ngữ`,
+          meta: t("{value} thuật ngữ", { value: item.cardCount || 0 }),
           author: item.user,
           href: `/set/${item.id}`,
           at: new Date(item.viewedAt || item.lastAccessedAt || item.createdAt || 0).getTime(),
@@ -68,7 +71,7 @@ function Home() {
           key: `exam-${item.id}`,
           kind: "exam",
           title: item.title,
-          meta: `${item.durationMinutes || 45} phút`,
+          meta: t("{value} phút", { value: item.durationMinutes || 45 }),
           author: item.user,
           href: `/exams/${item.id}`,
           at: new Date(item.viewedAt || item.lastAccessedAt || item.createdAt || 0).getTime(),
@@ -96,28 +99,26 @@ function Home() {
     <div className="min-h-[calc(100vh-4rem)] bg-gg-bg text-gg-text">
       <div className="mx-auto flex max-w-7xl gap-10 px-4 py-6 sm:px-8 lg:px-10 lg:py-8">
         <section className="min-w-0 flex-1 space-y-12">
-          <article className="gg-cut relative overflow-hidden border border-[#8E97FD]/40 bg-[#1c1d33] px-6 py-10 text-white sm:px-10 sm:py-12">
-            <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(135deg,rgba(142,151,253,0.28)_0%,transparent_42%,rgba(18,18,22,0.4)_100%)]" />
-            <div className="relative max-w-2xl">
-              <p className="gg-cut-sm inline-flex items-center gap-1.5 border border-[#8E97FD]/50 bg-[#8E97FD]/15 px-3 py-1 font-display text-[11px] font-bold tracking-[0.2em] text-[#8E97FD] uppercase">
+          <article className="gg-hero gg-ornate px-6 py-10 sm:px-10 sm:py-12">
+            <div className="max-w-2xl">
+              <p className="gg-cut-sm inline-flex items-center gap-1.5 border border-gg-accent/50 bg-gg-accent/15 px-3 py-1 font-display text-[11px] font-bold tracking-[0.2em] uppercase gg-hero__eyebrow">
                 <Sparkles className="h-3.5 w-3.5" />
-                Trợ thủ GGQuiz
+                {t("Thần thú hộ mệnh GGQuiz")}
               </p>
               <h1 className="font-display mt-4 text-3xl font-bold tracking-wide uppercase sm:text-4xl">
-                Biến chủ đề và tài liệu thành bài ôn trong ít phút
+                {t("Biến chủ đề và tài liệu thành bài ôn trong ít phút")}
               </h1>
-              <p className="mt-3 max-w-xl text-sm leading-relaxed text-[#A1A1AA] sm:text-base">
-                Cho Trợ thủ biết bạn đang học gì, hoặc gửi kèm tệp, ảnh, đường link — nhận ngay
-                học phần thẻ ghi nhớ hay đề thi để luyện tập.
+              <p className="mt-3 max-w-xl gg-hero__muted text-sm leading-relaxed sm:text-base">
+                {t("Cho Thần thú hộ mệnh biết bạn đang học gì, hoặc gửi kèm tệp, ảnh, đường link — nhận ngay bộ thẻ hay bí kíp để luyện tập.")}
               </p>
               <div className="mt-7 flex flex-wrap gap-3">
                 <button type="button" onClick={() => openAssistant("studyset")} className="gg-btn-primary px-6 py-2.5 text-sm">
-                  <Layers3 className="h-4 w-4" />
-                  Tạo học phần
+                  <CreateDeck className="h-5 w-5" />
+                  {FEATURES.createDeck.label}
                 </button>
-                <button type="button" onClick={() => openAssistant("exam")} className="gg-btn px-5 py-2.5 text-sm text-white!">
-                  <ClipboardList className="h-4 w-4" />
-                  Tạo đề thi
+                <button type="button" onClick={() => openAssistant("exam")} className="gg-btn px-5 py-2.5 text-sm">
+                  <CreateScroll className="h-5 w-5" />
+                  {FEATURES.createScroll.label}
                 </button>
               </div>
             </div>
@@ -125,24 +126,20 @@ function Home() {
 
           <div>
             <div className="mb-4 flex items-end justify-between">
-              <h2 className="font-display text-xl font-bold tracking-wide text-gg-text uppercase">Học tiếp</h2>
-              <Link to="/library" className="text-sm font-semibold text-gg-accent hover:text-gg-text">
-                Thư viện
+              <h2 className="font-display text-xl font-bold tracking-wide text-gg-text uppercase">{t("Học tiếp")}</h2>
+              <Link to="/inventory" className="text-sm font-semibold text-gg-accent hover:text-gg-text">
+                {FEATURES.inventory.label}
               </Link>
             </div>
             {loading ? (
-              <div className="grid gap-3 sm:grid-cols-2">
-                {[1, 2, 3, 4].map((item) => (
-                  <div key={item} className="gg-card h-20 animate-pulse" />
-                ))}
-              </div>
+              <ThematicLoader label={t("Đang tải...")} />
             ) : error ? (
               <p className="text-sm text-rose-600">{error}</p>
             ) : recents.length === 0 ? (
               <p className="gg-card px-5 py-8 text-sm text-gg-muted">
-                Chưa có hoạt động gần đây.{" "}
-                <Link to="/create-set" className="font-semibold text-[#8E97FD]">
-                  Tạo học phần
+                {t("Chưa có hoạt động gần đây.")}{" "}
+                <Link to="/create-set" className="font-semibold text-gg-accent">
+                  {t("Tạo bộ thẻ")}
                 </Link>
               </p>
             ) : (
@@ -150,17 +147,17 @@ function Home() {
                 {recents.map((item) => (
                   <div key={item.key} className="gg-card relative flex items-center gap-3 px-4 py-3.5">
                     <Link to={item.href} aria-label={item.title} className="absolute inset-0" />
-                    <span className="gg-cut-sm flex h-11 w-11 shrink-0 items-center justify-center bg-[#8E97FD]/15 text-[#8E97FD]">
+                    <span className="gg-cut-sm flex h-11 w-11 shrink-0 items-center justify-center bg-gg-accent/15 text-gg-accent">
                       {item.kind === "exam" ? (
-                        <ClipboardList className="h-5 w-5" />
+                        <ScrollText className="h-5 w-5" />
                       ) : (
-                        <Layers3 className="h-5 w-5" />
+                        <Decks className="h-5 w-5" />
                       )}
                     </span>
                     <span className="min-w-0">
                       <span className="block truncate font-semibold text-gg-text">{item.title}</span>
                       <span className="mt-0.5 block truncate text-xs text-gg-muted">
-                        {item.meta} · <AuthorName user={item.author} fallback="Bạn" />
+                        {item.meta} · <AuthorName user={item.author} fallback={t("Bạn")} />
                       </span>
                     </span>
                   </div>
@@ -171,11 +168,11 @@ function Home() {
 
           <div>
             <div className="mb-4 flex items-end justify-between">
-              <h2 className="font-display text-xl font-bold tracking-wide text-gg-text uppercase">Đề thi & học phần thịnh hành</h2>
+              <h2 className="font-display text-xl font-bold tracking-wide text-gg-text uppercase">{t("Top bí kíp & bộ thẻ")}</h2>
             </div>
             <div className="grid gap-8 lg:grid-cols-2">
               <div>
-                <p className="mb-3 text-xs font-bold tracking-wide text-slate-400 uppercase">Học phần</p>
+                <p className="mb-3 text-xs font-bold tracking-wide text-slate-400 uppercase">{t("Bộ thẻ")}</p>
                 <div className="space-y-2">
                   {popularSets.map((item) => (
                     <Link
@@ -186,16 +183,16 @@ function Home() {
                       <span className="min-w-0">
                         <span className="block truncate font-semibold text-gg-text">{item.title}</span>
                         <span className="mt-0.5 block text-xs text-gg-muted">
-                          {item.cardCount || 0} thuật ngữ
+                          {item.cardCount || 0}{" "}{t("thuật ngữ")}
                         </span>
                       </span>
-                      <Layers3 className="h-4 w-4 shrink-0 text-[#8E97FD]" />
+                      <Decks className="h-4 w-4 shrink-0 text-gg-accent" />
                     </Link>
                   ))}
                 </div>
               </div>
               <div>
-                <p className="mb-3 text-xs font-bold tracking-wide text-slate-400 uppercase">Đề thi</p>
+                <p className="mb-3 text-xs font-bold tracking-wide text-slate-400 uppercase">{t("Bí kíp")}</p>
                 <div className="space-y-2">
                   {popularExams.map((item) => (
                     <Link
@@ -206,10 +203,10 @@ function Home() {
                       <span className="min-w-0">
                         <span className="block truncate font-semibold text-gg-text">{item.title}</span>
                         <span className="mt-0.5 block text-xs text-gg-muted">
-                          {item.attemptCount || 0} lượt làm · {item.durationMinutes || 45} phút
+                          {item.attemptCount || 0}{" "}{t("lượt làm ·")}{" "}{item.durationMinutes || 45}{" "}{t("phút")}
                         </span>
                       </span>
-                      <ClipboardList className="h-4 w-4 shrink-0 text-[#8E97FD]" />
+                      <ScrollText className="h-4 w-4 shrink-0 text-gg-accent" />
                     </Link>
                   ))}
                 </div>
@@ -220,9 +217,9 @@ function Home() {
           {books.length ? (
             <div>
               <div className="mb-4 flex items-end justify-between">
-                <h2 className="font-display text-xl font-bold tracking-wide text-gg-text uppercase">Khám phá giáo trình</h2>
+                <h2 className="font-display text-xl font-bold tracking-wide text-gg-text uppercase">{t("Khám phá sách điện tử")}</h2>
                 <Link to="/curriculum" className="text-sm font-semibold text-gg-accent hover:text-gg-text">
-                  Xem tất cả
+                  {t("Xem tất cả")}
                 </Link>
               </div>
               <ul className="grid grid-cols-2 gap-4 sm:grid-cols-4">

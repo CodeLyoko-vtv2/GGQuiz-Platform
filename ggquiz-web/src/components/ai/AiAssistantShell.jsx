@@ -4,7 +4,6 @@ import toast from "react-hot-toast";
 import Markdown from "react-markdown";
 import {
   ArrowLeft,
-  Bot,
   FileText,
   History,
   Image as ImageIcon,
@@ -22,7 +21,8 @@ import useVoiceInput from "./useVoiceInput";
 import VoiceWave from "./VoiceWave";
 import VoiceLangPicker from "./VoiceLangPicker";
 import { findVoiceLanguage, saveVoiceLang, savedVoiceLang } from "./voiceLanguages";
-import AiMascot from "./AiMascot";
+import BatPerch from "./BatPerch";
+import useScrollPhase from "./useScrollPhase";
 import ImageLightbox from "../ImageLightbox";
 import ConfirmDeleteModal from "../ConfirmDeleteModal";
 import {
@@ -52,21 +52,31 @@ import {
   optionsInstruction,
   optionsSummary,
 } from "../../domain/assistantOptions";
+import { intlLocale, msg, t } from "../../i18n";
 
 const CHATS_KEY = "ggquiz_ai_chats_v1";
 export const AI_SIDEBAR_WIDTH = 360;
-const NO_ORIGINAL_NOTE =
-  "Bản gốc của ảnh này không còn trong trình duyệt nên chỉ hiện được bản xem trước.";
+const NO_ORIGINAL_NOTE = msg("Bản gốc của ảnh này không còn trong trình duyệt nên chỉ hiện được bản xem trước.");
 // Máy chủ nhận tối đa 40MB mỗi lần gửi (dữ liệu tệp mã hóa base64)
 const MAX_UPLOAD_CHARS = 36 * 1024 * 1024;
 const VOICE_ERRORS = {
-  unsupported: "Trình duyệt này chưa hỗ trợ nhập bằng giọng nói. Hãy dùng Chrome, Edge hoặc Safari.",
-  "not-allowed": "Bạn chưa cho phép dùng micro. Hãy cấp quyền micro cho trang web rồi thử lại.",
-  "service-not-allowed": "Trình duyệt đang chặn nhận diện giọng nói. Hãy cấp quyền micro rồi thử lại.",
-  "audio-capture": "Không tìm thấy micro. Hãy kiểm tra thiết bị thu âm.",
-  network: "Không kết nối được dịch vụ nhận diện giọng nói. Hãy kiểm tra mạng rồi thử lại.",
-  "no-speech": "Mình chưa nghe thấy gì. Hãy bấm micro và nói lại.",
-  "language-not-supported": "Trình duyệt chưa nhận diện được ngôn ngữ này.",
+  get unsupported() { return t("Trình duyệt này chưa hỗ trợ nhập bằng giọng nói. Hãy dùng Chrome, Edge hoặc Safari."); },
+  get "not-allowed"() {
+return t("Bạn chưa cho phép dùng micro. Hãy cấp quyền micro cho trang web rồi thử lại.");
+},
+  get "service-not-allowed"() {
+return t("Trình duyệt đang chặn nhận diện giọng nói. Hãy cấp quyền micro rồi thử lại.");
+},
+  get "audio-capture"() {
+return t("Không tìm thấy micro. Hãy kiểm tra thiết bị thu âm.");
+},
+  get network() { return t("Không kết nối được dịch vụ nhận diện giọng nói. Hãy kiểm tra mạng rồi thử lại."); },
+  get "no-speech"() {
+return t("Mình chưa nghe thấy gì. Hãy bấm micro và nói lại.");
+},
+  get "language-not-supported"() {
+return t("Trình duyệt chưa nhận diện được ngôn ngữ này.");
+},
 };
 
 function defaultWelcome() {
@@ -74,7 +84,7 @@ function defaultWelcome() {
     id: `msg-welcome`,
     role: "assistant",
     content:
-      "Xin chào! Mình là **Trợ thủ GGQuiz**. Hỏi mình về từ vựng, ngữ pháp, mẹo học, hoặc nhờ mình tạo học phần và đề thi nhé!",
+      t("Xin chào! Mình là **Thần thú hộ mệnh GGQuiz**. Hỏi mình về từ vựng, ngữ pháp, mẹo học, hoặc nhờ mình tạo bộ thẻ và bí kíp nhé!"),
     createdAt: new Date().toISOString(),
   };
 }
@@ -115,12 +125,12 @@ function loadChats() {
   }
 }
 
-// Công cụ đang dở của một cuộc trò chuyện: Trợ thủ vừa hỏi thêm thông tin để biên soạn
+// Công cụ đang dở của một cuộc trò chuyện: Thần thú hộ mệnh vừa hỏi thêm thông tin để biên soạn
 const askingOf = (chat) => chat?.messages.at(-1)?.asking || null;
 
 // Câu liệt kê định dạng khá dài: để lâu hơn cho kịp đọc, chọn sai liên tiếp cũng chỉ hiện một thông báo
 const showFileError = (message) =>
-  toast.error(message, message === UNSUPPORTED_FILE_MESSAGE ? { id: "ai-unsupported-file", duration: 8000 } : undefined);
+  toast.error(message, message === t(UNSUPPORTED_FILE_MESSAGE) ? { id: "ai-unsupported-file", duration: 8000 } : undefined);
 
 function attachmentIcon(kind) {
   if (kind === "image") return ImageIcon;
@@ -152,7 +162,7 @@ function AttachmentChip({ item, onRemove, onPreview }) {
           type="button"
           onClick={() => onPreview?.(item)}
           className="shrink-0"
-          title="Xem ảnh lớn"
+          title={t("Xem ảnh lớn")}
         >
           {thumb ? (
             <img
@@ -175,7 +185,7 @@ function AttachmentChip({ item, onRemove, onPreview }) {
           type="button"
           onClick={onRemove}
           className="rounded p-0.5 text-purple-400 hover:bg-white hover:text-purple-700"
-          aria-label={`Gỡ ${item.name}`}
+          aria-label={t("Gỡ {name}", { name: item.name })}
         >
           <X className="h-3 w-3" />
         </button>
@@ -184,7 +194,16 @@ function AttachmentChip({ item, onRemove, onPreview }) {
   );
 }
 
+// Lời của thần thú hộ mệnh trên màn hình chào, theo việc đang làm
+const MOOD_CAPTIONS = {
+  idle: msg("Hỏi mình bất cứ điều gì nhé!"),
+  listening: msg("Mình đang lắng nghe..."),
+  thinking: msg("Đợi mình suy nghĩ chút nhé..."),
+  happy: msg("Xong rồi! Còn gì nữa không?"),
+};
+
 function AiAssistantShell({ open, onClose }) {
+  const phase = useScrollPhase(open);
   const [view, setView] = useState("chat");
   const [chats, setChats] = useState(loadChats);
   // Khung AI được tạo lại khi đổi tài khoản (đăng nhập/đăng xuất đều rời MainLayout) nên chỉ cần đọc một lần
@@ -228,7 +247,7 @@ function AiAssistantShell({ open, onClose }) {
       });
     },
     onError: (code) =>
-      toast.error(VOICE_ERRORS[code] || "Không nhận diện được giọng nói. Hãy thử lại.", { id: "ai-voice" }),
+      toast.error(VOICE_ERRORS[code] || t("Không nhận diện được giọng nói. Hãy thử lại."), { id: "ai-voice" }),
   });
   const cancelVoice = voice.cancel;
   const dragCountRef = useRef(0);
@@ -249,10 +268,10 @@ function AiAssistantShell({ open, onClose }) {
   const mascotMood = sending ? "thinking" : voice.listening ? "listening" : mood;
   const lastQuestion = [...messages].reverse().find((m) => m.role === "user")?.content || "";
   const busyText = drafting[activeChatId]
-    ? `Trợ thủ đang soạn ${CREATE_TOOLS[drafting[activeChatId]].noun}, có thể mất một phút...`
+    ? t("Thần thú hộ mệnh đang soạn {noun}, có thể mất một phút...", { noun: CREATE_TOOLS[drafting[activeChatId]].noun })
     : /https?:\/\/\S/i.test(lastQuestion)
-      ? "Đang đọc trang web..."
-      : "Trợ thủ đang suy nghĩ...";
+      ? t("Đang đọc trang web...")
+      : t("Thần thú hộ mệnh đang suy nghĩ...");
   const toolInfo = createTool ? CREATE_TOOLS[createTool] : null;
   // Lời gợi ý khi vừa bật công cụ mà chưa nhắn gì
   const showHint = Boolean(toolInfo) && !sending && messages.at(-1)?.asking !== createTool;
@@ -268,7 +287,7 @@ function AiAssistantShell({ open, onClose }) {
   // Chỉ ghi khi khung đang mở, tức là người dùng thực sự đang xem cuộc trò chuyện đó
   useEffect(() => {
     if (!open || saveActiveChatId(accountId, activeChatId)) return;
-    toast("Trình duyệt không cho lưu nên lần sau có thể không mở lại đúng cuộc trò chuyện này.", {
+    toast(t("Trình duyệt không cho lưu nên lần sau có thể không mở lại đúng cuộc trò chuyện này."), {
       id: "ai-active-chat",
       icon: "⚠️",
     });
@@ -288,7 +307,6 @@ function AiAssistantShell({ open, onClose }) {
 
   useEffect(() => {
     if (!open) {
-      setView("chat");
       setMood("idle");
       setDragging(false);
       closeLightbox();
@@ -297,6 +315,11 @@ function AiAssistantShell({ open, onClose }) {
       cancelVoice();
     }
   }, [open, cancelVoice]);
+
+  // Đổi về màn hình chat sau khi cuộn đã đóng hẳn, kẻo nội dung nhảy giữa lúc đang thu lên
+  useEffect(() => {
+    if (phase === "closed") setView("chat");
+  }, [phase]);
 
   useEffect(() => {
     return () => {
@@ -346,7 +369,7 @@ function AiAssistantShell({ open, onClose }) {
       return;
     }
     if (item?.previewUrl) {
-      showLightbox({ src: item.previewUrl, alt, upscale: true, note: NO_ORIGINAL_NOTE });
+      showLightbox({ src: item.previewUrl, alt, upscale: true, note: t(NO_ORIGINAL_NOTE) });
     }
   };
 
@@ -367,11 +390,11 @@ function AiAssistantShell({ open, onClose }) {
       try {
         incoming.push(await fileToAttachment(file));
       } catch (error) {
-        errors.push(error.message || `Không đọc được ${file.name || "tệp"}`);
+        errors.push(error.message || t("Không đọc được {value}", { value: file.name || t("tệp") }));
       }
     }
     if (incoming.length === 0) {
-      showFileError(errors[0] || "Không thể đính kèm tệp.");
+      showFileError(errors[0] || t("Không thể đính kèm tệp."));
       return;
     }
     let skipped = 0;
@@ -381,7 +404,7 @@ function AiAssistantShell({ open, onClose }) {
       return merged.items;
     });
     if (skipped > 0) {
-      toast.error(`Chỉ đính kèm tối đa ${MAX_ATTACHMENTS} tệp mỗi lần gửi.`);
+      toast.error(t("Chỉ đính kèm tối đa {MAX_ATTACHMENTS} tệp mỗi lần gửi.", { MAX_ATTACHMENTS }));
     }
     // Nhiều tệp sai cùng kiểu chỉ cần báo một lần
     new Set(errors).forEach(showFileError);
@@ -398,7 +421,7 @@ function AiAssistantShell({ open, onClose }) {
       return merged.items;
     });
     if (skipped > 0) {
-      toast.error(`Chỉ đính kèm tối đa ${MAX_ATTACHMENTS} tệp mỗi lần gửi.`);
+      toast.error(t("Chỉ đính kèm tối đa {MAX_ATTACHMENTS} tệp mỗi lần gửi.", { MAX_ATTACHMENTS }));
       return;
     }
     perkUpMascot();
@@ -471,7 +494,7 @@ function AiAssistantShell({ open, onClose }) {
       setChats(next);
       // Khung chat có thể bị gỡ ngay khi chuyển trang nên phải lưu tại chỗ
       persistChats(CHATS_KEY, next);
-      toast.success(`Đã lưu ${CREATE_TOOLS[type].noun} vào tài khoản của bạn`);
+      toast.success(t("Đã lưu {noun} vào tài khoản của bạn", { noun: CREATE_TOOLS[type].noun }));
       navigate(pageOf(id));
       onClose();
     } catch (error) {
@@ -512,7 +535,7 @@ function AiAssistantShell({ open, onClose }) {
     if (images.length === 0) return;
     Promise.all(images.map(({ key, blob }) => saveChatImage(key, blob))).then((saved) => {
       if (saved.every(Boolean)) return;
-      toast("Không lưu được ảnh gốc trong trình duyệt nên sau khi tải lại trang chỉ còn bản xem trước.", {
+      toast(t("Không lưu được ảnh gốc trong trình duyệt nên sau khi tải lại trang chỉ còn bản xem trước."), {
         id: "ai-image-store",
         icon: "⚠️",
       });
@@ -572,7 +595,7 @@ function AiAssistantShell({ open, onClose }) {
           setMood("idle");
           return;
         }
-        const done = `Mình đã soạn ${CREATE_TOOLS[tool].noun} bên dưới. Xem qua rồi bấm **Lưu & Mở ${CREATE_TOOLS[tool].noun}**, hoặc nhắn mình cần sửa gì.`;
+        const done = t("Mình đã soạn {noun} bên dưới. Xem qua rồi bấm **Lưu & Mở {noun}**, hoặc nhắn mình cần sửa gì.", { noun: CREATE_TOOLS[tool].noun });
         appendMessage(chatId, {
           ...reply,
           content: [data.notice, done].filter(Boolean).join("\n\n"),
@@ -597,7 +620,7 @@ function AiAssistantShell({ open, onClose }) {
       appendMessage(chatId, {
         id: `msg-${Date.now()}-a`,
         role: "assistant",
-        content: String(data.reply || "").trim() || "Mình chưa có câu trả lời phù hợp.",
+        content: String(data.reply || "").trim() || t("Mình chưa có câu trả lời phù hợp."),
         createdAt: new Date().toISOString(),
       });
       cheer();
@@ -605,13 +628,13 @@ function AiAssistantShell({ open, onClose }) {
       // /ai/draft trả 404 nghĩa là máy chủ còn chạy mã cũ
       const message =
         tool && error.response?.status === 404
-          ? "Máy chủ chưa có tính năng này. Hãy khởi động lại backend rồi thử lại."
+          ? t("Máy chủ chưa có tính năng này. Hãy khởi động lại backend rồi thử lại.")
           : getApiErrorMessage(error);
       toast.error(message);
       appendMessage(chatId, {
         id: `msg-${Date.now()}-err`,
         role: "assistant",
-        content: `Xin lỗi, mình gặp lỗi: **${message}**`,
+        content: t("Xin lỗi, mình gặp lỗi: **{message}**", { message }),
         ...(tool ? { asking: tool } : {}),
         createdAt: new Date().toISOString(),
       });
@@ -635,7 +658,7 @@ function AiAssistantShell({ open, onClose }) {
     const pending = attachments;
     const uploadSize = pending.reduce((sum, item) => sum + (item.data?.length || item.text?.length || 0), 0);
     if (uploadSize > MAX_UPLOAD_CHARS) {
-      toast.error("Tổng dung lượng tệp quá lớn (tối đa khoảng 25MB mỗi lần gửi). Hãy bớt tệp rồi gửi lại.");
+      toast.error(t("Tổng dung lượng tệp quá lớn (tối đa khoảng 25MB mỗi lần gửi). Hãy bớt tệp rồi gửi lại."));
       return;
     }
     cancelVoice();
@@ -648,7 +671,7 @@ function AiAssistantShell({ open, onClose }) {
     };
 
     // Đây là lúc duy nhất một phiên mới được tạo.
-    const chat = activeChat || createChat(text || pending[0]?.name || "Tệp đính kèm");
+    const chat = activeChat || createChat(text || pending[0]?.name || t("Tệp đính kèm"));
     // Người dùng đã thấy lời gợi ý của công cụ trước khi nhắn: giữ nó trong phiên mới
     if (!activeChat && createTool) {
       chat.messages.push({
@@ -690,7 +713,7 @@ function AiAssistantShell({ open, onClose }) {
     await requestReply({ chatId, text, historyForApi, pending, tool, options });
     } catch (error) {
       console.error("AI send crashed:", error);
-      toast.error("Không gửi được tin nhắn. Hãy thử lại.");
+      toast.error(t("Không gửi được tin nhắn. Hãy thử lại."));
       finishPending(chatId);
       setMood("idle");
     }
@@ -728,7 +751,7 @@ function AiAssistantShell({ open, onClose }) {
     requestReply({ chatId: chat.id, text, historyForApi: [], pending: [], tool: null });
   };
 
-  // "Tạo bằng Trợ thủ" từ trang: mở cuộc trò chuyện mới, bật sẵn công cụ, giữ phần đang soạn dở
+  // "Tạo bằng Thần thú hộ mệnh" từ trang: mở cuộc trò chuyện mới, bật sẵn công cụ, giữ phần đang soạn dở
   const startFromPage = (tool) => {
     setView("chat");
     cancelVoice();
@@ -827,36 +850,41 @@ function AiAssistantShell({ open, onClose }) {
   return (
     <>
     <aside
-      className={`fixed top-0 right-0 z-40 flex h-full flex-col border-l border-gg-accent/20 bg-white text-gray-900 transition-transform duration-300 ease-out dark:bg-[#232329] dark:text-white ${
-        open ? "translate-x-0 pointer-events-auto" : "translate-x-full pointer-events-none"
+      className={`gg-ai gg-scroll fixed top-0 right-0 z-40 flex h-full flex-col text-gg-text ${
+        open ? "pointer-events-auto" : "pointer-events-none"
       }`}
       style={{ width: `min(${AI_SIDEBAR_WIDTH}px, 100vw)` }}
+      data-phase={phase}
       aria-hidden={!open}
       role="complementary"
-      aria-label="Trợ thủ"
+      aria-label={t("Thần thú hộ mệnh")}
       onDragEnter={handleDragEnter}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
-      <div className="ai-library-bg absolute inset-0 opacity-90" />
+      <BatPerch phase={phase} mood={mascotMood} />
+      <div className="gg-scroll__rod gg-scroll__rod--top" aria-hidden="true" />
+      <div className="gg-scroll__body">
+      <div className="gg-scroll__reveal">
+      <div className="gg-scroll__sheet">
+      <div className="gg-scroll__page">
       {dragging ? (
         <div className="absolute inset-0 z-30 flex flex-col items-center justify-center border-4 border-dashed border-purple-400 bg-purple-50/80 px-6 text-center backdrop-blur-[2px]">
           <Paperclip className="mb-2 h-8 w-8 text-purple-600" />
-          <p className="text-sm font-bold text-purple-800">Thả một hoặc nhiều tệp vào đây</p>
+          <p className="text-sm font-bold text-purple-800">{t("Thả một hoặc nhiều tệp vào đây")}</p>
           <p className="mt-1 text-xs text-purple-600">
-            Ảnh, PDF, Word, văn bản hoặc âm thanh · tối đa {MAX_ATTACHMENTS} tệp
+            {t("Ảnh, PDF, Word, văn bản hoặc âm thanh · tối đa {MAX_ATTACHMENTS} tệp", { MAX_ATTACHMENTS })}
           </p>
         </div>
       ) : null}
       <div className="relative z-10 flex h-full min-h-0 flex-col">
-        <div className="flex items-center justify-between gap-2 border-b border-gg-accent/20 bg-white/80 px-3 py-3 backdrop-blur dark:bg-[#232329]/90">
+        <div className="gg-ai__header flex items-center justify-between gap-2 bg-gg-panel/80 px-3 py-3 backdrop-blur">
           <div className="flex min-w-0 items-center gap-2">
-            <Bot className="h-5 w-5 shrink-0 text-gg-accent" strokeWidth={2} />
-            <div className="min-w-0">
-              <p className="truncate text-sm font-extrabold text-gray-900 dark:text-white">Trợ thủ</p>
+            <div className="min-w-0 pl-1">
+              <p className="truncate font-display text-base font-bold tracking-wide text-gg-text">{t("Thần thú hộ mệnh")}</p>
               <p className="truncate text-[11px] text-gg-accent">
-                {view === "history" ? "Lịch sử trò chuyện" : "Gia sư ngoại ngữ thông minh"}
+                {view === "history" ? t("Lịch sử trò chuyện") : t("Gia sư ngoại ngữ thông minh")}
               </p>
             </div>
           </div>
@@ -867,7 +895,7 @@ function AiAssistantShell({ open, onClose }) {
                   type="button"
                   onClick={startNewChat}
                   className="gg-cut-sm p-2 text-gray-500 transition hover:bg-gg-accent/15 hover:text-gg-accent"
-                  title="Cuộc trò chuyện mới"
+                  title={t("Cuộc trò chuyện mới")}
                 >
                   <MessageSquarePlus className="h-5 w-5" />
                 </button>
@@ -878,7 +906,7 @@ function AiAssistantShell({ open, onClose }) {
                     setView("history");
                   }}
                   className="gg-cut-sm p-2 text-gray-500 transition hover:bg-gg-accent/15 hover:text-gg-accent"
-                  title="Lịch sử trò chuyện"
+                  title={t("Lịch sử trò chuyện")}
                 >
                   <History className="h-5 w-5" />
                 </button>
@@ -890,14 +918,14 @@ function AiAssistantShell({ open, onClose }) {
                 className="gg-cut-sm inline-flex items-center gap-1 px-2 py-1.5 text-xs font-bold text-gg-accent transition hover:bg-gg-accent/15"
               >
                 <ArrowLeft className="h-4 w-4" />
-                Quay lại
+                {t("Quay lại")}
               </button>
             )}
             <button
               type="button"
               onClick={onClose}
               className="gg-cut-sm p-2 text-gray-500 transition hover:bg-gray-100 hover:text-gray-800 dark:hover:bg-white/10 dark:hover:text-white"
-              aria-label="Đóng"
+              aria-label={t("Đóng")}
             >
               <X className="h-5 w-5" />
             </button>
@@ -907,18 +935,17 @@ function AiAssistantShell({ open, onClose }) {
         {view === "history" ? (
           <div className="relative z-10 flex-1 overflow-y-auto px-3 py-3">
             <p className="mb-2 px-1 text-xs font-bold tracking-wide text-purple-500/80 uppercase">
-              Các phiên gần đây
+              {t("Các phiên gần đây")}
             </p>
             {chats.length === 0 ? (
               <p className="px-1 py-6 text-center text-xs text-gray-400">
-                Chưa có cuộc trò chuyện nào. Phiên mới sẽ xuất hiện ở đây sau khi bạn gửi tin nhắn đầu
-                tiên.
+                {t("Chưa có cuộc trò chuyện nào. Phiên mới sẽ xuất hiện ở đây sau khi bạn gửi tin nhắn đầu tiên.")}
               </p>
             ) : null}
             <ul className="space-y-2">
               {chats.map((chat) => (
                 <li key={chat.id}>
-                  <div className="group flex items-center gap-1 border border-gg-accent/20 bg-white dark:bg-[#1c1c22] transition hover:border-gg-accent">
+                  <div className="gg-card group flex items-center gap-1">
                     <button
                       type="button"
                       onClick={() => {
@@ -929,18 +956,18 @@ function AiAssistantShell({ open, onClose }) {
                       }}
                       className="min-w-0 flex-1 px-3 py-2.5 text-left"
                     >
-                      <p className="truncate text-sm font-semibold text-gray-900 dark:text-white">
-                        {chat.title || "Không tiêu đề"}
+                      <p className="truncate text-sm font-semibold text-gray-900">
+                        {chat.title || t("Không tiêu đề")}
                       </p>
                       <p className="mt-0.5 text-[11px] text-gray-400">
-                        {new Date(chat.updatedAt).toLocaleString("vi-VN")}
+                        {new Date(chat.updatedAt).toLocaleString(intlLocale())}
                       </p>
                     </button>
                     <button
                       type="button"
                       onClick={() => setChatToDelete(chat)}
                       className="mr-1 rounded-lg p-2 text-gray-400 transition hover:bg-red-50 hover:text-red-500"
-                      aria-label="Xóa cuộc trò chuyện"
+                      aria-label={t("Xóa cuộc trò chuyện")}
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -953,8 +980,8 @@ function AiAssistantShell({ open, onClose }) {
           <>
             <div ref={listRef} className="relative z-10 flex-1 space-y-3 overflow-y-auto px-3 py-3">
               {showMascotHero ? (
-                <div className="gg-cut mb-2 border border-gg-accent/20 bg-white/80 px-3 py-4 dark:bg-[#1c1c22]">
-                  <AiMascot mood={mascotMood} />
+                <div className="gg-card mb-2 px-3 py-4">
+                  <p className="text-center text-xs font-semibold text-gg-muted">{t(MOOD_CAPTIONS[mascotMood])}</p>
                   <div className="mt-3 grid grid-cols-2 gap-2">
                     {Object.entries(CREATE_TOOLS).map(([key, tool]) => (
                       <button
@@ -970,11 +997,7 @@ function AiAssistantShell({ open, onClose }) {
                     ))}
                   </div>
                 </div>
-              ) : (
-                <div className="flex justify-center py-1">
-                  <AiMascot mood={mascotMood} compact className="!w-16" />
-                </div>
-              )}
+              ) : null}
 
               {messages.map((msg) => (
                 <div
@@ -982,12 +1005,12 @@ function AiAssistantShell({ open, onClose }) {
                   className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
                 >
                   <div
-                    className={`gg-cut-sm min-w-0 px-3.5 py-2.5 [overflow-wrap:anywhere] ${
+                    className={`min-w-0 px-3.5 py-2.5 [overflow-wrap:anywhere] ${
                       msg.draft ? "w-full" : "max-w-[90%]"
                     } ${
                       msg.role === "user"
-                        ? "bg-gg-accent text-sm leading-relaxed text-[#121216]"
-                        : "border border-gg-accent/20 bg-white text-gray-900 dark:bg-[#1c1c22] dark:text-white"
+                        ? "gg-bubble--user bg-gg-accent text-sm leading-relaxed text-gg-on-accent"
+                        : "gg-bubble--bot bg-gg-panel text-gg-text"
                     }`}
                   >
                     {Array.isArray(msg.attachments) && msg.attachments.length ? (
@@ -996,7 +1019,7 @@ function AiAssistantShell({ open, onClose }) {
                           <AttachmentChip
                             key={`${msg.id}-att-${index}`}
                             item={{
-                              name: item?.name || "Tệp",
+                              name: item?.name || t("Tệp"),
                               kind: item?.kind || "file",
                               mimeType: item?.mimeType || "",
                               previewUrl: item?.previewUrl || null,
@@ -1013,10 +1036,10 @@ function AiAssistantShell({ open, onClose }) {
                       <>
                         {(msg.content ? <span className="whitespace-pre-wrap">{msg.content}</span> : null) ||
                           (msg.attachments?.length ? (
-                            <span className="text-white/80 italic">Đã gửi tệp đính kèm</span>
+                            <span className="text-white/80 italic">{t("Đã gửi tệp đính kèm")}</span>
                           ) : null)}
                         {msg.options ? (
-                          <span className="mt-1.5 block border-t border-[#121216]/20 pt-1 text-[11px] font-semibold">
+                          <span className="mt-1.5 block border-t border-current/20 pt-1 text-[11px] font-semibold">
                             {optionsSummary(msg.options.tool, msg.options)}
                           </span>
                         ) : null}
@@ -1044,7 +1067,8 @@ function AiAssistantShell({ open, onClose }) {
                               ) : null,
                           }}
                         >
-                          {String(msg.content || "")}
+                          {/* Lời chào dịch lúc vẽ để đổi theo ngôn ngữ đang dùng */}
+                          {msg.id === "msg-welcome" ? defaultWelcome().content : String(msg.content || "")}
                         </Markdown>
                         {msg.draft ? (
                           <AiDraftCard
@@ -1061,7 +1085,7 @@ function AiAssistantShell({ open, onClose }) {
 
               {showHint ? (
                 <div className="flex justify-start">
-                  <div className="ai-chat-markdown gg-cut-sm max-w-[90%] min-w-0 border border-gg-accent/20 bg-white px-3.5 py-2.5 text-gray-900 dark:bg-[#1c1c22] dark:text-white">
+                  <div className="ai-chat-markdown gg-bubble--bot max-w-[90%] min-w-0 bg-gg-panel px-3.5 py-2.5">
                     <Markdown>{toolInfo.hint}</Markdown>
                   </div>
                 </div>
@@ -1069,14 +1093,14 @@ function AiAssistantShell({ open, onClose }) {
 
               {sending ? (
                 <div className="flex justify-start">
-                  <div className="gg-cut-sm border border-gg-accent/20 bg-white px-3.5 py-2.5 text-sm text-gg-accent dark:bg-[#1c1c22]">
+                  <div className="gg-bubble--bot bg-gg-panel px-3.5 py-2.5 text-sm text-gg-accent">
                     {busyText}
                   </div>
                 </div>
               ) : null}
             </div>
 
-            <div className="relative z-10 border-t border-gg-accent/20 bg-white/90 p-3 dark:bg-[#232329]">
+            <div className="relative z-10 border-t border-gg-accent/20 bg-gg-panel/90 p-3">
               {toolInfo ? (
                 <div className="mb-2 flex items-center justify-between border border-gg-accent/25 bg-gg-accent/5 px-2 py-1.5">
                   <p className="inline-flex items-center gap-1.5 text-xs font-bold text-gg-accent">
@@ -1086,7 +1110,7 @@ function AiAssistantShell({ open, onClose }) {
                   <button
                     type="button"
                     onClick={() => setCreateTool(null)}
-                    aria-label={`Tắt công cụ ${toolInfo.label.toLowerCase()}`}
+                    aria-label={t("Tắt công cụ {label}", { label: toolInfo.label.toLowerCase() })}
                     className="p-0.5 text-gray-400 hover:text-gg-accent"
                   >
                     <X className="h-3.5 w-3.5" />
@@ -1103,7 +1127,7 @@ function AiAssistantShell({ open, onClose }) {
               ) : null}
               <div
                 ref={composerRef}
-                className="gg-cut-sm border border-gg-accent/25 bg-white p-2 focus-within:border-gg-accent dark:bg-[#121216]"
+                className="gg-composer bg-gg-input p-2"
               >
                 {attachments.length > 0 ? (
                   <div className="mb-1.5 flex flex-wrap gap-1.5 px-1">
@@ -1135,10 +1159,10 @@ function AiAssistantShell({ open, onClose }) {
                   rows={2}
                   placeholder={
                     voice.listening
-                      ? `Đang nghe ${voiceLang.name.replace(/^Tiếng/, "tiếng")}, bạn cứ nói...`
-                      : toolInfo?.placeholder || "Hỏi Trợ thủ..."
+                      ? t("Đang nghe {replace}, bạn cứ nói...", { replace: voiceLang.name.replace(/^Tiếng/, "tiếng") })
+                      : toolInfo?.placeholder || t("Hỏi Thần thú hộ mệnh...")
                   }
-                  className="w-full resize-none bg-transparent px-2 py-1.5 text-sm text-gray-900 outline-none placeholder:text-gray-400 dark:text-white"
+                  className="w-full resize-none bg-transparent px-2 py-1.5 text-sm text-gg-text outline-none placeholder:text-gg-muted"
                 />
                 <div className="mt-1 flex items-center gap-1.5 px-1">
                   <div className="inline-flex shrink-0 items-center">
@@ -1157,7 +1181,7 @@ function AiAssistantShell({ open, onClose }) {
                       type="button"
                       onClick={() => fileRef.current?.click()}
                       className="gg-cut-sm inline-flex h-9 w-9 items-center justify-center text-gray-500 transition hover:bg-gg-accent/15 hover:text-gg-accent"
-                      title={`Đính kèm tệp (tối đa ${MAX_ATTACHMENTS})`}
+                      title={t("Đính kèm tệp (tối đa {MAX_ATTACHMENTS})", { MAX_ATTACHMENTS })}
                     >
                       <Paperclip className="h-5 w-5" />
                     </button>
@@ -1186,7 +1210,7 @@ function AiAssistantShell({ open, onClose }) {
                     <>
                       <VoiceWave getLevel={voice.getLevel} />
                       <span className="sr-only" role="status">
-                        Đang nghe
+                        {t("Đang nghe")}
                       </span>
                     </>
                   ) : null}
@@ -1197,8 +1221,8 @@ function AiAssistantShell({ open, onClose }) {
                         type="button"
                         onClick={voice.stop}
                         className="gg-cut-sm inline-flex h-9 w-9 items-center justify-center bg-gg-accent/20 text-gg-accent transition hover:bg-gg-accent/30"
-                        title="Dừng thu âm"
-                        aria-label="Dừng thu âm"
+                        title={t("Dừng thu âm")}
+                        aria-label={t("Dừng thu âm")}
                       >
                         <Square className="h-3.5 w-3.5 fill-current" />
                       </button>
@@ -1207,8 +1231,8 @@ function AiAssistantShell({ open, onClose }) {
                         type="button"
                         onClick={() => voice.start(input, voiceLang.locale)}
                         className="gg-cut-sm inline-flex h-9 w-9 items-center justify-center text-gray-500 transition hover:bg-gg-accent/15 hover:text-gg-accent"
-                        title="Nhập bằng giọng nói"
-                        aria-label="Nhập bằng giọng nói"
+                        title={t("Nhập bằng giọng nói")}
+                        aria-label={t("Nhập bằng giọng nói")}
                       >
                         <Mic className="h-5 w-5" />
                       </button>
@@ -1219,7 +1243,7 @@ function AiAssistantShell({ open, onClose }) {
                       disabled={!canSend}
                       className="gg-btn-primary px-3.5 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      Gửi
+                      {t("Gửi")}
                       <SendHorizontal className="h-4 w-4" />
                     </button>
                   </div>
@@ -1229,13 +1253,18 @@ function AiAssistantShell({ open, onClose }) {
           </>
         )}
       </div>
+      </div>
+      </div>
+      </div>
+      <div className="gg-scroll__rod gg-scroll__rod--bottom" aria-hidden="true" />
+      </div>
     </aside>
-    {/* Đặt ngoài <aside>: aside có transform nên popup fixed bên trong sẽ bị bó trong khung */}
+    {/* Đặt ngoài <aside>: khung cuộn cắt theo hình (clip-path) nên popup fixed bên trong sẽ bị xén */}
     {chatToDelete ? (
       <ConfirmDeleteModal
-        title="Xóa cuộc trò chuyện?"
-        itemName={chatToDelete.title || "Không tiêu đề"}
-        warning="Toàn bộ tin nhắn trong cuộc trò chuyện này sẽ bị xóa vĩnh viễn, không thể khôi phục."
+        title={t("Xóa cuộc trò chuyện?")}
+        itemName={chatToDelete.title || t("Không tiêu đề")}
+        warning={t("Toàn bộ tin nhắn trong cuộc trò chuyện này sẽ bị xóa vĩnh viễn, không thể khôi phục.")}
         onCancel={() => setChatToDelete(null)}
         onConfirm={() => {
           deleteChat(chatToDelete.id);

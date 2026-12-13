@@ -2,6 +2,8 @@
 //   public   — hiện ở danh sách/tìm kiếm chung và hồ sơ, ai cũng xem được
 //   unlisted — không liệt kê ở đâu, ai có đường liên kết thì xem được
 //   private  — chỉ người tạo
+const { CONTENT_SOURCE, SET_GAMES } = require("../domain/folderItem");
+
 const VISIBILITY_OPTIONS = new Set(["public", "private", "unlisted"]);
 
 /** Giá trị hợp lệ, hoặc null khi thiếu/sai. */
@@ -44,45 +46,63 @@ function canSeeInFolder(content, folder, userId) {
   return content.visibility === "public";
 }
 
+// Sách chỉ hiện khi đã công bố và không nằm trên kệ đang ẩn, như ở Ngục cổ ngữ
+const READABLE_TEXTBOOK = {
+  isPublished: true,
+  OR: [{ bookshelfId: null }, { bookshelf: { isPublished: true } }],
+};
+
 /**
- * Số tài liệu người xem thấy được trong từng thư mục (để con số ngoài thẻ khớp với bên trong
- * và không làm lộ số tài liệu riêng tư). Mỗi thư mục cần kèm `items: { itemType, refId }`.
- * Trả về Map<folderId, số lượng>.
+ * Các chặng người xem thấy được trong từng thư mục (để con số ngoài thẻ khớp với bên trong
+ * và không làm lộ số tài liệu riêng tư). Mỗi thư mục cần kèm `items: { itemType, refId, variant }`.
+ * Trả về Map<folderId, item[]>.
  */
-async function countVisibleItems(prisma, folders, userId) {
-  const idsOf = (type) => [
+async function visibleFolderItems(prisma, folders, userId) {
+  const idsOf = (source) => [
     ...new Set(
       folders.flatMap((folder) =>
-        folder.items.filter((item) => item.itemType === type).map((item) => item.refId)
+        folder.items.filter((item) => CONTENT_SOURCE[item.itemType] === source).map((item) => item.refId)
       )
     ),
   ];
-  const load = async (model, type, extra = {}) => {
-    const ids = idsOf(type);
-    const rows = ids.length
-      ? await model.findMany({
-          where: { id: { in: ids } },
-          select: { id: true, userId: true, visibility: true, ...extra },
-        })
-      : [];
+  const load = async (source, query) => {
+    const ids = idsOf(source);
+    const rows = ids.length ? await query(ids) : [];
     return new Map(rows.map((row) => [row.id, row]));
   };
+  const rights = { id: true, userId: true, visibility: true };
 
-  const [studySets, exams] = await Promise.all([
-    load(prisma.studySet, "STUDY_SET"),
-    load(prisma.exam, "EXAM", { hidden: true }),
+  const [studySet, exam, textbook] = await Promise.all([
+    load("studySet", (ids) => prisma.studySet.findMany({ where: { id: { in: ids } }, select: rights })),
+    load("exam", (ids) =>
+      prisma.exam.findMany({ where: { id: { in: ids } }, select: { ...rights, hidden: true } })
+    ),
+    load("textbook", async (ids) => {
+      const books = await prisma.textbook.findMany({
+        where: { id: { in: ids }, ...READABLE_TEXTBOOK },
+        select: { id: true },
+      });
+      return books.map((book) => ({ ...book, visibility: "public" }));
+    }),
   ]);
-  const byType = { STUDY_SET: studySets, EXAM: exams };
+  const bySource = { studySet, exam, textbook };
 
   return new Map(
     folders.map((folder) => [
       folder.id,
       folder.items.filter((item) => {
-        const content = byType[item.itemType]?.get(item.refId);
+        if (item.itemType === "SET_GAME" && !SET_GAMES.has(item.variant)) return false;
+        const content = bySource[CONTENT_SOURCE[item.itemType]]?.get(item.refId);
         return Boolean(content) && canSeeInFolder(content, folder, userId);
-      }).length,
+      }),
     ])
   );
+}
+
+/** Số chặng người xem thấy được trong từng thư mục: Map<folderId, số lượng>. */
+async function countVisibleItems(prisma, folders, userId) {
+  const visible = await visibleFolderItems(prisma, folders, userId);
+  return new Map([...visible].map(([id, items]) => [id, items.length]));
 }
 
 module.exports = {
@@ -93,4 +113,6 @@ module.exports = {
   isHiddenFrom,
   canSeeInFolder,
   countVisibleItems,
+  visibleFolderItems,
+  READABLE_TEXTBOOK,
 };

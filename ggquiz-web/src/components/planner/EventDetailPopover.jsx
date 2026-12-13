@@ -4,28 +4,25 @@ import {
   AlignLeft,
   CalendarDays,
   ExternalLink,
-  Layers,
   Pencil,
   Repeat,
   Trash2,
   X,
 } from "lucide-react";
+import { Decks } from "../icons";
 import { sameDay } from "../../utils/calendarGrid";
+import { intlLocale, t } from "../../i18n";
 
 // Buổi nhận vào là giờ hiển thị (wall date) nên định dạng theo UTC để không quy đổi lần nữa
 const DATE_PARTS = { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" };
-const SHORT_DATE = new Intl.DateTimeFormat("vi-VN", DATE_PARTS);
-const FULL_DATE = new Intl.DateTimeFormat("vi-VN", { ...DATE_PARTS, year: "numeric" });
-const TIME = new Intl.DateTimeFormat("vi-VN", {
-  hour: "numeric",
-  minute: "2-digit",
-  hour12: true,
-  timeZone: "UTC",
-});
+const TIME_PARTS = { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "UTC" };
+
+const format = (date, parts) => new Intl.DateTimeFormat(intlLocale(), parts).format(date);
+const formatTime = (date) => format(date, TIME_PARTS);
 
 function formatDate(date, today) {
   const thisYear = date.getUTCFullYear() === today.getUTCFullYear();
-  return (thisYear ? SHORT_DATE : FULL_DATE).format(date);
+  return format(date, thisYear ? DATE_PARTS : { ...DATE_PARTS, year: "numeric" });
 }
 
 /** [dòng ngày, dòng giờ] của một buổi. */
@@ -38,14 +35,14 @@ function formatWhen({ start, end, allDay }, today) {
     const dates = sameDay(from, last)
       ? formatDate(from, today)
       : `${formatDate(from, today)} – ${formatDate(last, today)}`;
-    return [dates, "Cả ngày"];
+    return [dates, t("Cả ngày")];
   }
   if (sameDay(from, to)) {
-    return [formatDate(from, today), `${TIME.format(from)} – ${TIME.format(to)}`];
+    return [formatDate(from, today), `${formatTime(from)} – ${formatTime(to)}`];
   }
   return [
-    `${formatDate(from, today)}, ${TIME.format(from)}`,
-    `đến ${formatDate(to, today)}, ${TIME.format(to)}`,
+    `${formatDate(from, today)}, ${formatTime(from)}`,
+    t("đến {formatDate}, {format}", { formatDate: formatDate(to, today), format: formatTime(to) }),
   ];
 }
 
@@ -100,7 +97,7 @@ function EventDetailPopover({
     const el = ref.current;
     const { offsetWidth: width, offsetHeight: height } = el;
     const gap = 8;
-    // Giữ khung trong vùng nội dung: nằm dưới lớp của thanh bên và Trợ thủ nên không được lấn vào
+    // Giữ khung trong vùng nội dung: nằm dưới lớp của thanh bên và Thần thú hộ mệnh nên không được lấn vào
     const area = document.querySelector("main")?.getBoundingClientRect();
     const minLeft = window.scrollX + (area?.left ?? 0) + gap;
     const maxRight =
@@ -160,19 +157,19 @@ function EventDetailPopover({
     <div
       ref={ref}
       role="dialog"
-      aria-label={`Chi tiết sự kiện: ${event.title}`}
+      aria-label={t("Chi tiết sự kiện: {title}", { title: event.title })}
       tabIndex={-1}
       // z-39: trên lịch nhưng trượt xuống dưới thanh trên cùng (z-40) khi cuộn trang
-      className="absolute z-[39] w-[360px] max-w-[calc(100vw-16px)] rounded-[10px] border border-slate-200 bg-white text-gg-text shadow-[0_12px_32px_rgba(15,23,42,0.18)] outline-none dark:border-gg-border"
+      className="absolute z-[39] w-[360px] max-w-[calc(100vw-16px)] gg-menu outline-none dark:border-gg-border"
     >
       <div className="flex justify-end gap-1 px-2 pt-2">
-        <ActionButton label="Chỉnh sửa sự kiện" onClick={onEdit}>
+        <ActionButton label={t("Chỉnh sửa sự kiện")} onClick={onEdit}>
           <Pencil className="h-4 w-4" />
         </ActionButton>
-        <ActionButton label="Xóa sự kiện" onClick={onDelete}>
+        <ActionButton label={t("Xóa sự kiện")} onClick={onDelete}>
           <Trash2 className="h-4 w-4" />
         </ActionButton>
-        <ActionButton label="Đóng" onClick={() => onClose()}>
+        <ActionButton label={t("Đóng")} onClick={() => onClose()}>
           <X className="h-4 w-4" />
         </ActionButton>
       </div>
@@ -196,12 +193,12 @@ function EventDetailPopover({
           </div>
         </div>
 
-        <Row icon={CalendarDays} label="Lịch">
+        <Row icon={CalendarDays} label={t("Lịch")}>
           <p className="font-medium break-words">{calendar.name}</p>
         </Row>
 
         {attachment ? (
-          <Row icon={Layers} label="Bài học đính kèm">
+          <Row icon={Decks} label={t("Bài học đính kèm")}>
             <button
               type="button"
               onClick={() => onOpenAttachment(attachment)}
@@ -217,7 +214,7 @@ function EventDetailPopover({
         ) : null}
 
         {note ? (
-          <Row icon={AlignLeft} label="Mô tả">
+          <Row icon={AlignLeft} label={t("Mô tả")}>
             <p className="break-words whitespace-pre-wrap">{note}</p>
           </Row>
         ) : null}

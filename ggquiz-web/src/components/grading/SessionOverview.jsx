@@ -10,20 +10,22 @@ import { formatPoints } from "../../utils/scoreFormat";
 import ConfirmModal from "../common/ConfirmModal";
 import UserIdentityBadge from "../profile/UserIdentityBadge";
 import GradingBadge from "./GradingBadge";
+import { t } from "../../i18n";
+import ThematicLoader from "../common/ThematicLoader";
 
 // Phòng còn mở thì thí sinh vẫn đang nộp bài, tự làm mới danh sách
 const POLL_MS = 10000;
 
 function participantBadge(row) {
   if (!row.finished) {
-    if (row.status === "disconnected") return { tone: "warning", label: "Mất kết nối" };
-    if (row.status === "waiting") return { tone: "neutral", label: "Chờ bắt đầu" };
-    return { tone: "info", label: "Đang làm bài" };
+    if (row.status === "disconnected") return { tone: "warning", label: t("Mất kết nối") };
+    if (row.status === "waiting") return { tone: "neutral", label: t("Chờ bắt đầu") };
+    return { tone: "info", label: t("Đang làm bài") };
   }
-  if (row.published) return { tone: "success", label: "Đã công bố" };
-  if (row.status === "quit") return { tone: "danger", label: "Bỏ cuộc" };
-  if (row.pendingCount) return { tone: "warning", label: "Chờ chấm" };
-  return { tone: "accent", label: "Đã chấm xong" };
+  if (row.published) return { tone: "success", label: t("Đã công bố") };
+  if (row.status === "quit") return { tone: "danger", label: t("Bỏ cuộc") };
+  if (row.pendingCount) return { tone: "warning", label: t("Chờ chấm") };
+  return { tone: "accent", label: t("Đã chấm xong") };
 }
 
 function ParticipantRow({ row, sheetPath, highlighted }) {
@@ -33,41 +35,41 @@ function ParticipantRow({ row, sheetPath, highlighted }) {
       <th scope="row" className="px-4 py-3 text-left">
         <UserIdentityBadge user={row} />
         <span className="block text-xs font-medium text-gg-muted">
-          {row.finished ? `Nộp lúc ${formatDateTime(row.submittedAt)}` : ""}
-          {row.violationCount ? ` · ${row.violationCount} cảnh báo` : ""}
+          {row.finished ? t("Nộp lúc {formatDateTime}", { formatDateTime: formatDateTime(row.submittedAt) }) : ""}
+          {row.violationCount ? t(" · {violationCount} cảnh báo", { violationCount: row.violationCount }) : ""}
         </span>
       </th>
       <td className="px-3 py-3">
         <div className="flex flex-wrap gap-1">
           <GradingBadge tone={badge.tone} label={badge.label} />
-          {row.pendingReviews ? <GradingBadge tone="danger" label="Cần phúc khảo" /> : null}
+          {row.pendingReviews ? <GradingBadge tone="danger" label={t("Cần phúc khảo")} /> : null}
         </div>
       </td>
       <td className="px-3 py-3 text-right tabular-nums">
         {row.autoScore === null || !row.autoCount ? "—" : formatPoints(row.autoScore)}
         {row.finished && row.autoCount ? (
           <span className="block text-xs text-gg-muted">
-            đúng {row.correctCount}/{row.autoCount} câu
+            {t("đúng {correctCount}/{autoCount} câu", { correctCount: row.correctCount, autoCount: row.autoCount })}
           </span>
         ) : null}
       </td>
       <td className="px-3 py-3 text-right tabular-nums">
         {row.manualScore === null || !row.manualCount ? "—" : formatPoints(row.manualScore)}
         {row.finished && row.pendingCount ? (
-          <span className="block text-xs font-semibold text-amber-600">còn {row.pendingCount} câu</span>
+          <span className="block text-xs font-semibold text-amber-600">{t("còn {pendingCount} câu", { pendingCount: row.pendingCount })}</span>
         ) : null}
       </td>
       <td className="px-3 py-3 text-right font-black tabular-nums">
         {row.total === null ? "—" : formatPoints(row.total)}
         {row.total !== null && row.maxScore !== 10 ? `/${row.maxScore}` : ""}
         {row.finished && !row.published ? (
-          <span className="block text-xs font-medium text-gg-muted">tạm tính</span>
+          <span className="block text-xs font-medium text-gg-muted">{t("tạm tính")}</span>
         ) : null}
       </td>
       <td className="px-4 py-3 text-right">
         {row.finished ? (
           <Link to={sheetPath} className="gg-btn px-3 py-1.5 text-xs whitespace-nowrap">
-            {row.pendingReviews ? "Phúc khảo" : row.published ? "Xem bài" : "Chấm bài"}
+            {row.pendingReviews ? t("Phúc khảo") : row.published ? t("Xem bài") : t("Chấm bài")}
           </Link>
         ) : null}
       </td>
@@ -142,7 +144,7 @@ function SessionOverview({ examId, sessionId, onChange }) {
         {error}
       </p>
     ) : (
-      <p className="mt-6 text-sm text-gg-muted">Đang tải đợt thi...</p>
+      <ThematicLoader label={t("Đang tải đợt thi...")} />
     );
   }
 
@@ -159,22 +161,21 @@ function SessionOverview({ examId, sessionId, onChange }) {
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-xl font-extrabold">
-              Đợt thi <span className="font-mono">{session.code}</span>
+              {t("Đợt thi")}{" "}<span className="font-mono">{session.code}</span>
             </h2>
             <GradingBadge tone={badge.tone} label={badge.label} />
             {session.pendingReviewCount ? (
-              <GradingBadge tone="danger" label={`Cần phúc khảo: ${session.pendingReviewCount}`} />
+              <GradingBadge tone="danger" label={t("Cần phúc khảo: {pendingReviewCount}", { pendingReviewCount: session.pendingReviewCount })} />
             ) : null}
           </div>
           <p className="mt-1 text-sm text-gg-muted">
-            {formatDateTime(session.startedAt || session.createdAt)} · {session.durationMinutes} phút ·{" "}
-            {session.submittedCount}/{session.participantCount} đã nộp
+            {t("{formatDateTime} · {durationMinutes} phút · {submittedCount}/{participantCount} đã nộp", { formatDateTime: formatDateTime(session.startedAt || session.createdAt), durationMinutes: session.durationMinutes, submittedCount: session.submittedCount, participantCount: session.participantCount })}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           {ended ? null : (
             <Link to={`/live/${session.id}`} className="gg-btn px-4 py-2 text-sm">
-              Quản lý phòng
+              {t("Quản lý phòng")}
             </Link>
           )}
           <button
@@ -184,18 +185,18 @@ function SessionOverview({ examId, sessionId, onChange }) {
             className="gg-btn-primary px-4 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Megaphone className="h-4 w-4" />
-            Công bố kết quả
+            {t("Công bố kết quả")}
           </button>
         </div>
       </div>
 
       {!ended ? (
         <p className="mt-4 border border-gg-border px-4 py-2.5 text-sm text-gg-muted">
-          Phòng thi chưa kết thúc. Bạn có thể chấm bài đã nộp, và công bố sau khi kết thúc đợt thi.
+          {t("Phòng thi chưa kết thúc. Bạn có thể chấm bài đã nộp, và công bố sau khi kết thúc đợt thi.")}
         </p>
       ) : ungraded ? (
         <p className="mt-4 border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
-          Còn {ungraded} bài chưa chấm xong phần tự luận. Cần chấm đủ trước khi công bố.
+          {t("Còn {ungraded} bài chưa chấm xong phần tự luận. Cần chấm đủ trước khi công bố.", { ungraded })}
         </p>
       ) : null}
       {error ? (
@@ -206,16 +207,16 @@ function SessionOverview({ examId, sessionId, onChange }) {
 
       <div className="mt-4 overflow-x-auto border border-gg-border bg-gg-panel">
         <table className="w-full min-w-[40rem] text-sm">
-          <caption className="sr-only">Thí sinh và điểm của đợt thi</caption>
+          <caption className="sr-only">{t("Thí sinh và điểm của đợt thi")}</caption>
           <thead>
             <tr className="text-xs font-bold tracking-wide text-gg-muted uppercase">
-              <th scope="col" className="px-4 py-3 text-left">Thí sinh</th>
-              <th scope="col" className="px-3 py-3 text-left">Trạng thái</th>
-              <th scope="col" className="px-3 py-3 text-right">Trắc nghiệm</th>
-              <th scope="col" className="px-3 py-3 text-right">Tự luận</th>
-              <th scope="col" className="px-3 py-3 text-right">Tổng /10</th>
+              <th scope="col" className="px-4 py-3 text-left">{t("Thí sinh")}</th>
+              <th scope="col" className="px-3 py-3 text-left">{t("Trạng thái")}</th>
+              <th scope="col" className="px-3 py-3 text-right">{t("Trắc nghiệm")}</th>
+              <th scope="col" className="px-3 py-3 text-right">{t("Tự luận")}</th>
+              <th scope="col" className="px-3 py-3 text-right">{t("Tổng /10")}</th>
               <th scope="col" className="px-4 py-3">
-                <span className="sr-only">Thao tác</span>
+                <span className="sr-only">{t("Thao tác")}</span>
               </th>
             </tr>
           </thead>
@@ -232,7 +233,7 @@ function SessionOverview({ examId, sessionId, onChange }) {
             ) : (
               <tr className="border-t border-gg-border">
                 <td colSpan={6} className="px-4 py-10 text-center text-gg-muted">
-                  Chưa có thí sinh nào vào phòng.
+                  {t("Chưa có thí sinh nào vào phòng.")}
                 </td>
               </tr>
             )}
@@ -242,9 +243,9 @@ function SessionOverview({ examId, sessionId, onChange }) {
 
       <ConfirmModal
         open={confirmOpen}
-        title="Công bố kết quả?"
-        message={`Công bố điểm cho ${unpublished.length} thí sinh và gửi thông báo cho họ.\nSau khi công bố, điểm bị khóa; chỉ chấm lại được khi thí sinh gửi yêu cầu phúc khảo.`}
-        confirmLabel="Công bố"
+        title={t("Công bố kết quả?")}
+        message={t("Công bố điểm cho {length} thí sinh và gửi thông báo cho họ.\nSau khi công bố, điểm bị khóa; chỉ chấm lại được khi thí sinh gửi yêu cầu phúc khảo.", { length: unpublished.length })}
+        confirmLabel={t("Công bố")}
         loading={publishing}
         onCancel={() => setConfirmOpen(false)}
         onConfirm={publish}

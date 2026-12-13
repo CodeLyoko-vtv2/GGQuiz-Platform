@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-GGQuiz is a Vietnamese-language learning platform (flashcards, exams, live exams, interactive textbooks, study planner, and an assistant called "Trợ thủ" in the UI). UI strings, API error messages and many comments are in Vietnamese; write new user-facing text in Vietnamese.
+GGQuiz is a Vietnamese-language learning platform (flashcards, exams, live exams, a library of interactive textbooks on bookshelves, study planner, and an assistant called "Thần thú hộ mệnh" in the UI). Features have themed names in the UI, see "Feature names". UI strings, API error messages and many comments are in Vietnamese; write new user-facing text in Vietnamese (in `ggquiz-web` it must also be translated, see "Interface languages").
 
 Four independent npm projects with no root `package.json` or workspace tooling. Run commands from inside each folder.
 
@@ -24,12 +24,14 @@ Four independent npm projects with no root `package.json` or workspace tooling. 
 npm run dev                 # plain `node server.js`; restart manually after edits
 npx prisma generate
 npx prisma db push          # the repo has no migrations folder
+                            # after pulling a schema change: db push + generate, then restart the backend
 node scripts/backfill-usernames.js [--apply]   # once, before db push, on a database without User.username
 
 # web / admin
 npm run dev
 npm run build               # web also runs `tsc -b` first
 npm run lint                # oxlint
+npm run i18n:check          # web only: missing / unused / mismatched translations
 npx oxlint src/path/File.jsx   # single file
 
 # mobile
@@ -41,13 +43,13 @@ There is no test framework or test script in any project. Verify changes with li
 
 ## Configuration
 
-Backend `.env`: `ggquiz-backend/.env.example` is incomplete. The code also reads `GEMINI_API_KEY`, `GEMINI_MODEL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `PEXELS_API_KEY`, `PIXABAY_API_KEY` and `UNSPLASH_ACCESS_KEY`.
+Backend `.env`: `ggquiz-backend/.env.example` is incomplete. The code also reads `GEMINI_API_KEY`, `GEMINI_MODEL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `PEXELS_API_KEY`, `PIXABAY_API_KEY` and `UNSPLASH_ACCESS_KEY`. Mail goes through Gmail (`SMTP_EMAIL` / `SMTP_PASSWORD`) unless `SMTP_HOST` is set; `SHARE_EMAIL_HOURLY_LIMIT` caps share mail per account (empty or 0 = no cap).
 
 Frontend: `VITE_API_URL` (includes the `/api` suffix) and, for web, `VITE_PIXABAY_API_KEY`. In `ggquiz-web`, `VITE_API_URL` only affects `mediaUrl()`; the axios `baseURL` in `src/api/client.js`, the auth URL in `pages/Login.jsx` and `pages/Register.jsx`, and `utils/speech.js` hardcode `http://localhost:5000`.
 
 ## Backend
 
-`server.js` mounts one router per domain under `/api/*`, following `routes/xRoutes.js` → `controllers/xController.js`. Textbooks, grading, exam results, live exams, notifications, practice runs, the exam list, study set read / create / update, registration and user profiles go further, `routes` → `controllers` → `services` → Prisma: the controller only handles HTTP, the service holds the rules and throws `HttpError` (`services/httpError.js`), and pure logic with no I/O sits in `domain/`. Write new code that way. The older controllers (admin, auth, billing, exam, folder, quiz result, share, study set, user) still query Prisma directly for the rest. `services/` also holds shared helpers (mail, visibility, Gemini client, document and web page reading, and `translatedPdf.js`, which uses Puppeteer).
+`server.js` mounts one router per domain under `/api/*`, following `routes/xRoutes.js` → `controllers/xController.js`. Textbooks, bookshelves, grading, exam results, live exams, notifications, practice runs, the exam list, folders, study set read / create / update, registration, user profiles, sharing and card image uploads go further, `routes` → `controllers` → `services` → Prisma: the controller only handles HTTP, the service holds the rules and throws `HttpError` (`services/httpError.js`), and pure logic with no I/O sits in `domain/`. Write new code that way. The older controllers (admin, auth, billing, exam, quiz result, share, study set, user) still query Prisma directly for the rest. `services/` also holds shared helpers (mail, visibility, Gemini client, document and web page reading, and `translatedPdf.js`, which uses Puppeteer).
 
 - **Auth**: `authMiddleware` (JWT required; sets `req.user.id` from the token's `userId`), `optionalAuthMiddleware` (public routes that personalise when logged in), and `adminMiddleware(roles)`, which re-reads the user from the DB to check role and ban status and sets `req.admin`.
 - **Roles**: `STUDENT` (default), `TEACHER`, `ADMIN`. All back-office endpoints live in `routes/adminRoutes.js`, even those implemented in curriculum or billing controllers. `TEACHER` gets most content editing; deletes, users, reports and upgrade approvals are `ADMIN` only.
@@ -56,7 +58,7 @@ Frontend: `VITE_API_URL` (includes the `/api` suffix) and, for web, `VITE_PIXABA
 - **Schema conventions**: statuses, roles, types and visibility are plain strings, not Prisma enums. Structured payloads (exam options, answers, grading) are `Json` columns. `FolderItem` is polymorphic (`itemType` + `refId`) with no foreign key.
 - **Premium**: manual bank transfer. The user creates an `UpgradeRequest`, an admin approves it, and `plan`/`premiumUntil` are set. The "is premium" check lives in `billingController.js`.
 - **AI**: Gemini calls try a fallback list of model names (`GEMINI_MODELS` in `services/geminiClient.js`). `POST /api/ai/chat` is the chat. `POST /api/ai/draft` (`contentDraftController.js`) returns either a follow-up question or a study set / exam draft and writes nothing to the database; the web saves an accepted draft through the ordinary `POST /api/studysets` and `/api/exams`.
-- **Files**: uploads are written to local `uploads/` and only `/uploads/curriculum` is served statically (with range headers exposed for the PDF reader); the DB stores relative paths. Textbook files go through `POST /api/admin/upload?kind=pdf|cover|audio`, 80 MB at most. `uploads/` is ignored by `ggquiz-backend/.gitignore` (keep that file UTF-8; git cannot read UTF-16), so uploaded files exist only on the machine that received them.
+- **Files**: uploads are written to local `uploads/` and only `/uploads/curriculum` (with range headers exposed for the PDF reader) and `/uploads/cards` (`nosniff`; see "Card pictures") are served statically; the DB stores relative paths. Textbook files go through `POST /api/admin/upload?kind=pdf|cover|audio`, 80 MB at most. `uploads/` is ignored by `ggquiz-backend/.gitignore` (keep that file UTF-8; git cannot read UTF-16), so uploaded files exist only on the machine that received them.
 
 ## Time and time zones
 
@@ -68,7 +70,64 @@ The server may run in UTC while users are anywhere, so nothing may depend on the
 - Backend day grouping and "today" use `domain/time.js` (`dayKey`, `startOfDay`, `addDays`) with `req.timeZone`; no `setHours(0, 0, 0, 0)` and no slicing of `toISOString()`. `services/attemptStatsService.js` (admin dashboard "Lượt thi") is the example. Text with a date that the server writes itself (notifications) names `DEFAULT_TIME_ZONE`.
 - The planner is client-side, so its rules live in web. Every event has `timeZone` (the zone it was created in; older events get the device zone on load). Recurrence repeats on that zone's wall clock (9:00 stays 9:00 across DST), so a viewer elsewhere sees converted times. All-day events are calendar dates of the event's zone.
 - A "wall date" is a `Date` whose **UTC** fields hold a wall-clock time. Convert with `utils/zonedTime.js` (`toWall`, `fromWall`); read wall dates with `getUTC*` and format them with `timeZone: "UTC"`. `plannerRecurrence` returns instants; `utils/plannerDisplay.js` turns them into the viewer's wall dates. FullCalendar runs with `timeZone="UTC"` and is fed wall strings. Never add 24h to an instant to mean "next day".
-- The viewer's zone comes from `hooks/useTimeZone.js`: the device zone, or the one picked in "Cài đặt lịch" (`localStorage` `gg_time_zone`). A picked zone affects the planner and `X-Timezone`; other timestamps in the web still follow the device.
+- The viewer's zone comes from `hooks/useTimeZone.js`: the device zone, or the one picked in "Cài đặt lịch" (`localStorage` `gg_time_zone`). The picker is `components/planner/TimeZoneSelect.jsx`: every IANA zone from the browser, searchable by city, country (`data/timeZoneCountries.js`) or GMT code (`utils/timeZoneList.js`), opening down unless the button is near the bottom edge (`utils/dropdownPlacement.js`, shared with `SelectDropdown`). A picked zone affects the planner and `X-Timezone`; other timestamps in the web still follow the device.
+
+## Interface languages (web)
+
+"Ngôn ngữ hệ thống" offers `vi`, `en`, `zh`, `ko`, `ja` (list in `src/i18n/locales.js`; the backend allows the same codes in `SUPPORTED_LANGUAGES`, `domain/userProfile.js`). Admin is Vietnamese only.
+
+- The key is the Vietnamese sentence itself: `t("Đã lưu {noun}", { noun })` from `src/i18n`. Dictionaries `src/i18n/messages/{en,zh,ko,ja}.js` are lazy-loaded; `vi` needs none. A new or changed sentence needs all four entries; run `npm run i18n:check`.
+- The "Ngôn ngữ hệ thống" list is built by `listLocales` (`i18n/locales.js`): names come from `Intl.DisplayNames` in the current interface language and are sorted with that language's `localeCompare`. A new language needs no label.
+- `##context` after the sentence separates two meanings of the same words (`t("Nghe##skill")`); it is never shown. English plurals are `{ one, other }`, picked by `params.count` or the first numeric parameter. A React element passed as a parameter makes `t` return an array, so keep a sentence with a link or button in one message.
+- `t()` must run at render or call time, never at import. In module constants mark the string with `msg()` and translate where used, or use a getter (`get label() { return t("..."); }`). Default parameter values are `t("...")`.
+- `t()` strips `##context` only from the Vietnamese key, so a translated value must not contain it.
+- Dates and numbers use `intlLocale()`, FullCalendar uses `utils/fullCalendarLocales.js`; do not hardcode `vi-VN`.
+- Stored values stay Vietnamese and are translated only for display: grades, subjects, book types, rank and badge names from `userController.js` (`domain/dataLabels.js`), built-in planner calendar names (`calendarName` in `utils/plannerStore.js`).
+- Deliberately not translated: backend error messages and notifications, textbook and user content, the Word export, the "XÓA" confirmation word and hidden instructions sent to the AI. The exam parser accepts `Question 1:` and `Hint:` as well as `Câu 1:` and `Gợi ý:`.
+- `UserSettingsContext` keeps the choice in `localStorage` (`ggquiz-appearance`) and on the account; a choice the server has not confirmed yet wins over the server value.
+
+## Feature names (web and admin)
+
+The UI uses these names; code, routes, API and database keep the plain ones (`studyset`, `exam`, `folder`, `textbook`).
+
+| In code | UI name | Path |
+| --- | --- | --- |
+| home | Đại sảnh huyền thoại | `/` |
+| flashcards | Thẻ bài ma thuật | `/flashcards` |
+| exams (list) | Bí kíp luyện rồng | `/practice-tests` |
+| library (bookshelves) | Ngục cổ ngữ | `/curriculum` |
+| personal folders | Hành trang thám hiểm | `/inventory` |
+| assistant | Thần thú hộ mệnh | drawer |
+| dictionary | Bánh mì chuyển ngữ | modal |
+| planner | Đồng hồ thời không | `/schedule` |
+
+A single item is a **Bộ thẻ** (study set), **Bí kíp** (exam), **Hành trang** (folder, drawn as a backpack, "balo") or **Sách điện tử** (textbook) on a **Kệ sách** (bookshelf). "Trang bị" is only the verb and button for putting material into a backpack; the button that creates one is "Tạo hành trang". Older names ("Thư viện", "Sách mềm", "Trợ thủ") must not come back in UI text. Do not write "học phần", "đề thi", "thư mục" or "giáo trình" in new UI text or server messages. "Thi thử", "phòng thi", "đợt thi" and "đề bài" (a question prompt) stay. Page names come from `domain/features.js` (`FEATURES`), the sidebar tree from `components/layout/navigation.js`. `/library` was the folder page and now redirects to `/inventory`; `inventory` is a reserved username. `detectCreateRequest` (`components/ai/aiCreateTools.js`) accepts both the new and the old words.
+
+## Interface styles (web)
+
+Two independent axes, both visual only: names are the same in every style (icons and the logo differ). `ggquiz-admin` has the same two axes, see "Admin".
+
+- **Style** `valorant` (default) | `fantasy`: `<html data-style>`, saved in `localStorage` `ggquiz_ui_style` only (not on the account). `domain/uiStyle.js` holds the registry (`UI_STYLE_REGISTRY`: name, favicon, fonts; to add a style add an entry there, two token blocks in `theme.css`, a logo mark and the name in the `index.html` script), with `utils/uiStylePrefs.js` (read / apply / write / subscribe; apply also swaps the favicon) and `hooks/useUiStyle.js`. `index.html` and `main.tsx` set the attribute before first paint.
+- **Theme** light (default) | dark: `<html data-theme>` and the `dark` class, set by `UserSettingsContext` (kept for Tailwind `dark:`), stored in `ggquiz-appearance` and on the account.
+- CSS lives in `src/styles/`: `theme.css` (tokens), `components.css` (shared hooks `gg-card`, `gg-btn`, `gg-btn-primary`, `gg-tool`, `gg-hero`, `gg-dialog`, `gg-menu`, `gg-empty`, `gg-topbar`, `gg-nav`, `gg-ai`), `valorant.css`, `fantasy.css`, `bookshelf.css`, `hud.css`, `cardHand.css`, `study.css` (the `/set/:id` page), `auth.css`, `landing.css`; `src/index.css` imports them. Give a new modal `gg-dialog`, a dropdown `gg-menu`, an empty state `gg-empty`, an icon or secondary button `gg-tool` (`aria-pressed` = on).
+- `theme.css` holds four token blocks, one per `[data-style][data-theme]` pair (bg, surface, panel, text, muted, border, accent, accent-2, `on-accent`, `accent-text`, `danger-text`, hero colours, fonts, `--gg-radius`, chamfer `--gg-cut`). `@theme inline` maps them to Tailwind `gg-*` colours and remaps `gray` / `slate` 50–600, `purple` / `violet` / `indigo` / `blue` 50–950 and `red` / `rose` 50–200 onto them, so old utility classes follow the style. `inline` matters: it lets any element carrying both attributes re-scope the tokens (the style preview cards in Settings and the always-dark landing page).
+- Contrast rules: text on an accent fill uses `--gg-on-accent` (ink on Valorant red, white on Fantasy light); accent-coloured text uses `--gg-accent-text` (darker than the fill on light themes); error text uses `--gg-danger-text`. Use `readableTextOn()` (`utils/readableText.js`) for colours the user picks (planner calendars).
+- **Logo**: `components/brand/GGQuizLogo.jsx`, drawn in `logoMarks.jsx`: "GG" made of three separate blades per letter with 45° gaps; Valorant in a two-corner chamfered ink frame with cyan and cream slashes, Fantasy in a gold academy crest. The same paths are copied into `public/favicon.svg`, `public/favicon-fantasy.svg` and `ggquiz-admin` (`components/brand`, `public`); `logo-icon.png` is only the apple touch icon, rendered from `favicon.svg`. Change them together.
+- **Icons**: the sidebar, top bar and resource cards import from `components/icons` (or `ValorantIcons.jsx` in `navigation.js`), not from `lucide-react`: each export draws the custom Valorant icon in that style and the lucide, `react-icons/gi` or `FantasyIcons.jsx` one otherwise. Add the Valorant drawing and the export together. Solid (game-icons) fallbacks disappear with `fill="none"`, so pass `fill` to an icon only when it should be filled.
+- **HUD details** (`hud.css`): `.gg-agent` + `components/common/CardArt.jsx` is the agent-card header of deck, exam, gear and search cards (Valorant only; the card needs `p-5`, a `⋯` wrapper over it takes `gg-agent-menu`); `.gg-corners` draws L brackets (not together with `.gg-card`, both use `::after`); `HudDivider` is the `◇──◇` line under page titles; sidebar labels take `gg-nav__label` (uppercase, with a diamond on hover / active, cyan for `featured`).
+- Account pages (login, register, verify email) sit in `components/auth/AuthShell.jsx`.
+- Valorant: Barlow Condensed (headings, `font-display`, uppercase), JetBrains Mono (`font-mono`: room code, countdown), Be Vietnam Pro for content; square corners; chamfers only on `.gg-hero`, `.gg-btn-primary`, `.gg-card--featured` and `.gg-cut*` (a chamfer on an ordinary card clips its popovers, and on an outlined button cuts its border); red sweep on button hover, HUD grid and `+` marks. Fantasy: Philosopher headings, 5px radius, no chamfer, SVG book-frame corners on `.gg-card` and `.gg-ornate` (CSS mask in `index.css`), and `react-icons/gi` icons in the sidebar (`fantasyIcon` in `components/layout/Sidebar.jsx`).
+- Hero banners use `.gg-hero` (+ `.gg-ornate`, `.gg-hero__muted`, `.gg-hero__eyebrow`): always a dark panel from the hero tokens.
+- Switching: Settings → "Giao diện" has the "Phong cách giao diện" section (`components/profile/UiStylePicker.jsx`, real previews), the top bar has a one-tap Valorant ↔ Fantasy button, and the avatar menu has a "Phong cách" row.
+- Interface sounds are synthesized with Web Audio per style (`utils/uiSound.js`, `localStorage` `gg_ui_sound`). `components/common/UiSoundEffects.jsx` plays them for `.gg-btn`, `.gg-btn-primary` and `[data-sfx]` (`data-sfx="hover"` is hover only). The toggle is in the top bar and the avatar menu.
+- **Waiting states**: use `components/common/ThematicLoader.jsx` (`size` `page` | `section` | `inline`), never a lucide spinner. Valorant is a HUD (split diamond, scan bar, `LOADING //` line), Fantasy a rune ring with sparks; glyphs are in `LoaderGlyph.jsx`, colours and motion in `styles/loader.css` (also the placeholder on unrendered flip-book pages). Admin has a copy in `components/loader/`, which is also the antd `Spin` indicator (`ThemeRoot.jsx`) and replaces the `LoadingOutlined` icon; change both.
+- Fixed palettes on purpose: the game arena and the card art (`components/games`), the PDF reader and `.gg-paper` stay as they are. The game picker cards (`GameCard.jsx`) do follow the style, and so does all of "Chiến Cơ Huyền Thoại" (`components/games/bangbang`) except the battlefield art.
+- **Assistant panel** (`components/ai`): a scroll hung by an original mechanical bat (`BatMascot.jsx`, two wing groups; not a licensed character). `useScrollPhase.js` runs closed → flying → unfurling → open → furling → leaving, and its durations must match `styles/assistantScroll.css` (brass scroll in Fantasy, 45° holo sheet in Valorant). Sounds are in `utils/batSound.js` and follow `gg_ui_sound`. Popups inside the sheet must be portalled or fit within it (it is clipped by `clip-path`).
+- **Own icons** in `components/brand`: `BatHeadIcon` (assistant; also exported as `Bot` by `components/icons`) and `BanhMiLogo` (dictionary). The bat is the same in both styles. The dictionary is a sliced loaf in both: `BanhMiLogo` in Valorant, `GiSlicedBread` in Fantasy (sidebar: `navigation.js`, modal header: `TranslatorBadge.jsx`).
+- **Dictionary text tab**: two bread slices with the swap button as the bridge, stacked below `lg`. `components/translate/BreadSlice.jsx` measures its box and draws the outline from `domain/breadSlice.js` in real pixels (no stretched artwork); colours, crust layers, glow and the Valorant scan beam are in `styles/breadSlice.css`. The image, document and web tabs keep the single language row.
+- `.gg-seg` (`data-active`, `data-empty`) is the angular chip for the dictionary's language slots and mode tabs. The planner's look (grid, event cards, `.gg-cal-day`, `.gg-cal-check`) is in `styles/planner.css`; an event's calendar colour reaches CSS as `--gg-cal`, set by `PlannerEventCard`. The "+" marks of the Valorant grid assume 50px per hour.
+- The only ad slot in the app is on the home page (`pages/Home.jsx`); do not add it elsewhere.
+- Fonts come from Google Fonts in `index.html` (Barlow Condensed, Be Vietnam Pro, JetBrains Mono, Philosopher, all with Vietnamese glyphs).
 
 ## Users: display name and @username
 
@@ -81,14 +140,98 @@ The server may run in UTC while users are anywhere, so nothing may depend on the
 - Web: the profile is `/u/:username`; `/user/:id` redirects there. Show identity with `components/profile/UserIdentityBadge.jsx` (two lines) or its `AuthorName` (one linked line). On a clickable card, put an `absolute inset-0` link under the content so the author link is not nested inside it. `hooks/useUsernameAvailability.js` + `components/profile/UsernameField.jsx` do the live check.
 - Admin has its own `components/UserIdentityBadge.jsx`; user search matches display name, username and email.
 
+## Sharing
+
+One dialog (`components/share/ShareModal.jsx`) for every shareable thing: `studyset`, `folder`, `exam`, `textbook`, `bookshelf`, `liveexam`, `profile`. Pages without a `⋯` menu use `components/share/ShareButton.jsx`.
+
+- A new type needs an entry in backend `services/shareResources.js` (who may share, visibility, mail text, path) and in web `SHARE_TYPES` (`ShareModal.jsx`).
+- Email has no recipient limit. Web `domain/shareRecipients.js` splits pasted text on `,` `;` spaces and new lines, removes duplicates and reports invalid entries; `EmailShareForm.jsx` sends batches of 25 and keeps what failed in the box. The backend (`domain/shareRecipients.js`, `services/shareService.js`) checks again and sends one message per person over a pooled connection. The optional hourly cap is in `domain/hourlyQuota.js`. Gmail has its own daily limit (about 500), and the same account sends verification and password mail.
+- Social buttons (`domain/shareTargets.js`): Facebook, Threads and X open their share URL; Zalo, Messenger, Instagram and TikTok have none that works on desktop, so the link and message are copied (`utils/clipboard.js`) and the site opened (`navigator.share` on touch devices).
+- A live room is shared as `/join/CODE` (`pages/exams/JoinRoom.jsx`), so `join` is a reserved username. Only the host may share it, and not after it ended.
+
 ## Flashcards (one term, 1–4 definitions)
 
 - `StudySet.sourceLanguage` + `targetLanguages` (1–4 codes); `Card.definitions` follows that order and `Card.definition` always equals `definitions[0]`. Older code reads only `definition`, so write both.
 - `Card.position` is the author's order (set from the array index on every save); always read cards by `position`, then `id`. Rows saved before the column are all 0.
 - Rows saved before this have neither language field. `domain/studySetContent.js` normalizes on the way out (`targetLanguages` is at least `[""]`, `definitions` has one entry per target) and validates on the way in (`readLanguages`, `readCards`); a request that sends no language fields keeps the saved ones. Return study sets through `presentStudySet`.
-- Web: pure helpers are in `domain/cardLanguages.js` (`definitionsOf`, `targetLanguagesOf`, `practiceDefinition`). The editor picks languages in `components/studyset/SetLanguageSteps.jsx` + `hooks/useSetLanguages.js`; there is no auto-detect in the create / edit flow. Bulk import is `utils/flashcardImport.js` (one column per target language). With more than one target, the quiz and the games let the learner practise one column or all of them (`ALL_TARGETS`).
+- **Card pictures**: `Card.termImage` plus `Card.definitionImages` (same order as `definitions`, `""` when empty). `Card.image` always equals `definitionImages[0]`; older rows and clients only know `image`, so write both. A request without `definitionImages` keeps the saved ones.
+- A picture is either a data URL / web link (picked in the editor) or a stored file path. Always render it through `mediaUrl()`; read a card's list with `definitionImagesOf`.
+- `POST /api/images/cards` (login; field `files`, 20 per request, 50 MB each; PNG / JPG / WEBP / GIF checked by file content) stores files in `uploads/cards` under random names and returns their paths. Multer writes them to `uploads/tmp` first (never served), so large files are not held in memory. The single picture picked in the editor is still a data URL in the database and stays limited to 2 MB. The files exist only on the machine that received them, and anyone with the address can open them.
+- Web: pure helpers are in `domain/cardLanguages.js` (`definitionsOf`, `targetLanguagesOf`, `practiceDefinition`). The editor picks languages in `components/studyset/SetLanguageSteps.jsx` + `hooks/useSetLanguages.js`; there is no auto-detect in the create / edit flow. Bulk import is `utils/flashcardImport.js` (one column per target language) and, in `ImportCardsModal.jsx`, many pictures at once (`components/studyset/import/`, `hooks/useImportImages.js`): the pure matching in `domain/importImages.js` places them by natural file-name order or by file name against the term and definitions. By order, one picture goes to each row and fills the chosen target: "Thuật ngữ", "Định nghĩa" (all definition cells) or "Cả hai". So one picture can sit in several cells and is uploaded once. By hand, a picture from the tray (or a single upload) also fills the empty target cells of that row, and moving between cells touches only those two. A cell's arrow button ("Tháo ảnh") only takes the picture off that cell, back to the tray once no cell uses it; "Tháo hết ảnh" does that for every cell. Only the tray's ✕ and "Bỏ hết ảnh" discard pictures. Upload happens only when "Nhập" is pressed, in batches of at most 10 files and 50 MB. With more than one target, the quiz and the games let the learner practise one column or all of them (`ALL_TARGETS`).
 - Voices come from `speechLocale` in `data/languages.js`.
 - The assistant sends the chosen languages to `/api/ai/draft` as `languages: { source, count, targets }` so every card gets that many definitions.
+
+## Study set page: the card hand (`/set/:id`)
+
+`pages/StudySetDetail.jsx` only loads the set and composes: header, `components/studyset/StudyTable.jsx` (everything about studying), the game picker and `TermList.jsx`. Header, stage and controls fit one laptop screen (`.gg-study` in `styles/study.css`), so the stage takes the leftover height and cards shrink to it.
+
+A vocabulary item is a hand of 2–5 cards (term + one per definition), stacked with the edges showing and fanned out on click or Space. It replaced the 3D flip, and the "Hiển thị gợi ý" hint was removed on purpose.
+
+- `domain/cardHand.js` (`handOf`) orders the cards. `number` follows the role (1 = term, 2–5 = definitions) even when the "Lá bài trên cùng" setting puts definitions first. A card with a picture shows it on the top half. When the only picture is the term's or definition 1's it goes on the top card (how old sets look); as soon as definitions 2–4 have one, or both term and definition 1 do, every card keeps its own. There is no part-of-speech field: a leading or trailing tag such as `(n)` is split off for display and speech.
+- `domain/cardHandLayout.js` computes pixel positions (5:7 cards) from the stage width **and height**. Fanned cards stay in one row down to 160px each, then wrap to two rows if they fit the height, otherwise swipe sideways.
+- `components/studyset/hand/` draws it; `styles/cardHand.css` receives positions as `--x --y --r --z` and holds the per-style look and the colour of each card number. Covered cards are `inert` and show only their frame and spine label. The table is absolutely positioned inside the measured viewport so it can never push the size it was computed from.
+- Session state is the pure reducer `domain/studySession.js` (round, statuses, undo, "Đang học" only round) driven by `hooks/useStudySession.js`, which also times the card motion. Its `SLIDE_MS` / `SORT_MS` must match the animations in `study.css`.
+- "Chọn cách phân loại" (`StudyModeDialog.jsx`) picks browse or sorting. In sorting, ✓ / ✕, → / ← or dragging the hand (`hooks/useSwipeDecision.js`) stamp it (`sorting/SortStamp.jsx`, different wording per style), fly it out and deal the next one; `SortingProgress.jsx` shows the live counts and `StudySummary.jsx` ends the round. Both dialogs use the `StudyDialog.jsx` shell.
+- Keys (in `StudyTable.jsx`): Space fan / fold, arrows previous / next (they sort in "Phân loại"), 1–5 speak that card. They are ignored while a dialog, menu or game is open. Controls that handle Space themselves carry `data-card-control` or `data-zoom-image`.
+- A fanned hand is remembered by its hand key, so changing item always returns to the stack. Clicking a stacked hand fans it out and clicking any fanned card folds it again; the speak and zoom buttons stop the event. Apart from a card, only the "Thu bài" button and Space fold it: there is deliberately no click-outside listener. Sounds are `playUiSound("fan" | "fold" | "known" | "learning" | "complete")`, so the top-bar sound switch covers them.
+
+## Game: "Chiến Cơ Huyền Thoại" (speaking, on `/set/:id`)
+
+A tank defence over the deck: saying a card's answer makes the chosen tanks fire at the enemy carrying its prompt. It is the first card of the game carousel (`id: "bang-bang"`). `BangBangGame.jsx` (lazy-loaded) is setup → battle → results. Answers are **spoken only** (typing and multiple choice were removed on purpose): a browser without speech recognition cannot start, and a blocked or broken mic holds the battle with retry / exit.
+
+- Rules are pure and run in Node: `domain/bangbang/` (`config.js` numbers, `engine.js` waves / damage / items / score, `weapons.js`, `ultimates.js`, `vocabulary.js`, `speechMatch.js`; sprite cut-out is the shared `domain/chromaKey.js`). Imports inside this folder carry `.js` so a plain Node script can simulate a match; check balance that way after changing numbers. UI text stays out of it (`bangbang/labels.js`).
+- Accuracy at the end is right answers against enemy hits on the wall.
+- Damage is counted in steps: one right answer = 1. A boss only takes answer damage (ultimates, crits and splash just push or flash it), so it needs one word per energy core.
+- Speak modes: `one` (one chosen field), `any` (any definition other than the prompt), `sequence` (each in turn). The browser recognizes one language at a time, so `any` shows language chips and `sequence` follows the targeted enemy.
+- Speech: `useSpeechRecognizer` also reports `segments`; `scanSegment` consumes each segment word by word so one utterance never fires twice and two answers in one breath both fire. The mic is off while a sample is being spoken.
+- Canvas: the world is 900 high and 540–2200 wide, following the screen. `renderer.js` reads the `--gg-*` tokens; `useBattle.js` owns the loop and hands React a snapshot only when it changes.
+- Art is `public/games/bang-bang/*.png` (web-sized copies). `sprites.js` removes a white background if there is one (flood fill from the corners), drops the corner watermark, trims, and draws a vector stand-in for a missing file.
+- Sound goes through `bangbang/battleSound.js`: the shared `gg_ui_sound` switch and the game mute must both be on.
+- Keys: 1–4 ultimates, Q W E R items, H hear the sample, ← → change target.
+
+## Game: "Javalorant" (listening, on `/set/:id`)
+
+A first-person shooter for listening: each card is an enemy that reads one field aloud; typing the chosen answer fires. It is the second card of the carousel (`id: "valorant-listen"` in `gameCatalog.js`), with its own full-screen component (`components/games/valorantListen/ValorantListenGame.jsx`, lazy-loaded). Its name and "Chiến tuyến Valorant" are proper names and not translated, nor are the kill-streak banners.
+
+- Rules are pure and run in Node: `domain/valorantListen/` (`config.js` numbers, `engine.js`; imports between these two carry `.js`). `engine.js` gets a `judge(typed, entry)` function, so it never imports the answer matcher. After changing numbers, simulate matches with a plain Node script. `vocabulary.js` builds entries from "nghe gì / gõ gì" (`"any"` = any definition) and `cardText.js` splits part of speech and phonetics out of a field.
+- There is no phonetic column: a phonetic is shown only when the card text contains `/…/` (standing alone) or `[…]` with IPA characters. It is left out of speech and typing.
+- Each card appears once. An enemy that shoots leaves, its card returns to the end of the queue, and the word goes on the review list. An enemy's timer starts only after its sample has been heard (6s fallback).
+- A correct answer fires without Enter, except while another enemy's longer answer starts with the typed text. Enter on a wrong answer is a miss (one round).
+- "Múa bài" (`CardShowcase.jsx`) opens at every 1/5 of the cards (`milestonesOf`) and on F2; the battle is frozen meanwhile.
+- Voice: `voice.js` queues one sample at a time and pans it by passing `route` to `speakText`. Only the server TTS audio can be panned, not the browser's fallback voice. The voice is not muted by `gg_ui_sound`; effects (`sounds.js`) are. Leaving the game calls `closeAudio()` (`utils/gameAudio.js`).
+- Keys (`BattleScreen.jsx`): Tab replay, ↑ ↓ target, F1 F3 F4 F6 or Alt+Q E C X abilities, F2 card show, Ctrl/Alt+R reload, Alt+A/D strafe, Alt+Space jump, right click ADS, Esc pause. Bare ← → and Space move only while the answer box is empty.
+- Art is `public/games/valorant-listen/*.png` (`arena-bg`, `rifle-viewmodel`, `enemy-striker`, `enemy-sentinel`, `card-back`, `agent-avatar`, `skill-sonar`); `sprites.js` keys out a white background, trims, and draws a vector stand-in for a missing file. Spawn points in `renderer.js` are fractions of the background picture, so move them if it changes.
+
+## Game: "Phong Thần Kiếm" (writing, on `/set/:id`)
+
+A top-down sword arena for typing: enemies close in from all four edges with a prompt above their head, and typing the chosen answer strikes them while the hero dodges. It is the third card of the carousel (`id: "wind-blade"`, component `components/games/windBlade/WindBladeGame.jsx`). The hero is "Kẻ Bất Dung Thứ" (`hero` sprite) and the two bosses "Kẻ Lưu Đầy" (`blade`) and "Kẻ Về Từ Cõi Chết" (`shade`): proper names in `windBlade/labels.js` (`HERO_NAME`, `BOSS_NAMES`, `ROSTER`), not translated, shown on the setup screen, the HUD and above the bosses.
+
+- Rules are pure and run in Node: `domain/windBlade/` (`config.js` numbers, `engine.js` waves / typing / score, `enemies.js`, `skills.js`, `combat.js`; imports inside this folder carry `.js`). The engine gets a `judge(typed, word)` function (`windBlade/judge.js`: case-sensitive and no-diacritics options). After changing numbers, simulate matches with a plain Node script, standing still and moving, at several typing speeds.
+- A match takes at most 40 cards and repeats a small deck up to 12 words. One correct word strips one health layer; a boss needs one word per layer. Enemies killed by a skill or an item give their word back to the queue, so every word still gets typed, and skills never take a boss below its last layer.
+- A correct answer fires without Enter, except while another enemy's longer answer starts with the typed text. The review list holds words mistyped (at least 2 characters matched first), hinted, or still on the field at defeat.
+- The word to type shows as dots; typed letters and hints are revealed ("Hiện sẵn mặt chữ" shows it all).
+- Skills: Q is automatic (every 3rd correct word throws a tornado that knocks enemies airborne), W wind wall blocks projectiles, E dash (refreshed every 2 correct words), R ultimate (full rage or any enemy airborne).
+- Keys (`BattleScreen.jsx`): F1 F2 F3 skills W E R, F4 shop (1–3 buy), Tab one-letter hint, arrows move, Esc pause. Right click or tap moves; double right click dashes.
+- Art is `public/games/wind-blade/*.png` (`arena-bg`, `hero`, `rival-blade`, `rival-shade`, `ally-colossus`, `grunt-melee`, `grunt-caster`). `sprites.js` cuts out the white background, including large flat white patches enclosed by the figure (`removeEnclosedWhite` in `domain/chromaKey.js`), trims, and draws a vector stand-in for a missing file.
+- Answer variants ("a, b", "a/b", brackets) come from `answerVariants` (`domain/answerText.js`), shared with the other typing games.
+- Sounds (`sounds.js`) follow `gg_ui_sound` and the game mute. Leaving the game calls `stopSpeaking()` and `closeAudio()`.
+
+## Game: "Đấu Trường Bài Ma Thuật" (reading, on `/set/:id`)
+
+A card-shedding duel: the CPU seats lay down a prompt and the player answers with the matching card from their hand. It is the fourth card of the carousel (`id: "magic-duel"`), in `components/games/magicDuel/`. The monsters, abilities and the seal are GGQuiz originals (`magicDuel/labels.js`); do not rename them after another franchise's cards. The monster pictures are in `public/games/yugioh-tienlen/`.
+
+- Rules are pure and run in Node: `domain/magicDuel/` (`config.js` numbers, `engine.js`, `vocabulary.js`, `keyword.js`; imports between `config.js` and `engine.js` carry `.js`). After changing numbers, simulate matches with a plain Node script across difficulties, deck sizes (4–30) and accuracy levels.
+- Seats: the player takes one field (term or definition N) and every other field is a CPU seat, so 2 to 5 seats. The CPU lays all its prompts at once; one card answers them.
+- A match takes at most 30 cards, deals 7 and refills from a draw pile. Wrong or too slow: the card comes back, life points drop and one penalty card is added. Win by emptying the hand, or by collecting the 5 seal pieces (one for every 3 right answers in a row; pieces are never lost). Lose at 0 life points.
+- Support monsters (at most 3 held) come from streaks, a counter within 2.5s or a spell card. Enemy monsters ("gods" in code) strike after a mistake or on a challenge turn: a counter deadline, 2 chained cards, less reading time, or 3 right answers in a row.
+- A card can be played while the CPU is still dealing. Cut-ins (queued in `useDuel.js`) freeze the match and **never close by themselves**: click, tap, Space or Enter (ignored for the first 450 ms).
+- Combat notices (chop, counter, support, burn, seal piece, penalty, chained card...) work the same way (`NoticeBoard.jsx`); nothing on a timer may dismiss them. Lines raised in one update share one board, and if that update also opens a cut-in they are printed on the cut-in instead, so one click covers both. After a notice the next turn starts at once; only a revealed answer is still held 2.4s (Space, Enter or a tap skips it).
+- The five seal pieces are shown on `SealAltar.jsx` ("Đài Phong Ấn Thần Thú": head, left arm, body, right arm, legs), a side panel that becomes a strip on narrow screens.
+- Keys (`DuelScreen.jsx`): 1–9 and 0 play a card, Q W E call a support monster, Z the once-per-match hint, Enter / Space close a cut-in or a notice, or skip a revealed answer, Esc pause or close the zoom dialog.
+- Art: `duel-mat.png`, `yugioh-card-back.png` and one 3:4 picture per monster, shown whole inside a card frame (`MonsterCard.jsx`, no background removal) with an SVG emblem if a file is missing. Keep the file names (`monsters.js`).
+- The table and summon colours are fixed art; hand, prompts and panels use the `--gg-*` tokens (`magicDuel.css`).
+- Sounds (`sounds.js`) follow `gg_ui_sound` and the game mute. `components/games/synth.js` holds the envelope / tone / noise helpers shared with "Phong Thần Kiếm". Leaving the game calls `stopSpeaking()` and `closeAudio()`.
+- `GameSection.jsx` maps every game id of `gameCatalog.js` to its full-screen component in `SCREENS`; add another one in both. The picker cards (`GameCard.jsx`, `games.css`) are compact `.gg-hero` banners in one carousel. Their right side is `GameArt.jsx`: a cluster of each game's real art (the four tank sprites for `bang-bang`, otherwise trimmed copies in `public/games/thumbs/*.webp`; redo those when a source picture changes). Setup is kept in `localStorage` (`gg_magic_duel_setup`, `gg_magic_duel_seat_<setId>`).
 
 ## Exams: practice and list filters
 
@@ -99,9 +242,13 @@ The server may run in UTC while users are anywhere, so nothing may depend on the
 
 ## Dictionary ("Từ điển")
 
-It is a modal (`components/TranslateModal.jsx`) opened from the sidebar; there is no page of its own. Each side has three quick language slots (`hooks/useDictionarySlots.js`, `components/translate/LanguageSlots.jsx`), kept in `localStorage` under `gg_dictionary_slots`. On a first visit only source slot 1 is filled, with the browser language. Nothing is translated until a target is chosen.
+"Bánh mì chuyển ngữ" in the UI. It is a modal (`components/TranslateModal.jsx`) opened from the sidebar; there is no page of its own. Each side has three quick language slots (`hooks/useDictionarySlots.js`, `components/translate/LanguageSlots.jsx`), kept in `localStorage` under `gg_dictionary_slots`. On a first visit only source slot 1 is filled, with the browser language. Nothing is translated until a target is chosen.
 
-## Textbooks ("Giáo trình")
+## Library: bookshelves and textbooks
+
+- `Bookshelf` 1–N `Textbook` through the optional `Textbook.bookshelfId` (`onDelete: SetNull`, so deleting a shelf keeps its books). A hidden shelf also hides its books from `/api/curriculum` listings. Published books without a shelf appear on a virtual shelf "Sách chưa xếp kệ" (`domain/bookshelf.js`, id `other`).
+- API: `GET /api/curriculum/bookshelves` (published shelves with their books, plus `unshelved`); `/api/admin/bookshelves` (list, create, update, `/:id/move`; delete is `ADMIN` only). Thumbnails go through `POST /api/admin/upload?kind=cover`.
+- Web: `/curriculum` is the shelf grid and `/curriculum/shelves/:shelfId` the inside of a shelf (grade filter and search). `components/library/ShelfGrid.jsx` zooms the chosen shelf for 450 ms before navigating; going back reverses it, and reduced motion skips both. `ShelfArt.jsx` is the default art per style.
 
 A textbook is a PDF with an interactive answer key laid over its table of contents: `Textbook` → `TextbookUnit` (Units and Reviews alike) → `TextbookLesson` → `LessonExercise` (`exerciseType` plus `itemsJson`).
 
@@ -109,8 +256,9 @@ A textbook is a PDF with an interactive answer key laid over its table of conten
 - `domain/lessonExercise.js` defines and validates the item shape of each exercise type. A new field or type also touches admin `domain/textbook.js`, `utils/lessonImport.js` (quick import from text or JSON) and `components/curriculum/ExerciseItemFields.jsx`, and web `components/curriculum/InteractiveSolutionView.jsx` / `QuestionExercise.jsx`.
 - `startPage` and `pdfPage` count pages of the PDF file, not the numbers printed in the book. The book type (Sách học sinh / Sách bài tập / Tài liệu) is stored in `subtitle`.
 - A lesson covers `pdfPage` to `pdfEndPage` (optional; empty means the single page `pdfPage`). The reader offers "Xem lời giải mục này" only while an open page falls in that range and the lesson has at least one exercise (web `utils/lessonPageMatcher.js`).
-- Web: `/curriculum` (library) → `/curriculum/:id` (table of contents) → `/curriculum/:id/read` or `/curriculum/:id/unit/:unitId` (full-screen `BookWorkspace`, PDF or answer key). All need login.
-- The reader shows the PDF exactly as it is, first page to last: page 1 is the front cover and the last page the back cover. `Textbook.coverUrl` is only the thumbnail in book lists; never prepend it, append it or lay it over a PDF page. There is no separate back cover field. With an odd page count `page-flip` shows the last page beside the one before it, not as a closed back cover.
+- Web: `/curriculum` (library) → `/curriculum/shelves/:shelfId` → `/curriculum/:id` (table of contents) → `/curriculum/:id/read` or `/curriculum/:id/unit/:unitId` (full-screen `BookWorkspace`, PDF or answer key). All need login.
+- The reader shows the PDF exactly as it is, first page to last: page 1 is the front cover and the last page the back cover. `Textbook.coverUrl` is only the thumbnail in book lists; never prepend it, append it or lay it over a PDF page. There is no separate back cover field.
+- On two facing pages the first and last PDF pages stand alone as closed covers. `page-flip` pairs sheets after the first, so for an odd page count `FlipBook` slips a blank lining sheet in before the last page; the single-page view has none. A sheet index is therefore not a page number: convert with `utils/bookSheets.js`, and keep everything outside the book (URL, page box, contents, lesson ranges) on PDF pages `1..numPages`. `openPages` says which pages are visible. A closed book is centred by CSS from `data-closed` on the host.
 - The PDF reader is a page-flip book: `pdfjs-dist` (pinned to an exact version) renders pages to images (`hooks/usePdfDocument.js`, `utils/pdfPageImages.js`) and the `page-flip` library animates them (`utils/bookFlip.js`, `components/curriculum/FlipBook.jsx`, `BookPdfViewer.jsx`). Two facing pages on a wide screen, one on a narrow screen. `BookFlip` overrides library internals so the animation loop stops with the component; check it when upgrading `page-flip`. The turning sound is synthesized with Web Audio (`utils/pageFlipSound.js`).
 
 ## Grading and exam results
@@ -121,14 +269,28 @@ Both exist only inside one exam; there are deliberately no cross-exam lists.
 - Web: `/exams/:id/grading/:sessionId?` and `/exams/:id/results/:sessionId?`. Old `/grading/:sessionId` and `/exam-results/:sessionId` links go through `LegacyExamRedirect`.
 - A candidate gets back to an ended session through the notification or by entering the room code again.
 
+## Backpacks and the adventure roadmap
+
+A folder is shown as a 2.5D backpack and opened as a map of stages.
+
+- **Data**: `Folder.backpack` is a model key `classic|forest|azure|ember` (empty = picked from the id); each key is one leather model in Fantasy and one tactical model in Valorant. A `FolderItem` is a stage: `itemType` `STUDY_SET|SET_GAME|EXAM|TEXTBOOK`, `refId`, `variant` (game id for `SET_GAME`, `from-to` for a textbook range; part of the unique key, so one deck can be equipped with several games and one book with several ranges), `pageFrom` / `pageTo` (PDF file pages, both null = whole book) and `position`. `FolderItemProgress` is per viewer, so people following a shared backpack each keep their own. Completion is always marked by the learner; games and reading never set it. Rows from before have `variant` "" and `position` 0 and sort by `createdAt`.
+- **Backend**: rules in `domain/folderItem.js` and `services/folderService.js`. Routes add `PUT /api/folders/:id/items/order` and `PUT /api/folders/:id/items/:itemId/progress` (any logged-in viewer). Stages whose material the viewer cannot open are left out (`visibleFolderItems`, `services/visibility.js`); reordering leaves hidden stages in their slots.
+- **Ids must match across apps**: game ids are in web `components/games/gameCatalog.js` (plus the old `flashcards` stage in `setGames.js`, no longer offered in the equip dialog) and backend `SET_GAMES`; a stage of a removed game is hidden by `visibleFolderItems`, so callers must select `variant`; backpack keys in web `domain/backpack.js` and backend `BACKPACKS`.
+- **Backpacks** (`components/backpack/`): SVG with flap and clasp as separate layers (`FantasyPack.jsx`, `TacticalPack.jsx`, `PackLoot.jsx`, motion in `backpack.css`). Hover opens the flap with the `unlock` sound; a click zooms into the backpack (`hooks/useZoomOpen.js`, shared with the bookshelf) and opens `/folder/:id`. Animate only transform and opacity there.
+- **Map** (`components/roadmap/`, `pages/FolderDetail.jsx`): pure layout in `domain/roadmap.js` (8 stages per area with a pager, treasure on the last one). Backgrounds are `public/images/roadmap/{fantasy,valorant}-roadmap-bg.png`, with a drawn fallback in `MapArt.jsx`. The route points are fractions of those pictures, so move them if a picture changes.
+- **Equip dialog**: `components/equip/`, one tab per material type; changes are saved at once.
+- **Opening a stage** adds `?backpack=&stage=` to the target. `components/roadmap/StageBar.jsx` then shows "back to the roadmap" and "mark complete" on the deck page, exam detail and book reader (with the page goal); `useBookReader` keeps those params while pages turn. A `SET_GAME` stage also sends `?game=`, which `GameSection` opens directly (`flashcards` is the card hand, so nothing is opened).
+- **Icons**: decks use `Decks` and scrolls `ScrollText` (a western dragon behind the scroll with its neck and tail curving to the front; a cyber dragon around a data slate in Valorant), both from `components/icons`; do not use a layers icon for decks. Create buttons (the "Chế tạo nhanh" items and the page header / empty-state buttons for "Tạo bộ thẻ", "Tạo bí kíp", "Tạo hành trang", and the two "Trang bị" buttons of a backpack page) draw `common/CreateGlyph.jsx`: the type's icon plus a small "+" at the top right that spins on hover, never a leading "+". Icons: `CreateDeck`, `CreateScroll` (scroll and quill / data slate and laser stylus), `Backpack` for "Tạo hành trang"; `BattleGear` (sword, helmet, shield) is only for "Trang bị"; "Tạo thủ công" uses `Quill`, the pen taken out of `CreateScroll`. The Fantasy scroll, quill and dragon are in `components/icons/FantasyIcons.jsx` (scroll and quill cut from `GiScrollQuill`, game-icons.net, CC BY 3.0). Two-colour icons carry `gg-art` and colour parts with `gg-art__hot` / `gg-art__cool` (`styles/components.css`); layers are separated by SVG masks with `useId` ids, and on a primary button the colours collapse to the text colour.
+
 ## Removed features
 
 Lesson plans ("Giáo án"), specialized language courses ("Ngoại ngữ chuyên ngành") and the standalone solutions area ("Lời giải") were removed to narrow the project's scope. Do not rebuild them unless asked; answer keys now live inside textbooks. What remains is deliberate:
 
 - The `Specialized*`, `LessonPlan*`, `Curriculum*`, `Solution` and `BookAudioHotspot` models stay in `prisma/schema.prisma`, so `db push` does not drop existing data. No application code reads them.
 - Old web links under `/textbooks`, `/explanations` and `/solutions` redirect to `/curriculum`.
-- Old rows can still point at these features: `folderController.js` hides folder items of unknown types, and `notificationController.js` filters out notifications linking to `/lesson-plans`.
+- Old rows can still point at these features: `visibleFolderItems` hides folder items of unknown types, and `notificationController.js` filters out notifications linking to `/lesson-plans`.
 - Files uploaded for lesson plans may remain on disk under `storage/` and `uploads/`.
+- The custom wallpaper (image / YouTube background) is gone too. The `User.background` column stays in the schema and is not read.
 - The account-wide privacy dialog (public profile, leaderboard, hide email, friend requests) is gone too. The `User.privacy` column stays in the schema for the same reason and is not read.
 
 ## Web (`ggquiz-web`)
@@ -140,12 +302,12 @@ Lesson plans ("Giáo án"), specialized language courses ("Ngoại ngữ chuyên
 - The study planner is stored client-side (`utils/plannerStore.js`), not in the database.
 - React Router 7's `BrowserRouter` applies URL changes inside `startTransition`, so an input bound directly to a search param loses characters when typing fast or with a Vietnamese IME. Keep the input's value local (see `pages/curriculum/CurriculumLibrary.jsx`).
 - Close popovers and menus on outside click and Escape with `hooks/useClickOutside.js`.
-- Theming: `src/index.css` defines `--gg-*` variables for light and `html.dark`, exposed as Tailwind `gg-*` colors. It also remaps the `purple`, `violet` and `indigo` 400–600 shades to the single accent color and forces every `rounded-*` radius to 2px.
+- Theming: see "Interface styles" above. Colours, fonts and corner radius all come from `--gg-*` tokens; do not hard-code hex colours or `dark:bg-[#...]` in components.
 - The Vite dev server proxies `/pixabay-api` to Pixabay to avoid CORS.
 
 ## Admin (`ggquiz-admin`)
 
-Separate app with its own `api/client.js`, using `admin_token` / `admin_user` in `localStorage` so its session does not collide with the web app. `auth/AuthContext.jsx` loads the user from `/api/admin/me`; `adminOnly` routes in `App.jsx` should match the backend's `ADMIN`-only routes.
+Separate app with its own `api/client.js`, using `admin_token` / `admin_user` in `localStorage` so its session does not collide with the web app. Its theme (default Valorant dark) comes from `theme/palettes.js`, the single source for both the `--gg-*` CSS variables (`theme/prefs.js`, keys `admin_ui_style` / `admin_theme`) and the antd theme (`theme/antdTheme.js`); keep the colours equal to web's `theme.css`. Use `var(--gg-*)` or `useAdminTheme().palette` (charts), never hex colours. `auth/AuthContext.jsx` loads the user from `/api/admin/me`; `adminOnly` routes in `App.jsx` should match the backend's `ADMIN`-only routes.
 
-- The textbook editor is `pages/TextbooksPage.jsx` → `pages/TextbookEditorPage.jsx`, with its parts in `components/curriculum/`. These load data with `hooks/useRemote.js` and wrap writes in `utils/runAction.js`, which shows the error toast.
-- antd v5 on React 19: the static `message` and `Modal.confirm` render nothing without the `unstableSetRender` patch in `src/main.jsx`; they get the dark theme from `ConfigProvider.config({ holderRender })` there.
+- "Ngục cổ ngữ & Sách điện tử" is `pages/LibraryPage.jsx`: tabs for shelves (`components/curriculum/BookshelvesPanel.jsx`) and books (`pages/TextbooksPage.jsx`). The textbook editor is `pages/TextbookEditorPage.jsx`, with its parts in `components/curriculum/`. These load data with `hooks/useRemote.js` and wrap writes in `utils/runAction.js`, which shows the error toast.
+- antd v5 on React 19: the static `message` and `Modal.confirm` render nothing without the `unstableSetRender` patch in `src/main.jsx`; they get the current theme from `ConfigProvider.config({ holderRender })` in `theme/ThemeRoot.jsx`.

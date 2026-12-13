@@ -2,6 +2,7 @@ import { Copy, Link2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { Link } from "react-router-dom";
 import { displayNameOf, profilePath } from "../../domain/username";
+import { t } from "../../i18n";
 
 const SIZES = {
   sm: { name: "text-sm font-bold", handle: "text-xs" },
@@ -14,7 +15,7 @@ async function copy(text, done) {
     await navigator.clipboard.writeText(text);
     toast.success(done);
   } catch {
-    toast.error("Trình duyệt không cho sao chép. Hãy chọn và sao chép thủ công.");
+    toast.error(t("Trình duyệt không cho sao chép. Hãy chọn và sao chép thủ công."));
   }
 }
 
@@ -61,16 +62,16 @@ function UserIdentityBadge({ user, size = "sm", inverse = false, copyable = fals
             <span className="flex gap-1">
               <CopyButton
                 inverse={inverse}
-                label="Sao chép tên người dùng"
+                label={t("Sao chép tên người dùng")}
                 icon={Copy}
-                onClick={() => copy(handle, `Đã sao chép ${handle}`)}
+                onClick={() => copy(handle, t("Đã sao chép {handle}", { handle }))}
               />
               <CopyButton
                 inverse={inverse}
-                label="Sao chép liên kết hồ sơ"
+                label={t("Sao chép liên kết hồ sơ")}
                 icon={Link2}
                 onClick={() =>
-                  copy(`${window.location.origin}${profilePath(user)}`, "Đã sao chép liên kết hồ sơ")
+                  copy(`${window.location.origin}${profilePath(user)}`, t("Đã sao chép liên kết hồ sơ"))
                 }
               />
             </span>
@@ -85,7 +86,7 @@ function UserIdentityBadge({ user, size = "sm", inverse = false, copyable = fals
  * Tên tác giả một dòng, bấm vào mở hồ sơ. `relative z-10` để nằm trên liên kết phủ cả thẻ
  * (không lồng thẻ <a> trong <a>).
  */
-export function AuthorName({ user, fallback = "Người dùng", className = "" }) {
+export function AuthorName({ user, fallback = t("Người dùng"), className = "" }) {
   const name = displayNameOf(user, fallback);
   const to = profilePath(user);
   if (!to) return <span className={className}>{name}</span>;

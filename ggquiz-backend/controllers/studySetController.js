@@ -10,7 +10,7 @@ const prisma = new PrismaClient();
 exports.createStudySet = async (req, res) => {
   try {
     const studySet = await studySetService.create(req.user.id, req.body);
-    return res.status(201).json({ message: "Tạo học phần thành công", studySet });
+    return res.status(201).json({ message: "Tạo bộ thẻ thành công", studySet });
   } catch (error) {
     return sendError(res, error, "Lỗi máy chủ", "Create study set error");
   }
@@ -161,12 +161,12 @@ exports.toggleSaveStudySet = async (req, res) => {
     }
 
     if (!Number.isInteger(id) || id <= 0) {
-      return res.status(400).json({ message: "ID học phần không hợp lệ" });
+      return res.status(400).json({ message: "ID bộ thẻ không hợp lệ" });
     }
 
     const studySet = await prisma.studySet.findUnique({ where: { id } });
     if (!studySet) {
-      return res.status(404).json({ message: "Không tìm thấy học phần" });
+      return res.status(404).json({ message: "Không tìm thấy bộ thẻ" });
     }
 
     const existing = await prisma.studySetSave.findUnique({
@@ -176,7 +176,7 @@ exports.toggleSaveStudySet = async (req, res) => {
     });
 
     if (!existing && !canView(studySet, userId)) {
-      return res.status(403).json({ message: "Bạn không có quyền truy cập học phần này" });
+      return res.status(403).json({ message: "Bạn không có quyền truy cập bộ thẻ này" });
     }
 
     let isSaved;
@@ -224,7 +224,7 @@ exports.toggleSaveStudySet = async (req, res) => {
     }
 
     return res.status(200).json({
-      message: isSaved ? "Đã lưu học phần" : "Đã bỏ lưu học phần",
+      message: isSaved ? "Đã lưu bộ thẻ" : "Đã bỏ lưu bộ thẻ",
       isSaved,
       saveCount,
       studySetId: id,
@@ -243,7 +243,7 @@ exports.recordStudySetView = async (req, res) => {
     const viewerId = req.user?.id || null;
 
     if (!Number.isInteger(id) || id <= 0) {
-      return res.status(400).json({ message: "ID học phần không hợp lệ" });
+      return res.status(400).json({ message: "ID bộ thẻ không hợp lệ" });
     }
 
     const studySet = await prisma.studySet.findUnique({
@@ -252,11 +252,11 @@ exports.recordStudySetView = async (req, res) => {
     });
 
     if (!studySet) {
-      return res.status(404).json({ message: "Không tìm thấy học phần" });
+      return res.status(404).json({ message: "Không tìm thấy bộ thẻ" });
     }
 
     if (!canView(studySet, viewerId)) {
-      return res.status(403).json({ message: "Bạn không có quyền truy cập học phần này" });
+      return res.status(403).json({ message: "Bạn không có quyền truy cập bộ thẻ này" });
     }
 
     const now = new Date();
@@ -404,7 +404,7 @@ exports.searchStudySets = async (req, res) => {
 exports.updateStudySet = async (req, res) => {
   try {
     const studySet = await studySetService.update(req.user.id, req.params.id, req.body);
-    return res.status(200).json({ message: "Cập nhật học phần thành công", studySet });
+    return res.status(200).json({ message: "Cập nhật bộ thẻ thành công", studySet });
   } catch (error) {
     return sendError(res, error, "Lỗi máy chủ", "Update study set error");
   }
@@ -420,7 +420,7 @@ exports.deleteStudySet = async (req, res) => {
     }
 
     if (!Number.isInteger(id) || id <= 0) {
-      return res.status(400).json({ message: "ID học phần không hợp lệ" });
+      return res.status(400).json({ message: "ID bộ thẻ không hợp lệ" });
     }
 
     const existing = await prisma.studySet.findUnique({
@@ -428,11 +428,11 @@ exports.deleteStudySet = async (req, res) => {
     });
 
     if (!existing) {
-      return res.status(404).json({ message: "Không tìm thấy học phần" });
+      return res.status(404).json({ message: "Không tìm thấy bộ thẻ" });
     }
 
     if (existing.userId !== userId) {
-      return res.status(403).json({ message: "Bạn không có quyền xóa học phần này" });
+      return res.status(403).json({ message: "Bạn không có quyền xóa bộ thẻ này" });
     }
 
     await prisma.$transaction(async (tx) => {
@@ -440,7 +440,7 @@ exports.deleteStudySet = async (req, res) => {
       await tx.studySet.delete({ where: { id } });
     });
 
-    return res.status(200).json({ message: "Đã xóa học phần thành công" });
+    return res.status(200).json({ message: "Đã xóa bộ thẻ thành công" });
   } catch (error) {
     console.error("Delete study set error:", error);
     return res.status(500).json({ message: "Lỗi máy chủ" });

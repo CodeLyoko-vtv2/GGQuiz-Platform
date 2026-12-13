@@ -1,0 +1,51 @@
+/* Màn hình tài khoản: nửa trái là sảnh tối, nửa phải là biểu mẫu theo chế độ sáng / tối đang chọn. */
+.gg-auth {
+  display: grid;
+  min-height: 100vh;
+  background: var(--gg-bg);
+}
+
+@media (min-width: 1024px) {
+  .gg-auth {
+    grid-template-columns: 1.05fr 1fr;
+  }
+}
+
+.gg-auth-hero {
+  position: relative;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2rem;
+  overflow: hidden;
+  padding: 2.5rem 3rem;
+  background: var(--gg-hero-bg);
+  color: var(--gg-hero-text);
+}
+
+.gg-auth-hero__mark {
+  position: absolute;
+  right: -2rem;
+  bottom: -3rem;
+  font-family: var(--gg-font-display);
+  font-size: 22rem;
+  font-weight: 800;
+  line-height: 0.8;
+  color: color-mix(in srgb, var(--gg-hero-text) 5%, transparent);
+  pointer-events: none;
+}
+
+[data-style="valorant"] .gg-auth-hero {
+  background:
+    linear-gradient(115deg, transparent 72%, color-mix(in srgb, var(--gg-accent) 90%, transparent) 72% 73%, color-mix(in srgb, var(--gg-accent) 14%, transparent) 73% 84%, transparent 84%),
+    repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.025) 0 2px, transparent 2px 12px),
+    #0f1923;
+  border-right: 4px solid var(--gg-accent);
+}
+
+[data-style="fantasy"] .gg-auth-hero {
+  background:
+    radial-gradient(60% 50% at 80% 10%, color-mix(in srgb, var(--gg-accent-2) 24%, transparent), transparent 70%),
+    radial-gradient(60% 60% at 0% 100%, color-mix(in srgb, var(--gg-accent) 34%, transparent), transparent 70%),
+    var(--gg-hero-bg);
+  border-right: 2px solid var(--gg-accent-2);
+}

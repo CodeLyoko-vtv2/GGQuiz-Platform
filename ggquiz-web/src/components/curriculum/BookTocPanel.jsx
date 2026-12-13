@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { PanelLeftClose } from "lucide-react";
 import { isReviewUnit, unitLabel } from "../../domain/textbook";
+import { t } from "../../i18n";
 
 /** Cột "Content" của trình đọc: mọi Unit và tiểu mục; màn hình hẹp thì phủ lên trang sách. */
 function BookTocPanel({ units, activeUnitId, activeLessonId, onSelectUnit, onSelectLesson, onClose }) {
@@ -13,12 +14,12 @@ function BookTocPanel({ units, activeUnitId, activeLessonId, onSelectUnit, onSel
 
   return (
     <nav
-      aria-label="Mục lục sách"
+      aria-label={t("Mục lục sách")}
       className="absolute inset-y-0 left-0 z-20 flex w-72 max-w-[85vw] shrink-0 flex-col border-r border-gg-border bg-gg-panel lg:static"
     >
       <div className="flex items-center justify-between border-b border-gg-border px-3 py-2">
         <p className="font-display text-sm font-bold tracking-[0.14em] uppercase">Content</p>
-        <button type="button" onClick={onClose} className="gg-btn p-1.5" aria-label="Thu gọn mục lục" title="Thu gọn mục lục">
+        <button type="button" onClick={onClose} className="gg-btn p-1.5" aria-label={t("Thu gọn mục lục")} title={t("Thu gọn mục lục")}>
           <PanelLeftClose className="h-4 w-4" />
         </button>
       </div>

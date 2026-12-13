@@ -1,0 +1,515 @@
+/*
+ * Xấp bài của "Thẻ bài ma thuật" (components/studyset/hand). Vị trí do domain/cardHandLayout tính,
+ * truyền qua --x --y --r --z; ở đây chỉ có chuyển động và trang phục của lá theo từng phong cách.
+ */
+
+.gg-hand {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Sân khấu nhận phần chiều cao còn lại; nội dung đặt tuyệt đối nên không đẩy ngược kích thước đo được */
+.gg-hand__viewport {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 300px;
+}
+
+.gg-hand__viewport[data-swipe] {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+}
+
+.gg-hand__mover {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.gg-hand__table {
+  position: relative;
+  flex-shrink: 0;
+  margin-inline: auto;
+}
+
+.gg-hand__card {
+  --hue: var(--gg-accent);
+  --hue-ink: var(--gg-on-accent);
+  --spring: 0.38s cubic-bezier(0.34, 1.3, 0.5, 1);
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: var(--z);
+  container-type: inline-size;
+  cursor: pointer;
+  color: var(--gg-text);
+  scroll-snap-align: center;
+  filter: drop-shadow(0 8px 14px rgb(0 0 0 / 0.22));
+  transform: translate(var(--x), var(--y)) rotate(var(--r)) translateY(var(--lift, 0px)) scale(var(--grow, 1));
+  transition: transform var(--spring), width var(--spring), height var(--spring), filter 0.2s ease;
+}
+
+/* Màu nhận diện của từng lá */
+.gg-hand__card[data-hue="2"] {
+  --hue: var(--gg-accent-2);
+}
+
+.gg-hand__card[data-hue="3"] {
+  --hue: #f5a524;
+  --hue-ink: #1a1206;
+}
+
+.gg-hand__card[data-hue="4"] {
+  --hue: #a78bfa;
+  --hue-ink: #160f2e;
+}
+
+.gg-hand__card[data-hue="5"] {
+  --hue: #38bdf8;
+  --hue-ink: #06202e;
+}
+
+[data-style="fantasy"] .gg-hand__card[data-hue="2"] {
+  --hue-ink: #221804;
+}
+
+[data-style="fantasy"] .gg-hand__card[data-hue="3"] {
+  --hue: #3fb08a;
+  --hue-ink: #05261b;
+}
+
+[data-style="fantasy"] .gg-hand__card[data-hue="4"] {
+  --hue: #e0708f;
+  --hue-ink: #2e0914;
+}
+
+.gg-hand[data-spread] .gg-hand__card:hover,
+.gg-hand[data-spread] .gg-hand__card:focus-within {
+  --lift: -8px;
+  --grow: 1.02;
+  z-index: 30;
+  filter: drop-shadow(0 16px 22px rgb(0 0 0 / 0.3));
+}
+
+.gg-hand:not([data-spread]) .gg-hand__card:not([data-covered]):hover {
+  --lift: -4px;
+}
+
+.gg-hand__frame,
+.gg-hand__face {
+  height: 100%;
+}
+
+.gg-hand__face {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--gg-panel);
+  transition: opacity 0.2s ease;
+}
+
+/* Lá bị đè chỉ để lộ khung và nhãn gáy, không lộ chữ */
+.gg-hand__card[data-covered] .gg-hand__face > * {
+  opacity: 0;
+}
+
+.gg-hand__face > * {
+  transition: opacity 0.25s ease;
+}
+
+.gg-hand__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.55rem 0.75rem 0.45rem;
+  border-bottom: 2px solid var(--hue);
+  font-size: clamp(9px, 4.6cqi, 12px);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.gg-hand__coord {
+  flex-shrink: 0;
+  color: var(--gg-muted);
+  font-family: var(--gg-font-mono);
+}
+
+.gg-hand__lang {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* —— Lá thuần chữ —— */
+.gg-hand__body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  min-height: 0;
+  gap: 0.5rem;
+  padding: 0.75rem 0.7rem;
+  text-align: center;
+}
+
+.gg-hand__mark {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: color-mix(in srgb, var(--hue) 11%, transparent);
+  font-family: var(--gg-font-display);
+  font-size: 80cqi;
+  font-weight: 800;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.gg-hand__words {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* margin auto thay cho justify-content: chữ dài vẫn cuộn được từ dòng đầu */
+.gg-hand__words > :first-child {
+  margin-top: auto;
+}
+
+.gg-hand__words > :last-child {
+  margin-bottom: auto;
+}
+
+.gg-hand__text {
+  max-width: 100%;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.gg-hand__text[data-length="short"] {
+  font-size: clamp(19px, 13cqi, 36px);
+}
+
+.gg-hand__text[data-length="medium"] {
+  font-size: clamp(15px, 9cqi, 25px);
+}
+
+.gg-hand__text[data-length="long"] {
+  font-size: clamp(13px, 6.6cqi, 18px);
+  font-weight: 600;
+}
+
+.gg-hand__pos {
+  margin-top: 0.4rem;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--hue) 70%, transparent);
+  color: var(--gg-muted);
+  font-family: var(--gg-font-mono);
+  font-size: 0.7rem;
+}
+
+.gg-hand__speak {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.gg-hand__speak button {
+  border-radius: var(--gg-radius);
+}
+
+.gg-hand__card[data-speaking] .gg-hand__speak button {
+  border-color: var(--hue);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--hue) 30%, transparent);
+}
+
+/* —— Lá có ảnh: ảnh ~62%, bảng tên bên dưới —— */
+.gg-hand__art {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  margin: 0.5rem 0.5rem 0;
+  border: 1px solid var(--gg-border);
+  background: color-mix(in srgb, var(--hue) 10%, var(--gg-bg));
+}
+
+.gg-hand__art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Vệt sáng quét qua ảnh khi rê chuột */
+.gg-hand__art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 40%, rgb(255 255 255 / 0.28) 50%, transparent 60%) 120% 0 / 250% 100% no-repeat;
+  pointer-events: none;
+  transition: background-position 0.6s ease;
+}
+
+.gg-hand__card:not([data-covered]):hover .gg-hand__art::after {
+  background-position: -20% 0;
+}
+
+.gg-hand__zoom {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  z-index: 1;
+  display: flex;
+  padding: 5px;
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+  cursor: zoom-in;
+}
+
+/* Chữ dài thì bảng tên cao lên, ảnh nhường chỗ */
+.gg-hand__plate {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 34%;
+  max-height: 62%;
+  margin-top: 0.45rem;
+  padding: 0.6rem 0.65rem;
+  background: color-mix(in srgb, var(--hue) 9%, var(--gg-panel));
+}
+
+.gg-hand__plate .gg-hand__words {
+  align-self: stretch;
+}
+
+.gg-hand__plate .gg-hand__text[data-length="short"] {
+  font-size: clamp(16px, 10cqi, 28px);
+}
+
+.gg-hand__plate .gg-hand__text[data-length="medium"] {
+  font-size: clamp(13px, 7cqi, 19px);
+}
+
+.gg-hand__plate .gg-hand__text[data-length="long"] {
+  font-size: clamp(12px, 5.6cqi, 15px);
+}
+
+/* Lá hẹp: nhường cả bề ngang cho chữ và tên ngôn ngữ */
+@container (max-width: 209px) {
+  .gg-hand__coord {
+    display: none;
+  }
+
+  .gg-hand__head {
+    justify-content: center;
+  }
+
+  .gg-hand__plate {
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+
+  .gg-hand__plate .gg-hand__words {
+    align-self: auto;
+    flex: 0 1 auto;
+  }
+}
+
+/* —— Nhãn gáy trên mép lá bị đè —— */
+.gg-hand__tab {
+  position: absolute;
+  top: 30px;
+  right: 2px;
+  max-height: calc(100% - 60px);
+  overflow: hidden;
+  padding: 6px 0;
+  width: 13px;
+  background: var(--hue);
+  color: var(--hue-ink);
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 13px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+}
+
+.gg-hand__card[data-covered] .gg-hand__tab {
+  opacity: 1;
+}
+
+.gg-hand__key {
+  padding: 0 0.35rem;
+  border: 1px solid var(--gg-border);
+  color: var(--gg-muted);
+  font-family: var(--gg-font-mono);
+  font-size: 0.65rem;
+  letter-spacing: 0;
+}
+
+/* —— Valorant: cạnh sắc, vát hai góc chéo, bảng tên cắt bậc thang —— */
+[data-style="valorant"] .gg-hand__frame {
+  --cut: 18px;
+  padding: 2px;
+  background: color-mix(in srgb, var(--hue) 65%, var(--gg-border));
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
+}
+
+[data-style="valorant"] .gg-hand__face {
+  clip-path: inherit;
+}
+
+[data-style="valorant"] .gg-hand__head {
+  padding-right: 1.25rem;
+}
+
+[data-style="valorant"] .gg-hand__body::before {
+  /* Dấu + ở góc như tọa độ trên bản đồ */
+  content: "+";
+  position: absolute;
+  top: 4px;
+  left: 8px;
+  color: var(--gg-muted);
+  font-family: var(--gg-font-mono);
+  font-size: 12px;
+}
+
+[data-style="valorant"] .gg-hand__text[data-length="short"] {
+  font-family: var(--gg-font-display);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+[data-style="valorant"] .gg-hand__plate {
+  padding-top: 0.9rem;
+  clip-path: polygon(0 10px, 40% 10px, calc(40% + 10px) 0, 100% 0, 100% 100%, 0 100%);
+  box-shadow: inset 4px 0 0 var(--hue);
+}
+
+[data-style="valorant"] .gg-hand__zoom {
+  clip-path: var(--gg-cut-sm);
+}
+
+/* —— Fantasy: khung bài cổ viền đôi, hoa văn góc —— */
+[data-style="fantasy"] .gg-hand__frame {
+  --gold: var(--gg-accent-2);
+  position: relative;
+  padding: 3px;
+  border-radius: 14px;
+  background: linear-gradient(160deg, var(--gold), color-mix(in srgb, var(--gold) 45%, var(--hue)) 55%, var(--gold));
+}
+
+[data-style="fantasy"] .gg-hand__frame::after {
+  /* Đường chỉ bên trong và góc chạm ⌜⌝⌞⌟ */
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent);
+  border-radius: 7px;
+  --line: linear-gradient(var(--gold), var(--gold));
+  background:
+    var(--line) left top / 13px 3px,
+    var(--line) left top / 3px 13px,
+    var(--line) right top / 13px 3px,
+    var(--line) right top / 3px 13px,
+    var(--line) left bottom / 13px 3px,
+    var(--line) left bottom / 3px 13px,
+    var(--line) right bottom / 13px 3px,
+    var(--line) right bottom / 3px 13px;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+/* Lá bị đè: viền ngả hẳn sang màu của nó để đếm được bằng mắt */
+[data-style="fantasy"] .gg-hand__card[data-covered] .gg-hand__frame {
+  background: linear-gradient(160deg, var(--gold), var(--hue) 35%);
+}
+
+[data-style="fantasy"] .gg-hand__card[data-covered] .gg-hand__frame::after {
+  opacity: 0;
+}
+
+[data-style="fantasy"] .gg-hand__face {
+  border-radius: 11px;
+  padding: 6px;
+}
+
+[data-style="fantasy"] .gg-hand__head {
+  font-family: var(--gg-font-display);
+}
+
+[data-style="fantasy"] .gg-hand__mark {
+  color: color-mix(in srgb, var(--gg-accent-2) 16%, transparent);
+  font-size: 62cqi;
+}
+
+[data-style="fantasy"] .gg-hand__text[data-length="short"] {
+  font-family: var(--gg-font-display);
+}
+
+[data-style="fantasy"] .gg-hand__art {
+  background: var(--gg-parchment);
+  border: 2px solid var(--gg-accent-2);
+  border-radius: 8px;
+  margin-inline: 0.3rem;
+}
+
+[data-style="fantasy"] .gg-hand__art img {
+  border-radius: 6px;
+}
+
+[data-style="fantasy"] .gg-hand__plate {
+  position: relative;
+  background: var(--gg-parchment);
+  margin-inline: 0.3rem;
+  margin-bottom: 0.3rem;
+  border: 1px solid var(--gg-accent-2);
+  border-radius: 8px;
+}
+
+[data-style="fantasy"] .gg-hand__plate::before {
+  content: "◆";
+  position: absolute;
+  top: -0.55rem;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--gg-accent-2);
+  font-size: 0.75rem;
+  line-height: 1;
+}
+
+[data-style="fantasy"] .gg-hand__pos,
+[data-style="fantasy"] .gg-hand__tab,
+[data-style="fantasy"] .gg-hand__zoom,
+[data-style="fantasy"] .gg-hand__key {
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gg-hand__card,
+  .gg-hand__art::after {
+    transition: none;
+  }
+}

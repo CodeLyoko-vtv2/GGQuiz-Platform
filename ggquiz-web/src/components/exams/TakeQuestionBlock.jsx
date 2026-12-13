@@ -9,6 +9,7 @@ import {
 } from "../../utils/examFormats";
 import RichTextEditor from "./RichTextEditor";
 import SpeakingRecorder from "./SpeakingRecorder";
+import { t } from "../../i18n";
 
 function ChoiceList({ question, selected, onSelect, readOnly = false }) {
   return (
@@ -85,7 +86,7 @@ function QuestionBody({
       className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6"
     >
       <p className="text-sm font-bold text-blue-700">
-        Câu {index + 1}
+        {t("Câu {number}", { number: index + 1 })}
         <span className="ml-2 text-xs font-semibold text-slate-400">
           {format.shortLabel}
         </span>
@@ -106,7 +107,7 @@ function QuestionBody({
           type="text"
           value={typeof selected === "string" ? selected : ""}
           onChange={(e) => onSelect(e.target.value)}
-          placeholder="Nhập dạng đúng của từ..."
+          placeholder={t("Nhập dạng đúng của từ...")}
           readOnly={readOnly}
           disabled={readOnly}
           className="mt-4 w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 outline-none focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-200 disabled:text-slate-700"
@@ -117,14 +118,14 @@ function QuestionBody({
         <div className="mt-4">
           {question.meta?.starter ? (
             <p className="mb-2 text-sm text-slate-500">
-              Bắt đầu: <span className="font-semibold text-slate-700">{question.meta.starter}</span>
+              {t("Bắt đầu:")}{" "}<span className="font-semibold text-slate-700">{question.meta.starter}</span>
             </p>
           ) : null}
           <textarea
             value={typeof selected === "string" ? selected : ""}
             onChange={(e) => onSelect(e.target.value)}
             rows={3}
-            placeholder="Viết câu hoàn chỉnh..."
+            placeholder={t("Viết câu hoàn chỉnh...")}
             readOnly={readOnly}
             disabled={readOnly}
             className="w-full resize-y rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 outline-none focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-200 disabled:text-slate-700"
@@ -137,7 +138,7 @@ function QuestionBody({
           <RichTextEditor
             value={typeof selected === "string" ? selected : ""}
             onChange={onSelect}
-            placeholder="Soạn bài viết của bạn..."
+            placeholder={t("Soạn bài viết của bạn...")}
             minHeight="180px"
             readOnly={readOnly}
           />
@@ -181,7 +182,7 @@ function TakeQuestionBlock({
             Audio
           </p>
           <audio controls src={group.audioUrl} className="w-full">
-            Trình duyệt không hỗ trợ audio.
+            {t("Trình duyệt không hỗ trợ audio.")}
           </audio>
         </div>
       ) : null}

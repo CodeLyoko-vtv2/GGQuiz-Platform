@@ -1,13 +1,22 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
-import { Bot, ClipboardList, Layers3, PenLine, Plus } from "lucide-react";
+import { Bot, CreateDeck, CreateScroll, Quill } from "../icons";
 import { openAssistant } from "../ai/openAssistant";
 import SideTooltip from "../layout/SideTooltip";
+import CreateGlyph from "./CreateGlyph";
+import { FEATURES } from "../../domain/features";
+import { t } from "../../i18n";
+
+const tool = (feature, icon) => ({
+  get label() { return feature.label; },
+  manualPath: feature.path,
+  icon,
+});
 
 const TOOLS = {
-  studyset: { label: "Tạo học phần", manualPath: "/create-set", icon: Layers3 },
-  exam: { label: "Tạo đề thi", manualPath: "/exams/create", icon: ClipboardList },
+  studyset: tool(FEATURES.createDeck, CreateDeck),
+  exam: tool(FEATURES.createScroll, CreateScroll),
 };
 
 const PANEL_WIDTH = 288;
@@ -25,10 +34,10 @@ function ItemText({ title, description }) {
 }
 
 /**
- * "+ Tạo học phần" / "+ Tạo đề thi": dấu cộng xoay một vòng và mở menu chọn
- * tạo thủ công hoặc tạo bằng Trợ thủ.
- *   variant "button": nút ở đầu trang
+ * "Tạo bộ thẻ" / "Tạo bí kíp": mở menu chọn tạo thủ công hoặc tạo bằng Thần thú hộ mệnh.
+ *   variant "button": nút ở đầu trang, menu thả xuống
  *   variant "sidebar": mục trên thanh điều hướng, menu bật ra bên cạnh
+ * Cả hai dùng icon của chức năng kèm dấu cộng nhỏ (CreateGlyph).
  */
 function QuickCreateMenu({
   tool,
@@ -47,7 +56,6 @@ function QuickCreateMenu({
   const panelRef = useRef(null);
   const { label, manualPath, icon: ToolIcon } = TOOLS[tool];
   const inSidebar = variant === "sidebar";
-  const spinClass = spin ? "gg-spin-once" : "";
 
   useEffect(() => {
     if (!open) return undefined;
@@ -116,8 +124,8 @@ function QuickCreateMenu({
   const options = (
     <>
       <Link to={manualPath} role="menuitem" onClick={choose} className={itemClass}>
-        <PenLine className="mt-0.5 h-4 w-4 shrink-0 text-gg-accent" />
-        <ItemText title="Tạo thủ công" description="Tự nhập và biên soạn nội dung theo ý muốn" />
+        <Quill className="mt-0.5 h-5 w-5 shrink-0 text-gg-accent" />
+        <ItemText title={t("Tạo thủ công")} description={t("Tự nhập và biên soạn nội dung theo ý muốn")} />
       </Link>
       <button
         type="button"
@@ -128,8 +136,8 @@ function QuickCreateMenu({
         }}
         className={itemClass}
       >
-        <Bot className="mt-0.5 h-4 w-4 shrink-0 text-gg-accent" />
-        <ItemText title="Tạo bằng Trợ thủ" description="Trợ thủ tự động tạo từ chủ đề hoặc tài liệu" />
+        <Bot className="mt-0.5 h-5 w-5 shrink-0 text-gg-accent" />
+        <ItemText title={t("Tạo bằng Thần thú hộ mệnh")} description={t("Thần thú hộ mệnh tự động tạo từ chủ đề hoặc tài liệu")} />
       </button>
     </>
   );
@@ -138,28 +146,18 @@ function QuickCreateMenu({
     <button
       ref={buttonRef}
       type="button"
+      data-sfx
       onClick={toggle}
       aria-expanded={open}
       aria-haspopup="menu"
       aria-label={collapsed ? label : undefined}
       className={buttonClassName}
     >
+      <CreateGlyph icon={ToolIcon} spin={spin} />
       {!inSidebar ? (
-        <>
-          <Plus key={spin} className={`h-4 w-4 ${spinClass}`} />
-          {label}
-        </>
-      ) : collapsed ? (
-        // Thu gọn: biểu tượng của loại tài liệu kèm dấu cộng nhỏ ở góc
-        <span className="relative">
-          <ToolIcon className="h-5 w-5" />
-          <Plus key={spin} className={`absolute -top-1.5 -right-2 h-3 w-3 ${spinClass}`} strokeWidth={3} />
-        </span>
-      ) : (
-        <>
-          <Plus key={spin} className={`h-5 w-5 shrink-0 ${spinClass}`} />
-          <span className="truncate">{label}</span>
-        </>
+        <span className="ml-1">{label}</span>
+      ) : collapsed ? null : (
+        <span className="gg-nav__label truncate">{label}</span>
       )}
     </button>
   );
@@ -182,7 +180,7 @@ function QuickCreateMenu({
                   left: position?.left ?? 0,
                   visibility: position ? "visible" : "hidden",
                 }}
-                className="fixed z-[130] border border-gg-accent/30 bg-gg-panel p-2 text-left shadow-lg"
+                className="gg-menu fixed z-[130] p-2 text-left"
               >
                 {options}
               </div>,
@@ -200,7 +198,7 @@ function QuickCreateMenu({
         <div
           role="menu"
           aria-label={label}
-          className="absolute top-full right-0 z-30 mt-2 w-64 border border-gg-accent/30 bg-gg-panel p-2 text-left shadow-lg sm:w-72"
+          className="gg-menu absolute top-full right-0 z-30 mt-2 w-64 p-2 text-left sm:w-72"
         >
           {options}
         </div>

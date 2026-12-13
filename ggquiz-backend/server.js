@@ -18,6 +18,7 @@ const curriculumRoutes = require("./routes/curriculumRoutes");
 const billingRoutes = require("./routes/billingRoutes");
 const shareRoutes = require("./routes/shareRoutes");
 const timeZoneMiddleware = require("./middleware/timeZoneMiddleware");
+const { CARD_IMAGE_DIR } = require("./services/cardImageService");
 
 const app = express();
 
@@ -25,7 +26,14 @@ const app = express();
 app.use(cors());
 app.use(express.json({ limit: "40mb" }));
 app.use(timeZoneMiddleware);
-// Chỉ phục vụ tĩnh tài liệu giáo trình, không mở cả thư mục uploads.
+// Ảnh thẻ ghi nhớ. nosniff: trình duyệt không được tự đoán một tệp ảnh thành trang web
+app.use(
+  "/uploads/cards",
+  express.static(CARD_IMAGE_DIR, {
+    setHeaders: (res) => res.setHeader("X-Content-Type-Options", "nosniff"),
+  })
+);
+// Chỉ phục vụ tĩnh tài liệu giáo trình và ảnh thẻ, không mở cả thư mục uploads.
 // Cho trình đọc PDF thấy các header này để tải sách theo từng đoạn thay vì cả tệp
 app.use(
   "/uploads/curriculum",

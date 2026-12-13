@@ -75,9 +75,12 @@ export function fromWall(wall, timeZone, near) {
   return new Date(matches.sort((a, b) => Math.abs(a - target) - Math.abs(b - target))[0]);
 }
 
+/** Độ lệch so với UTC, tính bằng phút, tại thời điểm `now`. */
+export const offsetMinutes = (timeZone, now = Date.now()) => Math.round(offsetAt(now, timeZone) / 60000);
+
 /** "GMT+7", "GMT-4", "GMT+5:30" tại thời điểm `now`. */
 export function offsetLabel(timeZone, now = Date.now()) {
-  const minutes = Math.round((toWall(now, timeZone).getTime() - now) / 60000);
+  const minutes = offsetMinutes(timeZone, now);
   const abs = Math.abs(minutes);
   const rest = abs % 60 ? `:${String(abs % 60).padStart(2, "0")}` : "";
   return `GMT${minutes < 0 ? "-" : "+"}${Math.floor(abs / 60)}${rest}`;

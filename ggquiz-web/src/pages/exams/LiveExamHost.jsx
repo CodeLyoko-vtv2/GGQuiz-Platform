@@ -13,16 +13,20 @@ import {
 } from "lucide-react";
 import api, { getApiErrorMessage } from "../../api/client";
 import UserIdentityBadge from "../../components/profile/UserIdentityBadge";
+import ShareButton from "../../components/share/ShareButton";
 import { formatPoints } from "../../utils/scoreFormat";
+import { t } from "../../i18n";
+import { gradeLabel } from "../../domain/dataLabels";
+import ThematicLoader from "../../components/common/ThematicLoader";
 
 const STATUS_META = {
-  waiting: { label: "Chờ bắt đầu", className: "bg-slate-100 text-slate-600" },
-  in_progress: { label: "Đang làm bài", className: "bg-blue-50 text-blue-700" },
-  disconnected: { label: "Đang mất kết nối", className: "bg-amber-50 text-amber-700" },
-  submitted: { label: "Đã nộp bài", className: "bg-emerald-50 text-emerald-700" },
-  pending_grade: { label: "Chờ chấm thi", className: "bg-amber-100 text-amber-800" },
-  published: { label: "Đã công bố", className: "bg-emerald-100 text-emerald-800" },
-  quit: { label: "Bỏ cuộc", className: "bg-rose-50 text-rose-700" },
+  waiting: { get label() { return t("Chờ bắt đầu"); }, className: "bg-slate-100 text-slate-600" },
+  in_progress: { get label() { return t("Đang làm bài"); }, className: "bg-blue-50 text-blue-700" },
+  disconnected: { get label() { return t("Đang mất kết nối"); }, className: "bg-amber-50 text-amber-700" },
+  submitted: { get label() { return t("Đã nộp bài"); }, className: "bg-emerald-50 text-emerald-700" },
+  pending_grade: { get label() { return t("Chờ chấm thi"); }, className: "bg-amber-100 text-amber-800" },
+  published: { get label() { return t("Đã công bố"); }, className: "bg-emerald-100 text-emerald-800" },
+  quit: { get label() { return t("Bỏ cuộc"); }, className: "bg-rose-50 text-rose-700" },
 };
 
 const FINISHED = ["submitted", "quit"];
@@ -92,9 +96,9 @@ function LiveExamHost() {
     if (!session?.code) return;
     try {
       await navigator.clipboard.writeText(session.code);
-      toast.success("Đã sao chép mã phòng thi.");
+      toast.success(t("Đã sao chép mã phòng thi."));
     } catch {
-      toast.error("Không thể sao chép. Hãy chọn mã rồi Ctrl+C.");
+      toast.error(t("Không thể sao chép. Hãy chọn mã rồi Ctrl+C."));
     }
   };
 
@@ -104,7 +108,7 @@ function LiveExamHost() {
     try {
       const { data } = await api.post(`/live-exams/${id}/start`);
       setSession(data.session);
-      toast.success("Đã bắt đầu tính giờ.");
+      toast.success(t("Đã bắt đầu tính giờ."));
     } catch (err) {
       toast.error(getApiErrorMessage(err));
     } finally {
@@ -114,12 +118,12 @@ function LiveExamHost() {
 
   const handleEnd = async () => {
     if (busy) return;
-    if (!window.confirm("Kết thúc kỳ thi và buộc mọi thí sinh nộp bài?")) return;
+    if (!window.confirm(t("Kết thúc kỳ thi và buộc mọi thí sinh nộp bài?"))) return;
     setBusy("end");
     try {
       const { data } = await api.post(`/live-exams/${id}/end`);
       setSession(data.session);
-      toast.success("Đã kết thúc kỳ thi.");
+      toast.success(t("Đã kết thúc kỳ thi."));
     } catch (err) {
       toast.error(getApiErrorMessage(err));
     } finally {
@@ -136,7 +140,7 @@ function LiveExamHost() {
           onClick={() => navigate("/practice-tests")}
           className="mt-4 text-sm font-semibold text-purple-700"
         >
-          Quay lại đề thi
+          {t("Quay lại bí kíp")}
         </button>
       </div>
     );
@@ -144,9 +148,7 @@ function LiveExamHost() {
 
   if (!session) {
     return (
-      <div className="px-6 py-16 text-center text-sm text-slate-500">
-        Đang tải phòng thi...
-      </div>
+      <ThematicLoader size="page" label={t("Đang tải phòng thi...")} />
     );
   }
 
@@ -159,34 +161,34 @@ function LiveExamHost() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="text-xs font-bold tracking-[0.16em] text-indigo-600 uppercase">
-              Tổ chức thi
+              {t("Tổ chức thi")}
             </p>
             <h1 className="mt-1 text-2xl font-extrabold text-slate-900">
               {session.exam?.title}
             </h1>
             <p className="mt-1 text-sm text-slate-500">
-              {session.exam?.grade} · {session.durationMinutes} phút ·{" "}
-              {session.exam?.questionCount || 0} câu
+              {t("{grade} · {durationMinutes} phút ·", { grade: gradeLabel(session.exam?.grade), durationMinutes: session.durationMinutes })}{" "}
+              {session.exam?.questionCount || 0}{" "}{t("câu")}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <Link to={`/exams/${session.exam?.id}/grading/${id}`} className="gg-btn px-4 py-2 text-sm">
               <ClipboardPen className="h-4 w-4" />
-              Chấm thi
+              {t("Chấm thi")}
             </Link>
             <Link
               to={`/exams/${session.exam?.id}`}
               className="text-sm font-semibold text-slate-500 hover:text-slate-800"
             >
-              ← Về chi tiết đề
+              {t("← Về chi tiết bí kíp")}
             </Link>
           </div>
         </div>
 
         <section className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
-          <div className="rounded-3xl border border-indigo-100 bg-gradient-to-br from-indigo-600 to-violet-600 p-6 text-white shadow-lg">
+          <div className="gg-hero p-6">
             <p className="text-xs font-bold tracking-[0.18em] text-indigo-100 uppercase">
-              Mã kết nối
+              {t("Mã kết nối")}
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-3">
               <p className="font-mono text-5xl font-black tracking-[0.2em]">
@@ -200,16 +202,24 @@ function LiveExamHost() {
                 <Copy className="h-4 w-4" />
                 Copy
               </button>
+              {ended ? null : (
+                <ShareButton
+                  type="liveexam"
+                  resourceId={session.id}
+                  linkKey={session.code}
+                  title={session.exam?.title}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-3 py-2 text-sm font-bold hover:bg-white/25"
+                />
+              )}
             </div>
             <p className="mt-3 text-sm text-indigo-100">
-              Gửi mã này cho học sinh. Họ bấm “Vào phòng thi” ở thanh trên cùng hoặc trang Đề thi để tham
-              gia.
+              {t("Gửi mã này cho học sinh. Họ bấm “Vào phòng thi” ở thanh trên cùng hoặc trang Bí kíp luyện rồng để tham gia.")}
             </p>
           </div>
 
           <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
             <div className="flex items-center justify-between">
-              <p className="text-sm font-bold text-slate-800">Điều khiển</p>
+              <p className="text-sm font-bold text-slate-800">{t("Điều khiển")}</p>
               <StatusBadge
                 status={ended ? "submitted" : live ? "in_progress" : "waiting"}
               />
@@ -218,7 +228,7 @@ function LiveExamHost() {
               {formatTime(session.remainingSeconds || 0)}
             </p>
             <p className="mt-1 text-center text-xs text-slate-400">
-              {live ? "Đang tính giờ" : ended ? "Kỳ thi đã kết thúc" : "Chưa bắt đầu"}
+              {live ? t("Đang tính giờ") : ended ? t("Kỳ thi đã kết thúc") : t("Chưa bắt đầu")}
             </p>
             <div className="mt-5 grid gap-2 sm:grid-cols-2">
               <button
@@ -227,8 +237,8 @@ function LiveExamHost() {
                 disabled={busy || live || ended}
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
               >
-                <Play className="h-4 w-4" />
-                {busy === "start" ? "Đang bắt đầu..." : "Bắt đầu tính giờ"}
+                {busy === "start" ? <ThematicLoader size="inline" /> : <Play className="h-4 w-4" />}
+                {busy === "start" ? t("Đang bắt đầu...") : t("Bắt đầu tính giờ")}
               </button>
               <button
                 type="button"
@@ -236,8 +246,8 @@ function LiveExamHost() {
                 disabled={busy || ended}
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-3 text-sm font-bold text-white hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-40"
               >
-                <Square className="h-4 w-4" />
-                {busy === "end" ? "Đang kết thúc..." : "Kết thúc bài thi"}
+                {busy === "end" ? <ThematicLoader size="inline" /> : <Square className="h-4 w-4" />}
+                {busy === "end" ? t("Đang kết thúc...") : t("Kết thúc bài thi")}
               </button>
             </div>
           </div>
@@ -245,11 +255,11 @@ function LiveExamHost() {
 
         <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {[
-            { label: "Thí sinh", value: session.stats?.total || 0, icon: Users },
-            { label: "Đang làm", value: session.stats?.inProgress || 0, icon: WifiOff },
-            { label: "Đã nộp", value: session.stats?.submitted || 0, icon: CheckCircle2 },
-            { label: "Chờ chấm", value: session.stats?.pendingGrade || 0, icon: Crown },
-            { label: "Cảnh báo", value: session.stats?.violations || 0, icon: WifiOff },
+            { label: t("Thí sinh"), value: session.stats?.total || 0, icon: Users },
+            { label: t("Đang làm"), value: session.stats?.inProgress || 0, icon: WifiOff },
+            { label: t("Đã nộp"), value: session.stats?.submitted || 0, icon: CheckCircle2 },
+            { label: t("Chờ chấm"), value: session.stats?.pendingGrade || 0, icon: Crown },
+            { label: t("Cảnh báo"), value: session.stats?.violations || 0, icon: WifiOff },
           ].map((item) => (
             <div
               key={item.label}
@@ -264,25 +274,25 @@ function LiveExamHost() {
         <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
           <div className="border-b border-slate-100 px-5 py-4">
             <h2 className="text-base font-extrabold text-slate-900">
-              {ended ? "Bảng điểm tổng sắp" : "Giám sát trực tiếp"}
+              {ended ? t("Bảng điểm tổng sắp") : t("Giám sát trực tiếp")}
             </h2>
           </div>
           <div className="overflow-x-auto">
             <table className="min-w-full text-left text-sm">
               <thead className="bg-slate-50 text-xs font-bold tracking-wide text-slate-500 uppercase">
                 <tr>
-                  {ended ? <th className="px-5 py-3">Hạng</th> : null}
-                  <th className="px-5 py-3">Thí sinh</th>
-                  <th className="px-5 py-3">Trạng thái</th>
-                  <th className="px-5 py-3">Cảnh báo gian lận</th>
-                  <th className="px-5 py-3">Điểm</th>
+                  {ended ? <th className="px-5 py-3">{t("Hạng")}</th> : null}
+                  <th className="px-5 py-3">{t("Thí sinh")}</th>
+                  <th className="px-5 py-3">{t("Trạng thái")}</th>
+                  <th className="px-5 py-3">{t("Cảnh báo gian lận")}</th>
+                  <th className="px-5 py-3">{t("Điểm")}</th>
                 </tr>
               </thead>
               <tbody>
                 {leaderboard.length === 0 ? (
                   <tr>
                     <td colSpan={ended ? 5 : 4} className="px-5 py-10 text-center text-slate-400">
-                      Chưa có thí sinh nào vào phòng.
+                      {t("Chưa có thí sinh nào vào phòng.")}
                     </td>
                   </tr>
                 ) : (
@@ -296,7 +306,7 @@ function LiveExamHost() {
                           type="button"
                           onClick={() => navigate(`/exams/${session.exam?.id}/grading/${id}/${row.id}`)}
                           disabled={!FINISHED.includes(row.status)}
-                          title={FINISHED.includes(row.status) ? "Chấm bài" : "Thí sinh chưa nộp bài"}
+                          title={FINISHED.includes(row.status) ? t("Chấm bài") : t("Thí sinh chưa nộp bài")}
                           className="hover:underline disabled:cursor-default disabled:no-underline"
                         >
                           <UserIdentityBadge user={row} />
@@ -312,7 +322,7 @@ function LiveExamHost() {
                         {row.score == null ? "—" : `${formatPoints(row.score)}/${row.maxScore ?? 10}`}
                         {row.needsGrading && row.autoCount ? (
                           <span className="block text-xs font-medium text-slate-500">
-                            Tạm tính · đúng {row.correctCount}/{row.autoCount} câu
+                            {t("Tạm tính · đúng {correctCount}/{autoCount} câu", { correctCount: row.correctCount, autoCount: row.autoCount })}
                           </span>
                         ) : null}
                       </td>

@@ -1,0 +1,315 @@
+/*
+ * Bản đồ lộ trình. Cảnh bản đồ là mỹ thuật cố định (Fantasy: đường mòn vàng; Valorant: tuyến laser);
+ * trạm và thẻ thông tin theo token --gg-*. Cỡ trạm co theo bề ngang bản đồ (cqw).
+ */
+.gg-map-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.gg-map {
+  --road: #ffd45c;
+  --road-done: #fff0a8;
+  --road-glow: rgb(255 196 60 / 0.9);
+  --medal: clamp(38px, 5.2cqw, 60px);
+  position: relative;
+  container-type: inline-size;
+  width: max(720px, min(100%, calc((100dvh - 14rem) * 16 / 9)));
+  aspect-ratio: 16 / 9;
+  margin-inline: auto;
+  overflow: hidden;
+  border: 1px solid var(--gg-border);
+  border-radius: var(--gg-radius);
+  isolation: isolate;
+}
+
+[data-style="valorant"] .gg-map {
+  --road: #ff4655;
+  --road-done: #18e0b8;
+  --road-glow: rgb(255 70 85 / 0.9);
+  border-color: color-mix(in srgb, var(--gg-accent) 60%, var(--gg-border));
+}
+
+.gg-map__drawn,
+.gg-map__image,
+.gg-map__route {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.gg-map__image {
+  object-fit: cover;
+  user-select: none;
+}
+
+[data-style="fantasy"][data-theme="dark"] :is(.gg-map__image, .gg-map__drawn) {
+  filter: brightness(0.78) saturate(0.95);
+}
+
+[data-style="valorant"][data-theme="light"] .gg-map__image {
+  filter: brightness(1.18);
+}
+
+.gg-map__route path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.gg-map__road-shadow {
+  stroke: rgb(30 18 4 / 0.55);
+  stroke-width: 13;
+}
+
+.gg-map__road {
+  stroke: var(--road);
+  stroke-width: 6;
+  stroke-dasharray: 16 16;
+  animation: gg-road 1.6s linear infinite;
+}
+
+.gg-map__travelled {
+  stroke: var(--road-done);
+  stroke-width: 8;
+  filter: drop-shadow(0 0 7px var(--road-glow));
+}
+
+[data-style="valorant"] .gg-map__route path {
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+}
+
+[data-style="valorant"] .gg-map__road {
+  stroke-width: 4;
+  stroke-dasharray: 26 8 4 8;
+  filter: drop-shadow(0 0 6px var(--road-glow));
+}
+
+[data-style="valorant"] .gg-map__travelled {
+  stroke-width: 6;
+  filter: drop-shadow(0 0 8px rgb(24 224 184 / 0.9));
+}
+
+@keyframes gg-road {
+  to { stroke-dashoffset: -92; }
+}
+
+/* —— Trạm —— */
+.gg-node,
+.gg-treasure {
+  position: absolute;
+  z-index: 2;
+  width: var(--medal);
+  height: var(--medal);
+  translate: -50% -50%;
+}
+
+.gg-node[data-state="current"] { z-index: 3; }
+.gg-node[data-open="true"] { z-index: 6; }
+
+.gg-node__medal {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid var(--node-ring);
+  border-radius: 999px;
+  background: var(--gg-panel);
+  color: var(--gg-text);
+  box-shadow: 0 5px 12px rgb(0 0 0 / 0.45);
+  transition: scale 0.18s ease;
+}
+
+.gg-node__medal:hover,
+.gg-node__medal:focus-visible { scale: 1.12; }
+.gg-node__medal:focus-visible { outline: 2px solid var(--gg-accent-2); outline-offset: 3px; }
+
+/* Trạm lục giác: viền là lớp nền ngoài, mặt trong là lớp ::before */
+[data-style="valorant"] .gg-node__medal {
+  border: 0;
+  border-radius: 0;
+  clip-path: polygon(50% 0, 100% 26%, 100% 74%, 50% 100%, 0 74%, 0 26%);
+  background: var(--node-ring);
+  box-shadow: none;
+  isolation: isolate;
+}
+
+[data-style="valorant"] .gg-node__medal::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  z-index: -1;
+  clip-path: inherit;
+  background: var(--gg-panel);
+}
+
+[data-style="fantasy"] .gg-node__medal {
+  border-style: double;
+  border-width: 5px;
+}
+
+.gg-node[data-state="todo"] { --node-ring: #8d8577; }
+.gg-node[data-state="current"] { --node-ring: var(--road); }
+.gg-node[data-state="done"] { --node-ring: var(--gg-known, #00c49a); }
+[data-style="fantasy"] .gg-node[data-state="done"] { --node-ring: #e0a526; }
+
+.gg-node__icon { width: 46%; height: 46%; }
+
+/* Hào quang chặng đang làm */
+.gg-node[data-state="current"]::before {
+  content: "";
+  position: absolute;
+  inset: -9px;
+  border: 3px solid var(--road);
+  border-radius: 999px;
+  animation: gg-halo 1.5s ease-out infinite;
+  pointer-events: none;
+}
+
+[data-style="valorant"] .gg-node[data-state="current"]::before {
+  border-radius: 0;
+  rotate: 45deg;
+  inset: -3px;
+}
+
+@keyframes gg-halo {
+  from { scale: 0.85; opacity: 1; }
+  to { scale: 1.45; opacity: 0; }
+}
+
+.gg-node__badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  display: flex;
+  width: 20px;
+  height: 20px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--gg-known, #00c49a);
+  color: #06231c;
+  pointer-events: none;
+}
+
+[data-style="fantasy"] .gg-node__badge { background: #c2273c; color: #fff3cf; }
+[data-style="valorant"] .gg-node__badge { border-radius: 0; }
+
+.gg-node__stars {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  display: flex;
+  translate: -50% 2px;
+  color: #ffc93c;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.8));
+  pointer-events: none;
+}
+
+.gg-node__stars svg { fill: currentColor; }
+.gg-node__stars svg:nth-child(2) { translate: 0 -4px; }
+
+.gg-node__tag {
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 50%;
+  translate: -50% 0;
+  padding: 1px 6px;
+  white-space: nowrap;
+  border-radius: var(--gg-radius);
+  background: rgb(10 14 20 / 0.82);
+  color: #f4ede0;
+  font-family: var(--gg-font-mono);
+  font-size: clamp(9px, 1.05cqw, 11px);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  pointer-events: none;
+}
+
+.gg-node__go {
+  position: absolute !important;
+  top: calc(100% + 21px);
+  left: 50%;
+  translate: -50% 0;
+  padding: 4px 10px;
+  white-space: nowrap;
+  font-size: clamp(10px, 1.3cqw, 13px);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.45) !important;
+}
+
+.gg-explorer {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  width: 62%;
+  translate: -50% 0;
+  filter: drop-shadow(0 3px 3px rgb(0 0 0 / 0.55));
+  animation: gg-bob 1.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes gg-bob {
+  50% { transform: translateY(-5px); }
+}
+
+/* —— Thẻ thông tin —— */
+.gg-stage-card {
+  position: absolute;
+  z-index: 7;
+  width: 232px;
+}
+
+.gg-stage-card[data-x="right"] { left: 100%; padding-left: 10px; }
+.gg-stage-card[data-x="left"] { right: 100%; padding-right: 10px; }
+.gg-stage-card[data-y="down"] { top: -6px; }
+.gg-stage-card[data-y="up"] { bottom: -6px; }
+
+/* —— Kho báu —— */
+.gg-treasure {
+  --medal: clamp(48px, 7cqw, 84px);
+  filter: drop-shadow(0 5px 6px rgb(0 0 0 / 0.55));
+}
+
+.gg-chest { width: 100%; height: 100%; overflow: visible; }
+.gg-chest__body { fill: #8a5a2b; stroke: #2f1a06; stroke-width: 2; }
+.gg-chest__band { fill: none; stroke: #e0b04a; stroke-width: 3; }
+.gg-chest__lock { fill: #ffd35c; stroke: #2f1a06; stroke-width: 1.5; }
+.gg-chest__coins { fill: #ffd35c; stroke: #8a6212; }
+.gg-chest__glow { fill: #ffe27a; opacity: 0.6; animation: gg-bob 1.6s ease-in-out infinite; }
+.gg-chest__lid { transform-origin: 8px 20px; }
+.gg-chest[data-open="true"] .gg-chest__lid { transform: translateY(-9px) rotate(-14deg); }
+
+[data-style="valorant"] .gg-chest__body { fill: #1d2b3a; stroke: #ff4655; }
+[data-style="valorant"] .gg-chest__band { stroke: #6c7f92; }
+[data-style="valorant"] .gg-chest__lock { fill: #ff4655; stroke: #0f1923; }
+[data-style="valorant"] .gg-chest__coins { fill: #18e0b8; stroke: #0b6b57; }
+[data-style="valorant"] .gg-chest__glow { fill: #18e0b8; }
+
+/* —— Danh sách chặng —— */
+.gg-stage-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--gg-border);
+  border-radius: var(--gg-radius);
+  background: var(--gg-panel);
+}
+
+.gg-stage-row[data-current="true"] { border-color: var(--gg-accent); box-shadow: inset 3px 0 0 var(--gg-accent); }
+.gg-stage-row[data-over="true"] { border-style: dashed; border-color: var(--gg-accent-2); }
+.gg-stage-row[data-dragging="true"] { opacity: 0.5; }
+
+@media (prefers-reduced-motion: reduce) {
+  .gg-map__road,
+  .gg-node::before,
+  .gg-explorer,
+  .gg-chest__glow {
+    animation: none !important;
+  }
+}

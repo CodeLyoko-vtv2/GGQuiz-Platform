@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronUp } from "lucide-react";
 import { VOICE_LANGUAGES, findVoiceLanguage } from "./voiceLanguages";
+import { t } from "../../i18n";
 
 // Bỏ dấu để gõ "han", "nhat" vẫn tìm được
 const fold = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gi, "d").toLowerCase();
@@ -68,8 +69,8 @@ function VoiceLangPicker({ value, onChange, onOpen }) {
         type="button"
         onClick={toggle}
         aria-expanded={open}
-        aria-label={`Ngôn ngữ thu âm: ${current.name}`}
-        title={`Ngôn ngữ thu âm: ${current.name}`}
+        aria-label={t("Ngôn ngữ thu âm: {name}", { name: current.name })}
+        title={t("Ngôn ngữ thu âm: {name}", { name: current.name })}
         className="gg-cut-sm inline-flex h-9 items-center gap-0.5 px-1.5 text-[11px] font-bold text-gray-500 uppercase transition hover:bg-gg-accent/15 hover:text-gg-accent"
       >
         {current.code}
@@ -82,7 +83,7 @@ function VoiceLangPicker({ value, onChange, onOpen }) {
         <div
           ref={popupRef}
           style={{ right: place.right, bottom: place.bottom }}
-          className="fixed z-[100] w-56 border border-gg-accent/30 bg-white shadow-xl dark:bg-gray-900"
+          className="gg-menu fixed z-[100] w-56"
         >
           <input
             autoFocus
@@ -95,15 +96,15 @@ function VoiceLangPicker({ value, onChange, onOpen }) {
                 pick(matches[0].code);
               }
             }}
-            placeholder="Tìm ngôn ngữ..."
-            aria-label="Tìm ngôn ngữ thu âm"
+            placeholder={t("Tìm ngôn ngữ...")}
+            aria-label={t("Tìm ngôn ngữ thu âm")}
             className="w-full border-b border-gg-accent/20 bg-transparent px-3 py-2 text-sm text-gray-900 outline-none placeholder:text-gray-400 dark:text-white"
           />
           <ul
             style={{ maxHeight: place.listHeight }}
             className="overflow-y-auto overscroll-contain py-1"
             role="listbox"
-            aria-label="Ngôn ngữ thu âm"
+            aria-label={t("Ngôn ngữ thu âm")}
           >
             {matches.map((item) => {
               const selected = item.code === current.code;
@@ -123,7 +124,7 @@ function VoiceLangPicker({ value, onChange, onOpen }) {
               );
             })}
             {matches.length === 0 ? (
-              <li className="px-3 py-3 text-center text-sm text-gray-400">Không tìm thấy ngôn ngữ</li>
+              <li className="px-3 py-3 text-center text-sm text-gray-400">{t("Không tìm thấy ngôn ngữ")}</li>
             ) : null}
           </ul>
         </div>,

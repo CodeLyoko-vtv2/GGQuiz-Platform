@@ -2,6 +2,7 @@ import { getStoredUser } from "../api/client";
 import { displayNameOf } from "../domain/username";
 import { PLANNER_CATEGORIES, createDefaultEvents } from "../data/fakePlanner";
 import { deviceTimeZone } from "./timeZonePreference";
+import { msg, t } from "../i18n";
 
 const V1_KEY = "ggquiz_planner_events_v1";
 const V2_KEY = "ggquiz_planner_v2";
@@ -22,12 +23,12 @@ export const CALENDAR_COLORS = [
 ];
 
 export const NOTIFY_PRESETS = [
-  { amount: 5, unit: "minutes", label: "5 phút trước" },
-  { amount: 10, unit: "minutes", label: "10 phút trước" },
-  { amount: 15, unit: "minutes", label: "15 phút trước" },
-  { amount: 30, unit: "minutes", label: "30 phút trước" },
-  { amount: 1, unit: "hours", label: "1 giờ trước" },
-  { amount: 1, unit: "days", label: "1 ngày trước" },
+  { amount: 5, unit: "minutes", get label() { return t("5 phút trước"); } },
+  { amount: 10, unit: "minutes", get label() { return t("10 phút trước"); } },
+  { amount: 15, unit: "minutes", get label() { return t("15 phút trước"); } },
+  { amount: 30, unit: "minutes", get label() { return t("30 phút trước"); } },
+  { amount: 1, unit: "hours", get label() { return t("1 giờ trước"); } },
+  { amount: 1, unit: "days", get label() { return t("1 ngày trước"); } },
 ];
 
 const EMPTY_RECURRENCE = {
@@ -66,6 +67,18 @@ function withTimeZones(events) {
 
 export function defaultCalendarName() {
   return displayNameOf(getStoredUser(), "Lịch của tôi");
+}
+
+/**
+ * Tên lịch để hiển thị. Lịch có sẵn chưa bị đổi tên thì theo ngôn ngữ đang dùng;
+ * giá trị lưu trong trình duyệt vẫn là tiếng Việt.
+ */
+export function calendarName(calendar) {
+  if (!calendar?.name) return calendar?.isDefault ? t(defaultCalendarName()) : "";
+  const untouched =
+    (calendar.isDefault && calendar.name === "Lịch của tôi") ||
+    PLANNER_CATEGORIES.some((cat) => calendar.id === `cal-${cat.id}` && calendar.name === cat.name);
+  return untouched ? t(calendar.name) : calendar.name;
 }
 
 function createDefaultState() {
@@ -194,15 +207,19 @@ export function updatePlannerState(mutator) {
   return next;
 }
 
+const REMINDER_BEFORE = {
+  days: msg("{amount} ngày trước"),
+  hours: msg("{amount} giờ trước"),
+  minutes: msg("{amount} phút trước"),
+};
+
 export function notifyLabel(notification) {
-  if (!notification) return "Không thông báo";
+  if (!notification) return t("Không thông báo");
   const found = NOTIFY_PRESETS.find(
     (item) => item.amount === notification.amount && item.unit === notification.unit
   );
   if (found) return found.label;
-  const unitLabel =
-    notification.unit === "days" ? "ngày" : notification.unit === "hours" ? "giờ" : "phút";
-  return `${notification.amount} ${unitLabel} trước`;
+  return t(REMINDER_BEFORE[notification.unit] ?? REMINDER_BEFORE.minutes, { amount: notification.amount });
 }
 
 export function reminderOffsetMs(notification) {

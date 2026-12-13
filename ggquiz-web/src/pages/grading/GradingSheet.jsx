@@ -21,6 +21,8 @@ import QuestionPaper from "../../components/grading/QuestionPaper";
 import ScorePanel, { ReviewRequestNote } from "../../components/grading/ScorePanel";
 import { formatDateTime } from "../../utils/dateFormat";
 import { formatPoints } from "../../utils/scoreFormat";
+import { t } from "../../i18n";
+import ThematicLoader from "../../components/common/ThematicLoader";
 
 function chipTone(info, hasRequest, active) {
   const ring = hasRequest ? "ring-2 ring-rose-500 " : "";
@@ -113,7 +115,7 @@ function Sheet({ examId, sessionId, participantId }) {
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-gg-bg px-6 text-center text-gg-text">
         <p className="max-w-md text-sm font-semibold text-rose-600">{error}</p>
         <Link to={backTo} className="gg-btn px-4 py-2 text-sm">
-          Về danh sách thí sinh
+          {t("Về danh sách thí sinh")}
         </Link>
       </div>
     );
@@ -122,7 +124,11 @@ function Sheet({ examId, sessionId, participantId }) {
   if (!sheet || !grading || !questions.length) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gg-bg text-sm text-gg-muted">
-        {sheet && !questions.length ? "Đề thi này không còn câu hỏi nào." : "Đang mở bài làm..."}
+        {sheet && !questions.length ? (
+          t("Bí kíp này không còn câu hỏi nào.")
+        ) : (
+          <ThematicLoader size="page" label={t("Đang mở bài làm...")} />
+        )}
       </div>
     );
   }
@@ -179,7 +185,7 @@ function Sheet({ examId, sessionId, participantId }) {
     setBusy("suggest");
     try {
       setSuggested(await suggestGrades(examId, sessionId, participantId));
-      toast.success("Trợ thủ đã gợi ý điểm. Hãy xem lại trước khi lưu.");
+      toast.success(t("Thần thú hộ mệnh đã gợi ý điểm. Hãy xem lại trước khi lưu."));
     } catch (err) {
       toast.error(featureErrorMessage(err));
     } finally {
@@ -197,17 +203,17 @@ function Sheet({ examId, sessionId, participantId }) {
             className="inline-flex items-center gap-1 text-xs font-semibold text-gg-muted hover:text-gg-text"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            Danh sách thí sinh
+            {t("Danh sách thí sinh")}
           </button>
           <div className="flex flex-wrap items-center gap-2">
             <UserIdentityBadge user={participant} size="md" as="h1" />
-            {pendingRequests.length ? <GradingBadge tone="danger" label="Cần phúc khảo" /> : null}
-            {published ? <GradingBadge tone="success" label="Đã công bố" /> : null}
-            {quit ? <GradingBadge tone="danger" label="Bỏ cuộc" /> : null}
+            {pendingRequests.length ? <GradingBadge tone="danger" label={t("Cần phúc khảo")} /> : null}
+            {published ? <GradingBadge tone="success" label={t("Đã công bố")} /> : null}
+            {quit ? <GradingBadge tone="danger" label={t("Bỏ cuộc")} /> : null}
           </div>
           <p className="truncate text-xs text-gg-muted">
-            {session.exam.title} · Mã phòng {session.code} · Nộp lúc {formatDateTime(participant.submittedAt)}
-            {participant.violationCount ? ` · ${participant.violationCount} cảnh báo gian lận` : ""}
+            {t("{title} · Mã phòng {code} · Nộp lúc {formatDateTime}", { title: session.exam.title, code: session.code, formatDateTime: formatDateTime(participant.submittedAt) })}
+            {participant.violationCount ? t(" · {violationCount} cảnh báo gian lận", { violationCount: participant.violationCount }) : ""}
           </p>
         </div>
 
@@ -220,8 +226,8 @@ function Sheet({ examId, sessionId, participantId }) {
             </p>
             <p className="text-xs text-gg-muted">
               {result.pendingCount && !legacyLocked
-                ? `Còn ${result.pendingCount} câu chưa chấm`
-                : "Điểm tổng"}
+                ? t("Còn {pendingCount} câu chưa chấm", { pendingCount: result.pendingCount })
+                : t("Điểm tổng")}
             </p>
           </div>
           <div className="flex items-center gap-1">
@@ -229,8 +235,8 @@ function Sheet({ examId, sessionId, participantId }) {
               type="button"
               onClick={() => go(`${backTo}/${previousId}`)}
               disabled={!previousId}
-              aria-label="Bài trước"
-              title="Bài trước"
+              aria-label={t("Bài trước")}
+              title={t("Bài trước")}
               className="gg-btn px-2 py-2 disabled:opacity-40"
             >
               <ChevronLeft className="h-4 w-4" />
@@ -242,8 +248,8 @@ function Sheet({ examId, sessionId, participantId }) {
               type="button"
               onClick={() => go(`${backTo}/${nextId}`)}
               disabled={!nextId}
-              aria-label="Bài kế tiếp"
-              title="Bài kế tiếp"
+              aria-label={t("Bài kế tiếp")}
+              title={t("Bài kế tiếp")}
               className="gg-btn px-2 py-2 disabled:opacity-40"
             >
               <ChevronRight className="h-4 w-4" />
@@ -257,7 +263,7 @@ function Sheet({ examId, sessionId, participantId }) {
               className="gg-btn px-3 py-2 text-sm disabled:opacity-50"
             >
               <Sparkles className="h-4 w-4" />
-              {busy === "suggest" ? "Đang chấm thử..." : "Trợ thủ gợi ý điểm"}
+              {busy === "suggest" ? t("Đang chấm thử...") : t("Thần thú hộ mệnh gợi ý điểm")}
             </button>
           ) : null}
           {participant.locked ? null : (
@@ -269,7 +275,7 @@ function Sheet({ examId, sessionId, participantId }) {
               className="gg-btn-primary px-4 py-2 text-sm disabled:opacity-40"
             >
               <Save className="h-4 w-4" />
-              {busy === "save" ? "Đang lưu..." : appeal ? "Cập nhật điểm phúc khảo" : "Lưu điểm"}
+              {busy === "save" ? t("Đang lưu...") : appeal ? t("Cập nhật điểm phúc khảo") : t("Lưu điểm")}
             </button>
           )}
         </div>
@@ -277,24 +283,24 @@ function Sheet({ examId, sessionId, participantId }) {
 
       {participant.locked ? (
         <p className="shrink-0 border-b border-gg-border bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-800 sm:px-6 dark:bg-emerald-500/10 dark:text-emerald-200">
-          Kết quả đã công bố và được khóa. Chỉ chấm lại được khi thí sinh gửi yêu cầu phúc khảo.
+          {t("Kết quả đã công bố và được khóa. Chỉ chấm lại được khi thí sinh gửi yêu cầu phúc khảo.")}
         </p>
       ) : null}
       {legacyLocked || (participant.legacy && appeal) ? (
         <p className="shrink-0 border-b border-gg-border bg-amber-50 px-4 py-2 text-sm text-amber-800 sm:px-6 dark:bg-amber-500/10 dark:text-amber-200">
-          Bài này được công bố theo cách tính cũ ({participant.score}/{participant.maxScore}).
-          {appeal ? " Khi lưu, điểm sẽ được tính lại theo thang 10." : ""}
+          {t("Bài này được công bố theo cách tính cũ ({score}/{maxScore}).", { score: participant.score, maxScore: participant.maxScore })}
+          {appeal ? t(" Khi lưu, điểm sẽ được tính lại theo thang 10.") : ""}
         </p>
       ) : null}
       {wholeRequests.length ? (
         <div className="shrink-0 space-y-2 px-4 pt-3 sm:px-6">
           {wholeRequests.map((request) => (
-            <ReviewRequestNote key={request.id} request={request} target="toàn bài" />
+            <ReviewRequestNote key={request.id} request={request} target={t("toàn bài")} />
           ))}
         </div>
       ) : null}
 
-      <nav aria-label="Chọn câu" className="flex shrink-0 gap-1.5 overflow-x-auto px-4 pt-3 pb-1 sm:px-6">
+      <nav aria-label={t("Chọn câu")} className="flex shrink-0 gap-1.5 overflow-x-auto px-4 pt-3 pb-1 sm:px-6">
         {questions.map((question, index) => {
           const asked = pendingRequests.some((row) => row.questionId === question.id);
           return (
@@ -303,7 +309,7 @@ function Sheet({ examId, sessionId, participantId }) {
               type="button"
               onClick={() => setCurrentId(question.id)}
               aria-current={question.id === current.id ? "true" : undefined}
-              title={asked ? "Thí sinh đề nghị phúc khảo câu này" : undefined}
+              title={asked ? t("Thí sinh đề nghị phúc khảo câu này") : undefined}
               className={`h-9 min-w-9 shrink-0 rounded px-2 text-sm font-bold ${chipTone(
                 result.questions[String(question.id)],
                 asked,
@@ -339,7 +345,7 @@ function Sheet({ examId, sessionId, participantId }) {
               className="gg-btn w-full px-3 py-2 text-sm"
             >
               <Sparkles className="h-4 w-4" />
-              Điền điểm gợi ý cho {applicable} câu chưa chấm
+              {t("Điền điểm gợi ý cho {applicable} câu chưa chấm", { applicable })}
             </button>
           ) : null}
           <ScorePanel
@@ -361,7 +367,7 @@ function Sheet({ examId, sessionId, participantId }) {
 
           <div className="border-t border-gg-border pt-4">
             <label className="block">
-              <span className="mb-1.5 block text-sm font-bold">Nhận xét chung cho cả bài</span>
+              <span className="mb-1.5 block text-sm font-bold">{t("Nhận xét chung cho cả bài")}</span>
               <textarea
                 value={grading.overallComment || ""}
                 onChange={(event) => {
@@ -371,7 +377,7 @@ function Sheet({ examId, sessionId, participantId }) {
                 disabled={readOnly}
                 maxLength={4000}
                 rows={3}
-                placeholder="Lời nhận xét gửi thí sinh khi công bố điểm..."
+                placeholder={t("Lời nhận xét gửi thí sinh khi công bố điểm...")}
                 className="w-full resize-y border border-gg-border px-3 py-2 text-sm outline-none focus:border-indigo-500 disabled:opacity-60"
               />
             </label>
@@ -383,20 +389,20 @@ function Sheet({ examId, sessionId, participantId }) {
                 className="gg-btn mt-2 px-3 py-1.5 text-xs"
               >
                 <Sparkles className="h-3.5 w-3.5" />
-                Dùng nhận xét chung của Trợ thủ
+                {t("Dùng nhận xét chung của Thần thú hộ mệnh")}
               </button>
             ) : null}
           </div>
 
           {appeal ? (
             <label className="block">
-              <span className="mb-1.5 block text-sm font-bold">Phản hồi phúc khảo gửi thí sinh</span>
+              <span className="mb-1.5 block text-sm font-bold">{t("Phản hồi phúc khảo gửi thí sinh")}</span>
               <textarea
                 value={response}
                 onChange={(event) => setResponse(event.target.value)}
                 maxLength={2000}
                 rows={3}
-                placeholder="Giải thích vì sao giữ nguyên hoặc thay đổi điểm..."
+                placeholder={t("Giải thích vì sao giữ nguyên hoặc thay đổi điểm...")}
                 className="w-full resize-y border border-gg-border px-3 py-2 text-sm outline-none focus:border-indigo-500"
               />
             </label>
@@ -404,7 +410,7 @@ function Sheet({ examId, sessionId, participantId }) {
 
           {resolvedRequests.length ? (
             <div className="space-y-1 text-xs text-gg-muted">
-              <p className="font-bold uppercase">Phúc khảo đã xử lý</p>
+              <p className="font-bold uppercase">{t("Phúc khảo đã xử lý")}</p>
               {resolvedRequests.map((request) => (
                 <p key={request.id}>
                   {formatDateTime(request.resolvedAt)}: {request.previousScore} → {request.newScore}/10
@@ -419,9 +425,9 @@ function Sheet({ examId, sessionId, participantId }) {
 
       <ConfirmModal
         open={Boolean(leaveTo)}
-        title="Bỏ thay đổi chưa lưu?"
-        message="Bạn đã sửa điểm hoặc nhận xét nhưng chưa bấm lưu."
-        confirmLabel="Rời đi"
+        title={t("Bỏ thay đổi chưa lưu?")}
+        message={t("Bạn đã sửa điểm hoặc nhận xét nhưng chưa bấm lưu.")}
+        confirmLabel={t("Rời đi")}
         onCancel={() => setLeaveTo("")}
         onConfirm={() => navigate(leaveTo)}
       />

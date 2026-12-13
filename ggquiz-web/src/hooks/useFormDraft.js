@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { currentAccountId } from "../components/ai/aiActiveChat";
 import { dbDelete, dbGet, dbSet } from "../utils/localDb";
+import { t } from "../i18n";
 
 /**
  * Bản nháp của một biểu mẫu tạo mới, riêng cho từng tài khoản đăng nhập.
@@ -26,7 +27,7 @@ function useFormDraft(kind, onRestore) {
       })
       .catch((error) => {
         console.warn("Không đọc được bản nháp:", error);
-        if (!cancelled) toast.error("Không đọc được bản nháp đã lưu.");
+        if (!cancelled) toast.error(t("Không đọc được bản nháp đã lưu."));
       })
       .finally(() => {
         if (!cancelled) setReady(true);

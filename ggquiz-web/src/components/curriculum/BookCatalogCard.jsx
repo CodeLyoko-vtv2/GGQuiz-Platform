@@ -1,6 +1,8 @@
 import { Link } from "react-router-dom";
 import { BookOpen } from "lucide-react";
 import { mediaUrl } from "../../api/client";
+import { t } from "../../i18n";
+import { gradeLabel } from "../../domain/dataLabels";
 
 /** Thẻ sách vuông cạnh: bìa, tên, loại và nhãn nội dung. */
 function BookCatalogCard({ book }) {
@@ -13,7 +15,7 @@ function BookCatalogCard({ book }) {
         {book.coverUrl ? (
           <img
             src={mediaUrl(book.coverUrl)}
-            alt={`Bìa sách ${book.title}`}
+            alt={t("Bìa sách {title}", { title: book.title })}
             loading="lazy"
             className="h-full w-full object-cover transition group-hover:scale-[1.03]"
           />
@@ -29,10 +31,10 @@ function BookCatalogCard({ book }) {
           {book.title}
         </h2>
         <p className="text-xs text-gg-muted">
-          {book.subtitle} · {book.grade}
+          {t(book.subtitle)} · {gradeLabel(book.grade)}
         </p>
         <span className="mt-auto self-start border border-gg-accent px-1.5 py-0.5 font-display text-[11px] font-bold tracking-wide text-gg-accent uppercase">
-          {book.pdfUrl ? "PDF + Lời giải" : "Lời giải"}
+          {book.pdfUrl ? t("PDF + Lời giải") : t("Lời giải")}
         </span>
       </div>
     </Link>

@@ -1,0 +1,442 @@
+/*
+ * Đồng hồ thời không: khung, lịch nhỏ, ô chọn lịch và lưới FullCalendar.
+ * Valorant: lưới tọa độ "+", tiêu đề ngày dạng thanh HUD vát góc, kim giờ là tia laser đỏ.
+ * Fantasy: nhật ký viền vàng, góc khắc rune, kim giờ đồng hồ cổ.
+ */
+
+/* —— Khung các bảng —— */
+.gg-planner-panel {
+  position: relative;
+  border: 1px solid var(--gg-border);
+  border-radius: var(--gg-radius);
+  background: var(--gg-panel);
+}
+
+/* Móc góc chữ L ở bốn góc */
+[data-style="valorant"] .gg-planner-panel::after {
+  --c: var(--gg-accent);
+  content: "";
+  position: absolute;
+  inset: -1px;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--c), var(--c)) left top / 14px 2px no-repeat,
+    linear-gradient(var(--c), var(--c)) left top / 2px 14px no-repeat,
+    linear-gradient(var(--c), var(--c)) right top / 14px 2px no-repeat,
+    linear-gradient(var(--c), var(--c)) right top / 2px 14px no-repeat,
+    linear-gradient(var(--c), var(--c)) left bottom / 14px 2px no-repeat,
+    linear-gradient(var(--c), var(--c)) left bottom / 2px 14px no-repeat,
+    linear-gradient(var(--c), var(--c)) right bottom / 14px 2px no-repeat,
+    linear-gradient(var(--c), var(--c)) right bottom / 2px 14px no-repeat;
+}
+
+[data-style="fantasy"] .gg-planner-panel {
+  border-color: color-mix(in srgb, var(--gg-accent-2) 60%, var(--gg-border));
+  box-shadow: inset 0 0 0 3px var(--gg-panel), inset 0 0 0 4px color-mix(in srgb, var(--gg-accent-2) 35%, transparent);
+}
+
+/* —— Ô ngày của lịch nhỏ và lịch Năm —— */
+.gg-cal-day {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-inline: auto;
+  color: var(--gg-text);
+  font-size: 0.75rem;
+}
+.gg-cal-day::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 1px;
+  border: 1px solid transparent;
+}
+.gg-cal-day:hover::before {
+  border-color: var(--gg-accent);
+}
+.gg-cal-day[data-outside] {
+  color: var(--gg-muted);
+  opacity: 0.6;
+}
+.gg-cal-day[data-marked] {
+  font-weight: 700;
+}
+.gg-cal-day[data-marked]::before {
+  background: color-mix(in srgb, var(--gg-text) 8%, transparent);
+}
+.gg-cal-day[data-selected],
+.gg-cal-day[data-today] {
+  font-weight: 800;
+  opacity: 1;
+}
+.gg-cal-day:focus-visible {
+  outline: 2px solid var(--gg-accent-2);
+  outline-offset: -2px;
+}
+
+/* Valorant: ô vát hai góc chéo */
+[data-style="valorant"] .gg-cal-day::before {
+  clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+}
+[data-style="valorant"] .gg-cal-day[data-selected] {
+  color: var(--gg-accent-text);
+}
+[data-style="valorant"] .gg-cal-day[data-selected]::before {
+  background: linear-gradient(to top, var(--gg-accent) 2px, color-mix(in srgb, var(--gg-accent) 16%, transparent) 2px);
+}
+[data-style="valorant"] .gg-cal-day[data-today] {
+  color: var(--gg-on-accent);
+}
+[data-style="valorant"] .gg-cal-day[data-today]::before {
+  background: var(--gg-accent);
+}
+
+/* Fantasy: hình thoi viền vàng */
+[data-style="fantasy"] .gg-cal-day::before {
+  inset: 4px;
+  transform: rotate(45deg);
+}
+[data-style="fantasy"] .gg-cal-day:hover::before {
+  border-color: var(--gg-accent-2);
+}
+[data-style="fantasy"] .gg-cal-day[data-selected]::before {
+  border-color: var(--gg-accent-2);
+  background: color-mix(in srgb, var(--gg-accent-2) 20%, transparent);
+}
+[data-style="fantasy"] .gg-cal-day[data-today] {
+  color: var(--gg-on-accent);
+}
+[data-style="fantasy"] .gg-cal-day[data-today]::before {
+  border-color: var(--gg-accent-2);
+  background: var(--gg-accent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--gg-accent-2) 70%, transparent);
+}
+
+/* —— Ô chọn trong "Lịch của tôi": mang màu của lịch —— */
+.gg-cal-check {
+  appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  margin: 0 2px;
+  border: 2px solid var(--cal);
+  background: transparent;
+  cursor: pointer;
+}
+.gg-cal-check:checked {
+  background: var(--cal);
+}
+.gg-cal-check:checked::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  background: var(--cal-ink);
+}
+.gg-cal-check:focus-visible {
+  outline: 2px solid var(--gg-accent-2);
+  outline-offset: 2px;
+}
+/* Chỉ cắt khi đã chọn: cắt ô rỗng sẽ mất viền ở góc */
+[data-style="valorant"] .gg-cal-check:checked {
+  clip-path: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px);
+}
+[data-style="fantasy"] .gg-cal-check {
+  width: 11px;
+  height: 11px;
+  margin: 0 4px;
+  transform: rotate(45deg);
+}
+
+/* —— Study Planner (FullCalendar) —— */
+.gg-planner-calendar .fc {
+  --fc-border-color: var(--gg-border);
+  --fc-page-bg-color: var(--gg-panel);
+  --fc-neutral-bg-color: color-mix(in srgb, var(--gg-accent) 7%, var(--gg-panel));
+  --fc-today-bg-color: color-mix(in srgb, var(--gg-accent) 8%, var(--gg-panel));
+  --fc-now-indicator-color: var(--gg-accent);
+  --fc-event-border-color: transparent;
+  --gg-cal-head-bg: color-mix(in srgb, var(--gg-accent) 7%, var(--gg-tone-1));
+  --gg-cal-head-text: var(--gg-text);
+  --gg-cal-head-border: var(--gg-border);
+  font-family: inherit;
+}
+.gg-planner-calendar .fc .fc-scrollgrid {
+  border-radius: var(--gg-radius);
+}
+.gg-planner-calendar .fc .fc-timegrid-slot {
+  height: 24px;
+}
+
+/* Thanh tiêu đề thứ / ngày */
+.gg-planner-calendar .fc .fc-col-header-cell,
+.gg-planner-calendar .fc .fc-scrollgrid-section-header .fc-timegrid-axis {
+  background: var(--gg-cal-head-bg);
+  border-color: var(--gg-cal-head-border);
+}
+.gg-planner-calendar .fc .fc-col-header-cell-cushion {
+  display: block;
+  padding: 0.45rem 0.25rem;
+  font-family: var(--gg-font-display);
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--gg-cal-head-text);
+}
+/* Cuộn trang thì hàng tiêu đề dừng ngay dưới thanh trên cùng (cao 4rem) */
+.gg-planner-calendar .fc .fc-scrollgrid-section-header.fc-scrollgrid-section-sticky > * {
+  top: 4rem;
+  z-index: 5;
+}
+.gg-planner-calendar .fc .fc-timegrid-slot-label-cushion {
+  font-family: var(--gg-font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--gg-muted);
+}
+.gg-planner-calendar .fc .fc-timegrid-axis-cushion {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--gg-muted);
+}
+
+/* —— Valorant —— */
+[data-style="valorant"] .gg-planner-calendar .fc .fc-col-header-cell-cushion {
+  margin: 4px 3px;
+  background: var(--gg-panel);
+  box-shadow: inset 0 -2px 0 var(--gg-border-strong);
+  clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+[data-style="valorant"] .gg-planner-calendar .fc .fc-col-header-cell.fc-day-today .fc-col-header-cell-cushion {
+  background: var(--gg-accent);
+  box-shadow: none;
+  color: var(--gg-on-accent);
+}
+/* Dấu "+" tại giao điểm đường giờ và đường ngày: mỗi cột vẽ nửa dấu ở hai mép.
+   Ô 30 phút cao 24px cộng 1px đường kẻ nên một giờ là 50px */
+[data-style="valorant"] .gg-planner-calendar .fc .fc-timegrid-col-frame {
+  --plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='50' fill='none' stroke='%2300b894' stroke-width='1.4'%3E%3Cpath d='M0 25.500h11M5.500 20v11'/%3E%3C/svg%3E");
+  background-image: var(--plus), var(--plus);
+  background-position:
+    left -6px top -26px,
+    right -5px top -26px;
+  background-repeat: repeat-y;
+}
+[data-style="valorant"] .gg-planner-calendar .fc .fc-timegrid-col.fc-day-today,
+[data-style="valorant"] .gg-planner-calendar .fc .fc-daygrid-day.fc-day-today {
+  box-shadow:
+    inset 2px 0 0 color-mix(in srgb, var(--gg-accent) 65%, transparent),
+    inset -2px 0 0 color-mix(in srgb, var(--gg-accent) 65%, transparent);
+}
+/* Kim giờ: tia laser đỏ, đầu hình thoi */
+[data-style="valorant"] .gg-planner-calendar .fc .fc-timegrid-now-indicator-line {
+  border-width: 2px 0 0;
+  box-shadow:
+    0 -1px 6px var(--gg-accent),
+    0 0 12px color-mix(in srgb, var(--gg-accent) 60%, transparent);
+}
+[data-style="valorant"] .gg-planner-calendar .fc .fc-timegrid-now-indicator-line::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  left: -6px;
+  width: 12px;
+  height: 12px;
+  background: var(--gg-accent);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+
+/* —— Fantasy —— */
+[data-style="fantasy"] .gg-planner-calendar .fc {
+  --fc-border-color: color-mix(in srgb, var(--gg-accent-2) 32%, var(--gg-border));
+  --fc-neutral-bg-color: var(--gg-parchment);
+  --fc-now-indicator-color: var(--gg-accent-2);
+  --gg-cal-head-bg: var(--gg-parchment);
+}
+[data-style="fantasy"] .gg-planner-calendar .fc .fc-scrollgrid {
+  outline: 2px solid var(--gg-accent-2);
+  outline-offset: 1px;
+}
+/* Góc rune trên mỗi ô tiêu đề. Ô tiêu đề đã dính (sticky) khi cuộn nên lớp phủ đặt ở khung trong */
+[data-style="fantasy"] .gg-planner-calendar .fc .fc-col-header-cell .fc-scrollgrid-sync-inner {
+  position: relative;
+}
+[data-style="fantasy"] .gg-planner-calendar .fc .fc-col-header-cell .fc-scrollgrid-sync-inner::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  pointer-events: none;
+  background: var(--gg-accent-2);
+  -webkit-mask: var(--gg-orn-tl) top left / 12px 12px no-repeat, var(--gg-orn-tr) top right / 12px 12px no-repeat;
+  mask: var(--gg-orn-tl) top left / 12px 12px no-repeat, var(--gg-orn-tr) top right / 12px 12px no-repeat;
+}
+[data-style="fantasy"] .gg-planner-calendar .fc .fc-col-header-cell.fc-day-today .fc-scrollgrid-sync-inner {
+  box-shadow:
+    inset 0 0 0 2px var(--gg-accent-2),
+    inset 0 0 14px color-mix(in srgb, var(--gg-accent-2) 60%, transparent);
+}
+[data-style="fantasy"] .gg-planner-calendar .fc .fc-col-header-cell.fc-day-today .fc-col-header-cell-cushion {
+  color: var(--gg-accent-2-text);
+}
+[data-style="fantasy"] .gg-planner-calendar .fc .fc-timegrid-col.fc-day-today,
+[data-style="fantasy"] .gg-planner-calendar .fc .fc-daygrid-day.fc-day-today {
+  box-shadow:
+    inset 0 0 0 1px var(--gg-accent-2),
+    inset 0 0 16px color-mix(in srgb, var(--gg-accent-2) 30%, transparent);
+}
+/* Kim giờ đồng hồ cổ: trục tròn và mũi kim phát sáng */
+[data-style="fantasy"] .gg-planner-calendar .fc .fc-timegrid-now-indicator-line {
+  border-width: 2px 0 0;
+  filter: drop-shadow(0 0 4px var(--gg-accent-2));
+}
+[data-style="fantasy"] .gg-planner-calendar .fc .fc-timegrid-now-indicator-line::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  left: -6px;
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border: 2px solid var(--gg-accent-2);
+  border-radius: 50%;
+  background: var(--gg-panel);
+}
+[data-style="fantasy"] .gg-planner-calendar .fc .fc-timegrid-now-indicator-line::after {
+  content: "";
+  position: absolute;
+  top: -5px;
+  left: 5px;
+  width: 16px;
+  height: 8px;
+  background: var(--gg-accent-2);
+  clip-path: polygon(0 0, 100% 50%, 0 100%, 25% 50%);
+}
+.gg-planner-calendar .fc .fc-timegrid-now-indicator-arrow {
+  display: none;
+}
+
+/* —— Thẻ sự kiện: nền pha màu lịch, thanh màu dọc cạnh trái —— */
+.gg-planner-calendar .fc .fc-timegrid-event,
+.gg-planner-calendar .fc .fc-daygrid-event {
+  --gg-cal: var(--gg-accent);
+  overflow: hidden;
+  border: 0 !important;
+  border-radius: 0;
+  background-color: color-mix(in srgb, var(--gg-cal) 24%, var(--gg-panel)) !important;
+  box-shadow: inset 4px 0 0 var(--gg-cal);
+  cursor: pointer;
+}
+.gg-planner-calendar .fc .fc-event .fc-event-main {
+  color: var(--gg-text);
+}
+[data-style="valorant"] .gg-planner-calendar .fc :is(.fc-timegrid-event, .fc-daygrid-event) {
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+}
+[data-style="fantasy"] .gg-planner-calendar .fc :is(.fc-timegrid-event, .fc-daygrid-event) {
+  border-radius: 3px;
+  /* Viền khắc: nét ngoài theo màu lịch, nét vàng lùi vào trong */
+  box-shadow:
+    inset 4px 0 0 var(--gg-cal),
+    inset 0 0 0 1px color-mix(in srgb, var(--gg-cal) 70%, var(--gg-accent-2)),
+    inset 0 0 0 3px color-mix(in srgb, var(--gg-cal) 24%, var(--gg-panel)),
+    inset 0 0 0 4px color-mix(in srgb, var(--gg-accent-2) 55%, transparent);
+}
+.gg-planner-calendar .fc :is(.fc-timegrid-event, .fc-daygrid-event):focus-visible {
+  outline: 2px solid var(--gg-accent-2);
+  outline-offset: -2px;
+}
+.gg-planner-calendar .fc .fc-timegrid-event .fc-event-main {
+  height: 100%;
+  overflow: hidden;
+  padding: 0;
+  container: gg-event / size;
+}
+/* Cột hẹp (đang mở Thần thú hộ mệnh, màn hình nhỏ) thì nút chỉ còn hình tam giác phát */
+@container gg-event (max-width: 100px) {
+  .gg-planner-calendar .fc-gg-event__start > span {
+    display: none;
+  }
+}
+/* Khung thấp hơn chỗ nút cần thì ẩn hẳn, không để lộ nửa nút */
+@container gg-event (max-height: 58px) {
+  .gg-planner-calendar .fc-gg-event__start {
+    display: none !important;
+  }
+}
+.gg-planner-calendar .fc-gg-event {
+  min-width: 0;
+  overflow: hidden;
+  padding: 3px 6px 3px 10px;
+  color: inherit;
+}
+.gg-planner-calendar .fc .fc-timegrid-event .fc-gg-event {
+  height: 100%;
+}
+.gg-planner-calendar .fc-gg-event__title {
+  font-size: 0.75rem;
+  font-weight: 800;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.gg-planner-calendar .fc-gg-event__time {
+  overflow: hidden;
+  font-size: 0.65rem;
+  line-height: 1.3;
+  color: var(--gg-text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gg-planner-calendar .fc-gg-event__start {
+  margin-top: 3px;
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  gap: 0.2rem;
+  padding: 0.1rem 0.35rem;
+  font-size: 0.62rem;
+  letter-spacing: 0;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* Sự kiện quá ngắn: tên và giờ nằm trên một dòng */
+.gg-planner-calendar .fc .fc-timegrid-event-short .fc-gg-event {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  padding-block: 1px;
+  white-space: nowrap;
+}
+.gg-planner-calendar .fc .fc-timegrid-event-short .fc-gg-event__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Vị trí chia cột / gối đầu do PlannerEventCard đặt, thay cho cách xếp mặc định */
+.gg-planner-calendar .fc .fc-timegrid-event-harness[data-gg-layout] {
+  left: var(--gg-left) !important;
+  right: var(--gg-right) !important;
+  margin-inline: 0 !important;
+  z-index: var(--gg-z) !important;
+}
+/* Chỉ nâng thẻ khi dùng bàn phím; nâng khi rê chuột sẽ che mất thẻ gối đầu phía trên */
+.gg-planner-calendar .fc .fc-timegrid-event-harness[data-gg-layout]:has(:focus-visible) {
+  z-index: 100 !important;
+}
+/* Viền trùng màu nền tách các thẻ xếp cạnh hoặc gối đầu nhau; đặt ở khung ngoài vì thẻ đã bị cắt góc */
+.gg-planner-calendar .fc .fc-timegrid-event-harness {
+  filter: drop-shadow(0 0 1px var(--gg-panel)) drop-shadow(0 1px 2px rgb(15 23 42 / 0.25));
+}
+/* Hộp "+ thêm": dưới khung chi tiết sự kiện (39) và thanh trên cùng (40) */
+.gg-planner-calendar .fc .fc-popover {
+  z-index: 38;
+}
+.gg-mini-cal {
+  user-select: none;
+}

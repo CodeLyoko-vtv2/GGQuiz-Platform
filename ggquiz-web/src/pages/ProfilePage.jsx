@@ -4,23 +4,26 @@ import {
   BookOpen,
   ChevronRight,
   CircleHelp,
-  ClipboardList,
   Clock,
-  Folder,
-  Layers,
-  Plus,
   RefreshCw,
   Search,
   SearchX,
   UserX,
   X,
 } from "lucide-react";
+import { Backpack, CreateDeck, CreateScroll, Decks, ScrollText } from "../components/icons";
+import BackpackGrid from "../components/backpack/BackpackGrid";
 import api, { isTokenValid } from "../api/client";
 import AvatarMark from "../components/profile/AvatarMark";
+import ShareButton from "../components/share/ShareButton";
 import UserIdentityBadge from "../components/profile/UserIdentityBadge";
 import VisibilityBadge from "../components/VisibilityBadge";
 import { useUserSettings } from "../context/UserSettingsContext";
 import { displayNameOf } from "../domain/username";
+import { FEATURES } from "../domain/features";
+import { intlLocale, t } from "../i18n";
+import { gradeLabel } from "../domain/dataLabels";
+import ThematicLoader from "../components/common/ThematicLoader";
 
 /**
  * Trang hồ sơ người dùng (/u/:username): dùng chung cho hồ sơ của chính mình và của người khác.
@@ -31,41 +34,41 @@ import { displayNameOf } from "../domain/username";
 const TABS = [
   {
     key: "sets",
-    label: "Thẻ ghi nhớ",
+    get label() { return t("Bộ thẻ"); },
     path: "studysets",
     field: "studySets",
-    placeholder: "Tìm thẻ ghi nhớ",
-    icon: Layers,
+    get placeholder() { return t("Tìm thẻ bài ma thuật"); },
+    icon: Decks,
     empty: {
-      own: "Bạn chưa tạo thẻ ghi nhớ nào",
-      other: "Người dùng này chưa chia sẻ thẻ ghi nhớ công khai nào",
-      action: { to: "/create-set", label: "Tạo học phần" },
+      get own() { return t("Bạn chưa tạo thẻ bài ma thuật nào"); },
+      get other() { return t("Người dùng này chưa chia sẻ bộ thẻ công khai nào"); },
+      action: { to: "/create-set", icon: CreateDeck, get label() { return t("Tạo bộ thẻ"); } },
     },
   },
   {
     key: "exams",
-    label: "Đề thi",
+    get label() { return t("Bí kíp"); },
     path: "exams",
     field: "exams",
-    placeholder: "Tìm đề thi",
-    icon: ClipboardList,
+    get placeholder() { return t("Tìm bí kíp"); },
+    icon: ScrollText,
     empty: {
-      own: "Bạn chưa tạo đề thi nào",
-      other: "Người dùng này chưa chia sẻ đề thi công khai nào",
-      action: { to: "/exams/create", label: "Tạo đề thi" },
+      get own() { return t("Bạn chưa tạo bí kíp nào"); },
+      get other() { return t("Người dùng này chưa chia sẻ bí kíp công khai nào"); },
+      action: { to: "/exams/create", icon: CreateScroll, get label() { return t("Tạo bí kíp"); } },
     },
   },
   {
     key: "folders",
-    label: "Thư viện",
+    get label() { return FEATURES.inventory.label; },
     path: "folders",
     field: "folders",
-    placeholder: "Tìm thư mục",
-    icon: Folder,
+    get placeholder() { return t("Tìm hành trang"); },
+    icon: Backpack,
     empty: {
-      own: "Bạn chưa tạo thư mục nào",
-      other: "Người dùng này chưa chia sẻ thư mục công khai nào",
-      action: { to: "/library?create=1", label: "Tạo thư mục" },
+      get own() { return t("Bạn chưa tạo hành trang nào"); },
+      get other() { return t("Người dùng này chưa chia sẻ hành trang công khai nào"); },
+      action: { to: "/inventory?create=1", icon: Backpack, get label() { return t("Tạo hành trang"); } },
     },
   },
 ];
@@ -87,7 +90,7 @@ function searchHaystack(item) {
 function formatDate(value) {
   const date = new Date(value);
   if (!value || Number.isNaN(date.getTime())) return "";
-  return date.toLocaleDateString("vi-VN");
+  return date.toLocaleDateString(intlLocale());
 }
 
 function loadErrorMessage(error) {
@@ -95,8 +98,8 @@ function loadErrorMessage(error) {
   if (typeof message === "string" && message) return message;
   // Có phản hồi nhưng không phải JSON của API (vd. máy chủ chưa cập nhật) khác với mất kết nối hẳn
   return error?.response
-    ? "Máy chủ chưa phản hồi đúng yêu cầu. Vui lòng thử lại sau."
-    : "Không thể kết nối máy chủ. Vui lòng kiểm tra mạng và thử lại.";
+    ? t("Máy chủ chưa phản hồi đúng yêu cầu. Vui lòng thử lại sau.")
+    : t("Không thể kết nối máy chủ. Vui lòng kiểm tra mạng và thử lại.");
 }
 
 function Meta({ icon: Icon, children }) {
@@ -144,14 +147,14 @@ function StudySetRow({ item }) {
   return (
     <ProfileRow
       to={`/set/${item.id}`}
-      thumb={<IconThumb icon={Layers} />}
+      thumb={<IconThumb icon={Decks} />}
       title={item.title}
       description={item.description}
       badge={<VisibilityBadge visibility={item.visibility} />}
       meta={
         <>
-          <Meta icon={BookOpen}>{item.cardCount} thuật ngữ</Meta>
-          {created ? <span>Tạo ngày {created}</span> : null}
+          <Meta icon={BookOpen}>{t("{cardCount} thuật ngữ", { cardCount: item.cardCount })}</Meta>
+          {created ? <span>{t("Tạo ngày {created}", { created })}</span> : null}
         </>
       }
     />
@@ -164,52 +167,24 @@ function ExamRow({ item, loggedIn }) {
   return (
     <ProfileRow
       to={loggedIn ? target : `/login?next=${encodeURIComponent(target)}`}
-      thumb={<IconThumb icon={ClipboardList} />}
+      thumb={<IconThumb icon={ScrollText} />}
       title={item.title}
       description={item.description}
       badge={<VisibilityBadge visibility={item.visibility} />}
       meta={
         <>
-          {item.grade ? <Meta icon={BookOpen}>{item.grade}</Meta> : null}
-          <Meta icon={Clock}>{item.durationMinutes} phút</Meta>
-          <Meta icon={CircleHelp}>{item.questionCount || 0} câu</Meta>
+          {item.grade ? <Meta icon={BookOpen}>{gradeLabel(item.grade)}</Meta> : null}
+          <Meta icon={Clock}>{t("{durationMinutes} phút", { durationMinutes: item.durationMinutes })}</Meta>
+          <Meta icon={CircleHelp}>{item.questionCount || 0}{" "}{t("câu")}</Meta>
         </>
       }
     />
-  );
-}
-
-function FolderRow({ item }) {
-  const updated = formatDate(item.updatedAt);
-  return (
-    <ProfileRow
-      to={`/folder/${item.id}`}
-      thumb={<IconThumb icon={Folder} />}
-      title={item.title}
-      badge={<VisibilityBadge visibility={item.visibility} />}
-      meta={
-        <>
-          <Meta icon={Layers}>{item.itemCount} tài liệu</Meta>
-          {updated ? <span>Cập nhật {updated}</span> : null}
-        </>
-      }
-    />
-  );
-}
-
-function ListSkeleton() {
-  return (
-    <div className="space-y-3" aria-hidden="true">
-      {Array.from({ length: 4 }).map((_, index) => (
-        <div key={index} className="h-[78px] animate-pulse border border-gg-border bg-gg-panel" />
-      ))}
-    </div>
   );
 }
 
 function Notice({ icon: Icon, title, children, action }) {
   return (
-    <div className="flex flex-col items-center border border-dashed border-gg-border bg-gg-panel/60 px-6 py-14 text-center">
+    <div className="flex flex-col items-center gg-empty px-6 py-14 text-center">
       <Icon className="h-10 w-10 text-gg-accent" />
       <p className="mt-3 text-lg font-bold text-gg-text">{title}</p>
       {children ? <p className="mt-1 max-w-md text-sm text-gg-muted">{children}</p> : null}
@@ -225,15 +200,24 @@ function ProfileHeader({ person, isOwner }) {
       <AvatarMark user={person} size="xl" className="shrink-0 sm:h-28 sm:w-28 sm:text-4xl" />
       <div className="min-w-0">
         <UserIdentityBadge user={person} size="lg" copyable as="h1" />
-        {isOwner ? (
-          <button
-            type="button"
-            onClick={() => openModal("settings")}
-            className="mt-2 text-sm font-semibold text-gg-accent hover:underline"
-          >
-            Chỉnh sửa hồ sơ
-          </button>
-        ) : null}
+        <div className="mt-2 flex flex-wrap items-center gap-3">
+          {isOwner ? (
+            <button
+              type="button"
+              onClick={() => openModal("settings")}
+              className="text-sm font-semibold text-gg-accent hover:underline"
+            >
+              {t("Chỉnh sửa hồ sơ")}
+            </button>
+          ) : null}
+          <ShareButton
+            type="profile"
+            resourceId={person.id}
+            linkKey={person.username}
+            title={person.displayName}
+            className="gg-btn px-3 py-1.5 text-sm"
+          />
+        </div>
       </div>
     </header>
   );
@@ -377,13 +361,7 @@ function ProfileView({ username }) {
   if (loadState === "loading") {
     return (
       <div className="min-h-[calc(100vh-4rem)] bg-gg-bg px-4 py-8 text-gg-text sm:px-8">
-        <div className="mx-auto max-w-5xl">
-          <div className="flex items-center gap-5 pb-8 sm:gap-6" aria-busy="true">
-            <div className="h-24 w-24 shrink-0 animate-pulse rounded-full border border-gg-border bg-gg-panel sm:h-28 sm:w-28" />
-            <div className="h-9 w-56 animate-pulse border border-gg-border bg-gg-panel" />
-          </div>
-          <ListSkeleton />
-        </div>
+        <ThematicLoader size="page" label={t("Đang tải...")} />
       </div>
     );
   }
@@ -395,22 +373,22 @@ function ProfileView({ username }) {
           {loadState === "notfound" ? (
             <Notice
               icon={UserX}
-              title="Không tìm thấy người dùng"
+              title={t("Không tìm thấy người dùng")}
               action={
                 <Link to="/" className="gg-btn-primary px-5 py-2.5 text-sm">
-                  Về trang chủ
+                  {t("Về Đại sảnh")}
                 </Link>
               }
             >
-              Hồ sơ này không tồn tại hoặc không còn khả dụng.
+              {t("Hồ sơ này không tồn tại hoặc không còn khả dụng.")}
             </Notice>
           ) : (
             <Notice
               icon={RefreshCw}
-              title="Không thể tải hồ sơ"
+              title={t("Không thể tải hồ sơ")}
               action={
                 <button type="button" onClick={retryProfile} className="gg-btn-primary px-5 py-2.5 text-sm">
-                  Thử lại
+                  {t("Thử lại")}
                 </button>
               }
             >
@@ -434,16 +412,16 @@ function ProfileView({ username }) {
       : profile;
 
   const renderList = () => {
-    if (!current || current.status === "loading") return <ListSkeleton />;
+    if (!current || current.status === "loading") return <ThematicLoader label={t("Đang tải...")} />;
 
     if (current.status === "error") {
       return (
         <Notice
           icon={RefreshCw}
-          title="Không thể tải danh sách"
+          title={t("Không thể tải danh sách")}
           action={
             <button type="button" onClick={retryTab} className="gg-btn px-5 py-2.5 text-sm">
-              Thử lại
+              {t("Thử lại")}
             </button>
           }
         >
@@ -461,7 +439,7 @@ function ProfileView({ username }) {
           action={
             isOwner ? (
               <Link to={empty.action.to} className="gg-btn-primary px-5 py-2.5 text-sm">
-                <Plus className="h-4 w-4" />
+                <empty.action.icon className="h-5 w-5" />
                 {empty.action.label}
               </Link>
             ) : null
@@ -474,25 +452,32 @@ function ProfileView({ username }) {
       return (
         <Notice
           icon={SearchX}
-          title="Không tìm thấy kết quả"
+          title={t("Không tìm thấy kết quả")}
           action={
             <button type="button" onClick={() => setQuery("")} className="gg-btn px-5 py-2.5 text-sm">
-              Xóa tìm kiếm
+              {t("Xóa tìm kiếm")}
             </button>
           }
         >
-          Không có mục nào khớp với “{query.trim()}”. Thử từ khóa khác nhé.
+          {t("Không có mục nào khớp với “{query}”. Thử từ khóa khác nhé.", { query: query.trim() })}
         </Notice>
       );
     }
 
+    // Hành trang hiện thành balo, giống trang Hành trang thám hiểm
+    if (tab === "folders") {
+      return <BackpackGrid folders={visibleItems.map((item) => ({ ...item, name: item.title }))} />;
+    }
+
     return (
       <div className="space-y-3">
-        {visibleItems.map((item) => {
-          if (tab === "sets") return <StudySetRow key={item.id} item={item} />;
-          if (tab === "exams") return <ExamRow key={item.id} item={item} loggedIn={loggedIn} />;
-          return <FolderRow key={item.id} item={item} />;
-        })}
+        {visibleItems.map((item) =>
+          tab === "sets" ? (
+            <StudySetRow key={item.id} item={item} />
+          ) : (
+            <ExamRow key={item.id} item={item} loggedIn={loggedIn} />
+          )
+        )}
       </div>
     );
   };
@@ -504,7 +489,7 @@ function ProfileView({ username }) {
 
         <div
           role="tablist"
-          aria-label="Nội dung đã tạo"
+          aria-label={t("Nội dung đã tạo")}
           onKeyDown={onTabKeyDown}
           // Đường kẻ vẽ bằng bóng trong: vạch của tab đang chọn vẫn đè lên khi hàng tab cuộn ngang
           className="flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_var(--gg-border)]"
@@ -562,8 +547,8 @@ function ProfileView({ username }) {
                 <button
                   type="button"
                   onClick={() => setQuery("")}
-                  aria-label="Xóa từ khóa"
-                  title="Xóa từ khóa"
+                  aria-label={t("Xóa từ khóa")}
+                  title={t("Xóa từ khóa")}
                   className="absolute top-1/2 right-2 flex h-7 w-7 -translate-y-1/2 items-center justify-center text-gg-muted transition-colors hover:text-gg-text"
                 >
                   <X className="h-4 w-4" />
@@ -572,7 +557,7 @@ function ProfileView({ username }) {
             </div>
             {/* Số kết quả nằm cùng hàng với ô tìm kiếm nên không làm danh sách bị đẩy xuống */}
             <p aria-live="polite" className="shrink-0 text-xs font-medium text-gg-muted">
-              {hasQuery && current?.status === "ready" ? `${visibleItems.length} kết quả` : ""}
+              {hasQuery && current?.status === "ready" ? t("{length} kết quả", { length: visibleItems.length }) : ""}
             </p>
           </div>
 
@@ -607,7 +592,7 @@ function LegacyProfileRedirect({ userId }) {
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-gg-bg px-4 py-8 text-gg-text sm:px-8">
       <div className="mx-auto max-w-3xl pt-8">
-        {error ? <Notice icon={UserX} title={error} /> : <ListSkeleton />}
+        {error ? <Notice icon={UserX} title={error} /> : <ThematicLoader label={t("Đang tải...")} />}
       </div>
     </div>
   );

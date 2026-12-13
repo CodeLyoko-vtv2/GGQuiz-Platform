@@ -3,21 +3,25 @@
   <head>
     <meta charset="UTF-8" />
     <script>
+      // Đặt trước khi vẽ để không nhấp nháy: data-theme (sáng/tối) và data-style (valorant/fantasy)
+      var root = document.documentElement;
+      var theme = "light";
+      var style = "valorant";
       try {
-        var prefs = JSON.parse(localStorage.getItem("ggquiz-appearance") || "{}");
-        var theme = prefs.theme || "dark";
-        document.documentElement.classList.toggle("dark", theme === "dark");
-      } catch (e) {
-        document.documentElement.classList.add("dark");
-      }
+        theme = JSON.parse(localStorage.getItem("ggquiz-appearance") || "{}").theme || "light";
+        if (localStorage.getItem("ggquiz_ui_style") === "fantasy") style = "fantasy";
+      } catch (e) {}
+      root.classList.toggle("dark", theme === "dark");
+      root.dataset.theme = theme === "dark" ? "dark" : "light";
+      root.dataset.style = style;
     </script>
-    <link rel="icon" type="image/png" href="/logo-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/logo-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Rajdhani:wght@500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Philosopher:wght@400;700&display=swap"
       rel="stylesheet"
     />
     <title>GGQuiz - Nền tảng học tập ngoại ngữ đa tiện ích</title>

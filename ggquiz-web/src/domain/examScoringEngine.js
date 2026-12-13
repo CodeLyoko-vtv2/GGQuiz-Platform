@@ -1,3 +1,5 @@
+import { t } from "../i18n";
+
 /**
  * Bộ máy tính điểm đề thi (thang 10 phân cấp). Chỉ gồm hàm thuần túy: không đọc DB, không gọi mạng.
  *
@@ -36,7 +38,7 @@ export function round2(value) {
   return Math.round(number * 100 + 1e-9) / 100;
 }
 
-/** Câu phải chấm tay (hoặc Trợ thủ chấm): tự luận, nói, viết câu, hoặc không có đáp án cố định. */
+/** Câu phải chấm tay (hoặc Thần thú hộ mệnh chấm): tự luận, nói, viết câu, hoặc không có đáp án cố định. */
 export function isManualQuestion(question) {
   if (MANUAL_TYPES.has(normalizeType(question?.type))) return true;
   return !String(question?.correctKey || "").trim();
@@ -152,7 +154,7 @@ export function buildScoreStructure(questions) {
     return {
       key: part.key,
       index: partIndex,
-      title: part.title || `Phần ${partIndex + 1}`,
+      title: part.title || t("Phần {value}", { value: partIndex + 1 }),
       maxScore: PART_MAX_POINTS,
       groups: part.groups.map((group, groupIndex) => ({
         key: group.key,

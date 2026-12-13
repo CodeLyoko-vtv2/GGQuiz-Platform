@@ -8,6 +8,8 @@ const {
   addFolderItem,
   removeFolderItem,
   getMyExams,
+  reorderFolderItems,
+  setItemProgress,
 } = require("../controllers/folderController");
 const authMiddleware = require("../middleware/authMiddleware");
 const optionalAuthMiddleware = require("../middleware/optionalAuthMiddleware");
@@ -24,6 +26,8 @@ router.put("/:id", authMiddleware, updateFolder);
 router.patch("/:id", authMiddleware, updateFolder);
 router.delete("/:id", authMiddleware, deleteFolder);
 router.post("/:id/items", authMiddleware, addFolderItem);
+router.put("/:id/items/order", authMiddleware, reorderFolderItems);
+router.put("/:id/items/:itemId/progress", authMiddleware, setItemProgress);
 router.delete("/:id/items/:itemId", authMiddleware, removeFolderItem);
 router.delete("/:id/items", authMiddleware, removeFolderItem);
 

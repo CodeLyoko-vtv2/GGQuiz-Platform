@@ -2,8 +2,10 @@ import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Mail } from "lucide-react";
 import api from "../api/client";
+import AuthShell from "../components/auth/AuthShell";
 import useCountdown from "../components/auth/useCountdown";
 import { authError, emailError, inputClass } from "../utils/authForm";
+import { t } from "../i18n";
 
 function VerifyEmail() {
   const location = useLocation();
@@ -38,18 +40,20 @@ function VerifyEmail() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gg-bg px-4 py-10">
-      <div className="gg-card w-full max-w-md p-8 text-center">
+    <AuthShell code="VERIFY">
+      <div className="text-center">
         <Mail className="mx-auto h-10 w-10 text-gg-accent" />
-        <h1 className="mt-4 font-display text-2xl font-bold tracking-wide text-gg-text uppercase">Xác nhận email</h1>
+        <h1 className="mt-4 font-display text-2xl font-bold tracking-wide text-gg-text uppercase">{t("Xác nhận email")}</h1>
         <p className="mt-3 text-sm leading-relaxed text-gg-muted">
           {location.state?.justSent ? (
             <>
-              Chúng tôi đã gửi liên kết xác nhận đến <strong className="text-gg-text">{sentTo}</strong>. Hãy mở hộp thư
-              (kiểm tra cả mục Spam) rồi bấm <strong>Xác nhận email</strong>.
+              {t("Chúng tôi đã gửi liên kết xác nhận đến {email}. Hãy mở hộp thư (kiểm tra cả mục Spam) rồi bấm {action}.", {
+                email: <strong className="text-gg-text">{sentTo}</strong>,
+                action: <strong>{t("Xác nhận email")}</strong>,
+              })}
             </>
           ) : (
-            "Bấm liên kết trong thư xác nhận để kích hoạt tài khoản. Chưa thấy thư hoặc liên kết đã quá 24 giờ thì gửi lại bên dưới."
+            t("Bấm liên kết trong thư xác nhận để kích hoạt tài khoản. Chưa thấy thư hoặc liên kết đã quá 24 giờ thì gửi lại bên dưới.")
           )}
         </p>
 
@@ -62,7 +66,7 @@ function VerifyEmail() {
               setError("");
             }}
             placeholder="ban@email.com"
-            aria-label="Email đã đăng ký"
+            aria-label={t("Email đã đăng ký")}
             className={`${inputClass} text-center`}
           />
           {error ? (
@@ -76,22 +80,22 @@ function VerifyEmail() {
             </p>
           ) : null}
           <button type="submit" disabled={busy || wait > 0} className="gg-btn w-full px-4 py-3 text-sm disabled:opacity-60">
-            {busy ? "Đang gửi..." : wait > 0 ? `Gửi lại sau ${wait}s` : "Gửi lại email xác nhận"}
+            {busy ? t("Đang gửi...") : wait > 0 ? t("Gửi lại sau {wait}s", { wait }) : t("Gửi lại email xác nhận")}
           </button>
         </form>
 
         <p className="mt-5 text-sm text-gg-muted">
-          Đã xác nhận xong?{" "}
+          {t("Đã xác nhận xong?")}{" "}
           <Link to="/login" className="font-semibold text-gg-accent hover:text-gg-text">
-            Đăng nhập
+            {t("Đăng nhập")}
           </Link>
           {" · "}
           <Link to="/register" className="font-semibold text-gg-accent hover:text-gg-text">
-            Dùng email khác
+            {t("Dùng email khác")}
           </Link>
         </p>
       </div>
-    </div>
+    </AuthShell>
   );
 }
 

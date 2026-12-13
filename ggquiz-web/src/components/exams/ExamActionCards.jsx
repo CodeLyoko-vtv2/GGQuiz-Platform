@@ -4,6 +4,8 @@ import toast from "react-hot-toast";
 import { ClipboardPen, Play, Radio, ShieldCheck, Trophy } from "lucide-react";
 import { getApiErrorMessage } from "../../api/client";
 import { createLiveSession } from "../../api/liveExamApi";
+import { t } from "../../i18n";
+import ThematicLoader from "../common/ThematicLoader";
 
 const primaryClass =
   "gg-btn-primary px-6 py-2.5 text-sm whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-60";
@@ -45,48 +47,48 @@ function ExamActionCards({ examId, isOwner }) {
   return (
     <section className={`mb-8 grid gap-4 ${isOwner ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
       <ActionCard
-        eyebrow="Luyện tập"
+        eyebrow={t("Luyện tập")}
         icon={Play}
-        description="Làm đề online, chấm ngay khi nộp. Điểm không tính vào kỳ thi thật."
+        description={t("Luyện bí kíp online, chấm ngay khi nộp. Điểm không tính vào kỳ thi thật.")}
       >
         <Link to={`/exams/${examId}/take`} className={primaryClass}>
           <Play className="h-4 w-4" />
-          Thi thử
+          {t("Thi thử")}
         </Link>
       </ActionCard>
 
       {isOwner ? (
         <>
           <ActionCard
-            eyebrow="Tổ chức thi"
+            eyebrow={t("Tổ chức thi")}
             icon={Radio}
-            description="Tạo phòng thi thật, phát mã cho học sinh và giám sát gian lận."
+            description={t("Tạo phòng thi thật, phát mã cho học sinh và giám sát gian lận.")}
           >
             <button type="button" onClick={host} disabled={hosting} className={secondaryClass}>
-              <ShieldCheck className="h-4 w-4" />
-              {hosting ? "Đang mở phòng..." : "Tổ chức thi"}
+              {hosting ? <ThematicLoader size="inline" /> : <ShieldCheck className="h-4 w-4" />}
+              {hosting ? t("Đang mở phòng...") : t("Tổ chức thi")}
             </button>
           </ActionCard>
           <ActionCard
-            eyebrow="Quản lý đánh giá"
+            eyebrow={t("Quản lý đánh giá")}
             icon={ClipboardPen}
-            description="Xem các đợt thi của đề này, chấm bài và công bố điểm."
+            description={t("Xem các đợt thi của bí kíp này, chấm bài và công bố điểm.")}
           >
             <Link to={`/exams/${examId}/grading`} className={secondaryClass}>
               <ClipboardPen className="h-4 w-4" />
-              Chấm thi
+              {t("Chấm thi")}
             </Link>
           </ActionCard>
         </>
       ) : (
         <ActionCard
-          eyebrow="Tra cứu điểm"
+          eyebrow={t("Tra cứu điểm")}
           icon={Trophy}
-          description="Xem điểm thi thật của bạn ở đề này và gửi yêu cầu phúc khảo."
+          description={t("Xem điểm thi thật của bạn ở bí kíp này và gửi yêu cầu phúc khảo.")}
         >
           <Link to={`/exams/${examId}/results`} className={secondaryClass}>
             <Trophy className="h-4 w-4" />
-            Kết quả thi
+            {t("Kết quả thi")}
           </Link>
         </ActionCard>
       )}

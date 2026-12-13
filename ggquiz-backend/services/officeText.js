@@ -1,4 +1,4 @@
-// Đọc đầy đủ nội dung tệp PowerPoint và Excel cho Trợ thủ: chữ trên từng slide (kèm bảng, sơ đồ,
+// Đọc đầy đủ nội dung tệp PowerPoint và Excel cho Thần thú hộ mệnh: chữ trên từng slide (kèm bảng, sơ đồ,
 // biểu đồ, ghi chú) và từng trang tính theo hàng/cột (cả số, ngày, kết quả công thức).
 //
 // Khác bộ đọc của công cụ Từ điển (chỉ lấy chữ cần dịch), ở đây số liệu và cấu trúc phải giữ nguyên.

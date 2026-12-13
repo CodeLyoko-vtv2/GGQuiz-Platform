@@ -83,7 +83,7 @@ export default function ReportsPage() {
                 </Typography.Paragraph>
                 {row.target ? (
                   <Typography.Paragraph>
-                    Đề thi: {row.target.title} {row.target.hidden ? "(đã ẩn)" : ""}
+                    Bí kíp: {row.target.title} {row.target.hidden ? "(đã ẩn)" : ""}
                   </Typography.Paragraph>
                 ) : null}
               </div>
@@ -111,7 +111,7 @@ export default function ReportsPage() {
               render: (_, row) => (
                 <Space wrap>
                   <Button size="small" onClick={() => act(row.id, "hide_exam", "resolved")}>
-                    Ẩn đề thi
+                    Ẩn bí kíp
                   </Button>
                   <Button size="small" onClick={() => act(row.id, "warn_user", "resolved")}>
                     Cảnh cáo

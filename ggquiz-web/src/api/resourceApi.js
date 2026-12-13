@@ -1,22 +1,23 @@
 import api from "./client";
+import { t } from "../i18n";
 
 /** Mô tả từng loại tài liệu có menu "...": đường dẫn API, trang chỉnh sửa, tham số Thời khóa biểu. */
 export const RESOURCES = {
   studyset: {
     apiPath: "/studysets",
-    noun: "học phần",
+    get noun() { return t("bộ thẻ"); },
     editPath: (id) => `/edit-set/${id}`,
     plannerParam: "studySet",
   },
   exam: {
     apiPath: "/exams",
-    noun: "đề thi",
+    get noun() { return t("bí kíp"); },
     editPath: (id) => `/exams/${id}/edit`,
     plannerParam: "exam",
   },
   folder: {
     apiPath: "/folders",
-    noun: "thư mục",
+    get noun() { return t("hành trang"); },
   },
 };
 

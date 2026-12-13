@@ -1,4 +1,5 @@
 import { speechLocale } from "../data/languages";
+import { t } from "../i18n";
 
 const API_BASE = "http://localhost:5000/api";
 // Google TTS chỉ nhận đoạn ngắn nên văn bản dài được đọc nối tiếp từng đoạn
@@ -81,7 +82,7 @@ async function fetchSpeech(text, lang, signal) {
 
   const response = await fetch(`${API_BASE}/tts?${params.toString()}`, { signal });
   if (!response.ok) {
-    let message = "Không tạo được âm thanh";
+    let message = t("Không tạo được âm thanh");
     try {
       const data = await response.json();
       message = data.message || message;
@@ -110,14 +111,17 @@ export function prefetchSpeech(text, code = "auto") {
   }
 }
 
-function playAudio(blob, { rate = 1, onStart } = {}) {
+function playAudio(blob, { rate = 1, onStart, route } = {}) {
   const objectUrl = URL.createObjectURL(blob);
 
   return new Promise((resolve, reject) => {
     const audio = new Audio(objectUrl);
     currentAudio = audio;
+    // Nơi gọi muốn đưa tiếng qua Web Audio (đặt trái/phải) thì nối ở đây
+    const unroute = route?.(audio);
 
     const cleanup = () => {
+      unroute?.();
       URL.revokeObjectURL(objectUrl);
       if (currentAudio === audio) currentAudio = null;
     };
@@ -133,7 +137,7 @@ function playAudio(blob, { rate = 1, onStart } = {}) {
     };
     audio.onerror = () => {
       cleanup();
-      reject(new Error("Không phát được tệp âm thanh"));
+      reject(new Error(t("Không phát được tệp âm thanh")));
     };
 
     audio.playbackRate = rate;
@@ -209,7 +213,8 @@ export async function speakSequence(items) {
 /**
  * Ưu tiên Google Translate TTS (đa ngôn ngữ), fallback Web Speech API.
  * Promise kết thúc khi đọc xong hoặc khi bị `stopSpeaking()`.
- * options: { lang, rate (tốc độ đọc), onStart (gọi khi tiếng bắt đầu phát) }
+ * options: { lang, rate (tốc độ đọc), onStart (gọi khi tiếng bắt đầu phát),
+ *   route(audio) (nối thẻ audio vào Web Audio, trả về hàm tháo; giọng đọc dự phòng của trình duyệt không nối được) }
  */
 export async function speakText(text, options = {}) {
   const chunks = splitForSpeech(text);

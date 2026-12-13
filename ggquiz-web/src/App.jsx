@@ -19,7 +19,7 @@ import Home from "./pages/Home";
 import Landing from "./pages/Landing";
 import Login from "./pages/Login";
 import FolderDetail from "./pages/FolderDetail";
-import MyLibrary from "./pages/MyLibrary";
+import Inventory from "./pages/Inventory";
 import ProfilePage from "./pages/ProfilePage";
 import QuizMode from "./pages/QuizMode";
 import Register from "./pages/Register";
@@ -33,6 +33,7 @@ import ExamDetail from "./pages/exams/ExamDetail";
 import EditExam from "./pages/exams/EditExam";
 import ExamTaking from "./pages/exams/ExamTaking";
 import LiveExamHost from "./pages/exams/LiveExamHost";
+import JoinRoom from "./pages/exams/JoinRoom";
 import LiveExamTaking from "./pages/exams/LiveExamTaking";
 import ExamGradingPage from "./pages/exams/ExamGradingPage";
 import ExamResultsPage from "./pages/exams/ExamResultsPage";
@@ -44,8 +45,11 @@ import FlashcardDashboard from "./pages/FlashcardDashboard";
 import { UserSettingsProvider } from "./context/UserSettingsContext";
 import ProfileHost from "./components/profile/ProfileHost";
 import CurriculumLibrary from "./pages/curriculum/CurriculumLibrary";
+import BookshelfView from "./pages/curriculum/BookshelfView";
 import TextbookOverview from "./pages/curriculum/TextbookOverview";
 import BookWorkspace from "./pages/curriculum/BookWorkspace";
+import UiSoundEffects from "./components/common/UiSoundEffects";
+import { t, useLocale } from "./i18n";
 
 function isAuthenticated() {
   const token = localStorage.getItem("token");
@@ -101,7 +105,7 @@ function AuthTokenHandler() {
     const nextParams = new URLSearchParams(searchParams);
     nextParams.delete("auth_token");
     setSearchParams(nextParams, { replace: true });
-    toast.success("Email đã xác nhận! Chào mừng bạn đến GGQuiz.");
+    toast.success(t("Email đã xác nhận! Chào mừng bạn đến GGQuiz."));
     navigate("/", { replace: true });
     window.location.replace("/");
   }, [searchParams, setSearchParams, navigate]);
@@ -141,7 +145,16 @@ function ProtectedRoute({ keepPath = false }) {
   return <Outlet />;
 }
 
+/** Đường dẫn cũ: chuyển sang địa chỉ mới và giữ nguyên tham số (?create=1). */
+function MovedRoute({ to }) {
+  const { search } = useLocation();
+  return <Navigate to={to + search} replace />;
+}
+
 function App() {
+  // Đổi ngôn ngữ thì vẽ lại cả cây (không dựng lại), nên mọi t() lấy bản dịch mới
+  useLocale();
+
   return (
     <BrowserRouter>
       <UserSettingsProvider>
@@ -151,27 +164,18 @@ function App() {
         containerStyle={{ top: 68 }}
         toastOptions={{
           duration: 3500,
+          className: "gg-menu",
           style: {
-            background: "#0f172a",
-            color: "#ffffff",
-            border: "1px solid rgba(168, 85, 247, 0.55)",
-            boxShadow: "0 0 20px rgba(147, 51, 234, 0.25)",
+            background: "var(--gg-panel)",
+            color: "var(--gg-text)",
+            borderRadius: "var(--gg-radius)",
           },
-          success: {
-            iconTheme: {
-              primary: "#a855f7",
-              secondary: "#0f172a",
-            },
-          },
-          error: {
-            iconTheme: {
-              primary: "#ef4444",
-              secondary: "#0f172a",
-            },
-          },
+          success: { iconTheme: { primary: "var(--gg-accent)", secondary: "var(--gg-on-accent)" } },
+          error: { iconTheme: { primary: "var(--gg-danger-text)", secondary: "var(--gg-panel)" } },
         }}
       />
       <AuthTokenHandler />
+      <UiSoundEffects />
       <Routes>
         <Route path="/" element={<RootRoute />} />
         <Route
@@ -213,6 +217,8 @@ function App() {
         <Route element={<ProtectedRoute keepPath />}>
           <Route element={<MainLayout />}>
             <Route path="/exams/:id" element={<ExamDetail />} />
+            {/* Liên kết mời vào phòng thi */}
+            <Route path="/join/:code" element={<JoinRoom />} />
             {/* Chấm thi và kết quả chỉ xem trong phạm vi một đề */}
             <Route path="/exams/:id/grading/:sessionId?" element={<ExamGradingPage />} />
             <Route path="/exams/:id/results/:sessionId?" element={<ExamResultsPage />} />
@@ -234,6 +240,7 @@ function App() {
         <Route element={<ProtectedRoute keepPath />}>
           <Route element={<MainLayout />}>
             <Route path="/curriculum" element={<CurriculumLibrary />} />
+            <Route path="/curriculum/shelves/:shelfId" element={<BookshelfView />} />
             <Route path="/curriculum/:id" element={<TextbookOverview />} />
           </Route>
           {/* Không gian học dùng cả màn hình */}
@@ -245,7 +252,9 @@ function App() {
           <Route element={<MainLayout />}>
             <Route path="/create-set" element={<CreateSet />} />
             <Route path="/edit-set/:id" element={<EditSet />} />
-            <Route path="/library" element={<MyLibrary />} />
+            <Route path="/inventory" element={<Inventory />} />
+            {/* Kho cá nhân từng nằm ở /library */}
+            <Route path="/library" element={<MovedRoute to="/inventory" />} />
             <Route path="/profile" element={<UserProfile />} />
             <Route path="/search" element={<SearchResults />} />
             <Route path="/flashcards" element={<FlashcardDashboard />} />
@@ -261,7 +270,7 @@ function App() {
             <Route path="/ai-generator" element={<Navigate to="/" replace />} />
             <Route
               path="/create-folder"
-              element={<Navigate to="/library?create=1" replace />}
+              element={<Navigate to="/inventory?create=1" replace />}
             />
             {/* Mục Lời giải và trình đọc cũ đã gộp vào Giáo trình */}
             <Route path="/textbooks/*" element={<Navigate to="/curriculum" replace />} />

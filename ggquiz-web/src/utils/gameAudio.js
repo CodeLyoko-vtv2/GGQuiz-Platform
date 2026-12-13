@@ -29,6 +29,12 @@ export function unlockAudio() {
   return context;
 }
 
+/** Đóng hẳn khi rời trò chơi; lần `unlockAudio()` sau mở ngữ cảnh mới. */
+export function closeAudio() {
+  context?.close().catch(() => {});
+  context = null;
+}
+
 function envelope(audio, gain, delay, duration) {
   const node = audio.createGain();
   const start = audio.currentTime + delay;
@@ -69,24 +75,66 @@ const arpeggio = (audio, notes, step, options) =>
   notes.forEach((freq, i) => tone(audio, { ...options, freq, delay: i * step }));
 
 const EFFECTS = {
-  laser: (a) => tone(a, { freq: 1100, to: 220, type: "sawtooth", duration: 0.1, gain: 0.05 }),
   explosion: (a) => {
     noise(a, { duration: 0.45, gain: 0.22 });
     tone(a, { freq: 130, to: 40, type: "sine", duration: 0.4, gain: 0.22 });
   },
-  correct: (a) => arpeggio(a, [660, 880, 1320], 0.07, { type: "triangle", duration: 0.13, gain: 0.14 }),
-  wrong: (a) => {
-    tone(a, { freq: 190, to: 120, duration: 0.22, gain: 0.08 });
-    tone(a, { freq: 150, to: 90, type: "sawtooth", duration: 0.25, gain: 0.07, delay: 0.05 });
-  },
-  shield: (a) => {
-    noise(a, { duration: 0.28, gain: 0.18, from: 700 });
-    tone(a, { freq: 220, to: 55, type: "sine", duration: 0.35, gain: 0.28 });
-  },
-  emp: (a) => tone(a, { freq: 80, to: 1700, type: "sine", duration: 0.7, gain: 0.18 }),
   start: (a) => arpeggio(a, [330, 495, 660], 0.08, { duration: 0.1, gain: 0.06 }),
   win: (a) => arpeggio(a, [523, 659, 784, 1047, 1319], 0.11, { duration: 0.2, gain: 0.07 }),
   lose: (a) => arpeggio(a, [392, 330, 262, 196], 0.16, { type: "sawtooth", duration: 0.24, gain: 0.07 }),
+  // Chiến Cơ Huyền Thoại
+  "shoot-orb": (a) => tone(a, { freq: 880, to: 1500, type: "sine", duration: 0.14, gain: 0.08 }),
+  "shoot-slug": (a) => {
+    for (let i = 0; i < 4; i += 1) noise(a, { duration: 0.05, gain: 0.07, from: 3200, to: 500, delay: i * 0.07 });
+  },
+  "shoot-bamboo": (a) => tone(a, { freq: 420, to: 160, type: "triangle", duration: 0.12, gain: 0.1 }),
+  "shoot-laser": (a) => tone(a, { freq: 1900, to: 320, type: "sawtooth", duration: 0.14, gain: 0.045 }),
+  bamboo: (a) => {
+    tone(a, { freq: 640, to: 380, type: "triangle", duration: 0.07, gain: 0.13 });
+    tone(a, { freq: 940, to: 600, type: "triangle", duration: 0.05, gain: 0.06, delay: 0.03 });
+  },
+  bun: (a) => {
+    noise(a, { duration: 0.2, gain: 0.16, from: 900, to: 90 });
+    arpeggio(a, [300, 450, 600], 0.035, { type: "sine", duration: 0.09, gain: 0.12 });
+  },
+  lock: (a) => arpeggio(a, [990, 990, 1320], 0.14, { duration: 0.07, gain: 0.05 }),
+  missile: (a) => {
+    noise(a, { duration: 0.3, gain: 0.2, from: 2400, to: 100 });
+    tone(a, { freq: 90, to: 35, type: "sine", duration: 0.28, gain: 0.2 });
+  },
+  comet: (a) => {
+    noise(a, { duration: 0.8, gain: 0.12, from: 500, to: 3800 });
+    tone(a, { freq: 180, to: 900, type: "triangle", duration: 0.75, gain: 0.12 });
+  },
+  leap: (a) => tone(a, { freq: 200, to: 720, type: "triangle", duration: 0.45, gain: 0.14 }),
+  charge: (a) => tone(a, { freq: 120, to: 1400, type: "sawtooth", duration: 0.5, gain: 0.05 }),
+  beam: (a) => {
+    noise(a, { duration: 0.8, gain: 0.24, from: 4200, to: 160 });
+    tone(a, { freq: 70, to: 45, type: "sawtooth", duration: 0.8, gain: 0.18 });
+    tone(a, { freq: 140, to: 95, type: "square", duration: 0.75, gain: 0.06 });
+  },
+  alarm: (a) => {
+    for (let i = 0; i < 3; i += 1) tone(a, { freq: 520, to: 300, type: "square", duration: 0.34, gain: 0.08, delay: i * 0.4 });
+  },
+  bossdown: (a) => {
+    noise(a, { duration: 1.1, gain: 0.3, from: 2600, to: 60 });
+    tone(a, { freq: 110, to: 28, type: "sine", duration: 1.2, gain: 0.3 });
+    arpeggio(a, [523, 784, 1047], 0.12, { type: "triangle", duration: 0.25, gain: 0.08 });
+  },
+  breach: (a) => {
+    noise(a, { duration: 0.35, gain: 0.2, from: 600, to: 60 });
+    tone(a, { freq: 160, to: 40, type: "sine", duration: 0.4, gain: 0.28 });
+  },
+  reflect: (a) => tone(a, { freq: 1300, to: 2400, type: "triangle", duration: 0.12, gain: 0.09 }),
+  ready: (a) => arpeggio(a, [784, 1175], 0.08, { type: "triangle", duration: 0.14, gain: 0.1 }),
+  pickup: (a) => arpeggio(a, [988, 1319, 1976], 0.05, { type: "sine", duration: 0.1, gain: 0.09 }),
+  heal: (a) => arpeggio(a, [392, 523, 659, 784], 0.07, { type: "sine", duration: 0.2, gain: 0.1 }),
+  freeze: (a) => {
+    noise(a, { duration: 0.6, gain: 0.1, from: 7000, to: 2500 });
+    arpeggio(a, [2093, 1568, 1175], 0.08, { type: "sine", duration: 0.25, gain: 0.07 });
+  },
+  boost: (a) => arpeggio(a, [220, 330, 440, 660, 880], 0.045, { type: "sawtooth", duration: 0.12, gain: 0.05 }),
+  wave: (a) => arpeggio(a, [440, 660], 0.12, { type: "square", duration: 0.14, gain: 0.05 }),
 };
 
 export function playSound(name) {

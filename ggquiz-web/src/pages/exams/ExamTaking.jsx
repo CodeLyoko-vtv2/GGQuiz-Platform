@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Loader2,
   LogOut,
 } from "lucide-react";
 import api, { getApiErrorMessage } from "../../api/client";
@@ -23,6 +22,8 @@ import {
   stripHtml,
   submissionLengthLabel,
 } from "../../utils/examFormats";
+import { t } from "../../i18n";
+import ThematicLoader from "../../components/common/ThematicLoader";
 
 function formatTime(totalSeconds) {
   const safe = Math.max(0, totalSeconds);
@@ -31,7 +32,7 @@ function formatTime(totalSeconds) {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
-/** Cho biết phần tự luận đã được Trợ thủ chấm chưa; chưa thì cho chấm lại. */
+/** Cho biết phần tự luận đã được Thần thú hộ mệnh chấm chưa; chưa thì cho chấm lại. */
 function EssayNotice({ grade, grading, onRetry }) {
   const { result, error, fromServer } = grade;
   if (!result.manualCount) return null;
@@ -40,7 +41,7 @@ function EssayNotice({ grade, grading, onRetry }) {
     const graded = fromServer && Object.values(result.questions).some((q) => q.isManual && q.answered);
     return graded ? (
       <p className="mt-4 text-sm font-semibold text-emerald-600">
-        Trợ thủ đã chấm phần tự luận, xem nhận xét trong bài đã nộp.
+        {t("Thần thú hộ mệnh đã chấm phần tự luận, xem nhận xét trong bài đã nộp.")}
       </p>
     ) : null;
   }
@@ -50,8 +51,7 @@ function EssayNotice({ grade, grading, onRetry }) {
       <p className="flex items-start gap-2 text-sm text-amber-800">
         <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
         <span>
-          {error || `Còn ${result.pendingCount} câu tự luận chưa chấm được.`} Điểm hiện tại chưa gồm các
-          câu này.
+          {error || t("Còn {pendingCount} câu tự luận chưa chấm được.", { pendingCount: result.pendingCount })}{" "}{t("Điểm hiện tại chưa gồm các câu này.")}
         </span>
       </p>
       <button
@@ -60,8 +60,8 @@ function EssayNotice({ grade, grading, onRetry }) {
         disabled={grading}
         className="mt-3 inline-flex items-center gap-2 rounded-xl bg-amber-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-amber-700 disabled:opacity-60"
       >
-        {grading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-        {grading ? "Đang chấm..." : "Chấm lại phần tự luận"}
+        {grading ? <ThematicLoader size="inline" /> : null}
+        {grading ? t("Đang chấm...") : t("Chấm lại phần tự luận")}
       </button>
     </div>
   );
@@ -120,7 +120,7 @@ function ExamTaking() {
       setRemaining((prev) => {
         if (prev <= 1) {
           clearInterval(timer);
-          toast.error("Hết giờ! Hệ thống sẽ nộp bài.");
+          toast.error(t("Hết giờ! Hệ thống sẽ nộp bài."));
           return 0;
         }
         return prev - 1;
@@ -174,7 +174,7 @@ function ExamTaking() {
   if (!exam && !loadError) {
     return (
       <div className="bg-gray-50 px-8 py-12">
-        <p className="text-center text-sm text-gray-500">Đang tải đề thi...</p>
+        <ThematicLoader size="page" label={t("Đang tải bí kíp...")} />
       </div>
     );
   }
@@ -187,15 +187,15 @@ function ExamTaking() {
 
   if (phase === "result" && grade) {
     const { result } = grade;
-    // Lần chấm đầu của bài có tự luận: chờ Trợ thủ rồi mới hiện điểm
+    // Lần chấm đầu của bài có tự luận: chờ Thần thú hộ mệnh rồi mới hiện điểm
     if (grading && !grade.fromServer && result.pendingCount) {
       return (
         <div className="flex min-h-screen items-center justify-center bg-slate-100 px-4">
           <div className="max-w-md text-center" role="status">
-            <Loader2 className="mx-auto h-10 w-10 animate-spin text-purple-600" />
-            <h1 className="mt-4 text-xl font-extrabold text-gray-900">Trợ thủ đang chấm bài...</h1>
+            <ThematicLoader size="inline" className="h-10! w-10! text-gg-accent" />
+            <h1 className="mt-4 text-xl font-extrabold text-gray-900">{t("Thần thú hộ mệnh đang chấm bài...")}</h1>
             <p className="mt-2 text-sm text-slate-500">
-              Phần tự luận được chấm và nhận xét ngay. Việc này có thể mất một, hai phút.
+              {t("Phần tự luận được chấm và nhận xét ngay. Việc này có thể mất một, hai phút.")}
             </p>
           </div>
         </div>
@@ -225,7 +225,7 @@ function ExamTaking() {
       <div className="min-h-screen bg-slate-100 px-3 py-4 sm:px-6">
         <div className="mx-auto max-w-4xl space-y-5">
           <div className="rounded-2xl border border-gray-200 bg-white px-5 py-4 shadow-sm">
-            <p className="text-xs font-bold tracking-wide text-purple-600 uppercase">Xem lại bài đã nộp</p>
+            <p className="text-xs font-bold tracking-wide text-purple-600 uppercase">{t("Xem lại bài đã nộp")}</p>
             <h1 className="mt-1 text-xl font-extrabold [overflow-wrap:anywhere] text-gray-900 sm:text-2xl">
               {exam.title}
             </h1>
@@ -236,7 +236,7 @@ function ExamTaking() {
                 className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-indigo-700"
               >
                 <CheckCircle2 className="h-4 w-4" />
-                Quay lại kết quả
+                {t("Quay lại kết quả")}
               </button>
               <button
                 type="button"
@@ -244,7 +244,7 @@ function ExamTaking() {
                 className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-bold text-gray-700 transition hover:bg-gray-50"
               >
                 <ArrowLeft className="h-4 w-4" />
-                Quay về chi tiết đề thi
+                {t("Quay về chi tiết bí kíp")}
               </button>
             </div>
           </div>
@@ -285,7 +285,7 @@ function ExamTaking() {
   };
 
   const handleExit = () => {
-    if (window.confirm("Bạn có chắc muốn thoát bài thi? Tiến độ sẽ không được lưu.")) {
+    if (window.confirm(t("Bạn có chắc muốn thoát bài thi? Tiến độ sẽ không được lưu."))) {
       navigate(`/exams/${exam.id}`);
     }
   };
@@ -296,7 +296,7 @@ function ExamTaking() {
         {/* Left: questions ~70% */}
         <section className="min-w-0 flex-1 lg:w-[70%]">
           <div className="mb-4 rounded-2xl border border-gray-200 bg-white px-5 py-4 shadow-sm">
-            <p className="text-xs font-bold tracking-wide text-purple-600 uppercase">Phòng thi</p>
+            <p className="text-xs font-bold tracking-wide text-purple-600 uppercase">{t("Phòng thi")}</p>
             <h1 className="mt-1 text-xl font-extrabold text-gray-900 sm:text-2xl">
               {exam.title}
             </h1>
@@ -323,10 +323,10 @@ function ExamTaking() {
           <div className="flex h-full flex-col gap-4">
             <div className="rounded-2xl border border-red-100 bg-white p-5 shadow-sm">
               <p className="text-center text-xs font-bold tracking-[0.14em] text-red-500 uppercase">
-                Thời gian còn lại
+                {t("Thời gian còn lại")}
               </p>
               <p
-                className={`mt-2 text-center text-5xl font-black tabular-nums ${
+                className={`mt-2 text-center font-mono text-5xl font-black tabular-nums ${
                   remaining <= 60 ? "text-red-600" : "text-red-500"
                 }`}
               >
@@ -339,12 +339,12 @@ function ExamTaking() {
                 />
               </div>
               <p className="mt-2 text-center text-xs text-gray-400">
-                Tổng thời gian: {exam.durationMinutes} phút
+                {t("Tổng thời gian: {durationMinutes} phút", { durationMinutes: exam.durationMinutes })}
               </p>
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
-              <p className="mb-3 text-sm font-bold text-gray-800">Danh sách câu hỏi</p>
+              <p className="mb-3 text-sm font-bold text-gray-800">{t("Danh sách câu hỏi")}</p>
               <div className="grid grid-cols-5 gap-2 sm:grid-cols-6 lg:grid-cols-5">
                 {questions.map((question, index) => {
                   const answered = isAnswered(question);
@@ -370,15 +370,15 @@ function ExamTaking() {
               <div className="mt-4 space-y-1.5 text-xs text-gray-500">
                 <p>
                   <span className="mr-2 inline-block h-3 w-3 rounded bg-gray-100" />
-                  Chưa trả lời
+                  {t("Chưa trả lời")}
                 </p>
                 <p>
                   <span className="mr-2 inline-block h-3 w-3 rounded bg-blue-600" />
-                  Đã trả lời
+                  {t("Đã trả lời")}
                 </p>
                 <p>
                   <span className="mr-2 inline-block h-3 w-3 rounded ring-2 ring-blue-500" />
-                  Đang xem
+                  {t("Đang xem")}
                 </p>
               </div>
             </div>
@@ -387,7 +387,7 @@ function ExamTaking() {
       </div>
 
       {/* Bottom bar */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-white/95 px-3 py-3 shadow-[0_-8px_30px_rgba(15,23,42,0.08)] backdrop-blur sm:px-6">
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-gg-panel/95 px-3 py-3 shadow-[0_-8px_30px_rgba(15,23,42,0.08)] backdrop-blur sm:px-6">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
           <button
             type="button"
@@ -396,7 +396,7 @@ function ExamTaking() {
             className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-bold text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <ChevronLeft className="h-4 w-4" />
-            Câu trước
+            {t("Câu trước")}
           </button>
 
           <div className="flex flex-wrap items-center justify-center gap-2">
@@ -406,7 +406,7 @@ function ExamTaking() {
               className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-5 py-2.5 text-sm font-bold text-white shadow-md transition hover:bg-red-700"
             >
               <CheckCircle2 className="h-4 w-4" />
-              Nộp bài
+              {t("Nộp bài")}
             </button>
             <button
               type="button"
@@ -414,7 +414,7 @@ function ExamTaking() {
               disabled={currentIndex >= questions.length - 1}
               className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
             >
-              Câu tiếp theo
+              {t("Câu tiếp theo")}
               <ChevronRight className="h-4 w-4" />
             </button>
           </div>
@@ -425,20 +425,20 @@ function ExamTaking() {
             className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-bold text-rose-600 transition hover:bg-rose-100"
           >
             <LogOut className="h-4 w-4" />
-            Thoát bài thi
+            {t("Thoát bài thi")}
           </button>
         </div>
         <p className="mx-auto mt-1 max-w-7xl text-center text-[11px] text-gray-400 sm:text-left">
-          Đang xem câu {currentIndex + 1}/{questions.length}
+          {t("Đang xem câu")}{" "}{currentIndex + 1}/{questions.length}
           {current
-            ? ` · ${isAnswered(current) ? "Đã trả lời" : "Chưa trả lời"}`
+            ? ` · ${isAnswered(current) ? t("Đã trả lời") : t("Chưa trả lời")}`
             : ""}
         </p>
       </div>
 
       {/* Hidden link for a11y / fallback */}
       <Link to={`/exams/${exam.id}`} className="sr-only">
-        Quay lại chi tiết đề
+        {t("Quay lại chi tiết bí kíp")}
       </Link>
     </div>
   );

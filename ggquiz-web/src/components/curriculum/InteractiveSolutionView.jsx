@@ -4,6 +4,8 @@ import useSpeechPlayer from "../../hooks/useSpeechPlayer";
 import { speechLangFor, unitLabel } from "../../domain/textbook";
 import DialogueExercise from "./DialogueExercise";
 import QuestionExercise from "./QuestionExercise";
+import { t } from "../../i18n";
+import ThematicLoader from "../common/ThematicLoader";
 
 const isDialogue = (exercise) => exercise.exerciseType === "DIALOGUE_READING";
 
@@ -48,14 +50,14 @@ function LessonBody({ lesson, content, error, onRetry, translate, onToggleTransl
                 {error}
               </p>
               <button type="button" onClick={onRetry} className="gg-btn mt-3 px-3 py-1.5 text-sm">
-                Thử lại
+                {t("Thử lại")}
               </button>
             </div>
           ) : null}
-          {!content && !error ? <p className="mt-6 text-sm text-gg-muted">Đang tải lời giải...</p> : null}
+          {!content && !error ? <ThematicLoader label={t("Đang tải lời giải...")} /> : null}
           {content && !exercises.length ? (
-            <p className="mt-6 border border-dashed border-gg-border px-4 py-8 text-center text-sm text-gg-muted">
-              Mục này chưa có lời giải.
+            <p className="mt-6 gg-empty px-4 py-8 text-center text-sm text-gg-muted">
+              {t("Mục này chưa có lời giải.")}
             </p>
           ) : null}
 
@@ -63,11 +65,11 @@ function LessonBody({ lesson, content, error, onRetry, translate, onToggleTransl
             {exercises.map((exercise, position) => (
               <section key={exercise.id} className="border border-gg-border bg-gg-panel p-4 sm:p-5">
                 <header className="mb-3 flex items-start gap-3">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center bg-gg-accent font-display text-base font-bold text-[#121216]">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center bg-gg-accent font-display text-base font-bold text-gg-on-accent">
                     {position + 1}
                   </span>
                   <h2 className="min-w-0 pt-1 font-bold whitespace-pre-wrap [overflow-wrap:anywhere]">
-                    {exercise.instruction || (isDialogue(exercise) ? "Nghe và đọc." : "Bài tập")}
+                    {exercise.instruction || (isDialogue(exercise) ? t("Nghe và đọc.") : t("Bài tập"))}
                   </h2>
                 </header>
                 {isDialogue(exercise) ? (
@@ -91,10 +93,10 @@ function LessonBody({ lesson, content, error, onRetry, translate, onToggleTransl
           onClick={() => onOpenLesson(previous)}
           disabled={!previous}
           className="gg-btn shrink-0 px-3 py-2 text-sm disabled:opacity-40"
-          aria-label="Mục trước"
+          aria-label={t("Mục trước")}
         >
           <ChevronLeft className="h-4 w-4" />
-          <span className="hidden sm:inline">Mục trước</span>
+          <span className="hidden sm:inline">{t("Mục trước")}</span>
         </button>
         <div className="flex min-w-0 flex-wrap justify-center gap-2">
           {hasTranslation ? (
@@ -105,7 +107,7 @@ function LessonBody({ lesson, content, error, onRetry, translate, onToggleTransl
               className={`gg-btn px-3 py-2 text-sm ${translate ? "border-gg-accent! bg-gg-accent/15!" : ""}`}
             >
               <Languages className="h-4 w-4" />
-              Dịch tiếng Việt
+              {t("Dịch tiếng Việt")}
             </button>
           ) : null}
           {keys.length ? (
@@ -115,7 +117,7 @@ function LessonBody({ lesson, content, error, onRetry, translate, onToggleTransl
               className="gg-btn-primary px-3 py-2 text-sm"
             >
               {allShown ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              {allShown ? "Ẩn đáp án" : "Hiện tất cả đáp án"}
+              {allShown ? t("Ẩn đáp án") : t("Hiện tất cả đáp án")}
             </button>
           ) : null}
         </div>
@@ -124,9 +126,9 @@ function LessonBody({ lesson, content, error, onRetry, translate, onToggleTransl
           onClick={() => onOpenLesson(next)}
           disabled={!next}
           className="gg-btn shrink-0 px-3 py-2 text-sm disabled:opacity-40"
-          aria-label="Mục sau"
+          aria-label={t("Mục sau")}
         >
-          <span className="hidden sm:inline">Mục sau</span>
+          <span className="hidden sm:inline">{t("Mục sau")}</span>
           <ChevronRight className="h-4 w-4" />
         </button>
       </div>
@@ -150,7 +152,7 @@ function InteractiveSolutionView({ subject, lesson, lessons, content, error, onR
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center text-gg-muted">
         <BookOpen className="h-8 w-8" />
-        <p className="text-sm">Sách này chưa có mục nào để xem lời giải.</p>
+        <p className="text-sm">{t("Sách này chưa có mục nào để xem lời giải.")}</p>
       </div>
     );
   }

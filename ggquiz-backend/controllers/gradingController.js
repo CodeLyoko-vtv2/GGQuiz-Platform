@@ -38,7 +38,7 @@ const suggest = async (req, res) => {
   try {
     return res.json(await grading.suggestGrades(req.params, req.user.id));
   } catch (error) {
-    return sendError(res, error, "Trợ thủ chưa gợi ý được điểm", "Suggest grades error");
+    return sendError(res, error, "Thần thú hộ mệnh chưa gợi ý được điểm", "Suggest grades error");
   }
 };
 

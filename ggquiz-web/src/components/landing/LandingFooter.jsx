@@ -1,4 +1,6 @@
 import { Link } from "react-router-dom";
+import GGQuizLogo from "../brand/GGQuizLogo";
+import { t } from "../../i18n";
 
 function FacebookIcon({ className = "" }) {
   return (
@@ -10,8 +12,8 @@ function FacebookIcon({ className = "" }) {
 
 function GithubIcon({ className = "" }) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-      <path d="M12 2C6.5 2 2 6.6 2 12.2c0 4.5 2.9 8.3 6.9 9.6.5.1.7-.2.7-.5v-1.8c-2.8.6-3.4-1.4-3.4-1.4-.4-1.1-1.1-1.4-1.1-1.4-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 3 .9.1-.7.4-1.1.6-1.4-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1 .8-.2 1.6-.3 2.4-.3s1.6.1 2.4.3c2-.1.3 2.8 1 2.8 1 .6.7 1 1.6 1 2.7 0 3.9-2.4 4.7-4.6 5 .4.3.7 1 .7 2v2.9c0 .3.2.6.7.5 4-1.3 6.9-5.1 6.9-9.6C22 6.6 17.5 2 12 2Z" />
+    <svg className={className} viewBox="0 0 16 16" fill="currentColor" aria-hidden>
+      <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38v-1.49c-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.4 7.4 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z" />
     </svg>
   );
 }
@@ -25,16 +27,16 @@ function YoutubeIcon({ className = "" }) {
 }
 
 const PRODUCT = [
-  { href: "#features", label: "Tính năng" },
-  { href: "#features", label: "Flashcard" },
+  { href: "#features", get label() { return t("Tính năng"); } },
+  { href: "#features", get label() { return t("Thẻ bài ma thuật"); } },
   { href: "#features", label: "AI Chat" },
-  { href: "#features", label: "Trắc nghiệm" },
+  { href: "#features", get label() { return t("Trắc nghiệm"); } },
 ];
 
 const SUPPORT = [
-  { href: "#how-it-works", label: "Hướng dẫn" },
-  { href: "#cta", label: "Điều khoản" },
-  { href: "#cta", label: "Bảo mật" },
+  { href: "#how-it-works", get label() { return t("Hướng dẫn"); } },
+  { href: "#cta", get label() { return t("Điều khoản"); } },
+  { href: "#cta", get label() { return t("Bảo mật"); } },
 ];
 
 const SOCIAL = [
@@ -45,28 +47,28 @@ const SOCIAL = [
 
 function LandingFooter() {
   return (
-    <footer className="border-t border-[#8E97FD]/20 bg-[#0e0e12] px-5 pt-14 pb-8 sm:px-8">
+    <footer className="border-t border-gg-accent/20 bg-gg-bg px-5 pt-14 pb-8 sm:px-8">
       <div className="mx-auto grid max-w-6xl grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <img src="/logo-icon.png" alt="" className="h-9 w-9 object-cover" />
+            <GGQuizLogo />
             <span className="font-display text-lg font-bold tracking-[0.14em] text-white uppercase">
               GGQuiz
             </span>
           </div>
-          <p className="mt-4 max-w-xs text-sm leading-relaxed text-[#A1A1AA]">
-            Nền tảng học tập ngoại ngữ đa tiện ích: flashcard, đề thi và Trợ thủ.
+          <p className="mt-4 max-w-xs text-sm leading-relaxed text-gg-muted">
+            {t("Nền tảng học tập ngoại ngữ đa tiện ích: thẻ bài ma thuật, bí kíp và Thần thú hộ mệnh.")}
           </p>
         </div>
 
         <div>
           <p className="font-display text-sm font-bold tracking-[0.16em] text-white uppercase">
-            Sản phẩm
+            {t("Sản phẩm")}
           </p>
           <ul className="mt-4 space-y-2.5">
             {PRODUCT.map((item) => (
               <li key={item.label}>
-                <a href={item.href} className="text-sm text-[#A1A1AA] transition hover:text-white">
+                <a href={item.href} className="text-sm text-gg-muted transition hover:text-white">
                   {item.label}
                 </a>
               </li>
@@ -76,19 +78,19 @@ function LandingFooter() {
 
         <div>
           <p className="font-display text-sm font-bold tracking-[0.16em] text-white uppercase">
-            Hỗ trợ
+            {t("Hỗ trợ")}
           </p>
           <ul className="mt-4 space-y-2.5">
             {SUPPORT.map((item) => (
               <li key={item.label}>
-                <a href={item.href} className="text-sm text-[#A1A1AA] transition hover:text-white">
+                <a href={item.href} className="text-sm text-gg-muted transition hover:text-white">
                   {item.label}
                 </a>
               </li>
             ))}
             <li>
-              <Link to="/login" className="text-sm text-[#A1A1AA] transition hover:text-white">
-                Đăng nhập
+              <Link to="/login" className="text-sm text-gg-muted transition hover:text-white">
+                {t("Đăng nhập")}
               </Link>
             </li>
           </ul>
@@ -96,7 +98,7 @@ function LandingFooter() {
 
         <div>
           <p className="font-display text-sm font-bold tracking-[0.16em] text-white uppercase">
-            Kết nối
+            {t("Kết nối")}
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             {SOCIAL.map((item) => {
@@ -108,7 +110,7 @@ function LandingFooter() {
                   target={item.href.startsWith("http") ? "_blank" : undefined}
                   rel={item.href.startsWith("http") ? "noreferrer" : undefined}
                   aria-label={item.label}
-                  className="grid h-10 w-10 place-items-center border border-[#8E97FD]/25 text-[#A1A1AA] transition hover:border-[#8E97FD] hover:text-white"
+                  className="grid h-10 w-10 place-items-center border border-gg-accent/25 text-gg-muted transition hover:border-gg-accent hover:text-white"
                 >
                   <Icon className="h-4 w-4" />
                 </a>
@@ -118,7 +120,7 @@ function LandingFooter() {
         </div>
       </div>
 
-      <div className="mx-auto mt-12 max-w-6xl border-t border-[#8E97FD]/15 pt-6 text-center text-xs text-[#A1A1AA] sm:text-left">
+      <div className="mx-auto mt-12 max-w-6xl border-t border-gg-accent/15 pt-6 text-center text-xs text-gg-muted sm:text-left">
         © 2026 GGQuiz Platform. All rights reserved.
       </div>
     </footer>

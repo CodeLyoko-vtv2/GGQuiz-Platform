@@ -1,66 +1,23 @@
 @import "tailwindcss";
+@import "./styles/theme.css";
+@import "./styles/components.css";
+@import "./styles/valorant.css";
+@import "./styles/fantasy.css";
+@import "./styles/bookshelf.css";
+@import "./styles/hud.css";
+@import "./styles/cardHand.css";
+@import "./styles/study.css";
+@import "./styles/auth.css";
+@import "./styles/loader.css";
+@import "./styles/landing.css";
+@import "./styles/planner.css";
+@import "./styles/assistantScroll.css";
+@import "./styles/breadSlice.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 /* Theo chiều cao cửa sổ, cho thanh điều hướng bên trái */
 @custom-variant tall (@media (min-height: 820px));
 @custom-variant short (@media (max-height: 779px));
-
-:root {
-  --gg-cut: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
-  --gg-cut-sm: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
-  --gg-bg: #f8fafc;
-  --gg-surface: #ffffff;
-  --gg-panel: #ffffff;
-  --gg-text: #0f172a;
-  --gg-muted: #64748b;
-  --gg-border: rgb(15 23 42 / 0.12);
-  --gg-input: #ffffff;
-  --gg-accent: #8e97fd;
-  color-scheme: light;
-}
-
-html.dark {
-  --gg-bg: #121216;
-  --gg-surface: #18181c;
-  --gg-panel: #232329;
-  --gg-text: #ffffff;
-  --gg-muted: #a1a1aa;
-  --gg-border: rgb(142 151 253 / 0.22);
-  --gg-input: #121216;
-  color-scheme: dark;
-}
-
-@theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Rajdhani", "Inter", ui-sans-serif, sans-serif;
-
-  --color-gg-bg: var(--gg-bg);
-  --color-gg-surface: var(--gg-surface);
-  --color-gg-panel: var(--gg-panel);
-  --color-gg-text: var(--gg-text);
-  --color-gg-muted: var(--gg-muted);
-  --color-gg-border: var(--gg-border);
-  --color-gg-input: var(--gg-input);
-  --color-gg-accent: #8e97fd;
-
-  --color-purple-400: #8e97fd;
-  --color-purple-500: #8e97fd;
-  --color-purple-600: #8e97fd;
-  --color-violet-400: #8e97fd;
-  --color-violet-500: #8e97fd;
-  --color-violet-600: #8e97fd;
-  --color-indigo-400: #8e97fd;
-  --color-indigo-500: #8e97fd;
-  --color-indigo-600: #8e97fd;
-
-  --radius-sm: 2px;
-  --radius-md: 2px;
-  --radius-lg: 2px;
-  --radius-xl: 2px;
-  --radius-2xl: 2px;
-  --radius-3xl: 2px;
-  --radius-4xl: 2px;
-}
 
 html,
 body,
@@ -69,7 +26,7 @@ body,
   margin: 0;
   background-color: var(--gg-bg);
   color: var(--gg-text);
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--gg-font-body);
 }
 
 h1,
@@ -77,106 +34,17 @@ h2,
 h3,
 h4,
 .font-display {
-  font-family: Rajdhani, Inter, ui-sans-serif, sans-serif;
+  font-family: var(--gg-font-display);
   letter-spacing: 0.02em;
 }
 
-.gg-cut {
-  clip-path: var(--gg-cut);
-  border-radius: 0 !important;
-}
-
-.gg-cut-sm {
-  clip-path: var(--gg-cut-sm);
-  border-radius: 0 !important;
-}
-
-.gg-card {
-  background: var(--gg-panel);
-  color: var(--gg-text);
-  border: 1px solid var(--gg-border);
-  clip-path: var(--gg-cut);
-  border-radius: 0 !important;
-  box-shadow: none !important;
-  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
-}
-
-.gg-card:hover {
-  border-color: var(--gg-accent);
-}
-
-.gg-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  border: 1px solid color-mix(in srgb, var(--gg-accent) 40%, transparent);
-  background: transparent;
-  color: var(--gg-text);
-  clip-path: var(--gg-cut-sm);
-  border-radius: 0 !important;
-  box-shadow: none !important;
-  font-family: Rajdhani, Inter, sans-serif;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
-}
-
-.gg-btn:hover {
-  border-color: var(--gg-accent);
-  background: color-mix(in srgb, var(--gg-accent) 12%, transparent);
-  color: var(--gg-text);
-}
-
-.gg-btn-primary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  border: 1px solid var(--gg-accent);
-  background: var(--gg-accent);
-  color: #121216;
-  clip-path: var(--gg-cut-sm);
-  border-radius: 0 !important;
-  box-shadow: none !important;
-  font-family: Rajdhani, Inter, sans-serif;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  transition: border-color 0.15s ease, filter 0.15s ease, background-color 0.15s ease;
-}
-
-.gg-btn-primary:hover {
-  filter: brightness(1.08);
-  border-color: var(--gg-text);
+.font-mono {
+  font-variant-numeric: tabular-nums;
 }
 
 .gg-paper {
   background: #ffffff !important;
   color: #0f172a !important;
-}
-
-html.dark .bg-white:not(.gg-paper):not(.gg-keep-white) {
-  background-color: var(--gg-panel) !important;
-}
-
-html.dark .bg-gray-50,
-html.dark .bg-slate-50,
-html.dark .bg-gray-100,
-html.dark .bg-slate-100,
-html.dark .bg-\[\#f3f4f6\],
-html.dark .bg-\[\#f8f9fa\],
-html.dark .bg-\[\#fafafa\] {
-  background-color: var(--gg-bg) !important;
-}
-
-html.dark .text-gray-900,
-html.dark .text-slate-900,
-html.dark .text-gray-800,
-html.dark .text-slate-800,
-html.dark .text-slate-700 {
-  color: var(--gg-text) !important;
 }
 
 html,
@@ -191,7 +59,7 @@ textarea,
 select {
   background-color: var(--gg-input);
   color: var(--gg-text);
-  border-radius: 2px;
+  border-radius: var(--gg-radius);
   box-shadow: none;
 }
 
@@ -209,13 +77,78 @@ textarea::placeholder {
   .rounded-2xl,
   .rounded-3xl,
   .rounded-4xl {
-    border-radius: 2px;
+    border-radius: var(--gg-radius);
   }
 
-  button.rounded-full:not(.gg-avatar),
-  a.rounded-full:not(.gg-avatar) {
-    border-radius: 2px;
-    clip-path: var(--gg-cut-sm);
+  /*
+   * Màu cố định trong mã nguồn đi theo bộ màu đang chọn. Đặt sau các lớp tiện ích của Tailwind
+   * và dùng :where() để không nâng độ ưu tiên: hover:, focus:, disabled: vẫn đè được.
+   */
+  .bg-white:where(:not(.gg-paper, .gg-keep-white)) {
+    background-color: var(--gg-panel);
+  }
+
+  .text-gray-700,
+  .text-slate-700 {
+    color: var(--gg-text-1);
+  }
+
+  .text-gray-800,
+  .text-slate-800,
+  .text-gray-900,
+  .text-slate-900,
+  .text-gray-950,
+  .text-slate-950 {
+    color: var(--gg-text);
+  }
+
+  .text-gg-accent {
+    color: var(--gg-accent-text);
+  }
+
+  .text-gg-accent-2 {
+    color: var(--gg-accent-2-text);
+  }
+
+  /* Chữ báo lỗi / bắt buộc: đỏ đủ tương phản trên nền của từng chế độ */
+  .text-red-500,
+  .text-red-600,
+  .text-rose-500,
+  .text-rose-600,
+  .text-red-700,
+  .text-rose-700 {
+    color: var(--gg-danger-text);
+  }
+
+  [data-theme="dark"] :is(.text-emerald-600, .text-emerald-700, .text-emerald-800, .text-emerald-900, .text-green-600, .text-green-700, .text-green-800) {
+    color: var(--gg-ok-text);
+  }
+
+  [data-theme="dark"] :is(.text-amber-600, .text-amber-700, .text-amber-800, .text-amber-900, .text-yellow-700, .text-yellow-800) {
+    color: var(--gg-warn-text);
+  }
+
+  /* Chữ trên nền nhấn luôn là màu mực của bộ màu: đủ tương phản cả với đỏ Valorant */
+  :is(.bg-gg-accent, .bg-purple-500, .bg-purple-600, .bg-purple-700, .bg-violet-600, .bg-indigo-500, .bg-indigo-600, .bg-indigo-700, .bg-blue-500, .bg-blue-600, .bg-blue-700) {
+    color: var(--gg-on-accent);
+  }
+
+  .text-purple-600,
+  .text-purple-700,
+  .text-purple-800,
+  .text-purple-900,
+  .text-violet-600,
+  .text-violet-700,
+  .text-violet-800,
+  .text-indigo-600,
+  .text-indigo-700,
+  .text-indigo-800,
+  .text-indigo-900,
+  .text-blue-600,
+  .text-blue-700,
+  .text-blue-800,
+  .text-blue-900 {
+    color: var(--gg-accent-text);
   }
 
   .gg-avatar,
@@ -235,17 +168,12 @@ textarea::placeholder {
   }
 }
 
-html.has-wallpaper .gg-shell {
-  background-color: transparent;
-}
-
 .menu-row {
   display: flex;
   width: 100%;
   align-items: center;
   gap: 0.5rem;
-  border-radius: 2px;
-  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+  border-radius: var(--gg-radius);
   padding: 0.55rem 0.75rem;
   text-align: left;
   font-size: 0.875rem;
@@ -329,179 +257,7 @@ button[data-cursor="grab"].is-grabbing {
   pointer-events: none;
 }
 
-.perspective-1000 {
-  perspective: 1000px;
-}
-
-.flashcard-inner {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  transform-style: preserve-3d;
-  -webkit-transform-style: preserve-3d;
-  transition: transform 0.5s ease;
-}
-
-.flashcard-inner.is-flipped {
-  transform: rotateY(180deg);
-}
-
-.flashcard-face {
-  position: absolute;
-  inset: 0;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-  transform-style: preserve-3d;
-  -webkit-transform-style: preserve-3d;
-}
-
-.flashcard-face-front {
-  transform: rotateY(0deg);
-}
-
-.flashcard-face-back {
-  /* Pre-rotate back face so it reads upright after the card flips */
-  transform: rotateY(180deg);
-}
-
-@keyframes study-swipe-left {
-  to {
-    transform: translateX(-130%) rotate(-10deg);
-    opacity: 0;
-  }
-}
-
-@keyframes study-swipe-right {
-  to {
-    transform: translateX(130%) rotate(10deg);
-    opacity: 0;
-  }
-}
-
-@keyframes study-overlay-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-.study-card-swipe-left {
-  animation: study-swipe-left 0.42s ease-in forwards;
-}
-
-.study-card-swipe-right {
-  animation: study-swipe-right 0.42s ease-in forwards;
-}
-
-@keyframes study-browse-out-left {
-  from {
-    opacity: 1;
-    transform: translateX(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateX(-32px);
-  }
-}
-
-@keyframes study-browse-out-right {
-  from {
-    opacity: 1;
-    transform: translateX(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateX(32px);
-  }
-}
-
-@keyframes study-browse-in-left {
-  from {
-    opacity: 0;
-    transform: translateX(-32px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes study-browse-in-right {
-  from {
-    opacity: 0;
-    transform: translateX(32px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-.study-card-browse-out-left {
-  animation: study-browse-out-left 280ms ease-in forwards;
-}
-
-.study-card-browse-out-right {
-  animation: study-browse-out-right 280ms ease-in forwards;
-}
-
-.study-card-browse-in-left {
-  animation: study-browse-in-left 300ms ease-out;
-}
-
-.study-card-browse-in-right {
-  animation: study-browse-in-right 300ms ease-out;
-}
-
-@keyframes study-modal-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-.study-modal-panel {
-  animation: study-modal-in 220ms ease-out;
-}
-
-@keyframes study-end-in {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.study-end-screen {
-  animation: study-end-in 280ms ease-out;
-}
-
-.study-progress-ring circle[stroke-dasharray] {
-  transition: stroke-dasharray 500ms ease-out;
-}
-
-.study-classify-overlay {
-  animation: study-overlay-in 0.18s ease-out;
-}
-
-/* —— Trợ thủ: nền thư viện hoạt hình —— */
-.ai-library-bg {
-  background-color: var(--gg-panel);
-}
-
-html.dark .ai-library-bg {
-  background-image: radial-gradient(ellipse 80% 50% at 10% 0%, rgba(142, 151, 253, 0.12), transparent 55%);
-}
-
+/* —— Thần thú hộ mệnh: nội dung tin nhắn —— */
 .ai-chat-markdown {
   font-size: 0.875rem;
   line-height: 1.55;
@@ -519,7 +275,7 @@ html.dark .ai-library-bg {
 }
 .ai-chat-markdown strong {
   font-weight: 700;
-  color: var(--gg-accent);
+  color: var(--gg-accent-text);
 }
 .ai-chat-markdown ul,
 .ai-chat-markdown ol {
@@ -531,7 +287,7 @@ html.dark .ai-library-bg {
 }
 .ai-chat-markdown code {
   border-radius: 0.35rem;
-  background: rgba(168, 85, 247, 0.1);
+  background: color-mix(in srgb, var(--gg-accent) 12%, transparent);
   padding: 0.1rem 0.35rem;
   font-size: 0.8em;
 }
@@ -539,8 +295,8 @@ html.dark .ai-library-bg {
   margin: 0.5em 0;
   overflow-x: auto;
   border-radius: 0.75rem;
-  background: #1e1b4b;
-  color: #e9d5ff;
+  background: var(--gg-hero-bg);
+  color: var(--gg-hero-text);
   padding: 0.75rem;
 }
 .ai-chat-markdown pre code {
@@ -549,343 +305,7 @@ html.dark .ai-library-bg {
   padding: 0;
 }
 
-/* —— Mascot moods —— */
-.ai-mascot {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.35rem;
-  width: 7.5rem;
-  margin: 0 auto;
-}
-.ai-mascot--compact {
-  width: 4rem;
-}
-.ai-mascot__caption {
-  margin: 0;
-  text-align: center;
-  font-size: 0.7rem;
-  font-weight: 600;
-  color: #7c3aed;
-}
-.ai-mascot__think,
-.ai-mascot__hearts,
-.ai-mascot__hand {
-  opacity: 0;
-  pointer-events: none;
-}
-
-.ai-mascot--idle {
-  animation: ai-breathe 2.8s ease-in-out infinite;
-}
-.ai-mascot--idle .ai-mascot__eye {
-  transform-origin: center;
-  animation: ai-blink 3.6s ease-in-out infinite;
-}
-.ai-mascot--idle .ai-mascot__orb {
-  animation: ai-orb-pulse 1.8s ease-in-out infinite;
-}
-
-.ai-mascot--listening {
-  animation: ai-breathe 2.2s ease-in-out infinite;
-}
-.ai-mascot--listening .ai-mascot__ears {
-  transform-origin: center;
-  animation: ai-ear-perk 0.9s ease-in-out infinite;
-}
-.ai-mascot--listening .ai-mascot__mouth {
-  animation: ai-nod-mouth 1s ease-in-out infinite;
-}
-
-.ai-mascot--thinking .ai-mascot__think {
-  opacity: 1;
-  animation: ai-think-float 1.2s ease-in-out infinite;
-}
-.ai-mascot--thinking {
-  animation: ai-wobble 1.4s ease-in-out infinite;
-}
-
-.ai-mascot--happy .ai-mascot__hearts {
-  opacity: 1;
-  animation: ai-heart-pop 1.1s ease-out infinite;
-}
-.ai-mascot--happy .ai-mascot__hand {
-  opacity: 1;
-  transform-origin: 134px 110px;
-  animation: ai-wave 0.7s ease-in-out infinite;
-}
-.ai-mascot--happy .ai-mascot__mouth {
-  stroke-width: 5;
-}
-
-@keyframes ai-breathe {
-  0%,
-  100% {
-    transform: translateY(0) scale(1);
-  }
-  50% {
-    transform: translateY(-4px) scale(1.02);
-  }
-}
-@keyframes ai-blink {
-  0%,
-  42%,
-  46%,
-  100% {
-    transform: scaleY(1);
-  }
-  44% {
-    transform: scaleY(0.12);
-  }
-}
-@keyframes ai-orb-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.55;
-  }
-}
-@keyframes ai-ear-perk {
-  0%,
-  100% {
-    transform: scaleY(1) translateY(0);
-  }
-  50% {
-    transform: scaleY(1.08) translateY(-2px);
-  }
-}
-@keyframes ai-nod-mouth {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(2px);
-  }
-}
-@keyframes ai-wobble {
-  0%,
-  100% {
-    transform: rotate(-3deg);
-  }
-  50% {
-    transform: rotate(3deg);
-  }
-}
-@keyframes ai-think-float {
-  0%,
-  100% {
-    transform: translateY(0);
-    opacity: 0.7;
-  }
-  50% {
-    transform: translateY(-4px);
-    opacity: 1;
-  }
-}
-@keyframes ai-heart-pop {
-  0%,
-  100% {
-    transform: translateY(0) scale(0.9);
-    opacity: 0.75;
-  }
-  50% {
-    transform: translateY(-6px) scale(1.08);
-    opacity: 1;
-  }
-}
-@keyframes ai-wave {
-  0%,
-  100% {
-    transform: rotate(-12deg);
-  }
-  50% {
-    transform: rotate(18deg);
-  }
-}
-
-/* —— Study Planner (FullCalendar) —— */
-.gg-planner-calendar .fc {
-  --fc-border-color: rgba(142, 151, 253, 0.22);
-  --fc-page-bg-color: var(--gg-panel);
-  --fc-neutral-bg-color: rgba(142, 151, 253, 0.07);
-  --fc-today-bg-color: rgba(142, 151, 253, 0.08);
-  --fc-now-indicator-color: #8e97fd;
-  --fc-event-border-color: transparent;
-  --gg-cal-head-bg: #f1f3fb;
-  --gg-cal-head-text: #1e293b;
-  --gg-cal-head-border: #d5d9ee;
-  --gg-cal-head-today-bg: #dfe2ff;
-  --gg-cal-head-today-text: #2e2a8c;
-  font-family: inherit;
-}
-html.dark .gg-planner-calendar .fc {
-  --gg-cal-head-bg: #2a2a33;
-  --gg-cal-head-text: #f4f4f5;
-  --gg-cal-head-border: #3f3f52;
-  --gg-cal-head-today-bg: #3c3e6b;
-  --gg-cal-head-today-text: #ffffff;
-}
-.gg-planner-calendar .fc .fc-scrollgrid {
-  border-radius: 2px;
-}
-
-/* Thanh tiêu đề thứ / ngày */
-.gg-planner-calendar .fc .fc-col-header-cell,
-.gg-planner-calendar .fc .fc-scrollgrid-section-header .fc-timegrid-axis {
-  background: var(--gg-cal-head-bg);
-  border-color: var(--gg-cal-head-border);
-}
-.gg-planner-calendar .fc .fc-col-header-cell-cushion {
-  display: block;
-  padding: 0.55rem 0.25rem;
-  font-size: 0.8125rem;
-  font-weight: 700;
-  color: var(--gg-cal-head-text);
-}
-.gg-planner-calendar .fc .fc-col-header-cell.fc-day-today {
-  background: var(--gg-cal-head-today-bg);
-  box-shadow: inset 0 -3px 0 #8e97fd;
-}
-.gg-planner-calendar .fc .fc-col-header-cell.fc-day-today .fc-col-header-cell-cushion {
-  font-weight: 800;
-  color: var(--gg-cal-head-today-text);
-}
-/* Cuộn trang thì hàng tiêu đề dừng ngay dưới thanh trên cùng (cao 4rem) */
-.gg-planner-calendar .fc .fc-scrollgrid-section-header.fc-scrollgrid-section-sticky > * {
-  top: 4rem;
-  z-index: 5;
-}
-.gg-planner-calendar .fc .fc-timegrid-slot-label-cushion {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: #6b7280;
-}
-
-/* Thẻ sự kiện: mọi nội dung nằm trong khung giờ, thiếu chỗ thì cắt bớt */
-.gg-planner-calendar .fc .fc-timegrid-event,
-.gg-planner-calendar .fc .fc-daygrid-event {
-  overflow: hidden;
-  border: none !important;
-  cursor: pointer;
-}
-.gg-planner-calendar .fc .fc-timegrid-event {
-  border-radius: 0.5rem;
-  /* Viền trùng màu nền tách các thẻ xếp cạnh hoặc gối đầu nhau */
-  box-shadow:
-    0 0 0 1px var(--gg-panel),
-    0 1px 3px rgba(15, 23, 42, 0.25);
-}
-.gg-planner-calendar .fc .fc-daygrid-event {
-  border-radius: 0.4rem;
-}
-.gg-planner-calendar .fc .fc-timegrid-event .fc-event-main {
-  height: 100%;
-  overflow: hidden;
-  padding: 0;
-  container: gg-event / size;
-}
-/* Khung thấp hơn chỗ nút cần thì ẩn hẳn, không để lộ nửa nút */
-@container gg-event (max-height: 46px) {
-  .gg-planner-calendar .fc-gg-event__start {
-    display: none !important;
-  }
-}
-.gg-planner-calendar .fc-gg-event {
-  min-width: 0;
-  overflow: hidden;
-  padding: 2px 6px;
-  color: #fff;
-}
-.gg-planner-calendar .fc .fc-timegrid-event .fc-gg-event {
-  height: 100%;
-}
-.gg-planner-calendar .fc-gg-event__title {
-  font-size: 0.75rem;
-  font-weight: 800;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
-  white-space: normal;
-}
-.gg-planner-calendar .fc-gg-event__time {
-  overflow: hidden;
-  font-size: 0.65rem;
-  line-height: 1.3;
-  opacity: 0.92;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.gg-planner-calendar .fc-gg-event__start {
-  margin-top: 2px;
-  display: flex;
-  width: fit-content;
-  max-width: 100%;
-  align-items: center;
-  gap: 0.2rem;
-  overflow: hidden;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.22);
-  padding: 0.05rem 0.4rem;
-  font-size: 0.62rem;
-  font-weight: 800;
-  line-height: 1.4;
-  white-space: nowrap;
-  color: #fff;
-  border: 0;
-  cursor: pointer;
-}
-.gg-planner-calendar .fc-gg-event__start:hover {
-  background: rgba(255, 255, 255, 0.35);
-}
-/* Sự kiện quá ngắn: tên và giờ nằm trên một dòng */
-.gg-planner-calendar .fc .fc-timegrid-event-short .fc-gg-event {
-  display: flex;
-  align-items: baseline;
-  gap: 0.35rem;
-  padding-block: 1px;
-  white-space: nowrap;
-}
-.gg-planner-calendar .fc .fc-timegrid-event-short .fc-gg-event__title {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Vị trí chia cột / gối đầu do PlannerEventCard đặt, thay cho cách xếp mặc định */
-.gg-planner-calendar .fc .fc-timegrid-event-harness[data-gg-layout] {
-  left: var(--gg-left) !important;
-  right: var(--gg-right) !important;
-  margin-inline: 0 !important;
-  z-index: var(--gg-z) !important;
-}
-/* Chỉ nâng thẻ khi dùng bàn phím; nâng khi rê chuột sẽ che mất thẻ gối đầu phía trên */
-.gg-planner-calendar .fc .fc-timegrid-event-harness[data-gg-layout]:has(:focus-visible) {
-  z-index: 100 !important;
-}
-/* Hộp "+ thêm": dưới khung chi tiết sự kiện (39) và thanh trên cùng (40) */
-.gg-planner-calendar .fc .fc-popover {
-  z-index: 38;
-}
-.gg-planner-calendar .fc .fc-timegrid-now-indicator-line {
-  border-width: 2px;
-}
-.gg-planner-calendar .fc .fc-timegrid-now-indicator-arrow {
-  border-top-color: #ef4444;
-  border-bottom-color: #ef4444;
-}
-.gg-planner-calendar .fc .fc-timegrid-axis-cushion {
-  font-size: 0.7rem;
-  font-weight: 700;
-  color: #64748b;
-}
-.gg-mini-cal {
-  user-select: none;
-}
-
-/* —— Nút "+ Tạo ..." : dấu cộng xoay một vòng khi mở menu —— */
+/* —— Nút "+ Tạo ..." : dấu cộng xoay một vòng khi rê chuột hoặc khi bấm —— */
 @keyframes gg-spin-once {
   from {
     transform: rotate(0deg);
@@ -899,8 +319,13 @@ html.dark .gg-planner-calendar .fc {
   animation: gg-spin-once 0.5s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+:is(a, button):is(:hover, :focus-visible) .gg-create-plus {
+  animation: gg-spin-once 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .gg-spin-once {
+  .gg-spin-once,
+  :is(a, button):is(:hover, :focus-visible) .gg-create-plus {
     animation: none;
   }
 }
@@ -950,6 +375,34 @@ html.dark .gg-planner-calendar .fc {
 
 .gg-flip-page img:not([src]) {
   visibility: hidden;
+}
+
+/* Tờ lót mặt trong bìa sau của sách có số trang lẻ */
+.gg-flip-page--lining {
+  background: #fbf8f0;
+}
+
+/* Sách đang đóng: nửa kia của khung đôi trống, dời khung để bìa vào chính giữa vùng đọc */
+.gg-flipbook[data-spread] {
+  transition: transform 0.7s ease-in-out;
+}
+
+.gg-flipbook[data-spread][data-closed="front"] {
+  transform: translateX(-25%);
+}
+
+.gg-flipbook[data-spread][data-closed="back"] {
+  transform: translateX(25%);
+}
+
+.gg-flipbook[data-instant] {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gg-flipbook[data-spread] {
+    transition: none;
+  }
 }
 
 /* Bóng đổ gáy sách giữa hai trang đối diện */
@@ -1045,8 +498,8 @@ html.dark .gg-planner-calendar .fc {
 
 .landing-grid {
   background-image:
-    linear-gradient(rgba(142, 151, 253, 0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(142, 151, 253, 0.06) 1px, transparent 1px);
+    linear-gradient(color-mix(in srgb, var(--gg-accent) 6%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--gg-accent) 6%, transparent) 1px, transparent 1px);
   background-size: 48px 48px;
 }
 

@@ -1,4 +1,4 @@
-// Chấm bài thi thử: câu có đáp án chấm máy, câu tự luận do Trợ thủ chấm ngay
+// Chấm bài thi thử: câu có đáp án chấm máy, câu tự luận do Thần thú hộ mệnh chấm ngay
 const prisma = require("./prisma");
 const { HttpError } = require("./httpError");
 const { assertCanOpenExam } = require("./examAccess");
@@ -28,7 +28,7 @@ async function gradePractice({ examId, userId, answers, regrade = false }) {
     where: { id: examId },
     include: { questions: { orderBy: { sortOrder: "asc" } } },
   });
-  if (!exam) throw new HttpError(404, "Không tìm thấy đề thi");
+  if (!exam) throw new HttpError(404, "Không tìm thấy bí kíp");
   await assertCanOpenExam(exam, userId);
 
   // Thi thử không lưu bài làm vào đâu cả (không vào Chấm thi / Kết quả thi), chỉ đếm lượt.
@@ -49,7 +49,7 @@ async function gradePractice({ examId, userId, answers, regrade = false }) {
       aiError =
         error instanceof HttpError
           ? error.message
-          : "Trợ thủ chưa chấm được phần tự luận lúc này. Vui lòng thử lại sau.";
+          : "Thần thú hộ mệnh chưa chấm được phần tự luận lúc này. Vui lòng thử lại sau.";
     }
   }
 

@@ -1,25 +1,27 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { X } from "lucide-react";
 import api from "../api/client";
+import AuthShell from "../components/auth/AuthShell";
 import PasswordInput from "../components/auth/PasswordInput";
 import UsernameField from "../components/profile/UsernameField";
 import { DISPLAY_NAME_MAX, slugifyUsername, usernameFormatError } from "../domain/username";
 import useUsernameAvailability from "../hooks/useUsernameAvailability";
 import { authError, emailError, inputClass, passwordError } from "../utils/authForm";
+import { t } from "../i18n";
+import ThematicLoader from "../components/common/ThematicLoader";
 
 const labelClass = "mb-1.5 block text-sm font-medium text-gg-muted";
 
 function validate({ displayName, username, email, password, confirmPassword }) {
   const length = Array.from(displayName.replace(/\s+/g, " ").trim()).length;
   if (length < 2 || length > DISPLAY_NAME_MAX) {
-    return `Tên hiển thị phải từ 2 đến ${DISPLAY_NAME_MAX} ký tự.`;
+    return t("Tên hiển thị phải từ 2 đến {DISPLAY_NAME_MAX} ký tự.", { DISPLAY_NAME_MAX });
   }
   return (
     usernameFormatError(username) ||
     emailError(email) ||
     passwordError(password) ||
-    (password !== confirmPassword ? "Mật khẩu nhập lại không khớp." : "")
+    (password !== confirmPassword ? t("Mật khẩu nhập lại không khớp.") : "")
   );
 }
 
@@ -95,30 +97,11 @@ function Register() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gg-bg px-4 py-10">
-      <div className="gg-card relative w-full max-w-md p-8">
-        <Link
-          to="/"
-          aria-label="Quay về trang chủ"
-          className="gg-cut-sm absolute top-4 right-4 flex h-9 w-9 items-center justify-center text-gg-muted transition hover:border hover:border-gg-accent hover:text-gg-text"
-        >
-          <X className="h-5 w-5" />
-        </Link>
-
-        <div className="mb-8 text-center">
-          <p className="mb-2 font-display text-xs font-bold tracking-[0.25em] text-[#8E97FD] uppercase">
-            GGQuiz
-          </p>
-          <h1 className="font-display text-2xl font-bold tracking-wide text-gg-text uppercase">Tạo tài khoản</h1>
-          <p className="mt-2 text-sm text-gg-muted">
-            Tham gia đấu trường tri thức Esports
-          </p>
-        </div>
-
+    <AuthShell code="REGISTER" title={t("Tạo tài khoản")} subtitle={t("Tham gia đấu trường tri thức Esports")}>
         <form className="space-y-4" onSubmit={handleSubmit} noValidate>
           <div>
             <label htmlFor="displayName" className={labelClass}>
-              Tên hiển thị
+              {t("Tên hiển thị")}
             </label>
             <input
               id="displayName"
@@ -128,11 +111,11 @@ function Register() {
               maxLength={DISPLAY_NAME_MAX}
               value={form.displayName}
               onChange={handleChange}
-              placeholder="Nguyễn Văn A"
+              placeholder={t("Nguyễn Văn A")}
               className={inputClass}
             />
             <p className="mt-1 text-xs text-gg-muted">
-              Hiện trên trang cá nhân, học phần và đề thi. Có thể trùng với người khác.
+              {t("Hiện trên trang cá nhân, bộ thẻ và bí kíp. Có thể trùng với người khác.")}
             </p>
           </div>
 
@@ -158,12 +141,12 @@ function Register() {
               placeholder="ban@email.com"
               className={inputClass}
             />
-            <p className="mt-1 text-xs text-gg-muted">Dùng email thật: bạn cần mở thư để kích hoạt tài khoản.</p>
+            <p className="mt-1 text-xs text-gg-muted">{t("Dùng email thật: bạn cần mở thư để kích hoạt tài khoản.")}</p>
           </div>
 
           <div>
             <label htmlFor="password" className={labelClass}>
-              Mật khẩu
+              {t("Mật khẩu")}
             </label>
             <PasswordInput
               id="password"
@@ -171,13 +154,13 @@ function Register() {
               autoComplete="new-password"
               value={form.password}
               onChange={handleChange}
-              placeholder="Tối thiểu 6 ký tự"
+              placeholder={t("Tối thiểu 6 ký tự")}
             />
           </div>
 
           <div>
             <label htmlFor="confirmPassword" className={labelClass}>
-              Nhập lại mật khẩu
+              {t("Nhập lại mật khẩu")}
             </label>
             <PasswordInput
               id="confirmPassword"
@@ -185,7 +168,7 @@ function Register() {
               autoComplete="new-password"
               value={form.confirmPassword}
               onChange={handleChange}
-              placeholder="Nhập lại mật khẩu"
+              placeholder={t("Nhập lại mật khẩu")}
             />
           </div>
 
@@ -194,7 +177,7 @@ function Register() {
               {error}
               {pendingEmail ? (
                 <Link to="/verify-email" state={{ email: pendingEmail }} className="mt-1 block font-semibold text-gg-accent underline">
-                  Gửi lại email xác nhận
+                  {t("Gửi lại email xác nhận")}
                 </Link>
               ) : null}
             </div>
@@ -205,18 +188,18 @@ function Register() {
             disabled={loading}
             className="gg-btn-primary mt-2 w-full px-4 py-3 disabled:cursor-not-allowed disabled:opacity-70"
           >
-            {loading ? "Đang tạo tài khoản..." : "Đăng ký"}
+            {loading ? <ThematicLoader size="inline" /> : null}
+            {loading ? t("Đang tạo tài khoản...") : t("Đăng ký")}
           </button>
         </form>
 
         <p className="mt-6 text-center text-sm text-gg-muted">
-          Bạn đã có tài khoản rồi?{" "}
+          {t("Bạn đã có tài khoản rồi?")}{" "}
           <Link to="/login" className="font-semibold text-gg-accent hover:text-gg-text">
-            Đăng nhập
+            {t("Đăng nhập")}
           </Link>
         </p>
-      </div>
-    </div>
+    </AuthShell>
   );
 }
 

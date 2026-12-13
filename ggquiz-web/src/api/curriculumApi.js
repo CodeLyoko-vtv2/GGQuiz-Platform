@@ -1,5 +1,11 @@
 import api from "./client";
 
+/** Kệ sách đã công bố kèm sách điện tử: { shelves, unshelved }. */
+export async function getLibrary() {
+  const { data } = await api.get("/curriculum/bookshelves");
+  return { shelves: data.shelves || [], unshelved: data.unshelved || [] };
+}
+
 /** Các sách đã công bố. */
 export async function listTextbooks() {
   const { data } = await api.get("/curriculum/textbooks");

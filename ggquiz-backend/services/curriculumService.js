@@ -1,7 +1,9 @@
-// Giáo trình: sách PDF, mục lục (Unit -> tiểu mục) và bài tập kèm lời giải
+// Sách điện tử: sách PDF, mục lục (Unit -> tiểu mục) và bài tập kèm lời giải
 const prisma = require("./prisma");
 const { HttpError, parseId } = require("./httpError");
-const { EXERCISE_TYPES, mediaPath, sanitizeItems } = require("../domain/lessonExercise");
+const { EXERCISE_TYPES, sanitizeItems } = require("../domain/lessonExercise");
+const { clean, requireText, mediaField } = require("./fields");
+const { requireShelf } = require("./bookshelfService");
 
 const BOOK_TYPES = ["Sách học sinh", "Sách bài tập", "Tài liệu"];
 const GRADES = [...Array.from({ length: 12 }, (_, index) => `Lớp ${index + 1}`), "Khác"];
@@ -19,28 +21,12 @@ const TOC_INCLUDE = {
   },
 };
 
-const clean = (value, max) => String(value ?? "").trim().slice(0, max);
-
-function requireText(value, max, message) {
-  const text = clean(value, max);
-  if (!text) throw new HttpError(400, message);
-  return text;
-}
-
 function pageNumber(value, label) {
   const page = Number(value);
   if (!Number.isInteger(page) || page < 1 || page > MAX_PAGE) {
     throw new HttpError(400, `${label} phải là số từ 1 đến ${MAX_PAGE}`);
   }
   return page;
-}
-
-function mediaField(value, label) {
-  const raw = clean(value, 1000);
-  if (!raw) return null;
-  const path = mediaPath(raw);
-  if (!path) throw new HttpError(400, `${label} không hợp lệ`);
-  return path;
 }
 
 /* ---------- Dữ liệu ghi xuống ---------- */
@@ -69,6 +55,11 @@ function bookData(body = {}, { partial = false } = {}) {
     data.totalPages = total;
   }
   if (has("isPublished")) data.isPublished = Boolean(body.isPublished);
+  // null hoặc rỗng nghĩa là gỡ sách khỏi kệ
+  if (has("bookshelfId")) {
+    const empty = body.bookshelfId === null || body.bookshelfId === "";
+    data.bookshelfId = empty ? null : parseId(body.bookshelfId, "Mã kệ sách");
+  }
   return data;
 }
 
@@ -175,7 +166,8 @@ async function move(model, parentKey, row, direction) {
 
 async function listPublished() {
   const books = await prisma.textbook.findMany({
-    where: { isPublished: true },
+    // Sách trên kệ đang ẩn thì ẩn theo kệ, như ở Ngục cổ ngữ
+    where: { isPublished: true, OR: [{ bookshelfId: null }, { bookshelf: { isPublished: true } }] },
     orderBy: { createdAt: "desc" },
     include: { _count: { select: { units: true } } },
   });
@@ -205,8 +197,10 @@ async function getPublishedLesson(bookId, lessonId) {
 
 /* ---------- Biên soạn ---------- */
 
-async function listAll({ grade, q, published } = {}) {
+async function listAll({ grade, q, published, bookshelfId } = {}) {
   const where = {};
+  if (bookshelfId === "none") where.bookshelfId = null;
+  else if (/^\d+$/.test(String(bookshelfId || ""))) where.bookshelfId = Number(bookshelfId);
   if (GRADES.includes(grade)) where.grade = grade;
   const keyword = clean(q, 100);
   if (keyword) where.title = { contains: keyword, mode: "insensitive" };
@@ -214,7 +208,7 @@ async function listAll({ grade, q, published } = {}) {
   const books = await prisma.textbook.findMany({
     where,
     orderBy: { updatedAt: "desc" },
-    include: { _count: { select: { units: true } } },
+    include: { _count: { select: { units: true } }, bookshelf: { select: { id: true, title: true } } },
   });
   return books.map(formatBook);
 }
@@ -228,13 +222,20 @@ async function getTree(bookId) {
   return formatTree(book);
 }
 
+// Báo lỗi rõ ràng thay vì để khóa ngoại của cơ sở dữ liệu từ chối
+async function checkShelf(data) {
+  if (data.bookshelfId) await requireShelf(data.bookshelfId);
+  return data;
+}
+
 async function createBook(body) {
-  return prisma.textbook.create({ data: bookData(body) });
+  return prisma.textbook.create({ data: await checkShelf(bookData(body)) });
 }
 
 async function updateBook(bookId, body) {
   const book = await requireRow(prisma.textbook, bookId, "Không tìm thấy sách");
-  return prisma.textbook.update({ where: { id: book.id }, data: bookData(body, { partial: true }) });
+  const data = await checkShelf(bookData(body, { partial: true }));
+  return prisma.textbook.update({ where: { id: book.id }, data });
 }
 
 async function deleteBook(bookId) {

@@ -1,0 +1,176 @@
+/* Trang giới thiệu: sảnh chờ chiến thuật. Trang này luôn tối nên màu chữ sáng đặt thẳng. */
+.gg-landing-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.gg-landing-link::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  background: var(--gg-accent);
+  transform: rotate(45deg) scale(0);
+  transition: transform 0.15s ease;
+}
+
+.gg-landing-link:is(:hover, :focus-visible)::before {
+  transform: rotate(45deg) scale(1);
+}
+
+.gg-landing-watermark {
+  position: absolute;
+  left: -0.06em;
+  top: 0;
+  font-family: var(--gg-font-display);
+  font-size: clamp(7rem, 24vw, 22rem);
+  font-weight: 800;
+  line-height: 0.82;
+  white-space: nowrap;
+  color: rgb(236 232 225 / 0.035);
+  pointer-events: none;
+}
+
+/* —— Sảnh chọn thẻ —— */
+.gg-lobby {
+  position: relative;
+  background: var(--gg-panel);
+  border: 1px solid var(--gg-border);
+}
+
+.gg-pick {
+  position: relative;
+  display: flex;
+  height: 15rem;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  overflow: hidden;
+  padding: 0 0.4rem 1.6rem;
+  text-align: center;
+  color: #ece8e1;
+  background:
+    repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.04) 0 2px, transparent 2px 9px),
+    linear-gradient(to bottom, #24384a, #0f1923);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 22px), 50% 100%, 0 calc(100% - 22px));
+}
+
+.gg-pick--active {
+  height: 17rem;
+  background:
+    repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.07) 0 2px, transparent 2px 9px),
+    linear-gradient(to bottom, var(--gg-accent), #3a1620 78%);
+}
+
+.gg-pick__code {
+  position: absolute;
+  top: 0.6rem;
+  left: 0.6rem;
+  font-family: var(--gg-font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.16em;
+  opacity: 0.8;
+}
+
+.gg-pick__mark {
+  position: absolute;
+  top: 1.4rem;
+  font-family: var(--gg-font-display);
+  font-size: 6rem;
+  font-weight: 800;
+  line-height: 1;
+  color: rgb(255 255 255 / 0.1);
+}
+
+.gg-pick > svg.gg-pick__icon {
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-bottom: auto;
+  margin-top: 3.5rem;
+}
+
+.gg-pick__ready {
+  font-family: var(--gg-font-mono);
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: var(--gg-accent-2);
+}
+
+.gg-pick--active .gg-pick__ready {
+  color: #ece8e1;
+}
+
+.gg-pick__name {
+  width: 100%;
+  margin: 0.25rem 0;
+  padding: 0.15rem 0;
+  background: #ece8e1;
+  color: #0f1923;
+  font-family: var(--gg-font-display);
+  font-size: 1.05rem;
+  font-weight: 800;
+  line-height: 1.15;
+  text-transform: uppercase;
+}
+
+.gg-pick__note {
+  font-size: 0.65rem;
+  opacity: 0.8;
+}
+
+.gg-lobby__start {
+  display: block;
+  margin-inline: auto;
+  width: 70%;
+  padding: 0.55rem;
+  border: 1px solid color-mix(in srgb, var(--gg-accent-2) 70%, transparent);
+  background: color-mix(in srgb, var(--gg-accent-2) 26%, transparent);
+  clip-path: var(--gg-cut-sm);
+  color: #fff;
+  font-family: var(--gg-font-display);
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.gg-lobby__start:hover {
+  background: color-mix(in srgb, var(--gg-accent-2) 45%, transparent);
+}
+
+/* Vàng pha loãng trên nền tối ra màu ô-liu, trông như nút bị khóa */
+[data-style="fantasy"] .gg-lobby__start {
+  border-color: var(--gg-accent-2);
+  background: var(--gg-accent-2);
+  color: var(--gg-bg);
+}
+
+[data-style="fantasy"] .gg-lobby__start:hover {
+  background: color-mix(in srgb, var(--gg-accent-2) 85%, white);
+}
+
+[data-style="fantasy"] .gg-pick {
+  border-radius: 14px 14px 0 0;
+}
+
+[data-style="fantasy"] .gg-pick__name {
+  font-weight: 700;
+  text-transform: none;
+}
+
+@media (max-width: 420px) {
+  .gg-pick {
+    height: 13rem;
+  }
+
+  .gg-pick--active {
+    height: 14.5rem;
+  }
+
+  .gg-pick__name {
+    font-size: 0.85rem;
+  }
+}

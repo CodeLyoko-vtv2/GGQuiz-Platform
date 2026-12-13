@@ -1,5 +1,6 @@
 import { Check, X } from "lucide-react";
 import { USERNAME_MAX, normalizeUsername } from "../../domain/username";
+import { t } from "../../i18n";
 
 const TONES = {
   available: "text-emerald-600 dark:text-emerald-400",
@@ -16,7 +17,7 @@ function UsernameField({ id, value, onChange, availability, labelClassName = "" 
   return (
     <div>
       <label htmlFor={id} className={labelClassName}>
-        Tên người dùng (@username)
+        {t("Tên người dùng (@username)")}
       </label>
       <div
         className={`mt-1 flex border bg-gg-input transition focus-within:border-gg-accent ${
@@ -51,7 +52,7 @@ function UsernameField({ id, value, onChange, availability, labelClassName = "" 
         className={`mt-1 flex min-h-4 items-start gap-1 text-xs font-medium ${TONES[status] || "text-gg-muted"}`}
       >
         {Icon ? <Icon className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" /> : null}
-        <span>{message || "3–30 ký tự: chữ không dấu, số, dấu _ và dấu chấm."}</span>
+        <span>{message || t("3–30 ký tự: chữ không dấu, số, dấu _ và dấu chấm.")}</span>
       </p>
       {status === "taken" && suggestion ? (
         <button
@@ -59,7 +60,7 @@ function UsernameField({ id, value, onChange, availability, labelClassName = "" 
           onClick={() => onChange(suggestion)}
           className="mt-1 text-xs font-semibold text-gg-accent hover:underline"
         >
-          Dùng @{suggestion}
+          {t("Dùng @{suggestion}", { suggestion })}
         </button>
       ) : null}
     </div>

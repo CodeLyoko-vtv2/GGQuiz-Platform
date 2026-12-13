@@ -1,43 +1,39 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
-import {
-  Bookmark,
-  CalendarPlus,
-  MoreHorizontal,
-  Pencil,
-  Share2,
-  Trash2,
-} from "lucide-react";
+import { Bookmark, CalendarPlus, MoreHorizontal, Pencil, Share2, Trash2 } from "../icons";
 import { RESOURCES } from "../../api/resourceApi";
 import useResourceActions from "../../hooks/useResourceActions";
 import ConfirmDeleteModal from "../ConfirmDeleteModal";
 import CreateFolderModal from "../CreateFolderModal";
 import ShareModal from "../share/ShareModal";
 import { SAVED_ICON_CLASS } from "./savedStyle";
+import { t } from "../../i18n";
 
 const MENU_WIDTH = 192;
 
 const DELETE_COPY = {
   studyset: {
-    title: "Xóa học phần?",
-    warning: "Học phần cùng toàn bộ thẻ và kết quả học sẽ bị xóa vĩnh viễn, không thể khôi phục.",
+    get title() { return t("Xóa bộ thẻ?"); },
+    get warning() { return t("Bộ thẻ cùng toàn bộ thẻ và kết quả học sẽ bị xóa vĩnh viễn, không thể khôi phục."); },
   },
   exam: {
-    title: "Xóa đề thi?",
-    warning:
-      "Đề thi cùng các đợt thi đã tổ chức và kết quả của thí sinh sẽ bị xóa vĩnh viễn, không thể khôi phục.",
+    get title() { return t("Xóa bí kíp?"); },
+    get warning() {
+      return t("Bí kíp cùng các đợt thi đã tổ chức và kết quả của thí sinh sẽ bị xóa vĩnh viễn, không thể khôi phục.");
+    },
   },
   folder: {
-    title: "Xóa thư mục?",
-    warning:
-      "Thư mục sẽ bị xóa vĩnh viễn và không thể khôi phục. Các tài liệu bên trong vẫn được giữ lại.",
+    get title() { return t("Xóa hành trang?"); },
+    get warning() {
+      return t("Hành trang sẽ bị xóa vĩnh viễn và không thể khôi phục. Các tài liệu bên trong vẫn được giữ lại.");
+    },
   },
 };
 
 const BUTTON_CLASS = {
   card: "flex h-9 w-9 items-center justify-center text-slate-400 transition hover:bg-gg-accent/15 hover:text-gg-text",
-  page: "flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-gray-50 text-gray-600 shadow-sm transition hover:border-gray-300 hover:bg-white hover:text-gray-900",
+  page: "gg-tool h-10 w-10",
 };
 
 const ITEM_CLASS =
@@ -174,14 +170,14 @@ function ResourceActionMenu({
       key: "save",
       icon: Bookmark,
       filled: resource.isSaved,
-      text: resource.isSaved ? "Bỏ lưu" : "Lưu",
+      text: resource.isSaved ? t("Bỏ lưu") : t("Lưu"),
       onSelect: toggleSave,
     },
-    { key: "share", icon: Share2, text: "Chia sẻ", onSelect: () => setDialog("share") },
+    { key: "share", icon: Share2, text: t("Chia sẻ"), onSelect: () => setDialog("share") },
     isOwner && {
       key: "edit",
       icon: Pencil,
-      text: "Chỉnh sửa",
+      text: t("Chỉnh sửa"),
       to: editPath?.(resource.id),
       // Thư mục không có trang chỉnh sửa riêng: sửa trong hộp thoại
       onSelect: () => {
@@ -192,13 +188,13 @@ function ResourceActionMenu({
     type !== "folder" && {
       key: "calendar",
       icon: CalendarPlus,
-      text: "Thêm vào lịch",
+      text: t("Thêm vào lịch"),
       onSelect: addToCalendar,
     },
     isOwner && {
       key: "delete",
       icon: Trash2,
-      text: "Xóa",
+      text: t("Xóa"),
       danger: true,
       onSelect: () => setDialog("delete"),
     },
@@ -213,8 +209,8 @@ function ResourceActionMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        aria-label={label || `Tùy chọn ${noun} ${title}`}
-        title="Thêm"
+        aria-label={label || t("Tùy chọn {noun} {title}", { noun, title })}
+        title={t("Thêm")}
         className={`shrink-0 ${BUTTON_CLASS[variant]}`}
       >
         <MoreHorizontal className="h-5 w-5" />
@@ -226,14 +222,14 @@ function ResourceActionMenu({
               ref={panelRef}
               id={menuId}
               role="menu"
-              aria-label={label || `Tùy chọn ${noun}`}
+              aria-label={label || t("Tùy chọn {noun}", { noun })}
               style={{
                 width: MENU_WIDTH,
                 top: position?.top ?? 0,
                 left: position?.left ?? 0,
                 visibility: position ? "visible" : "hidden",
               }}
-              className="fixed z-[100] border border-gg-accent/30 bg-gg-panel p-2 text-gg-text shadow-lg"
+              className="gg-menu fixed z-[100] p-2"
             >
               {items.map(({ key, icon: Icon, filled, text, to, onSelect, danger }) => {
                 const content = (

@@ -1,83 +1,14 @@
-// Dữ liệu cho các trò chơi: lọc thẻ, xáo, chia đợt, nhận diện ngôn ngữ và so đáp án.
-import { definitionsOf, practiceDefinition } from "../domain/cardLanguages";
-
-const clean = (value) => String(value ?? "").normalize("NFC").replace(/\s+/g, " ").trim();
-
-/**
- * Thẻ chơi được phải có thuật ngữ và có định nghĩa (chữ hoặc ảnh).
- * `choice`: chơi theo một cột định nghĩa, hoặc tất cả (mỗi ngôn ngữ một dòng).
- */
-export function prepareCards(cards, targets = [""], choice = 0) {
-  return (cards || [])
-    .map((card) => ({
-      id: card.id,
-      term: clean(card.term),
-      definition: practiceDefinition({ definitions: definitionsOf(card).map(clean) }, targets, choice),
-      image: card.image || card.termImage || "",
-    }))
-    .filter((card) => card.term && (card.definition || card.image));
-}
-
-export function shuffle(items) {
-  const next = [...items];
-  for (let i = next.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [next[i], next[j]] = [next[j], next[i]];
-  }
-  return next;
-}
-
-/**
- * Chia thẻ thành các đợt. Bộ ít thẻ thì lặp lại cả bộ qua `repeat` đợt (xáo lại mỗi đợt);
- * bộ nhiều thẻ thì mỗi thẻ xuất hiện một lần.
- */
-export function buildWaves(cards, { size = 6, repeat = 3, max = 10 } = {}) {
-  if (cards.length <= size) return Array.from({ length: repeat }, () => shuffle(cards));
-  const deck = shuffle(cards);
-  const per = Math.min(max, Math.max(size, Math.ceil(deck.length / 6)));
-  const waves = [];
-  for (let i = 0; i < deck.length; i += per) waves.push(deck.slice(i, i + per));
-  // Đợt cuối quá ít thì bù thêm thẻ đã gặp cho đủ nhịp
-  const last = waves[waves.length - 1];
-  if (last.length < 3) last.push(...shuffle(deck.slice(0, deck.length - last.length)).slice(0, 3 - last.length));
-  return waves;
-}
+// Dữ liệu cho các trò chơi: so đáp án, gợi ý và nhận diện ngôn ngữ của thuật ngữ.
+import { answerVariants, compact, NO_SPACE, normalizeAnswer, stripTags } from "../domain/answerText";
+import { t } from "../i18n";
 
 /* ---------- So đáp án ---------- */
 
-// "(n) trường học", "school (n)": chú thích trong ngoặc không phải phần phải gõ/đọc
-const TAGS = /\s*[([（【][^)\]）】]*[)\]）】]\s*/g;
-export const stripTags = (term) => term.replace(TAGS, " ").replace(/\s+/g, " ").trim() || term;
-
-// Tiếng viết liền hoặc ngắt chữ tùy ý: so không tính khoảng trắng
-const NO_SPACE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}]/u;
-const compact = (value) => value.replace(/ /g, "");
-
-export function normalizeAnswer(text) {
-  return String(text || "")
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/['’‘`´]/g, "")
-    .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
-    .trim();
-}
-
-// "color/colour", "big, large" là nhiều đáp án; "km/h" hay "No, thank you." thì không
-function alternatives(text) {
-  if (/[.!?。！？…]$/.test(text)) return [];
-  const usable = (parts) => parts.length > 1 && parts.every((part) => part.length > 1 || NO_SPACE.test(part));
-  const slashed = text.split(/\s*[/;；]\s*/);
-  const listed = text.split(/\s*[,、，]\s*/);
-  return [
-    ...(usable(slashed) ? slashed : []),
-    ...(usable(listed) && listed.every((part) => !part.includes(" ")) ? listed : []),
-  ];
-}
+export { normalizeAnswer, stripTags };
 
 /** Các cách trả lời được chấp nhận: bỏ chú thích; thuật ngữ liệt kê nhiều từ thì nhận từng từ. */
 export function answerForms(term) {
-  const base = stripTags(term);
-  const forms = [base, ...alternatives(base), term].map(normalizeAnswer).filter(Boolean);
+  const forms = answerVariants(term).map(normalizeAnswer).filter(Boolean);
   // Thuật ngữ chỉ gồm ký hiệu (vd "%", "+") thì phải gõ đúng nguyên văn
   return forms.length ? [...new Set(forms)] : [term.trim()];
 }
@@ -185,74 +116,15 @@ export function typingProgress(typed, forms) {
 
 /* ---------- Nhận giọng nói ---------- */
 
-const toHiragana = (value) =>
-  value.replace(/[ァ-ヶ]/g, (char) => String.fromCharCode(char.charCodeAt(0) - 0x60));
-
-function speechKey(text) {
-  const value = toHiragana(normalizeAnswer(text));
-  return NO_SPACE.test(value) ? compact(value) : value;
-}
-
-function similarity(a, b) {
-  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= a.length; i += 1) {
-    const next = [i];
-    for (let j = 1; j <= b.length; j += 1) {
-      next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    }
-    row = next;
-  }
-  return 1 - row[b.length] / Math.max(a.length, b.length, 1);
-}
-
-/** Câu vừa nghe được có chứa thuật ngữ không (từ dài được sai lệch nhẹ). */
-export function heardTerm(transcript, term) {
-  const heard = speechKey(transcript);
-  if (!heard) return false;
-  return answerForms(term)
-    .map(speechKey)
-    .some((target) => {
-      if (!target) return false;
-      if (heard === target) return true;
-      if (NO_SPACE.test(target)) return heard.includes(target);
-      if (` ${heard} `.includes(` ${target} `)) return true;
-      if (target.length < 5) return false;
-      const words = heard.split(" ");
-      const size = target.split(" ").length;
-      for (let i = 0; i + size <= words.length; i += 1) {
-        if (similarity(words.slice(i, i + size).join(" "), target) >= 0.8) return true;
-      }
-      return false;
-    });
-}
-
 /** Gợi ý khi bí: chữ cái đầu (tiếng Hàn: phụ âm đầu) và số chữ. */
 export function speakingHint(term) {
   const base = stripTags(term).split(/[/;,]/)[0].trim();
   const letters = [...base.replace(/[^\p{L}\p{N}]/gu, "")].length;
-  if (letters <= 1) return "Từ chỉ có 1 chữ — hãy bấm Nghe phát âm.";
+  if (letters <= 1) return t("Từ chỉ có 1 chữ — hãy bấm Nghe phát âm.");
   let first = base.match(/[\p{L}\p{N}]\p{M}*/u)?.[0] ?? "";
   if (/\p{Script=Hangul}/u.test(first)) first = first.normalize("NFD")[0];
   const words = base.split(/\s+/).length;
-  return `Bắt đầu bằng “${first}” · ${letters} chữ${words > 1 ? ` · ${words} từ` : ""}`;
-}
-
-/* ---------- Đáp án nhiễu ---------- */
-
-const definitionKey = (card) => normalizeAnswer(card.definition) || card.definition || card.image;
-const termKey = (card) => normalizeAnswer(stripTags(card.term)) || card.term;
-
-/** Hai thẻ coi là một đáp án khi trùng thuật ngữ hoặc trùng định nghĩa. */
-export const sameAnswer = (a, b) => a.id === b.id || termKey(a) === termKey(b) || definitionKey(a) === definitionKey(b);
-
-/** Đáp án đúng cùng tối đa `count - 1` đáp án nhiễu lấy từ chính học phần. */
-export function pickOptions(card, pool, count = 4) {
-  const options = [card];
-  for (const other of shuffle(pool)) {
-    if (options.length >= count) break;
-    if (!options.some((chosen) => sameAnswer(chosen, other))) options.push(other);
-  }
-  return shuffle(options);
+  return t("Bắt đầu bằng “{first}” · {letters} chữ{value}", { first, letters, value: words > 1 ? t(" · {words} từ", { words }) : "" });
 }
 
 /* ---------- Nhận diện ngôn ngữ của thuật ngữ ---------- */

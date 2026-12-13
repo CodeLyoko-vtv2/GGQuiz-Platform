@@ -4,7 +4,7 @@ const { sendError, parseId } = require("../services/httpError");
 
 async function createLiveSession(req, res) {
   try {
-    const examId = parseId(req.params.id, "ID đề thi");
+    const examId = parseId(req.params.id, "ID bí kíp");
     const { created, session } = await sessions.createOrReuse(examId, req.user.id);
     return res
       .status(created ? 201 : 200)
@@ -53,7 +53,7 @@ async function getLivePaper(req, res) {
   try {
     return res.json(await sessions.getPaper(req.params.id, req.user.id));
   } catch (error) {
-    return sendError(res, error, "Không thể tải đề thi", "Get live paper error");
+    return sendError(res, error, "Không thể tải bí kíp", "Get live paper error");
   }
 }
 

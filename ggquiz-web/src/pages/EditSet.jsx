@@ -3,6 +3,8 @@ import { useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import api, { getApiErrorMessage } from "../api/client";
 import StudySetEditor from "./StudySetEditor";
+import { t } from "../i18n";
+import ThematicLoader from "../components/common/ThematicLoader";
 
 function EditSet() {
   const { id } = useParams();
@@ -38,11 +40,7 @@ function EditSet() {
 
   if (loading) {
     return (
-      <div className="bg-gray-50 px-8 py-12">
-        <p className="text-center text-sm text-gray-500">
-          Đang tải học phần để chỉnh sửa...
-        </p>
-      </div>
+      <ThematicLoader size="page" label={t("Đang tải bộ thẻ để chỉnh sửa...")} />
     );
   }
 
@@ -50,7 +48,7 @@ function EditSet() {
     return (
       <div className="bg-gray-50 px-8 py-12">
         <p className="text-center text-sm text-gray-500">
-          Không tải được học phần. Vui lòng thử lại.
+          {t("Không tải được bộ thẻ. Vui lòng thử lại.")}
         </p>
       </div>
     );

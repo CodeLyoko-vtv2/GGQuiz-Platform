@@ -1,7 +1,8 @@
 import { Check, X } from "lucide-react";
+import { t } from "../../i18n";
 
 /** Các lựa chọn của một câu trắc nghiệm đã nộp: tô đáp án đúng và lựa chọn của người làm bài. */
-function AnswerOptions({ question, given, chosenLabel = "Bạn chọn" }) {
+function AnswerOptions({ question, given, chosenLabel = t("Bạn chọn") }) {
   const key = String(question.correctKey || "").trim().toUpperCase();
   const chosen = String(given || "").trim().toUpperCase();
   return (
@@ -23,8 +24,8 @@ function AnswerOptions({ question, given, chosenLabel = "Bạn chọn" }) {
             </span>
             <span className="flex shrink-0 items-center gap-2 text-xs font-bold">
               {isChosen ? chosenLabel : null}
-              {isKey ? <Check className="h-4 w-4" aria-label="Đáp án đúng" /> : null}
-              {isChosen && key && !isKey ? <X className="h-4 w-4" aria-label="Sai" /> : null}
+              {isKey ? <Check className="h-4 w-4" aria-label={t("Đáp án đúng")} /> : null}
+              {isChosen && key && !isKey ? <X className="h-4 w-4" aria-label={t("Sai")} /> : null}
             </span>
           </li>
         );

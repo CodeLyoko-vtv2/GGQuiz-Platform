@@ -1,0 +1,265 @@
+/*
+ * Bộ token của giao diện. Hai trục đặt trên <html> (utils/uiStylePrefs.js, UserSettingsContext):
+ *   data-style = valorant | fantasy   (phong cách, lưu ở localStorage "ggquiz_ui_style")
+ *   data-theme = light | dark         (sáng / tối; lớp `dark` giữ song song cho biến thể dark:)
+ * Mỗi tổ hợp chỉ khai báo token gốc; mọi màu khác trong ứng dụng suy ra từ đây.
+ * Selector không gắn với :root nên khung xem trước có đủ hai thuộc tính cũng dùng được bộ màu đó.
+ */
+
+/* —— Valorant sáng (mặc định) —— */
+:root,
+[data-style="valorant"][data-theme="light"] {
+  --gg-bg: #ece8e1;
+  --gg-surface: #f8f7f4;
+  --gg-panel: #f8f7f4;
+  --gg-text: #0f1923;
+  --gg-muted: #4f5a66;
+  --gg-border: #cfc8bc;
+  --gg-input: color-mix(in srgb, #f8f7f4 55%, #ece8e1);
+  --gg-accent: #ff4655;
+  --gg-accent-2: #00b894;
+  --gg-known: #00c49a;
+  --gg-learning: #ff4655;
+  --gg-on-mark: #0f1923;
+  --gg-art-bg: #0f1923;
+  --gg-on-accent: #0f1923;
+  --gg-accent-text: #c02033;
+  --gg-accent-2-text: #007358;
+  --gg-danger-text: #b4182a;
+  --gg-ok-text: #0b6b47;
+  --gg-warn-text: #8a5300;
+  --gg-hero-bg: #0f1923;
+  --gg-hero-text: #ece8e1;
+  --gg-hero-muted: #aeb8c4;
+  --gg-hero-accent: #ff7a85;
+  --gg-font-display: "Barlow Condensed", "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
+  --gg-font-body: "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
+  --gg-font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --gg-radius: 0px;
+  --gg-cut: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+  --gg-cut-sm: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  --gg-nav-bar: var(--gg-accent);
+  color-scheme: light;
+}
+
+[data-style="valorant"][data-theme="dark"] {
+  --gg-bg: #0f1923;
+  --gg-surface: #16212e;
+  --gg-panel: #16212e;
+  --gg-text: #ece8e1;
+  --gg-muted: #9aa7b5;
+  --gg-border: #263547;
+  --gg-input: #0f1923;
+  --gg-accent: #ff4655;
+  --gg-accent-2: #18e0b8;
+  --gg-art-bg: #1d2b3a;
+  --gg-on-accent: #0f1923;
+  --gg-accent-text: #ff6673;
+  --gg-accent-2-text: #18e0b8;
+  --gg-danger-text: #ff7a85;
+  --gg-ok-text: #5fe3b0;
+  --gg-warn-text: #ffc266;
+  --gg-hero-bg: #16212e;
+  color-scheme: dark;
+}
+
+/* —— Fantasy —— */
+[data-style="fantasy"][data-theme="light"] {
+  --gg-bg: #f7f3e8;
+  --gg-surface: #fdfbf5;
+  --gg-panel: #fdfbf5;
+  --gg-parchment: #f2e8cf;
+  --gg-known: #1d7a52;
+  --gg-learning: #9f1d35;
+  --gg-on-mark: #ffffff;
+  --gg-text: #2c2218;
+  --gg-muted: #6a5b46;
+  --gg-border: #d6c7a9;
+  --gg-input: color-mix(in srgb, #fdfbf5 55%, #f7f3e8);
+  --gg-accent: #5b46e8;
+  --gg-accent-2: #c89b3c;
+  --gg-on-accent: #ffffff;
+  --gg-accent-text: #5b46e8;
+  --gg-accent-2-text: #8a6414;
+  --gg-danger-text: #b4182a;
+  --gg-ok-text: #2f6b2a;
+  --gg-warn-text: #8a5300;
+  --gg-hero-bg: #2b2152;
+  --gg-hero-text: #f3efe6;
+  --gg-hero-muted: #cdc6dc;
+  --gg-hero-accent: #c4b9ff;
+  --gg-font-display: "Philosopher", "Be Vietnam Pro", ui-serif, Georgia, serif;
+  --gg-font-body: "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
+  --gg-font-mono: "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
+  --gg-radius: 5px;
+  --gg-cut: none;
+  --gg-cut-sm: none;
+  --gg-nav-bar: linear-gradient(to bottom, var(--gg-accent-2), var(--gg-accent));
+  color-scheme: light;
+}
+
+[data-style="fantasy"][data-theme="dark"] {
+  --gg-bg: #0e101a;
+  --gg-surface: #161929;
+  --gg-panel: #161929;
+  --gg-parchment: #20233a;
+  --gg-known: #4fd6a0;
+  --gg-learning: #f0a64a;
+  --gg-on-mark: #0e101a;
+  --gg-text: #f3efe6;
+  --gg-muted: #a5a8c0;
+  --gg-border: #2e3354;
+  --gg-input: #0e101a;
+  --gg-accent: #7c69ef;
+  --gg-accent-2: #e0b04b;
+  --gg-on-accent: #0e101a;
+  --gg-accent-text: #a799ff;
+  --gg-accent-2-text: #e0b04b;
+  --gg-danger-text: #ff7a85;
+  --gg-ok-text: #7fdca0;
+  --gg-warn-text: #f0c46a;
+  --gg-hero-bg: #1b1f38;
+  --gg-hero-text: #f3efe6;
+  --gg-hero-muted: #cdc6dc;
+  --gg-hero-accent: #c4b9ff;
+  --gg-font-display: "Philosopher", "Be Vietnam Pro", ui-serif, Georgia, serif;
+  --gg-font-body: "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
+  --gg-font-mono: "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
+  --gg-radius: 5px;
+  --gg-cut: none;
+  --gg-cut-sm: none;
+  --gg-nav-bar: linear-gradient(to bottom, var(--gg-accent-2), var(--gg-accent));
+  color-scheme: dark;
+}
+
+/* Màu suy ra từ token gốc: dùng chung cho cả bốn tổ hợp; vùng gắn lại data-style + data-theme tính lại riêng */
+:root,
+[data-style][data-theme] {
+  --gg-tone-1: color-mix(in srgb, var(--gg-bg) 55%, var(--gg-surface));
+  --gg-tone-2: var(--gg-bg);
+  --gg-border-strong: color-mix(in srgb, var(--gg-border) 55%, var(--gg-muted));
+  --gg-muted-soft: color-mix(in srgb, var(--gg-muted) 92%, var(--gg-bg));
+  --gg-text-1: color-mix(in srgb, var(--gg-text) 90%, var(--gg-muted));
+  --gg-text-2: color-mix(in srgb, var(--gg-text) 72%, var(--gg-muted));
+  --gg-line: color-mix(in srgb, var(--gg-text) 5%, transparent);
+  --gg-mark: color-mix(in srgb, var(--gg-muted) 65%, transparent);
+
+  /* Thang màu nhấn thay cho purple / violet / indigo / blue của Tailwind */
+  --gg-a-50: color-mix(in srgb, var(--gg-accent) 9%, var(--gg-surface));
+  --gg-a-100: color-mix(in srgb, var(--gg-accent) 16%, var(--gg-surface));
+  --gg-a-200: color-mix(in srgb, var(--gg-accent) 28%, var(--gg-surface));
+  --gg-a-300: color-mix(in srgb, var(--gg-accent) 50%, var(--gg-surface));
+  --gg-a-400: var(--gg-accent);
+  --gg-a-500: var(--gg-accent);
+  --gg-a-600: var(--gg-accent);
+  --gg-a-700: color-mix(in srgb, var(--gg-accent) 86%, #000);
+  --gg-a-800: color-mix(in srgb, var(--gg-accent) 70%, #000);
+  --gg-a-900: color-mix(in srgb, var(--gg-accent) 52%, #000);
+  --gg-a-950: color-mix(in srgb, var(--gg-accent) 36%, #000);
+}
+
+@theme inline {
+  --font-sans: var(--gg-font-body);
+  --font-display: var(--gg-font-display);
+  --font-mono: var(--gg-font-mono);
+
+  /* Nền báo lỗi / đúng / cảnh báo pha với nền của chế độ đang chọn, nên không chói ở chế độ tối */
+  --color-red-50: color-mix(in srgb, #e11d48 8%, var(--gg-surface));
+  --color-red-100: color-mix(in srgb, #e11d48 14%, var(--gg-surface));
+  --color-red-200: color-mix(in srgb, #e11d48 28%, var(--gg-surface));
+  --color-rose-50: var(--color-red-50);
+  --color-rose-100: var(--color-red-100);
+  --color-rose-200: var(--color-red-200);
+  --color-emerald-50: color-mix(in srgb, #10b981 10%, var(--gg-surface));
+  --color-emerald-100: color-mix(in srgb, #10b981 18%, var(--gg-surface));
+  --color-emerald-200: color-mix(in srgb, #10b981 32%, var(--gg-surface));
+  --color-green-50: var(--color-emerald-50);
+  --color-green-100: var(--color-emerald-100);
+  --color-green-200: var(--color-emerald-200);
+  --color-amber-50: color-mix(in srgb, #f59e0b 10%, var(--gg-surface));
+  --color-amber-100: color-mix(in srgb, #f59e0b 18%, var(--gg-surface));
+  --color-amber-200: color-mix(in srgb, #f59e0b 32%, var(--gg-surface));
+  --color-yellow-50: var(--color-amber-50);
+  --color-yellow-100: var(--color-amber-100);
+  --color-yellow-200: var(--color-amber-200);
+
+  --color-gg-bg: var(--gg-bg);
+  --color-gg-surface: var(--gg-surface);
+  --color-gg-panel: var(--gg-panel);
+  --color-gg-text: var(--gg-text);
+  --color-gg-muted: var(--gg-muted);
+  --color-gg-border: var(--gg-border);
+  --color-gg-input: var(--gg-input);
+  --color-gg-accent: var(--gg-accent);
+  --color-gg-accent-2: var(--gg-accent-2);
+  --color-gg-on-accent: var(--gg-on-accent);
+
+  /* Thang xám của Tailwind đi theo bộ màu của phong cách đang chọn */
+  --color-gray-50: var(--gg-tone-1);
+  --color-gray-100: var(--gg-tone-2);
+  --color-gray-200: var(--gg-border);
+  --color-gray-300: var(--gg-border-strong);
+  --color-gray-400: var(--gg-muted-soft);
+  --color-gray-500: var(--gg-muted);
+  --color-gray-600: var(--gg-text-2);
+  --color-slate-50: var(--gg-tone-1);
+  --color-slate-100: var(--gg-tone-2);
+  --color-slate-200: var(--gg-border);
+  --color-slate-300: var(--gg-border-strong);
+  --color-slate-400: var(--gg-muted-soft);
+  --color-slate-500: var(--gg-muted);
+  --color-slate-600: var(--gg-text-2);
+
+  --color-purple-50: var(--gg-a-50);
+  --color-purple-100: var(--gg-a-100);
+  --color-purple-200: var(--gg-a-200);
+  --color-purple-300: var(--gg-a-300);
+  --color-purple-400: var(--gg-a-400);
+  --color-purple-500: var(--gg-a-500);
+  --color-purple-600: var(--gg-a-600);
+  --color-purple-700: var(--gg-a-700);
+  --color-purple-800: var(--gg-a-800);
+  --color-purple-900: var(--gg-a-900);
+  --color-purple-950: var(--gg-a-950);
+  --color-violet-50: var(--gg-a-50);
+  --color-violet-100: var(--gg-a-100);
+  --color-violet-200: var(--gg-a-200);
+  --color-violet-300: var(--gg-a-300);
+  --color-violet-400: var(--gg-a-400);
+  --color-violet-500: var(--gg-a-500);
+  --color-violet-600: var(--gg-a-600);
+  --color-violet-700: var(--gg-a-700);
+  --color-violet-800: var(--gg-a-800);
+  --color-violet-900: var(--gg-a-900);
+  --color-violet-950: var(--gg-a-950);
+  --color-indigo-50: var(--gg-a-50);
+  --color-indigo-100: var(--gg-a-100);
+  --color-indigo-200: var(--gg-a-200);
+  --color-indigo-300: var(--gg-a-300);
+  --color-indigo-400: var(--gg-a-400);
+  --color-indigo-500: var(--gg-a-500);
+  --color-indigo-600: var(--gg-a-600);
+  --color-indigo-700: var(--gg-a-700);
+  --color-indigo-800: var(--gg-a-800);
+  --color-indigo-900: var(--gg-a-900);
+  --color-indigo-950: var(--gg-a-950);
+  --color-blue-50: var(--gg-a-50);
+  --color-blue-100: var(--gg-a-100);
+  --color-blue-200: var(--gg-a-200);
+  --color-blue-300: var(--gg-a-300);
+  --color-blue-400: var(--gg-a-400);
+  --color-blue-500: var(--gg-a-500);
+  --color-blue-600: var(--gg-a-600);
+  --color-blue-700: var(--gg-a-700);
+  --color-blue-800: var(--gg-a-800);
+  --color-blue-900: var(--gg-a-900);
+  --color-blue-950: var(--gg-a-950);
+
+  --radius-sm: var(--gg-radius);
+  --radius-md: var(--gg-radius);
+  --radius-lg: var(--gg-radius);
+  --radius-xl: var(--gg-radius);
+  --radius-2xl: var(--gg-radius);
+  --radius-3xl: var(--gg-radius);
+  --radius-4xl: var(--gg-radius);
+}

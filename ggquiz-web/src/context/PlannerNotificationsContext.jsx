@@ -8,6 +8,7 @@ import {
   updatePlannerState,
 } from "../utils/plannerStore";
 import { expandEvents } from "../utils/plannerRecurrence";
+import { t } from "../i18n";
 
 const PlannerNotificationsContext = createContext(null);
 
@@ -85,7 +86,7 @@ export function PlannerNotificationsProvider({ children }) {
             id: item.key,
             eventId: item.eventId,
             title: item.title,
-            body: `Sự kiện sắp diễn ra: ${item.title}`,
+            body: t("Sự kiện sắp diễn ra: {title}", { title: item.title }),
             at: item.at,
             start: item.start,
             read: false,
@@ -100,7 +101,7 @@ export function PlannerNotificationsProvider({ children }) {
         toast(item.title, { icon: "🔔" });
         if (typeof Notification !== "undefined" && Notification.permission === "granted") {
           try {
-            new Notification(item.title, { body: "Sự kiện trên Thời khóa biểu sắp bắt đầu." });
+            new Notification(item.title, { body: t("Sự kiện trên Đồng hồ thời không sắp bắt đầu.") });
           } catch {
             /* ignore */
           }

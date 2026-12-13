@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Avatar, Breadcrumb, Dropdown, Layout, Menu } from "antd";
 import {
@@ -12,12 +12,14 @@ import {
 } from "@ant-design/icons";
 import { useAuth } from "../auth/AuthContext";
 import UserIdentityBadge from "../components/UserIdentityBadge";
+import GGQuizLogo from "../components/brand/GGQuizLogo";
+import ThemeSwitcher from "../components/ThemeSwitcher";
 
 const { Header, Sider, Content } = Layout;
 
 const ITEMS = [
   { key: "/", icon: <DashboardOutlined />, label: "Tổng quan" },
-  { key: "/curriculum", icon: <BookOutlined />, label: "Giáo trình" },
+  { key: "/curriculum", icon: <BookOutlined />, label: "Ngục cổ ngữ & Sách điện tử" },
   { key: "/users", icon: <TeamOutlined />, label: "Người dùng" },
   { key: "/upgrades", icon: <CrownOutlined />, label: "Quản lý Nâng cấp" },
   { key: "/reports", icon: <AlertOutlined />, label: "Báo cáo" },
@@ -25,7 +27,7 @@ const ITEMS = [
 
 const TITLES = {
   "/": "Tổng quan",
-  "/curriculum": "Quản lý giáo trình",
+  "/curriculum": "Ngục cổ ngữ & Sách điện tử",
   "/users": "Quản lý người dùng",
   "/upgrades": "Quản lý Nâng cấp",
   "/reports": "Báo cáo & vi phạm",
@@ -33,6 +35,8 @@ const TITLES = {
 
 export default function AdminLayout() {
   const { user, logout, isAdmin } = useAuth();
+  // Thanh bên thu gọn (màn hình hẹp) chỉ còn chỗ cho biểu trưng
+  const [collapsed, setCollapsed] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
   const selected = ITEMS.find((item) =>
@@ -50,13 +54,16 @@ export default function AdminLayout() {
 
   return (
     <Layout className="admin-layout">
-      <Sider className="admin-sider" width={236} breakpoint="sm" collapsedWidth={72}>
+      <Sider className="admin-sider" width={244} breakpoint="sm" collapsedWidth={72} onCollapse={setCollapsed}>
         <div className="admin-logo">
-          <img src="/logo-icon.png" alt="" />
-          GGQuiz <span>Admin</span>
+          <GGQuizLogo size={34} title="GGQuiz" />
+          {collapsed ? null : (
+            <span>
+              GGQuiz <em>Admin</em>
+            </span>
+          )}
         </div>
         <Menu
-          theme="dark"
           mode="inline"
           selectedKeys={[selected]}
           items={menuItems}
@@ -71,6 +78,8 @@ export default function AdminLayout() {
               { title: TITLES[selected] || "Trang" },
             ]}
           />
+          <div className="admin-header-actions">
+          <ThemeSwitcher />
           <Dropdown
             menu={{
               items: [
@@ -94,6 +103,7 @@ export default function AdminLayout() {
               </div>
             </div>
           </Dropdown>
+          </div>
         </Header>
         <Content className="admin-content">
           <Outlet />

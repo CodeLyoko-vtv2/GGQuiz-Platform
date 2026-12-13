@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
+import { placeDropdown } from "../utils/dropdownPlacement";
+import { t } from "../i18n";
 
 const MENU_MAX_HEIGHT = 420;
 const MENU_MIN_HEIGHT = 160;
-// Chừa chỗ cho thanh trên cùng khi menu mở ngược lên
-const TOPBAR_HEIGHT = 72;
 
 /**
  * Dropdown thay cho <select> mặc định của trình duyệt, cùng kiểu với menu chế độ xem
@@ -44,10 +44,7 @@ function SelectDropdown({
     const rect = triggerRef.current?.getBoundingClientRect();
     if (rect) {
       const needed = Math.min(MENU_MAX_HEIGHT, options.length * 40 + 10);
-      const below = window.innerHeight - rect.bottom - 12;
-      const above = rect.top - TOPBAR_HEIGHT;
-      const up = below < needed && above > below;
-      setPlacement({ up, height: Math.max(MENU_MIN_HEIGHT, Math.min(needed, up ? above : below)) });
+      setPlacement(placeDropdown(rect, { viewportHeight: window.innerHeight, needed, minHeight: MENU_MIN_HEIGHT }));
     }
     setOpen(true);
   };
@@ -94,7 +91,7 @@ function SelectDropdown({
         className={`inline-flex w-full items-center justify-between gap-2 text-left font-semibold text-gray-700 outline-none transition hover:border-gray-300 hover:bg-white focus-visible:border-purple-500 focus-visible:ring-2 focus-visible:ring-purple-200 dark:text-white dark:hover:border-gg-accent ${buttonClassName}`}
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={`${ariaLabel}: ${current?.label || "chưa chọn"}`}
+        aria-label={`${ariaLabel}: ${current?.label || t("chưa chọn")}`}
       >
         <span className="min-w-0 truncate">{current?.label}</span>
         <ChevronDown
@@ -109,7 +106,7 @@ function SelectDropdown({
           aria-label={ariaLabel}
           onKeyDown={onMenuKeyDown}
           style={{ maxHeight: placement.height }}
-          className={`absolute z-30 w-max min-w-full overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-lg dark:border-gg-border ${
+          className={`absolute z-30 w-max min-w-full gg-menu overflow-y-auto py-1 ${
             align === "right" ? "right-0" : "left-0"
           } ${placement.up ? "bottom-full mb-1" : "top-full mt-1"}`}
         >

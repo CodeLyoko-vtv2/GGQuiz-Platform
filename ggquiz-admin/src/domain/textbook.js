@@ -1,4 +1,4 @@
-/** Hằng số và hàm thuần túy cho trang biên soạn giáo trình. Luật kiểm tra thật nằm ở máy chủ. */
+/** Hằng số và hàm thuần túy cho trang biên soạn sách điện tử. Luật kiểm tra thật nằm ở máy chủ. */
 
 export const BOOK_TYPES = ["Sách học sinh", "Sách bài tập", "Tài liệu"];
 export const GRADES = [...Array.from({ length: 12 }, (_, index) => `Lớp ${index + 1}`), "Khác"];

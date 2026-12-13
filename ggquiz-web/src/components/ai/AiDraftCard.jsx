@@ -6,6 +6,8 @@ import {
   languageName,
   targetLanguagesOf,
 } from "../../domain/cardLanguages";
+import { t } from "../../i18n";
+import { gradeLabel } from "../../domain/dataLabels";
 
 function CardList({ cards, targets }) {
   return (
@@ -57,12 +59,12 @@ function QuestionList({ questions }) {
             ) : null}
             {question.script && question.script !== previous?.script ? (
               <p className="mb-1.5 border-l-2 border-gg-accent/40 pl-2 whitespace-pre-line">
-                <span className="font-bold">Lời thoại (đọc thành âm thanh khi lưu): </span>
+                <span className="font-bold">{t("Lời thoại (đọc thành âm thanh khi lưu):")}{" "}</span>
                 {question.script}
               </p>
             ) : null}
             <p className="font-bold whitespace-pre-line">
-              Câu {index + 1}. {question.prompt}
+              {t("Câu {number}", { number: index + 1 })}. {question.prompt}
             </p>
             {isChoice ? (
               <ul className="mt-1 space-y-0.5">
@@ -76,15 +78,15 @@ function QuestionList({ questions }) {
                       }`}
                     >
                       {option.key}. {option.text}
-                      {correct ? <span className="sr-only"> (đáp án đúng)</span> : null}
+                      {correct ? <span className="sr-only">{" "}{t("(đáp án đúng)")}</span> : null}
                     </li>
                   );
                 })}
               </ul>
             ) : question.correctKey ? (
-              <p className="mt-1">Đáp án mẫu: {question.correctKey}</p>
+              <p className="mt-1">{t("Đáp án mẫu: {correctKey}", { correctKey: question.correctKey })}</p>
             ) : null}
-            {question.explanation ? <p className="mt-0.5 text-gg-muted">Lời giải: {question.explanation}</p> : null}
+            {question.explanation ? <p className="mt-0.5 text-gg-muted">{t("Lời giải: {explanation}", { explanation: question.explanation })}</p> : null}
           </li>
         );
       })}
@@ -92,7 +94,7 @@ function QuestionList({ questions }) {
   );
 }
 
-/** Thẻ xem trước học phần / đề thi Trợ thủ vừa soạn. */
+/** Thẻ xem trước học phần / đề thi Thần thú hộ mệnh vừa soạn. */
 function AiDraftCard({ draft, busy, onSave }) {
   const tool = CREATE_TOOLS[draft.type];
   const isExam = draft.type === "exam";
@@ -104,15 +106,15 @@ function AiDraftCard({ draft, busy, onSave }) {
         <p className="inline-flex items-center gap-1 text-[11px] font-bold text-gg-accent">
           <Icon className="h-3.5 w-3.5" />
           {isExam
-            ? `Đề thi · ${draft.questions.length} câu · ${draft.durationMinutes} phút · ${draft.grade}`
-            : [`Học phần · ${draft.cards.length} thẻ`, languagePair(draft)].filter(Boolean).join(" · ")}
+            ? t("Bí kíp · {length} câu · {durationMinutes} phút · {grade}", { length: draft.questions.length, durationMinutes: draft.durationMinutes, grade: gradeLabel(draft.grade) })
+            : [t("Bộ thẻ · {length} thẻ", { length: draft.cards.length }), languagePair(draft)].filter(Boolean).join(" · ")}
         </p>
         <p className="mt-1 text-sm font-bold">{draft.title}</p>
         {draft.description ? <p className="text-xs text-gg-muted">{draft.description}</p> : null}
       </div>
       {/* tabIndex để cuộn được bằng bàn phím */}
       {/* relative: giữ chữ sr-only bên trong vùng cuộn, kẻo khung chat dài thêm một khoảng trống */}
-      <div className="relative max-h-64 overflow-y-auto text-xs leading-relaxed" tabIndex={0} aria-label="Xem trước nội dung">
+      <div className="relative max-h-64 overflow-y-auto text-xs leading-relaxed" tabIndex={0} aria-label={t("Xem trước nội dung")}>
         {isExam ? (
           <QuestionList questions={draft.questions} />
         ) : (
@@ -122,10 +124,10 @@ function AiDraftCard({ draft, busy, onSave }) {
       <div className="border-t border-gg-accent/25 p-2">
         <button type="button" disabled={busy} onClick={onSave} className="gg-btn-primary w-full px-3 py-2 text-xs disabled:opacity-60">
           {saved ? <ExternalLink className="h-3.5 w-3.5" /> : <Save className="h-3.5 w-3.5" />}
-          {busy ? "Đang lưu..." : saved ? `Mở ${tool.noun}` : `Lưu & Mở ${tool.noun}`}
+          {busy ? t("Đang lưu...") : saved ? t("Mở {noun}", { noun: tool.noun }) : t("Lưu & Mở {noun}", { noun: tool.noun })}
         </button>
         {!saved ? (
-          <p className="mt-1 text-center text-[11px] text-gg-muted">Lưu ở chế độ riêng tư, đổi được khi chỉnh sửa.</p>
+          <p className="mt-1 text-center text-[11px] text-gg-muted">{t("Lưu ở chế độ riêng tư, đổi được khi chỉnh sửa.")}</p>
         ) : null}
       </div>
     </div>

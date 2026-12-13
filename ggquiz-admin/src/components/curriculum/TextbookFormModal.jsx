@@ -2,9 +2,11 @@ import { useState } from "react";
 import { AutoComplete, Button, Col, Form, Input, InputNumber, Modal, Row, Select, Space, Switch, Typography, Upload, message } from "antd";
 import { FilePdfOutlined, PictureOutlined, UploadOutlined } from "@ant-design/icons";
 import { getApiErrorMessage, mediaUrl, uploadAdminFile } from "../../api/client";
-import { createTextbook, updateTextbook } from "../../api/curriculumApi";
+import { createTextbook, listBookshelves, updateTextbook } from "../../api/curriculumApi";
 import { BOOK_TYPES, GRADES, SUBJECTS } from "../../domain/textbook";
 import { countPdfPages } from "../../utils/pdfPages";
+import useRemote from "../../hooks/useRemote";
+import ThematicLoader from "../loader/ThematicLoader";
 
 const asOptions = (list) => list.map((value) => ({ value, label: value }));
 
@@ -16,6 +18,7 @@ export default function TextbookFormModal({ book, onClose, onSaved }) {
   const [coverUrl, setCoverUrl] = useState(book?.coverUrl || "");
   const [pdfUrl, setPdfUrl] = useState(book?.pdfUrl || "");
   const [totalPages, setTotalPages] = useState(book?.totalPages || 0);
+  const shelves = useRemote(listBookshelves);
 
   const upload = async (kind, file) => {
     setUploading(kind);
@@ -47,7 +50,7 @@ export default function TextbookFormModal({ book, onClose, onSaved }) {
   const submit = async (values) => {
     setSaving(true);
     try {
-      const payload = { ...values, coverUrl, pdfUrl, totalPages };
+      const payload = { ...values, bookshelfId: values.bookshelfId ?? null, coverUrl, pdfUrl, totalPages };
       const saved = book ? (await updateTextbook(book.id, payload)).textbook : await createTextbook(payload);
       message.success("Đã lưu sách");
       onSaved(saved);
@@ -81,6 +84,7 @@ export default function TextbookFormModal({ book, onClose, onSaved }) {
           grade: book?.grade || "Lớp 10",
           subject: book?.subject || SUBJECTS[0],
           isPublished: Boolean(book?.isPublished),
+          bookshelfId: book?.bookshelfId ?? undefined,
         }}
       >
         <Form.Item name="title" label="Tên sách" rules={[{ required: true, whitespace: true, message: "Nhập tên sách" }]}>
@@ -103,6 +107,25 @@ export default function TextbookFormModal({ book, onClose, onSaved }) {
             </Form.Item>
           </Col>
         </Row>
+
+        <Form.Item
+          name="bookshelfId"
+          label="Thuộc Kệ sách"
+          extra={shelves.error ? shelves.error : "Để trống thì sách nằm ở mục “Sách chưa xếp kệ”."}
+          validateStatus={shelves.error ? "error" : undefined}
+        >
+          <Select
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            suffixIcon={shelves.loading ? <ThematicLoader size="inline" /> : undefined}
+            placeholder="Chọn kệ sách"
+            options={(shelves.data || []).map((shelf) => ({
+              value: shelf.id,
+              label: shelf.isPublished ? shelf.title : `${shelf.title} (đang ẩn)`,
+            }))}
+          />
+        </Form.Item>
 
         <Form.Item label="Ảnh bìa">
           <Space align="start">
