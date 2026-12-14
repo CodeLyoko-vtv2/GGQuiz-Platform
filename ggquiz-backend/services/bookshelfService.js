@@ -2,6 +2,8 @@
 const prisma = require("./prisma");
 const { HttpError, parseId } = require("./httpError");
 const { clean, requireText } = require("./fields");
+const { withSaved } = require("./librarySaveService");
+const { READABLE_TEXTBOOK } = require("./visibility");
 
 const BY_ORDER = [{ order: "asc" }, { id: "asc" }];
 
@@ -31,7 +33,7 @@ async function requireShelf(rawId) {
  * Kệ đã công bố kèm sách đã công bố bên trong. `unshelved` là sách đã công bố chưa xếp kệ nào;
  * sách nằm trên kệ đang ẩn thì ẩn theo kệ.
  */
-async function listLibrary() {
+async function listLibrary(viewerId) {
   const [shelves, unshelved] = await Promise.all([
     prisma.bookshelf.findMany({
       where: { isPublished: true },
@@ -44,8 +46,39 @@ async function listLibrary() {
     }),
   ]);
   return {
-    shelves: shelves.map((shelf) => ({ ...presentShelf(shelf), bookCount: shelf.books.length })),
+    shelves: await withSaved(
+      viewerId,
+      "bookshelf",
+      shelves.map((shelf) => ({ ...presentShelf(shelf), bookCount: shelf.books.length }))
+    ),
     unshelved,
+  };
+}
+
+/** Kệ và sách người xem đã lưu, mới lưu đứng trước. Học liệu đã bị ẩn thì không hiện. */
+async function listSaved(viewerId) {
+  const newest = [{ createdAt: "desc" }, { id: "desc" }];
+  const [shelfSaves, bookSaves] = await Promise.all([
+    prisma.bookshelfSave.findMany({
+      where: { userId: viewerId, bookshelf: { isPublished: true } },
+      orderBy: newest,
+      include: {
+        bookshelf: { include: { books: { where: { isPublished: true }, orderBy: { createdAt: "desc" } } } },
+      },
+    }),
+    prisma.textbookSave.findMany({
+      where: { userId: viewerId, textbook: READABLE_TEXTBOOK },
+      orderBy: newest,
+      include: { textbook: true },
+    }),
+  ]);
+  return {
+    shelves: shelfSaves.map(({ bookshelf }) => ({
+      ...presentShelf(bookshelf),
+      bookCount: bookshelf.books.length,
+      isSaved: true,
+    })),
+    books: bookSaves.map(({ textbook }) => ({ ...textbook, isSaved: true })),
   };
 }
 
@@ -92,4 +125,4 @@ async function remove(shelfId) {
   await prisma.bookshelf.delete({ where: { id: shelf.id } });
 }
 
-module.exports = { listLibrary, listAll, create, update, move, remove, requireShelf };
+module.exports = { listLibrary, listSaved, listAll, create, update, move, remove, requireShelf };

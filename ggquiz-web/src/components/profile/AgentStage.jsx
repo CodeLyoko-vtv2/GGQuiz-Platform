@@ -1,5 +1,8 @@
+import { GiCrown } from "react-icons/gi";
 import { agentImage, findAgent } from "../../domain/agents";
+import { pedestalTier } from "../../domain/leaderboard";
 import { rankById } from "../../domain/ranks";
+import CharacterPedestalAura from "../common/CharacterPedestalAura";
 
 const PARTICLES = Array.from({ length: 18 }, (_, index) => ({
   "--x": `${8 + ((index * 47) % 84)}%`,
@@ -8,26 +11,24 @@ const PARTICLES = Array.from({ length: 18 }, (_, index) => ({
   "--scale": 0.6 + ((index * 3) % 5) * 0.2,
 }));
 
-/** Agent toàn thân đứng trên bệ đá năng lượng; hào quang theo nguyên tố (styles/profileStage.css). */
-function AgentStage({ agentId, rankTier }) {
+/**
+ * Agent toàn thân đứng trên bệ đá năng lượng (styles/profileStage.css). Ba người đứng đầu bảng xếp hạng
+ * có hào quang Vàng / Bạc / Đồng, người hạng nhất thêm vương miện; còn lại hào quang theo nguyên tố.
+ */
+function AgentStage({ agentId, rankTier, position }) {
   const agent = findAgent(agentId);
+  const tier = pedestalTier(position);
   return (
-    <div className="gg-stage" data-fx={agent.fx} data-rank={rankById(rankTier).id}>
+    <div className="gg-stage" data-fx={agent.fx} data-rank={rankById(rankTier).id} data-aura={tier}>
       <span className="gg-stage__beam" aria-hidden="true" />
-      <span className="gg-stage__aura" aria-hidden="true" />
-      <span className="gg-stage__wave" aria-hidden="true" />
-      <span className="gg-stage__wave gg-stage__wave--late" aria-hidden="true" />
-      <div className="gg-stage__platform" aria-hidden="true">
-        <span />
-        <span />
-        <span />
-      </div>
+      <CharacterPedestalAura tier={tier} />
       <img className="gg-stage__agent" src={agentImage(agent.id)} alt={agent.name} draggable={false} />
       <div className="gg-stage__particles" aria-hidden="true">
         {PARTICLES.map((style, index) => (
           <i key={index} style={style} />
         ))}
       </div>
+      {tier === "gold" ? <GiCrown className="gg-stage__crown" aria-hidden="true" /> : null}
       <p className="gg-stage__name">{agent.name}</p>
     </div>
   );

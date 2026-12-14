@@ -4,7 +4,8 @@ import { motion as Motion, useReducedMotion } from "framer-motion";
 import { BookOpen, Search } from "lucide-react";
 import BackButton from "../../components/common/BackButton";
 import BookCatalogCard from "../../components/curriculum/BookCatalogCard";
-import ShareButton from "../../components/share/ShareButton";
+import ShelfActions from "../../components/library/ShelfActions";
+import { trackView } from "../../api/discoveryApi";
 import { UNSHELVED_ID } from "../../domain/bookshelf";
 import useLibrary from "../../hooks/useLibrary";
 import { ALL_GRADES, GRADE_FILTERS, filterBooks } from "../../domain/textbook";
@@ -100,17 +101,23 @@ function Shelf({ shelfId }) {
   const navigate = useNavigate();
   const { state } = useLocation();
   const reducedMotion = useReducedMotion();
-  const { shelves, error, retry } = useLibrary();
+  const { shelves, error, retry, patchShelf, removeShelf } = useLibrary();
   const [leaving, setLeaving] = useState(false);
   const timer = useRef(null);
   const shelf = shelves?.find((item) => item.id === shelfId);
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
+  // Lượt xem kệ cho bảng xếp hạng; kệ ảo "chưa xếp kệ" không tính
+  const viewedId = shelf && shelf.id !== UNSHELVED_ID ? shelf.id : null;
+  useEffect(() => {
+    if (viewedId) trackView("bookshelf", viewedId);
+  }, [viewedId]);
+
   const back = () => {
     if (leaving) return;
     playUiSound("close");
-    const go = () => navigate(FEATURES.library.path, { state: { fromShelf: shelfId } });
+    const go = () => navigate(state?.returnTo || FEATURES.library.path, { state: { fromShelf: shelfId } });
     if (reducedMotion) {
       go();
       return;
@@ -151,9 +158,17 @@ function Shelf({ shelfId }) {
                 <h1 className="text-3xl font-bold tracking-tight [overflow-wrap:anywhere]">{shelf.title}</h1>
                 {shelf.description ? <p className="mt-1 text-sm text-gg-muted">{shelf.description}</p> : null}
               </div>
-              {/* "Sách chưa xếp kệ" không phải một kệ thật nên không chia sẻ */}
+              {/* "Sách chưa xếp kệ" không phải một kệ thật nên không có menu */}
               {shelf.id === UNSHELVED_ID ? null : (
-                <ShareButton type="bookshelf" resourceId={shelf.id} title={shelf.title} />
+                <ShelfActions
+                  shelf={shelf}
+                  variant="page"
+                  onChange={(patch) => patchShelf(shelf.id, patch)}
+                  onDeleted={() => {
+                    removeShelf(shelf.id);
+                    navigate(FEATURES.library.path, { replace: true });
+                  }}
+                />
               )}
             </header>
             <ShelfBooks books={shelf.books} />

@@ -3,14 +3,14 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import { motion as Motion } from "framer-motion";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import SaveBackpackButton from "../components/backpack/SaveBackpackButton";
 import BackButton from "../components/common/BackButton";
 import { BattleGear } from "../components/icons";
 import CreateGlyph from "../components/common/CreateGlyph";
 import { isTokenValid } from "../api/client";
+import { trackView } from "../api/discoveryApi";
 import AccessDenied from "../components/AccessDenied";
 import VisibilityBadge from "../components/VisibilityBadge";
-import ResourceActionMenu from "../components/common/ResourceActionMenu";
+import ResourceActionDropdown from "../components/common/ResourceActionDropdown";
 import HudDivider from "../components/common/HudDivider";
 import ThematicLoader from "../components/common/ThematicLoader";
 import AuthorLink from "../components/profile/AuthorLink";
@@ -90,6 +90,12 @@ function FolderDetail() {
   // null: bản đồ tự theo khu vực của chặng đang làm
   const [pickedArea, setPickedArea] = useState(null);
 
+  // Lượt xem hành trang cho bảng xếp hạng
+  const viewedId = folder?.id;
+  useEffect(() => {
+    if (viewedId) trackView("folder", viewedId);
+  }, [viewedId]);
+
   useEffect(() => {
     if (!failed) return;
     toast.error(failed);
@@ -159,8 +165,7 @@ function FolderDetail() {
           </div>
           <div className="flex flex-wrap items-center gap-3">
             {isOwner ? null : <AuthorLink author={folder.owner} />}
-            {loggedIn && !isOwner ? <SaveBackpackButton folder={folder} onChange={backpack.patchFolder} /> : null}
-            <ResourceActionMenu
+            <ResourceActionDropdown
               type="folder"
               variant="page"
               resource={folder}

@@ -17,6 +17,7 @@ const authMiddleware = require("../middleware/authMiddleware");
 const optionalAuthMiddleware = require("../middleware/optionalAuthMiddleware");
 
 const trackStudy = require("../middleware/studyActivityMiddleware");
+const { trackView } = require("../controllers/discoveryController");
 
 const router = express.Router();
 
@@ -28,6 +29,7 @@ router.get("/saved", authMiddleware, getSavedFolders);
 router.get("/:id", optionalAuthMiddleware, getFolderById);
 router.post("/", authMiddleware, createFolder);
 router.post("/:id/save", authMiddleware, toggleSaveFolder);
+router.post("/:id/view", authMiddleware, trackView("folder"));
 router.put("/:id", authMiddleware, updateFolder);
 router.patch("/:id", authMiddleware, updateFolder);
 router.delete("/:id", authMiddleware, deleteFolder);

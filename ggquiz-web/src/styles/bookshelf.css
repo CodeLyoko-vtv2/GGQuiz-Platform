@@ -154,6 +154,17 @@
   border-color: var(--gg-accent);
 }
 
+/* Menu "..." nằm trên bảng tên, ngoài liên kết của tủ */
+.gg-shelf__menu {
+  position: absolute;
+  right: 0.25rem;
+  bottom: 0.25rem;
+  z-index: 10;
+}
+li:has(> .gg-shelf__menu) .gg-shelf__plate {
+  padding-right: 2.75rem;
+}
+
 /* —— Fantasy: tủ sách cổ bằng gỗ, đỉnh vòm viền vàng đồng —— */
 [data-style="fantasy"] .gg-case {
   border: 2px solid #2c190b;

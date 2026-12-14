@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { useLocation } from "react-router-dom";
-import { Library } from "../../components/icons";
+import { Link, useLocation } from "react-router-dom";
+import { Bookmark, Library } from "../../components/icons";
 import HudDivider from "../../components/common/HudDivider";
 import ShelfGrid from "../../components/library/ShelfGrid";
 import useLibrary from "../../hooks/useLibrary";
@@ -12,7 +12,7 @@ import useAutoTour from "../../components/tour/useAutoTour";
 import LocalSearch from "../../components/common/LocalSearch";
 import NoMatch from "../../components/common/NoMatch";
 import { BookGrid } from "../../components/resources/ResourceGrids";
-import { gradeLabel } from "../../domain/dataLabels";
+import { bookSearchValues } from "../../domain/textbook";
 import { matcher } from "../../domain/textSearch";
 
 /** Kệ và sách khớp chuỗi tìm. Kệ khớp theo tên / mô tả hoặc vì có sách khớp bên trong. */
@@ -20,9 +20,7 @@ function searchLibrary(shelves, query) {
   const matches = matcher(query);
   const books = [];
   const found = shelves.filter((shelf) => {
-    const inside = (shelf.books || []).filter((book) =>
-      matches(book.title, book.subject, t(book.subject), book.subtitle, t(book.subtitle), book.grade, gradeLabel(book.grade), shelf.title)
-    );
+    const inside = (shelf.books || []).filter((book) => matches(...bookSearchValues(book), shelf.title));
     books.push(...inside);
     return inside.length > 0 || matches(shelf.title, shelf.description);
   });
@@ -32,7 +30,7 @@ function searchLibrary(shelves, query) {
 /** /curriculum: Thư viện Hogwarts, mỗi kệ một thẻ. */
 function CurriculumLibrary() {
   const { state } = useLocation();
-  const { shelves, error, retry } = useLibrary();
+  const { shelves, error, retry, patchShelf, removeShelf } = useLibrary();
   useAutoTour("library", Boolean(shelves));
   const [query, setQuery] = useState("");
   const found = query && shelves ? searchLibrary(shelves, query) : null;
@@ -45,7 +43,13 @@ function CurriculumLibrary() {
             <h1 className="text-3xl font-bold tracking-tight">{FEATURES.library.label}</h1>
             <p className="mt-1 text-sm text-gg-muted">{t("Chọn một kệ sách để mở các sách điện tử bên trong.")}</p>
           </div>
-          <TourButton id="library" className="shrink-0" />
+          <div className="flex shrink-0 flex-wrap items-stretch gap-2">
+            <TourButton id="library" />
+            <Link to="/curriculum/saved" className="gg-btn inline-flex items-center gap-2 px-4 py-2 text-sm">
+              <Bookmark className="h-4 w-4" />
+              {t("Đã lưu")}
+            </Link>
+          </div>
         </header>
         <HudDivider className="mt-5" />
         {shelves?.length ? (
@@ -73,8 +77,12 @@ function CurriculumLibrary() {
         ) : null}
 
         <div data-tour="shelf-list">
-          {!found && shelves?.length ? <ShelfGrid shelves={shelves} returnFrom={state?.fromShelf} /> : null}
-          {found?.shelves.length ? <ShelfGrid shelves={found.shelves} /> : null}
+          {!found && shelves?.length ? (
+            <ShelfGrid shelves={shelves} returnFrom={state?.fromShelf} onChange={patchShelf} onDeleted={removeShelf} />
+          ) : null}
+          {found?.shelves.length ? (
+            <ShelfGrid shelves={found.shelves} onChange={patchShelf} onDeleted={removeShelf} />
+          ) : null}
         </div>
         {found?.books.length ? (
           <section className="mt-10" aria-labelledby="found-books">

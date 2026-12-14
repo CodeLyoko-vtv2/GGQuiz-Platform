@@ -6,6 +6,7 @@ import { RESOURCES } from "../../api/resourceApi";
 import useResourceActions from "../../hooks/useResourceActions";
 import ConfirmDeleteModal from "../ConfirmDeleteModal";
 import CreateFolderModal from "../CreateFolderModal";
+import ShelfEditDialog from "../library/ShelfEditDialog";
 import ShareModal from "../share/ShareModal";
 import { SAVED_ICON_CLASS } from "./savedStyle";
 import { t } from "../../i18n";
@@ -29,6 +30,12 @@ const DELETE_COPY = {
       return t("Hành trang sẽ bị xóa vĩnh viễn và không thể khôi phục. Các tài liệu bên trong vẫn được giữ lại.");
     },
   },
+  bookshelf: {
+    get title() { return t("Xóa kệ sách?"); },
+    get warning() {
+      return t("Kệ sách sẽ bị xóa. Các sách điện tử bên trong không bị xóa, chỉ rời khỏi kệ.");
+    },
+  },
 };
 
 const BUTTON_CLASS = {
@@ -41,16 +48,19 @@ const ITEM_CLASS =
 
 /**
  * Menu "..." dùng chung cho thẻ ngoài danh sách và trang chi tiết.
- *   type: "studyset" | "exam" | "folder"
+ * Thứ tự: Lưu, Chia sẻ, Chỉnh sửa, Thêm vào lịch, Xóa.
+ *   type: "studyset" | "exam" | "folder" | "bookshelf" | "textbook"
  *   resource: { id, title | name, visibility, isSaved, saveCount }
- *   isOwner: chỉ chủ sở hữu thấy "Chỉnh sửa" và "Xóa"
+ *   isOwner: chỉ người quản lý học liệu thấy "Chỉnh sửa"
+ *   canDelete: được thấy "Xóa"; mặc định theo isOwner
  *   onChange(patch), onDeleted(resource): để trang cập nhật dữ liệu của mình
  *   onOpenChange(open): menu hoặc hộp thoại của nó đang mở (trang có phím tắt cần biết)
  */
-function ResourceActionMenu({
+function ResourceActionDropdown({
   type,
   resource,
   isOwner = false,
+  canDelete = isOwner,
   variant = "card",
   label,
   onChange,
@@ -164,9 +174,8 @@ function ResourceActionMenu({
     buttonRef.current?.focus();
   };
 
-  const canSave = type !== "folder";
   const items = [
-    canSave && {
+    {
       key: "save",
       icon: Bookmark,
       filled: resource.isSaved,
@@ -179,19 +188,19 @@ function ResourceActionMenu({
       icon: Pencil,
       text: t("Chỉnh sửa"),
       to: editPath?.(resource.id),
-      // Thư mục không có trang chỉnh sửa riêng: sửa trong hộp thoại
+      // Hành trang và kệ sách không có trang chỉnh sửa riêng: sửa trong hộp thoại
       onSelect: () => {
         setEditing(resource);
         setDialog("edit");
       },
     },
-    type !== "folder" && {
+    {
       key: "calendar",
       icon: CalendarPlus,
       text: t("Thêm vào lịch"),
       onSelect: addToCalendar,
     },
-    isOwner && {
+    canDelete && {
       key: "delete",
       icon: Trash2,
       text: t("Xóa"),
@@ -287,7 +296,18 @@ function ResourceActionMenu({
           )
         : null}
 
-      {dialog === "edit"
+      {dialog === "edit" && type === "bookshelf" ? (
+        <ShelfEditDialog
+          shelf={editing}
+          onClose={closeDialog}
+          onSaved={(change) => {
+            onChange?.(change);
+            closeDialog();
+          }}
+        />
+      ) : null}
+
+      {dialog === "edit" && type === "folder"
         ? createPortal(
             <CreateFolderModal
               open
@@ -297,6 +317,7 @@ function ResourceActionMenu({
                 onChange?.({
                   name: folder.name,
                   visibility: folder.visibility,
+                  ...(folder.backpack ? { backpack: folder.backpack } : {}),
                   ...(folder.updatedAt ? { updatedAt: folder.updatedAt } : {}),
                 });
                 closeDialog();
@@ -309,4 +330,4 @@ function ResourceActionMenu({
   );
 }
 
-export default ResourceActionMenu;
+export default ResourceActionDropdown;

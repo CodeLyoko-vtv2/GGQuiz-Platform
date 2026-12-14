@@ -308,7 +308,7 @@ function Shop() {
         <p className="text-xs font-bold tracking-[0.2em] text-(--gg-accent-text) uppercase">{t("Sắp mở bán")}</p>
         <h3 className="mt-2 text-lg font-bold text-gg-text">{t("Gỡ bỏ quảng cáo toàn trang")}</h3>
         <p className="mt-1 text-sm text-gg-muted">
-          {t("Sắp mở bán khi kích hoạt Google AdSense. Hiện trang web chỉ có một ô quảng cáo ở Đại sảnh huyền thoại.")}
+          {t("Sắp mở bán khi kích hoạt Google AdSense. Hiện trang web chỉ có một ô quảng cáo ở ngay tab này.")}
         </p>
         <button type="button" disabled className="gg-btn mt-4 px-5 py-2.5 text-sm font-bold disabled:opacity-50">
           {t("Chưa mở bán")}

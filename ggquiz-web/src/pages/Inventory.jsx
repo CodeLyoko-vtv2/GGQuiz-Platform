@@ -5,7 +5,7 @@ import { Backpack } from "../components/icons";
 import CreateGlyph from "../components/common/CreateGlyph";
 import api, { getApiErrorMessage } from "../api/client";
 import { listSavedBackpacks } from "../api/folderApi";
-import ResourceActionMenu from "../components/common/ResourceActionMenu";
+import ResourceActionDropdown from "../components/common/ResourceActionDropdown";
 import CreateFolderModal from "../components/CreateFolderModal";
 import BackpackGrid from "../components/backpack/BackpackGrid";
 import HudDivider from "../components/common/HudDivider";
@@ -98,7 +98,10 @@ function Inventory() {
 
   const matches = matcher(query);
   const shownFolders = sortedFolders.filter((folder) => matches(folder.name));
-  const shownSaved = savedFolders.filter((folder) => matches(folder.name, ...authorFields(folder.owner)));
+  // Bỏ lưu từ menu thì rời danh sách; máy chủ báo lỗi thì menu trả isSaved về và thẻ hiện lại
+  const shownSaved = savedFolders.filter(
+    (folder) => folder.isSaved !== false && matches(folder.name, ...authorFields(folder.owner))
+  );
   const nothingFound = Boolean(query) && !shownFolders.length && !shownSaved.length;
 
   const closeFolderModal = () => {
@@ -117,6 +120,8 @@ function Inventory() {
 
   const patchFolder = (folderId, patch) =>
     setFolders((prev) => prev.map((item) => (item.id === folderId ? { ...item, ...patch } : item)));
+  const patchSaved = (folderId, patch) =>
+    setSavedFolders((prev) => prev.map((item) => (item.id === folderId ? { ...item, ...patch } : item)));
   const removeFolder = (folderId) =>
     setFolders((prev) => prev.filter((item) => item.id !== folderId));
 
@@ -190,7 +195,7 @@ function Inventory() {
             <BackpackGrid
               folders={shownFolders}
               menuFor={(item) => (
-                <ResourceActionMenu
+                <ResourceActionDropdown
                   type="folder"
                   variant="page"
                   resource={item}
@@ -208,7 +213,18 @@ function Inventory() {
             <h2 id="gg-saved-backpacks" className="mb-4 text-xl font-bold text-gg-text">
               {t("Hành trang đã lưu")}
             </h2>
-            <BackpackGrid folders={shownSaved} showOwner />
+            <BackpackGrid
+              folders={shownSaved}
+              showOwner
+              menuFor={(item) => (
+                <ResourceActionDropdown
+                  type="folder"
+                  variant="page"
+                  resource={item}
+                  onChange={(patch) => patchSaved(item.id, patch)}
+                />
+              )}
+            />
           </section>
         ) : null}
       </div>

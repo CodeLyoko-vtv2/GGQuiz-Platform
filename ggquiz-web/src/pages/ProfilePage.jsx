@@ -468,7 +468,7 @@ function ProfileView({ username }) {
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-gg-bg px-4 py-8 text-gg-text sm:px-8">
       <div className="mx-auto max-w-5xl">
-        <ProfileHero person={person} isOwner={isOwner} />
+        <ProfileHero person={person} isOwner={isOwner} position={progress?.position} />
 
         <BadgeShowcase username={person.username} />
 

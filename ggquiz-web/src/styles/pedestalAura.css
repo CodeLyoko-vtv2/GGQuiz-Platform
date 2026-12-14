@@ -1,0 +1,117 @@
+/* Vầng hào quang dưới chân nhân vật (components/common/CharacterPedestalAura.jsx). Màu kim loại của
+   ba hạng đầu là màu tranh, cố định ở cả hai phong cách; hạng thường lấy màu nguyên tố của agent. */
+[data-tier="gold"] { --aura: #ffc83d; --aura-2: #fff3bf; --aura-deep: #8a5a00; }
+[data-tier="silver"] { --aura: #c3d8f0; --aura-2: #ffffff; --aura-deep: #4a6282; }
+[data-tier="bronze"] { --aura: #e0793d; --aura-2: #ffc9a0; --aura-deep: #7a2f14; }
+
+.gg-aura {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.gg-aura[data-tier="standard"] { --aura: #38bdf8; --aura-2: #bae6fd; --aura-deep: #1e40af; }
+.gg-aura > span { position: absolute; }
+
+.gg-aura__glow {
+  bottom: calc(var(--aura-base, 4rem) - 1rem);
+  left: 12%;
+  width: 76%;
+  height: 72%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--fx, var(--aura)) 60%, transparent), transparent 68%);
+  opacity: 0.5;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+.gg-aura:not([data-tier="standard"]) .gg-aura__glow {
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--aura) 70%, transparent), transparent 68%);
+  opacity: 0.75;
+  animation: gg-aura-breathe 2.8s ease-in-out infinite;
+}
+
+/* Mặt bệ: hình tròn ép dẹt, nên vòng quay bên trong chạy đúng theo đường elip */
+.gg-aura__disc,
+.gg-aura__wave {
+  bottom: var(--aura-base, 4rem);
+  left: 8%;
+  width: 84%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: translateY(50%) scaleY(0.26);
+}
+.gg-aura__disc {
+  border: 3px solid color-mix(in srgb, var(--aura) 80%, transparent);
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--aura) 75%, transparent),
+    color-mix(in srgb, var(--aura-deep) 55%, transparent) 55%,
+    rgb(15 23 42 / 0.92) 100%
+  );
+  box-shadow: 0 0 30px color-mix(in srgb, var(--aura) 70%, transparent), 0 2.5rem 0 -0.5rem #0b1530;
+}
+.gg-aura__disc > span {
+  position: absolute;
+  inset: 4%;
+  border: 3px dashed color-mix(in srgb, var(--aura-2) 90%, transparent);
+  border-radius: 50%;
+}
+.gg-aura__disc > span::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  background: conic-gradient(transparent 0 68%, #fff 86%, transparent);
+  mask: radial-gradient(circle closest-side, transparent 88%, #000 90%);
+  animation: gg-spin 3s linear infinite;
+}
+.gg-aura__disc > span:nth-child(2) { inset: 17%; border-style: dotted; }
+.gg-aura__disc > span:nth-child(2)::after { animation-duration: 2.2s; animation-direction: reverse; }
+.gg-aura__disc > span:nth-child(3) { inset: 31%; border-style: solid; }
+.gg-aura__disc > span:nth-child(3)::after { animation-duration: 1.6s; }
+/* Vành ngoài cùng chỉ có ở hạng nhất */
+.gg-aura__disc > span:nth-child(4) { inset: -11%; border-width: 2px; border-style: solid; }
+.gg-aura__disc > span:nth-child(4)::after { animation-duration: 4.5s; animation-direction: reverse; }
+
+.gg-aura__wave {
+  border: 3px solid var(--fx, var(--aura));
+  opacity: 0;
+  animation: gg-aura-wave 3.2s ease-out infinite;
+}
+.gg-aura:not([data-tier="standard"]) .gg-aura__wave { border-color: var(--aura); }
+.gg-aura__wave--late { animation-delay: 1.6s; }
+
+.gg-aura__sparks {
+  z-index: 4;
+  inset: 0;
+}
+.gg-aura__sparks > i {
+  position: absolute;
+  bottom: var(--aura-base, 4rem);
+  left: var(--x);
+  width: calc(9px * var(--scale));
+  height: calc(9px * var(--scale));
+  background: var(--aura-2);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  filter: drop-shadow(0 0 4px var(--aura));
+  opacity: 0;
+  animation: gg-aura-spark var(--speed) var(--delay) ease-in-out infinite;
+}
+
+@keyframes gg-aura-breathe { 50% { opacity: 1; transform: scale(1.08); } }
+@keyframes gg-aura-wave {
+  0% { opacity: 0.9; transform: translateY(50%) scaleY(0.26) scale(0.45); }
+  100% { opacity: 0; transform: translateY(50%) scaleY(0.26) scale(1.3); }
+}
+@keyframes gg-aura-spark {
+  0% { opacity: 0; transform: translateY(0) scale(0.4) rotate(0deg); }
+  30% { opacity: 1; transform: translateY(calc(var(--aura-rise, 12rem) * -0.3)) scale(1.2) rotate(45deg); }
+  100% { opacity: 0; transform: translateY(calc(var(--aura-rise, 12rem) * -1)) scale(0.5) rotate(140deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gg-aura *,
+  .gg-aura *::after {
+    animation: none !important;
+  }
+  .gg-aura__sparks > i { opacity: 0.8; }
+  .gg-aura__wave { display: none; }
+}

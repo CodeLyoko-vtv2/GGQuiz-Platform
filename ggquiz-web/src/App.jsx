@@ -50,6 +50,7 @@ import { startBgm } from "./utils/bgm";
 import { UserSettingsProvider } from "./context/UserSettingsContext";
 import ProfileHost from "./components/profile/ProfileHost";
 import CurriculumLibrary from "./pages/curriculum/CurriculumLibrary";
+import SavedLibrary from "./pages/curriculum/SavedLibrary";
 import BookshelfView from "./pages/curriculum/BookshelfView";
 import TextbookOverview from "./pages/curriculum/TextbookOverview";
 import BookWorkspace from "./pages/curriculum/BookWorkspace";
@@ -249,6 +250,7 @@ function App() {
         <Route element={<ProtectedRoute keepPath />}>
           <Route element={<MainLayout />}>
             <Route path="/curriculum" element={<CurriculumLibrary />} />
+            <Route path="/curriculum/saved" element={<SavedLibrary />} />
             <Route path="/curriculum/shelves/:shelfId" element={<BookshelfView />} />
             <Route path="/curriculum/:id" element={<TextbookOverview />} />
           </Route>

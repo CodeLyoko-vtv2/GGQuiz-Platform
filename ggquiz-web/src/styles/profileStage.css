@@ -38,6 +38,26 @@
   text-align: center;
 }
 
+.gg-standing {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.875rem;
+  padding: 0.375rem 0.875rem;
+  border: 1px solid var(--gg-border);
+  border-radius: var(--gg-radius);
+  background: var(--gg-panel);
+  font-family: var(--gg-font-display);
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--gg-text);
+  text-transform: uppercase;
+}
+.gg-standing:hover { border-color: var(--gg-accent); }
+.gg-standing[data-tier="gold"] { border-color: #ffc83d; box-shadow: 0 0 14px rgb(255 200 61 / 0.5); }
+.gg-standing[data-tier="silver"] { border-color: #9fb4cf; box-shadow: 0 0 12px rgb(159 180 207 / 0.5); }
+.gg-standing[data-tier="bronze"] { border-color: #d0743c; box-shadow: 0 0 12px rgb(208 116 60 / 0.45); }
+
 .gg-profilehero__medal {
   width: 10rem;
   filter: drop-shadow(0 0 14px color-mix(in srgb, var(--gg-rank) 75%, transparent));
@@ -83,76 +103,29 @@
   animation: gg-beam 3.6s ease-in-out infinite;
 }
 
-.gg-stage__aura {
-  z-index: 1;
-  bottom: 3rem;
-  left: 12%;
-  width: 76%;
-  height: 72%;
-  border-radius: 50%;
-  background: radial-gradient(ellipse, color-mix(in srgb, var(--fx) 60%, transparent), transparent 68%);
-  opacity: 0.5;
-  transition: opacity 0.3s ease, transform 0.3s ease;
-}
-
-.gg-stage:hover .gg-stage__aura {
+.gg-stage { --aura-base: 4rem; --aura-rise: 15rem; }
+.gg-stage:hover .gg-aura__glow {
   opacity: 0.95;
   transform: scale(1.14);
 }
 
-.gg-stage__wave {
-  z-index: 1;
-  bottom: 1.5rem;
-  left: 10%;
-  width: 80%;
-  height: 4rem;
-  border: 2px solid var(--fx);
-  border-radius: 50%;
-  opacity: 0;
-  animation: gg-wave 3.2s ease-out infinite;
+/* Ba hạng đầu: cột sáng và hạt năng lượng đổi sang màu kim loại */
+.gg-stage[data-aura="gold"] { --fx: #ffc83d; --fx-2: #fff3bf; border-color: #ffc83d; }
+.gg-stage[data-aura="silver"] { --fx: #c3d8f0; --fx-2: #ffffff; border-color: #c3d8f0; }
+.gg-stage[data-aura="bronze"] { --fx: #e0793d; --fx-2: #ffc9a0; border-color: #e0793d; }
+.gg-stage:not([data-aura="standard"]) .gg-stage__beam {
+  background: linear-gradient(to top, color-mix(in srgb, var(--fx) 45%, transparent), transparent);
 }
-
-.gg-stage__wave--late { animation-delay: 1.6s; }
-
-.gg-stage__platform {
-  z-index: 2;
-  bottom: 1.75rem;
-  left: 8%;
-  width: 84%;
-  height: 4.5rem;
-  border: 1px solid rgb(125 211 252 / 0.8);
-  border-radius: 50%;
-  background: radial-gradient(ellipse, rgb(56 189 248 / 0.75), rgb(30 64 175 / 0.45) 55%, rgb(15 23 42 / 0.9) 100%);
-  box-shadow: 0 0 26px rgb(56 189 248 / 0.65), 0 0.75rem 0 -0.15rem #0f1d3d, 0 0.8rem 20px rgb(37 99 235 / 0.55);
+.gg-stage__crown {
+  z-index: 5;
+  top: 0.25rem;
+  left: 50%;
+  width: 3rem;
+  height: 3rem;
+  translate: -50% 0;
+  color: #ffd35c;
+  filter: drop-shadow(0 0 6px #ffc83d) drop-shadow(0 0 16px #ffb000);
 }
-
-/* Ba vành đồng tâm quay: vòng nét đứt trong hệ elip của mặt bệ */
-.gg-stage__platform span {
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  width: 4.1rem;
-  height: 4.1rem;
-  top: 0.15rem;
-  border: 2px dashed rgb(186 230 253 / 0.9);
-  border-radius: 50%;
-  transform: scale(3.6, 0.92);
-}
-
-.gg-stage__platform span::after {
-  content: "";
-  position: absolute;
-  inset: -2px;
-  border-radius: 50%;
-  background: conic-gradient(transparent 0 70%, rgb(255 255 255 / 0.85) 86%, transparent);
-  mask: radial-gradient(circle, transparent 62%, #000 66%);
-  animation: gg-spin 3s linear infinite;
-}
-
-.gg-stage__platform span:nth-child(2) { transform: scale(2.6, 0.68); border-style: dotted; }
-.gg-stage__platform span:nth-child(2)::after { animation-duration: 2.2s; animation-direction: reverse; }
-.gg-stage__platform span:nth-child(3) { transform: scale(1.5, 0.42); border-style: solid; }
-.gg-stage__platform span:nth-child(3)::after { animation-duration: 1.6s; }
 
 .gg-stage__agent {
   z-index: 3;
@@ -226,7 +199,7 @@
 }
 
 /* Cypher: lưới quét công nghệ */
-.gg-stage[data-fx="scan"] .gg-stage__aura {
+.gg-stage[data-fx="scan"] .gg-aura__glow {
   border-radius: 0;
   inset: 0;
   width: auto;
@@ -280,10 +253,6 @@
 
 @keyframes gg-breathe { 50% { transform: translateY(-7px) scale(1.018); } }
 @keyframes gg-beam { 50% { opacity: 0.55; } }
-@keyframes gg-wave {
-  0% { opacity: 0.9; transform: scale(0.45); }
-  100% { opacity: 0; transform: scale(1.3); }
-}
 @keyframes gg-rise {
   0% { opacity: 0; transform: translateY(0); }
   20% { opacity: 1; }
@@ -361,8 +330,6 @@
 @media (prefers-reduced-motion: reduce) {
   .gg-stage__beam,
   .gg-stage__agent,
-  .gg-stage__wave,
-  .gg-stage__platform span::after,
   .gg-stage__particles i {
     animation: none;
   }

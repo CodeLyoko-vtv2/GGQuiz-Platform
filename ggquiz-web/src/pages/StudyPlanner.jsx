@@ -81,7 +81,7 @@ function targetOf(occurrence) {
   };
 }
 
-// Các tài liệu gửi sang Thời khóa biểu qua "Thêm vào lịch" (?studySet=&title= hoặc ?exam=&title=)
+// Các tài liệu gửi sang Thời khóa biểu qua "Thêm vào lịch" (?<loại>=<id>&title=)
 const CALENDAR_SOURCES = [
   { param: "studySet", path: "/set", get prefix() { return t("Học "); }, get fallback() {
 return t("Bộ thẻ bài ma thuật");
@@ -89,9 +89,18 @@ return t("Bộ thẻ bài ma thuật");
   { param: "exam", path: "/exams", get prefix() { return t("Làm bài: "); }, get fallback() {
 return t("Bí kíp");
 } },
+  { param: "shelf", path: "/curriculum/shelves", get prefix() { return t("Đọc sách ở kệ: "); }, get fallback() {
+return t("Kệ sách");
+} },
+  { param: "book", path: "/curriculum", get prefix() { return t("Đọc sách: "); }, get fallback() {
+return t("Sách điện tử");
+} },
+  { param: "backpack", path: "/folder", get prefix() { return t("Chinh phục: "); }, get fallback() {
+return t("Hành trang");
+} },
 ];
 
-/** Sự kiện điền sẵn khi mở từ "Thêm vào lịch" của một học phần hoặc đề thi. */
+/** Sự kiện điền sẵn khi mở từ "Thêm vào lịch" của một học liệu. */
 function linkedDraft(params) {
   const source = CALENDAR_SOURCES.find((item) => /^\d+$/.test(params.get(item.param) || ""));
   if (!source) return null;

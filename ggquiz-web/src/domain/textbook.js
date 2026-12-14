@@ -1,4 +1,6 @@
 /** Hàm thuần túy cho giáo trình: khối lớp, mục lục và vị trí theo trang. */
+import { t } from "../i18n";
+import { gradeLabel } from "./dataLabels";
 
 export const ALL_GRADES = "Tất cả";
 export const GRADES = [...Array.from({ length: 12 }, (_, index) => `Lớp ${index + 1}`), "Khác"];
@@ -23,6 +25,17 @@ export function filterBooks(books, { grade = ALL_GRADES, query = "" } = {}) {
     .filter((book) => !needle || fold(book.title).includes(needle))
     .sort((a, b) => gradeRank(a.grade) - gradeRank(b.grade) || a.title.localeCompare(b.title, "vi"));
 }
+
+/** Những chữ dùng để tìm một cuốn sách, cả bản gốc lẫn bản dịch đang hiển thị. */
+export const bookSearchValues = (book) => [
+  book.title,
+  book.subject,
+  t(book.subject),
+  book.subtitle,
+  t(book.subtitle),
+  book.grade,
+  gradeLabel(book.grade),
+];
 
 export const isReviewUnit = (unit) => /^\s*(review|ôn tập)/i.test(unit?.code || "");
 

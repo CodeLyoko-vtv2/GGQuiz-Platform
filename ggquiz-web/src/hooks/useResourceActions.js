@@ -50,7 +50,7 @@ export default function useResourceActions({ type, resource, onChange, onDeleted
     if (!requireLogin(t("thêm vào lịch"))) return;
     const params = new URLSearchParams({
       [plannerParam]: String(resource.id),
-      title: resource.title || "",
+      title: resource.title || resource.name || "",
     });
     navigate(`/schedule?${params}`);
   };

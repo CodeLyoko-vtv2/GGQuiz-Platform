@@ -92,6 +92,11 @@ model User {
   studyActivities  StudyActivity[]
   resourceEvents   ResourceEvent[]
   roleplaySessions RoleplaySession[]
+  bookshelfSaves   BookshelfSave[]
+  textbookSaves    TextbookSave[]
+
+  // Đúng thứ tự của bảng xếp hạng người học (services/playerRankService.js)
+  @@index([xp(sort: Desc), displayName, id])
 }
 
 // Sổ thưởng XP / GGCoin (services/progressService.js). Ràng buộc duy nhất là chốt chống cộng hai lần.
@@ -829,8 +834,34 @@ model Bookshelf {
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
   books        Textbook[]
+  saves        BookshelfSave[]
 
   @@index([isPublished, order])
+}
+
+// Kệ sách và sách điện tử người học đã lưu (services/librarySaveService.js)
+model BookshelfSave {
+  id          Int       @id @default(autoincrement())
+  userId      Int
+  bookshelfId Int
+  createdAt   DateTime  @default(now())
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookshelf   Bookshelf @relation(fields: [bookshelfId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, bookshelfId])
+  @@index([bookshelfId])
+}
+
+model TextbookSave {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  textbookId Int
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  textbook   Textbook @relation(fields: [textbookId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, textbookId])
+  @@index([textbookId])
 }
 
 // Sách mềm: sách PDF kèm lời giải tương tác. Sách -> Unit/Review -> Tiểu mục -> Bài tập.
@@ -851,6 +882,7 @@ model Textbook {
   bookshelf    Bookshelf?         @relation(fields: [bookshelfId], references: [id], onDelete: SetNull)
   units        TextbookUnit[]
   readProgress BookReadProgress[]
+  saves        TextbookSave[]
 
   @@index([isPublished, grade])
   @@index([bookshelfId])

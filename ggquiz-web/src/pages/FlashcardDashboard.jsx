@@ -5,7 +5,7 @@ import api, { getApiErrorMessage, getStoredUser } from "../api/client";
 import DeckStack from "../components/flashcards/DeckStack";
 import LibraryFilterDropdown from "../components/LibraryFilterDropdown";
 import QuickCreateMenu from "../components/common/QuickCreateMenu";
-import ResourceActionMenu from "../components/common/ResourceActionMenu";
+import ResourceActionDropdown from "../components/common/ResourceActionDropdown";
 import HudDivider from "../components/common/HudDivider";
 import { FEATURES } from "../domain/features";
 import { t } from "../i18n";
@@ -159,7 +159,7 @@ function FlashcardDashboard() {
                 opening={opening}
                 onOpen={openSet}
                 renderMenu={(onOpenChange) => (
-                  <ResourceActionMenu
+                  <ResourceActionDropdown
                     type="studyset"
                     resource={set}
                     isOwner={Boolean(myId) && Number(myId) === set.userId}

@@ -1,30 +1,19 @@
 // Lưới học liệu dựng từ đúng các thẻ ở trang danh sách của từng loại, dùng cho Đại sảnh huyền thoại
 // và trang tìm kiếm. `tagFor(item)` là nhãn gắn ở góc trên thẻ (thứ hạng, số liệu).
-import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { getStoredUser } from "../../api/client";
+import useEditableList from "../../hooks/useEditableList";
 import useZoomOpen from "../../hooks/useZoomOpen";
 import { playUiSound } from "../../utils/uiSound";
-import ResourceActionMenu from "../common/ResourceActionMenu";
+import ResourceActionDropdown from "../common/ResourceActionDropdown";
 import BookCatalogCard from "../curriculum/BookCatalogCard";
 import DragonScroll from "../exams/scroll/DragonScroll";
 import DeckStack from "../flashcards/DeckStack";
 
-/** Thay đổi ngay tại chỗ (lưu, đổi quyền, xóa) từ menu "..." mà không phải tải lại cả lưới. */
-function useEditable(items) {
-  const [patches, setPatches] = useState({});
-  const [removed, setRemoved] = useState([]);
-  return {
-    list: items.filter((item) => !removed.includes(item.id)).map((item) => ({ ...item, ...patches[item.id] })),
-    patch: (id, change) => setPatches((all) => ({ ...all, [id]: { ...all[id], ...change } })),
-    remove: (id) => setRemoved((all) => [...all, id]),
-  };
-}
-
 function useMenu(type, { patch, remove }) {
   const myId = Number(getStoredUser()?.id) || null;
   return (item) => (onOpenChange) => (
-    <ResourceActionMenu
+    <ResourceActionDropdown
       type={type}
       resource={item}
       isOwner={Boolean(myId) && item.userId === myId}
@@ -37,7 +26,7 @@ function useMenu(type, { patch, remove }) {
 
 export function DeckGrid({ sets, tagFor }) {
   const navigate = useNavigate();
-  const editable = useEditable(sets);
+  const editable = useEditableList(sets);
   const menu = useMenu("studyset", editable);
   const { opening, open: zoomOpen } = useZoomOpen({ duration: 440, maxScale: 1.9 });
 
@@ -66,7 +55,7 @@ export function DeckGrid({ sets, tagFor }) {
 
 export function ScrollGrid({ exams, tagFor }) {
   const navigate = useNavigate();
-  const editable = useEditable(exams);
+  const editable = useEditableList(exams);
   const menu = useMenu("exam", editable);
   const { opening, open: zoomOpen } = useZoomOpen({ duration: 440, maxScale: 1.9 });
 
@@ -95,13 +84,15 @@ export function ScrollGrid({ exams, tagFor }) {
   );
 }
 
-export function BookGrid({ books, tagFor }) {
+/** `menuFor(book)`: menu "..." đặt ở góc trên bìa, ngoài liên kết của thẻ. */
+export function BookGrid({ books, tagFor, menuFor }) {
   return (
     <ul className="grid grid-cols-2 gap-x-4 gap-y-6 pt-3 sm:grid-cols-3 lg:grid-cols-5">
       {books.map((book) => (
         <li key={book.id} className="relative">
           {tagFor?.(book)}
           <BookCatalogCard book={book} />
+          {menuFor ? <div className="absolute top-2 right-2 z-10 bg-gg-panel">{menuFor(book)}</div> : null}
         </li>
       ))}
     </ul>

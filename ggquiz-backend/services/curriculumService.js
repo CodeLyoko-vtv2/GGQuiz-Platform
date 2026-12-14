@@ -4,6 +4,7 @@ const { HttpError, parseId } = require("./httpError");
 const { EXERCISE_TYPES, sanitizeItems } = require("../domain/lessonExercise");
 const { clean, requireText, mediaField } = require("./fields");
 const { requireShelf } = require("./bookshelfService");
+const { withSaved } = require("./librarySaveService");
 
 const BOOK_TYPES = ["Sách học sinh", "Sách bài tập", "Tài liệu"];
 const GRADES = [...Array.from({ length: 12 }, (_, index) => `Lớp ${index + 1}`), "Khác"];
@@ -174,13 +175,14 @@ async function listPublished() {
   return books.map(formatBook);
 }
 
-async function getPublished(bookId) {
+async function getPublished(bookId, viewerId) {
   const book = await prisma.textbook.findFirst({
     where: { id: parseId(bookId, "Mã sách"), isPublished: true },
     include: TOC_INCLUDE,
   });
   if (!book) throw new HttpError(404, "Không tìm thấy sách");
-  return formatTree(book);
+  const [present] = await withSaved(viewerId, "textbook", [formatTree(book)]);
+  return present;
 }
 
 async function getPublishedLesson(bookId, lessonId) {

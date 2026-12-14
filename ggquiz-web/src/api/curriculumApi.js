@@ -6,6 +6,12 @@ export async function getLibrary() {
   return { shelves: data.shelves || [], unshelved: data.unshelved || [] };
 }
 
+/** Kệ và sách người xem đã lưu: { shelves, books }. */
+export async function getSavedLibrary() {
+  const { data } = await api.get("/curriculum/saved");
+  return { shelves: data.shelves || [], books: data.books || [] };
+}
+
 /** Các sách đã công bố. */
 export async function listTextbooks() {
   const { data } = await api.get("/curriculum/textbooks");

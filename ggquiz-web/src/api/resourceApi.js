@@ -18,6 +18,18 @@ export const RESOURCES = {
   folder: {
     apiPath: "/folders",
     get noun() { return t("hành trang"); },
+    plannerParam: "backpack",
+  },
+  bookshelf: {
+    apiPath: "/curriculum/bookshelves",
+    deletePath: "/admin/bookshelves",
+    get noun() { return t("kệ sách"); },
+    plannerParam: "shelf",
+  },
+  textbook: {
+    apiPath: "/curriculum/textbooks",
+    get noun() { return t("sách điện tử"); },
+    plannerParam: "book",
   },
 };
 
@@ -31,5 +43,6 @@ export async function toggleSaveResource(type, id) {
 }
 
 export async function deleteResource(type, id) {
-  await api.delete(`${RESOURCES[type].apiPath}/${id}`);
+  const { apiPath, deletePath = apiPath } = RESOURCES[type];
+  await api.delete(`${deletePath}/${id}`);
 }

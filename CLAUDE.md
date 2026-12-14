@@ -129,7 +129,7 @@ Two independent axes, both visual only: names are the same in every style (icons
 - **Own icons** in `components/brand`: `BatHeadIcon` (assistant; also exported as `Bot` by `components/icons`) and `BanhMiLogo` (dictionary). The bat is the same in both styles. The dictionary is a sliced loaf in both: `BanhMiLogo` in Valorant, `GiSlicedBread` in Fantasy (sidebar: `navigation.js`, modal header: `TranslatorBadge.jsx`).
 - **Dictionary text tab**: two bread slices with the swap button as the bridge, stacked below `lg`. `components/translate/BreadSlice.jsx` measures its box and draws the outline from `domain/breadSlice.js` in real pixels (no stretched artwork); colours, crust layers, glow and the Valorant scan beam are in `styles/breadSlice.css`. The image, document and web tabs keep the single language row.
 - `.gg-seg` (`data-active`, `data-empty`) is the angular chip for the dictionary's language slots and mode tabs. The planner's look (grid, event cards, `.gg-cal-day`, `.gg-cal-check`) is in `styles/planner.css`; an event's calendar colour reaches CSS as `--gg-cal`, set by `PlannerEventCard`. The "+" marks of the Valorant grid assume 50px per hour.
-- The only ad slot in the app is `components/common/AdSpace.jsx`, on the home page and in the Shop's "Quảng Cáo" tab; do not add it elsewhere.
+- The only ad slot in the app is `components/common/AdSpace.jsx`, in the Shop's "Quảng Cáo" tab; do not add it elsewhere.
 - Fonts come from Google Fonts in `index.html` (Barlow Condensed, Be Vietnam Pro, JetBrains Mono, Philosopher, all with Vietnamese glyphs).
 
 ## Browsing pages: decks, bookcases, dragon scrolls
@@ -179,7 +179,7 @@ Spotlight tours built in `components/tour` (no library): `tours.js` holds the st
 - **Granting** of XP is only in `services/progressService.js` (check-in, chests, top-ups and gifts add GGCoin without XP, in `economyService.js` / `topUpService.js`). Every grant is an `XpEvent` whose unique keys make it happen once (`refKey`: the object, a content fingerprint or a milestone) and enforce the daily cap (`slot`, Vietnam days, not `X-Timezone`). GGCoin equals XP, plus the bonus on a new tier. A reward must never make the action itself fail (`safely`).
 - A response that granted something carries `reward: { xp, coin }` (do not use the key `reward` for anything else); the web axios client turns it into the `ggquiz:reward` event, and `components/rewards/RewardHost.jsx` shows the toast and, when `rankTier` is above `seenRankTier`, the rank-up dialog (not during an exam).
 - **Completion**: `POST /api/studysets/:id/complete` (all card ids; the web sends it when a round in either mode ends), `POST /api/curriculum/textbooks/:id/progress` (2 pages per report at most, reports at least 2s apart, books under 8 pages never count; the reader reports after a spread stays open 2.5s), backpack progress, practice and published live results (≥50% right).
-- **Saves by others** (verified, active accounts) feed the milestones. Backpacks can be saved (`FolderSave`, `POST /api/folders/:id/save`, `GET /api/folders/saved`).
+- **Saves by others** (verified, active accounts) feed the milestones. Backpacks can be saved (`FolderSave`, `POST /api/folders/:id/save`, `GET /api/folders/saved`; the owner may save their own, which never counts toward milestones). Bookshelves and textbooks can be saved too (`BookshelfSave`, `TextbookSave`, `POST /api/curriculum/{bookshelves,textbooks}/:id/save`, `services/librarySaveService.js`). `/curriculum/saved` (button "Đã lưu" on the library; `GET /api/curriculum/saved`, newest save first, hidden material left out) lists both. An unsaved item leaves that list at once.
 - **Profile**: `GET /api/progress/u/:username` (rank and 10 counters are public; the score chart is for the owner). `components/profile/{ProfileHero,AgentStage,ProfileStats,ScoreChart}.jsx`, styles `agents.css` and `profileStage.css`.
 - **Art**: `ggquiz-backend/scripts/cut-game-assets.js` cuts `scripts/asset-sources/` into `ggquiz-web/public/{agents,ranks,companions,items}` and `ggquiz-admin/public/agents`; rerun it rather than editing the outputs. It prints the frame ratios copied into web `domain/ranks.js`. The sources are third-party art (fan art of Riot agents, League rank frames, a Kamen Rider prop), not GGQuiz originals.
 - Effects sounds are in `utils/fxSounds.js` (Web Audio, silent when the header sound switch is off).
@@ -197,10 +197,18 @@ Spotlight tours built in `components/tour` (no library): `tours.js` holds the st
 
 ## Home: leaderboard and popular boards
 
-`/` opens with the learner ranking (`.gg-hall`, one screen high): a podium (first place shows the full agent and a crown) and a scrolling list up to 50, with the viewer highlighted or pinned below. Then "Học tiếp", five boards of at most 10 (decks, scrolls, shelves, books, backpacks) drawn with the list pages' own components (`components/resources/ResourceGrids.jsx`, also used by search), and the ad slot.
+`/` is `RankingHall`, then `VipShowcase`, then the popular boards. There is deliberately no "Học tiếp", create button or ad on it.
 
-- API: `GET /api/leaderboard/players` and `/resources`. The formulas are in `domain/popularity.js` (ties by title A→Z); players sort by XP, then display name.
-- `ResourceEvent` records shares (`POST /api/share/track`, sent by the share dialog) and textbook views (`POST /api/curriculum/textbooks/:id/view`), once per person, object and day, logged-in users only.
+- **Podium** (`components/leaderboard/Podium.jsx`, `styles/leaderboard.css`): an always-dark stage with three stepped blocks (#1 centre and highest, then #2, then #3). `--block` of each place must stay taller than its content, or the steps collapse to equal height. `MedalEmblem` replaces the place number; hover plays `podium-<tier>` (`utils/fxSounds.js`).
+- **Aura**: `components/common/CharacterPedestalAura.jsx` (`tier` = `gold|silver|bronze|standard`, from `pedestalTier` in `domain/leaderboard.js`) is shared by the podium and the profile stage; the parent sets `--aura-base` / `--aura-rise`. The profile also shows the crown for #1 and "Hạng #N Toàn Server" (`position` of `GET /api/progress/u/:username`, null when the person is not ranked).
+- **Order**: `services/playerRankService.js` is the only definition of a position (XP, display name, id; active and verified accounts). The top rows, the window, the search and the profile all use it; keep the index on `User(xp, displayName, id)` in step.
+- **From #4**: `VirtualRanking.jsx` renders only the visible rows (`ROW_HEIGHT` 84, matching `.gg-ranklist`), five at a time, loading pages of 50 through `hooks/useRanking.js`. A search result is flown to in 500ms and centred (clamped at both ends of the list). Browsers cap element height, so a list beyond roughly 200,000 rows would need scaled scrolling.
+- **Search** ("Tìm chính xác @username"): exact `username` only, leading `@` and case ignored. A top-3 hit highlights the podium, a later one flies the list, an unknown name shows the inline error under the box.
+- **VIP banner**: `components/home/VipShowcase.jsx`; packs and discounts come from `GET /api/economy`, its button opens `/shop?tab=vip`.
+- **Popular**: five boards of at most 10 (decks, scrolls, shelves, books, backpacks) drawn with the list pages' own components (`components/resources/ResourceGrids.jsx`, also used by search).
+- API: `GET /api/leaderboard/players` (`{players, me, total}`), `/players/window?from=&limit=` (50 at most), `/players/search?username=` (`{found, player, players: the 10 on each side, total}`) and `/resources`.
+- **Top 10 order** (`domain/popularity.js`): compared one metric after another, never a weighted sum; ties by title A→Z. Decks: completions, views, saves, shares. Scrolls: attempts, downloads, views (people, `ExamView`), saves, shares. Shelves: books, views, saves, shares. Books: finished readers, views, saves, shares. Backpacks: completions, views, saves, shares. A completion is one `Completion` / `BookReadProgress` row per person and object.
+- `ResourceEvent` records shares (`POST /api/share/track`, sent by the share dialog) and views of textbooks, bookshelves and backpacks (`POST /api/curriculum/textbooks/:id/view`, `/api/curriculum/bookshelves/:id/view`, `/api/folders/:id/view`), once per person, object and day, logged-in users only.
 
 ## Search
 
@@ -343,6 +351,10 @@ A card-shedding duel: the CPU seats lay down a prompt and the player answers wit
 - `GET /api/exams?filter=` takes `all|created|saved|recent|taken|hosted` (`services/examListService.js`). A taken exam the viewer can no longer open (`canView: false`) links to its results page.
 - An exam an admin hid (`Exam.hidden`) stays listed only for its owner: public lists use `listableExamWhere` / `isHiddenFrom` (`services/visibility.js`). The "taken" filter keeps it. Opening its content (detail, practice, download) goes through `assertCanOpenExam` (`services/examAccess.js`): only the owner and people who took it for real. Use that helper for any new route that returns questions or answers. A hidden exam also gets no new live room, even from its owner (`createOrReuse` in `services/examSessionService.js`); a room already open before it was hidden is reused and can still be joined by code.
 - A saved item only colours and fills its bookmark icon (card stat row and `⋯` menu) with `SAVED_ICON_CLASS` in `components/common/savedStyle.js`; neither has a box or background.
+
+## The "⋯" menu
+
+`components/common/ResourceActionDropdown.jsx` is the one menu for decks, scrolls, backpacks, bookshelves and textbooks, on cards and detail pages alike; these pages have no separate share or save button. Order: Lưu, Chia sẻ, Chỉnh sửa, Thêm vào lịch, Xóa. A new type needs an entry in `api/resourceApi.js` (`RESOURCES`) and, for the calendar, in `CALENDAR_SOURCES` (`pages/StudyPlanner.jsx`). Bookshelves have no owner: `components/library/ShelfActions.jsx` shows "Chỉnh sửa" to `ADMIN` and `TEACHER` (`ShelfEditDialog`) and "Xóa" (`canDelete`) to `ADMIN`.
 
 ## Dictionary ("Từ điển")
 

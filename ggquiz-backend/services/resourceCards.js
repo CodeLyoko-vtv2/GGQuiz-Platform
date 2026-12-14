@@ -5,6 +5,7 @@ const { IDENTITY_SELECT } = require("./users");
 const { formatFolder, summarize } = require("./folderService");
 const { formatStudySet } = require("../domain/studySetContent");
 const { formatExam } = require("../domain/examPresenter");
+const { withSaved } = require("./librarySaveService");
 
 const inOrder = (ids, rows) => {
   const byId = new Map(rows.map((row) => [row.id, row]));
@@ -40,13 +41,17 @@ async function exams(ids, viewerId) {
   }));
 }
 
-async function bookshelves(ids) {
+async function bookshelves(ids, viewerId) {
   if (!ids.length) return [];
   const rows = await prisma.bookshelf.findMany({
     where: { id: { in: ids } },
     include: { books: { where: { isPublished: true }, orderBy: { createdAt: "desc" } } },
   });
-  return inOrder(ids, rows).map(({ thumbnailUrl: _unused, ...shelf }) => ({ ...shelf, bookCount: shelf.books.length }));
+  const shelves = inOrder(ids, rows).map(({ thumbnailUrl: _unused, ...shelf }) => ({
+    ...shelf,
+    bookCount: shelf.books.length,
+  }));
+  return withSaved(viewerId, "bookshelf", shelves);
 }
 
 async function textbooks(ids) {

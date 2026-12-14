@@ -5,6 +5,8 @@ const optionalAuthMiddleware = require("../middleware/optionalAuthMiddleware");
 const router = express.Router();
 
 router.get("/players", optionalAuthMiddleware, discovery.players);
+router.get("/players/window", optionalAuthMiddleware, discovery.playerWindow);
+router.get("/players/search", optionalAuthMiddleware, discovery.searchPlayer);
 router.get("/resources", optionalAuthMiddleware, discovery.resources);
 
 module.exports = router;

@@ -6,7 +6,7 @@ import DragonScroll from "../../components/exams/scroll/DragonScroll";
 import LibraryFilterDropdown, { LIBRARY_FILTERS } from "../../components/LibraryFilterDropdown";
 import JoinExamButton from "../../components/exams/JoinExamButton";
 import QuickCreateMenu from "../../components/common/QuickCreateMenu";
-import ResourceActionMenu from "../../components/common/ResourceActionMenu";
+import ResourceActionDropdown from "../../components/common/ResourceActionDropdown";
 import HudDivider from "../../components/common/HudDivider";
 import { FEATURES } from "../../domain/features";
 import { t } from "../../i18n";
@@ -183,7 +183,7 @@ function ExamList() {
                       resultsOnly
                         ? null
                         : (onOpenChange) => (
-                            <ResourceActionMenu
+                            <ResourceActionDropdown
                               type="exam"
                               resource={exam}
                               isOwner={Boolean(myId) && Number(myId) === exam.userId}

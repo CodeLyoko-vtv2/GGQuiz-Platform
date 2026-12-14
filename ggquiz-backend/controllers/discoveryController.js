@@ -2,6 +2,7 @@
 const leaderboard = require("../services/leaderboardService");
 const searchService = require("../services/searchService");
 const events = require("../services/resourceEventService");
+const librarySaves = require("../services/librarySaveService");
 const { sendError } = require("../services/httpError");
 
 exports.players = async (req, res) => {
@@ -9,6 +10,22 @@ exports.players = async (req, res) => {
     return res.json(await leaderboard.players(req.user?.id));
   } catch (error) {
     return sendError(res, error, "Không thể tải bảng xếp hạng", "Leaderboard error");
+  }
+};
+
+exports.playerWindow = async (req, res) => {
+  try {
+    return res.json(await leaderboard.playerWindow(req.query));
+  } catch (error) {
+    return sendError(res, error, "Không thể tải bảng xếp hạng", "Leaderboard window error");
+  }
+};
+
+exports.searchPlayer = async (req, res) => {
+  try {
+    return res.json(await leaderboard.searchPlayer(req.query.username));
+  } catch (error) {
+    return sendError(res, error, "Không thể tìm trong bảng xếp hạng", "Leaderboard search error");
   }
 };
 
@@ -45,11 +62,20 @@ exports.trackShare = async (req, res) => {
   }
 };
 
-exports.trackBookView = async (req, res) => {
+/** Lượt xem sách điện tử, kệ sách, hành trang (mỗi người, mỗi ngày một lần). */
+exports.trackView = (type) => async (req, res) => {
   try {
-    await events.record(req.user.id, "view", "textbook", req.params.id);
+    await events.record(req.user.id, "view", type, req.params.id);
     return res.status(204).end();
   } catch (error) {
-    return sendError(res, error, "Không thể ghi nhận lượt xem", "Track book view error");
+    return sendError(res, error, "Không thể ghi nhận lượt xem", "Track view error");
+  }
+};
+
+exports.toggleLibrarySave = (type) => async (req, res) => {
+  try {
+    return res.json(await librarySaves.toggle(req.user.id, type, req.params.id));
+  } catch (error) {
+    return sendError(res, error, "Không thể lưu", "Toggle library save error");
   }
 };

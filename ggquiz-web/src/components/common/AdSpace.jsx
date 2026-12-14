@@ -1,6 +1,6 @@
 import { t } from "../../i18n";
 
-/** Ô giữ chỗ quảng cáo (chưa nối Google AdSense): Đại sảnh và tab Quảng Cáo của cửa hàng. */
+/** Ô giữ chỗ quảng cáo (chưa nối Google AdSense): tab Quảng Cáo của cửa hàng. */
 function AdSpace({ className = "" }) {
   return (
     <div

@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { BookOpen, ChevronRight } from "lucide-react";
 import BackButton from "../../components/common/BackButton";
-import ShareButton from "../../components/share/ShareButton";
+import ResourceActionDropdown from "../../components/common/ResourceActionDropdown";
 import { getTextbook } from "../../api/curriculumApi";
-import { trackBookView } from "../../api/discoveryApi";
+import { trackView } from "../../api/discoveryApi";
 import { mediaUrl } from "../../api/client";
 import { featureErrorMessage } from "../../api/featureError";
 import { isReviewUnit } from "../../domain/textbook";
@@ -50,7 +50,7 @@ function Overview({ bookId }) {
       .then((data) => {
         if (cancelled) return;
         setBook(data);
-        trackBookView(bookId);
+        trackView("textbook", bookId);
       })
       .catch((err) => {
         if (!cancelled) setError(featureErrorMessage(err));
@@ -96,7 +96,12 @@ function Overview({ bookId }) {
                   ) : (
                     <p className="text-sm text-gg-muted">{t("Sách này chưa có tệp PDF.")}</p>
                   )}
-                  <ShareButton type="textbook" resourceId={book.id} title={book.title} className="gg-btn px-4 py-3 text-sm" />
+                  <ResourceActionDropdown
+                    type="textbook"
+                    variant="page"
+                    resource={book}
+                    onChange={(patch) => setBook((current) => ({ ...current, ...patch }))}
+                  />
                 </div>
               </div>
             </header>

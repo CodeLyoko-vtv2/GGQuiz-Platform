@@ -23,6 +23,7 @@
 @import "./styles/roleplay.css";
 @import "./styles/achievements.css";
 @import "./styles/leaderboard.css";
+@import "./styles/vipShowcase.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 /* Theo chiều cao cửa sổ, cho thanh điều hướng bên trái */

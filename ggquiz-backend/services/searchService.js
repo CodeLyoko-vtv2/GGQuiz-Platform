@@ -72,10 +72,10 @@ const SEARCHES = {
     const { total, ids } = await match("exam", where, recent);
     return { total, items: await cards.exams(ids, viewerId) };
   },
-  async shelves(q) {
+  async shelves(q, viewerId) {
     const where = { isPublished: true, OR: [{ title: contains(q) }, { description: contains(q) }] };
     const { total, ids } = await match("bookshelf", where, [{ order: "asc" }, { id: "asc" }]);
-    return { total, items: await cards.bookshelves(ids) };
+    return { total, items: await cards.bookshelves(ids, viewerId) };
   },
   async books(q) {
     const where = {

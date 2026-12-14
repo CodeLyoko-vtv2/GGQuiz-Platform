@@ -1,9 +1,12 @@
-import { Cake, Lock } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Cake, Lock, Trophy } from "lucide-react";
 import ShareButton from "../share/ShareButton";
 import ReportUserButton from "../support/ReportUserButton";
 import { useUserSettings } from "../../context/UserSettingsContext";
+import { pedestalTier } from "../../domain/leaderboard";
 import { rankMedal, rankProgress } from "../../domain/ranks";
 import { intlLocale, t } from "../../i18n";
+import MedalEmblem from "../leaderboard/MedalEmblem";
 import AgentStage from "./AgentStage";
 import AvatarMark from "./AvatarMark";
 import UserIdentityBadge from "./UserIdentityBadge";
@@ -13,11 +16,12 @@ const birthText = (value) =>
   new Date(`${value}T00:00:00Z`).toLocaleDateString(intlLocale(), { timeZone: "UTC" });
 
 /** Đầu trang hồ sơ: danh tính bên trái, agent trên bệ đá ở giữa, hạng và XP bên phải. */
-function ProfileHero({ person, isOwner }) {
+function ProfileHero({ person, isOwner, position }) {
   const { openModal } = useUserSettings();
   const xp = person.xp || 0;
   const { rank, next, ratio, remaining } = rankProgress(xp);
   const number = (value) => value.toLocaleString(intlLocale());
+  const tier = pedestalTier(position);
 
   return (
     <header className="gg-profilehero" data-rank={rank.id}>
@@ -54,7 +58,7 @@ function ProfileHero({ person, isOwner }) {
         </div>
       </div>
 
-      <AgentStage agentId={person.selectedAgent} rankTier={rank.id} />
+      <AgentStage agentId={person.selectedAgent} rankTier={rank.id} position={position} />
 
       <div className="gg-profilehero__rank">
         <img src={rankMedal(rank.id)} alt="" className="gg-profilehero__medal" />
@@ -75,6 +79,16 @@ function ProfileHero({ person, isOwner }) {
             ? t("Còn {amount} XP nữa lên {rank}", { amount: number(remaining), rank: t(next.name) })
             : t("Bạn đang ở hạng cao nhất")}
         </p>
+        {position ? (
+          <Link to="/" data-sfx className="gg-standing" data-tier={tier}>
+            {tier === "standard" ? (
+              <Trophy className="h-5 w-5 text-gg-accent" />
+            ) : (
+              <MedalEmblem place={position} className="h-9 w-8" />
+            )}
+            {t("Hạng #{position} Toàn Server", { position: number(position) })}
+          </Link>
+        ) : null}
       </div>
     </header>
   );

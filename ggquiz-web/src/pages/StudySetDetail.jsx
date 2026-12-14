@@ -5,7 +5,7 @@ import { Phone } from "lucide-react";
 import ImageLightbox from "../components/ImageLightbox";
 import StudyTable from "../components/studyset/StudyTable";
 import TermList from "../components/studyset/TermList";
-import ResourceActionMenu from "../components/common/ResourceActionMenu";
+import ResourceActionDropdown from "../components/common/ResourceActionDropdown";
 import AuthorLink from "../components/profile/AuthorLink";
 import AccessDenied from "../components/AccessDenied";
 import GameSection from "../components/games/GameSection";
@@ -149,7 +149,7 @@ function StudySetDetail() {
                 </button>
               ) : null}
               <AuthorLink author={studySet.user} />
-              <ResourceActionMenu
+              <ResourceActionDropdown
                 type="studyset"
                 variant="page"
                 resource={studySet}

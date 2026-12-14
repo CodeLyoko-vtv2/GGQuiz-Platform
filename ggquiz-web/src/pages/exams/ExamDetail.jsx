@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import api, { getApiErrorMessage, getStoredUser } from "../../api/client";
 import BackButton from "../../components/common/BackButton";
-import ResourceActionMenu from "../../components/common/ResourceActionMenu";
+import ResourceActionDropdown from "../../components/common/ResourceActionDropdown";
 import AuthorLink from "../../components/profile/AuthorLink";
 import ExamActionCards from "../../components/exams/ExamActionCards";
 import AnswerPanel from "../../components/exams/AnswerPanel";
@@ -256,7 +256,7 @@ function ExamDetail() {
                 <Download className="h-4 w-4" />
                 <span className="hidden sm:inline">{exporting ? t("Đang xuất...") : t("Tải về")}</span>
               </button>
-              <ResourceActionMenu
+              <ResourceActionDropdown
                 type="exam"
                 variant="page"
                 resource={exam}

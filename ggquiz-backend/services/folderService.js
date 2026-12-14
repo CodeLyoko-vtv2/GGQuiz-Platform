@@ -80,8 +80,12 @@ async function listMine(userId) {
     include: { items: { select: { id: true, itemType: true, refId: true, variant: true } } },
     orderBy: { updatedAt: "desc" },
   });
-  const summary = await summarize(folders, userId);
-  return folders.map((folder) => formatFolder(folder, summary.get(folder.id)));
+  const [summary, saves] = await Promise.all([
+    summarize(folders, userId),
+    prisma.folderSave.findMany({ where: { userId, folderId: { in: folders.map((folder) => folder.id) } } }),
+  ]);
+  const saved = new Set(saves.map((row) => row.folderId));
+  return folders.map((folder) => formatFolder(folder, { ...summary.get(folder.id), isSaved: saved.has(folder.id) }));
 }
 
 async function create(userId, body) {
@@ -219,7 +223,7 @@ async function getDetail(rawId, viewerId) {
   const [items, saveCount, save] = await Promise.all([
     presentStages(folder, viewerId),
     prisma.folderSave.count({ where: { folderId: folder.id } }),
-    viewerId && !isOwner
+    viewerId
       ? prisma.folderSave.findUnique({ where: { userId_folderId: { userId: viewerId, folderId: folder.id } } })
       : null,
   ]);
@@ -349,12 +353,11 @@ async function setProgress(userId, rawFolderId, rawItemId, completed) {
   return { itemId: item.id, completed: Boolean(completed), reward };
 }
 
-/* ---------- Lưu hành trang của người khác ---------- */
+/* ---------- Lưu hành trang ---------- */
 
-/** Lưu hoặc bỏ lưu một hành trang của người khác. */
+/** Lưu hoặc bỏ lưu một hành trang. Chủ tự lưu thì không tính vào mốc thưởng (SAVE_COUNTS). */
 async function toggleSave(userId, rawId) {
   const folder = await requireFolder(rawId);
-  if (folder.userId === userId) throw new HttpError(400, "Đây là hành trang của bạn");
   const where = { userId_folderId: { userId, folderId: folder.id } };
   const existing = await prisma.folderSave.findUnique({ where });
   // Chủ chuyển sang riêng tư thì vẫn bỏ lưu được, chỉ không lưu mới được
@@ -369,10 +372,11 @@ async function toggleSave(userId, rawId) {
   return { isSaved: !existing, saveCount };
 }
 
-/** Hành trang đã lưu mà người này còn xem được, mới lưu trước. */
+/** Hành trang của người khác đã lưu mà người này còn xem được, mới lưu trước. */
 async function listSaved(userId) {
   const saves = await prisma.folderSave.findMany({
-    where: { userId },
+    // Hành trang của chính mình đã nằm ở danh sách riêng
+    where: { userId, folder: { userId: { not: userId } } },
     orderBy: { createdAt: "desc" },
     include: {
       folder: {
@@ -385,7 +389,9 @@ async function listSaved(userId) {
   });
   const folders = saves.map((save) => save.folder).filter((folder) => canView(folder, userId));
   const summary = await summarize(folders, userId);
-  return folders.map((folder) => formatFolder(folder, { ...summary.get(folder.id), owner: folder.user }));
+  return folders.map((folder) =>
+    formatFolder(folder, { ...summary.get(folder.id), owner: folder.user, isSaved: true })
+  );
 }
 
 async function listOwnExams(userId) {

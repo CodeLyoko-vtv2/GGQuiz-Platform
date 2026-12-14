@@ -7,6 +7,7 @@ const { canView, visibleFolderItems, READABLE_TEXTBOOK } = require("./visibility
 const { RANKS, RANK_UP_COIN, rankIndex, rankOfXp } = require("../domain/ranks");
 const { REWARDS, reachedMilestones, nextMilestone } = require("../domain/rewards");
 const { dayKey, DEFAULT_TIME_ZONE } = require("../domain/time");
+const { findPlayer } = require("./playerRankService");
 
 // Giới hạn mỗi ngày tính theo một múi giờ cố định: múi giờ của trình duyệt do người dùng gửi lên
 const today = (instant = new Date()) => dayKey(instant, DEFAULT_TIME_ZONE);
@@ -219,8 +220,7 @@ async function recordBookPages(userId, rawBookId, body = {}) {
   });
   if (!book) throw new HttpError(404, "Không tìm thấy sách điện tử");
   const total = book.totalPages || Number(body.numPages) || 0;
-  const pages = (Array.isArray(body.pages) ? body.pages : [])
-    .map(Number)
+  const pages = [...new Set((Array.isArray(body.pages) ? body.pages : []).map(Number))]
     .filter((page) => Number.isInteger(page) && page >= 1 && page <= total)
     .slice(0, PAGES_PER_REPORT);
   if (!pages.length) return { reward: null };
@@ -359,12 +359,14 @@ async function getProfileProgress(username, viewerId) {
   if (isOwner) {
     for (const category of Object.keys(SAVE_COUNTS)) await onSaveCount(owner.id, category);
   }
-  const [user, stats, scores] = await Promise.all([
+  const [user, stats, scores, player] = await Promise.all([
     prisma.user.findUnique({ where: { id: owner.id }, select: { xp: true, rankTier: true } }),
     statsOf(owner.id),
     isOwner ? scoreHistory(owner.id) : null,
+    findPlayer({ id: owner.id }),
   ]);
-  return { xp: user.xp, rankTier: user.rankTier, stats, scores };
+  // position: thứ hạng trên bảng xếp hạng (null khi tài khoản không nằm trong bảng)
+  return { xp: user.xp, rankTier: user.rankTier, position: player?.position ?? null, stats, scores };
 }
 
 /** Web đã hiện hộp chúc mừng cho hạng hiện tại. */

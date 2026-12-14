@@ -3,50 +3,51 @@ const prisma = require("./prisma");
 const cards = require("./resourceCards");
 const events = require("./resourceEventService");
 const achievements = require("./achievementService");
-const { IDENTITY_SELECT } = require("./users");
+const ranking = require("./playerRankService");
+const usernames = require("../domain/usernameValidator");
 const { visibleFolderItems, READABLE_TEXTBOOK } = require("./visibility");
-const { rankResources, comparePlayers } = require("../domain/popularity");
+const { rankResources } = require("../domain/popularity");
 
 const PLAYER_LIMIT = 50;
+// Số người lấy thêm ở mỗi phía của người được tìm
+const SEARCH_RADIUS = 10;
 const RESOURCE_LIMIT = 10;
-const PLAYER_WHERE = { status: "active", verificationToken: null };
-const PLAYER_SELECT = { ...IDENTITY_SELECT, xp: true };
 
-/** 50 người đứng đầu và vị trí của người xem (kể cả khi ở ngoài bảng). */
+/** Gắn thành tựu nổi bật cho các dòng của bảng. */
+async function decorate(players) {
+  const featured = await achievements.featuredFor(players.map((user) => user.id));
+  return players.map((user) => ({ ...user, achievement: featured.get(user.id) || null }));
+}
+
+/** 50 người đứng đầu, tổng số người chơi và vị trí của người xem nếu ở ngoài bảng. */
 async function players(viewerId) {
-  // Chỉ lấy các cột để xếp thứ tự; người bằng XP ở cuối bảng vẫn phải xét đủ để xếp theo tên
-  const edge = await prisma.user.findMany({
-    where: PLAYER_WHERE,
-    orderBy: { xp: "desc" },
-    skip: PLAYER_LIMIT - 1,
-    take: 1,
-    select: { xp: true },
-  });
-  const pool = await prisma.user.findMany({
-    where: { ...PLAYER_WHERE, ...(edge.length ? { xp: { gte: edge[0].xp } } : {}) },
-    select: PLAYER_SELECT,
-  });
-  const top = pool.sort(comparePlayers).slice(0, PLAYER_LIMIT);
-
+  const [top, total] = await Promise.all([ranking.playersFrom(1, PLAYER_LIMIT), ranking.totalPlayers()]);
   const me =
-    viewerId && !top.some((user) => user.id === viewerId)
-      ? await prisma.user.findFirst({ where: { id: viewerId, ...PLAYER_WHERE }, select: PLAYER_SELECT })
-      : null;
-  let myPosition = null;
-  if (me) {
-    const [higher, ties] = await Promise.all([
-      prisma.user.count({ where: { ...PLAYER_WHERE, xp: { gt: me.xp } } }),
-      prisma.user.findMany({ where: { ...PLAYER_WHERE, xp: me.xp }, select: { id: true, displayName: true, xp: true } }),
-    ]);
-    myPosition = higher + ties.filter((other) => comparePlayers(other, me) < 0).length + 1;
-  }
+    viewerId && !top.some((user) => user.id === viewerId) ? await ranking.findPlayer({ id: viewerId }) : null;
+  const [decorated, mine] = await Promise.all([decorate(top), me ? decorate([me]) : []]);
+  return { players: decorated, me: mine[0] || null, total };
+}
 
-  const featured = await achievements.featuredFor([...top, ...(me ? [me] : [])].map((user) => user.id));
-  const present = (user, position) => ({ ...user, position, achievement: featured.get(user.id) || null });
-  return {
-    players: top.map((user, index) => present(user, index + 1)),
-    me: me ? present(me, myPosition) : null,
-  };
+/** Một đoạn của bảng cho danh sách cuộn ảo. */
+async function playerWindow(query) {
+  const from = Math.max(1, Math.min(Math.trunc(Number(query.from)) || 1, 2147483647));
+  const limit = Math.max(1, Math.min(Math.trunc(Number(query.limit)) || PLAYER_LIMIT, PLAYER_LIMIT));
+  const [rows, total] = await Promise.all([ranking.playersFrom(from, limit), ranking.totalPlayers()]);
+  return { players: await decorate(rows), total };
+}
+
+/** Tìm đúng một @username: thứ hạng và đoạn bảng quanh người đó. Không có thì { found: false }. */
+async function searchPlayer(rawUsername) {
+  const username = usernames.normalizeUsername(String(rawUsername || "").trim().replace(/^@+/, ""));
+  const player = username ? await ranking.findPlayer({ username }) : null;
+  if (!player) return { found: false };
+  const from = Math.max(1, player.position - SEARCH_RADIUS);
+  const [rows, total] = await Promise.all([
+    ranking.playersFrom(from, player.position + SEARCH_RADIUS - from + 1),
+    ranking.totalPlayers(),
+  ]);
+  const [decorated, [found]] = await Promise.all([decorate(rows), decorate([player])]);
+  return { found: true, player: found, players: decorated, total };
 }
 
 const countMap = (rows, key) => new Map(rows.map((row) => [row[key], row._count]));
@@ -72,9 +73,9 @@ const CANDIDATES = {
       title: row.title,
       metrics: {
         completions: completions.get(row.id) || 0,
+        views: row.viewCount,
         saves: row.saveCount,
         shares: shares.get(row.id) || 0,
-        views: row.viewCount,
       },
     }));
   },
@@ -84,14 +85,20 @@ const CANDIDATES = {
       where: { visibility: "public", hidden: false },
       select: { id: true, title: true, attemptCount: true, saveCount: true, downloadCount: true },
     });
-    const shares = await events.countBy("share", "exam", rows.map((row) => row.id));
+    const ids = rows.map((row) => row.id);
+    // "Xem" của bí kíp: số người đã mở trang bí kíp
+    const [views, shares] = await Promise.all([
+      grouped("examView", "examId", ids),
+      events.countBy("share", "exam", ids),
+    ]);
     return rows.map((row) => ({
       id: row.id,
       title: row.title,
       metrics: {
         attempts: row.attemptCount,
-        saves: row.saveCount,
         downloads: row.downloadCount,
+        views: views.get(row.id) || 0,
+        saves: row.saveCount,
         shares: shares.get(row.id) || 0,
       },
     }));
@@ -102,29 +109,41 @@ const CANDIDATES = {
       where: { isPublished: true },
       select: { id: true, title: true, _count: { select: { books: { where: { isPublished: true } } } } },
     });
-    const shares = await events.countBy("share", "bookshelf", rows.map((row) => row.id));
+    const ids = rows.map((row) => row.id);
+    const [views, saves, shares] = await Promise.all([
+      events.countBy("view", "bookshelf", ids),
+      grouped("bookshelfSave", "bookshelfId", ids),
+      events.countBy("share", "bookshelf", ids),
+    ]);
     return rows.map((row) => ({
       id: row.id,
       title: row.title,
-      metrics: { books: row._count.books, shares: shares.get(row.id) || 0 },
+      metrics: {
+        books: row._count.books,
+        views: views.get(row.id) || 0,
+        saves: saves.get(row.id) || 0,
+        shares: shares.get(row.id) || 0,
+      },
     }));
   },
 
   async textbook() {
     const rows = await prisma.textbook.findMany({ where: READABLE_TEXTBOOK, select: { id: true, title: true } });
     const ids = rows.map((row) => row.id);
-    const [finished, shares, views] = await Promise.all([
+    const [finished, views, saves, shares] = await Promise.all([
       grouped("bookReadProgress", "textbookId", ids, { completedAt: { not: null } }),
-      events.countBy("share", "textbook", ids),
       events.countBy("view", "textbook", ids),
+      grouped("textbookSave", "textbookId", ids),
+      events.countBy("share", "textbook", ids),
     ]);
     return rows.map((row) => ({
       id: row.id,
       title: row.title,
       metrics: {
         finished: finished.get(row.id) || 0,
-        shares: shares.get(row.id) || 0,
         views: views.get(row.id) || 0,
+        saves: saves.get(row.id) || 0,
+        shares: shares.get(row.id) || 0,
       },
     }));
   },
@@ -135,25 +154,25 @@ const CANDIDATES = {
       include: { items: { select: { id: true, itemType: true, refId: true, variant: true } } },
     });
     const visible = await visibleFolderItems(prisma, rows, null);
-    const itemIds = [...visible.values()].flatMap((items) => items.map((item) => item.id));
-    const [stageDone, fullDone] = await Promise.all([
-      grouped("folderItemProgress", "itemId", itemIds),
-      grouped("completion", "refId", rows.map((row) => row.id), { kind: "FOLDER" }),
+    const ids = rows.map((row) => row.id);
+    const [completions, views, saves, shares] = await Promise.all([
+      grouped("completion", "refId", ids, { kind: "FOLDER" }),
+      events.countBy("view", "folder", ids),
+      grouped("folderSave", "folderId", ids),
+      events.countBy("share", "folder", ids),
     ]);
     return rows
       .filter((row) => visible.get(row.id).length)
-      .map((row) => {
-        const items = visible.get(row.id);
-        return {
-          id: row.id,
-          title: row.name,
-          metrics: {
-            stages: items.length,
-            stageCompletions: items.reduce((sum, item) => sum + (stageDone.get(item.id) || 0), 0),
-            fullCompletions: fullDone.get(row.id) || 0,
-          },
-        };
-      });
+      .map((row) => ({
+        id: row.id,
+        title: row.name,
+        metrics: {
+          completions: completions.get(row.id) || 0,
+          views: views.get(row.id) || 0,
+          saves: saves.get(row.id) || 0,
+          shares: shares.get(row.id) || 0,
+        },
+      }));
   },
 };
 
@@ -165,7 +184,7 @@ const BOARDS = {
   backpacks: ["folder", cards.folders],
 };
 
-/** Mỗi bảng tối đa 10 mục: [{ item, metrics, score }] theo đúng thứ hạng. */
+/** Mỗi bảng tối đa 10 mục: [{ item, metrics }] theo đúng thứ hạng. */
 async function resources(viewerId) {
   const entries = await Promise.all(
     Object.entries(BOARDS).map(async ([board, [type, load]]) => {
@@ -176,11 +195,11 @@ async function resources(viewerId) {
         board,
         ranked
           .filter((row) => byId.has(row.id))
-          .map((row) => ({ item: byId.get(row.id), metrics: row.metrics, score: row.score })),
+          .map((row) => ({ item: byId.get(row.id), metrics: row.metrics })),
       ];
     })
   );
   return Object.fromEntries(entries);
 }
 
-module.exports = { players, resources };
+module.exports = { players, playerWindow, searchPlayer, resources };
