@@ -377,6 +377,7 @@ async function markRankSeen(userId) {
 
 module.exports = {
   grant,
+  safely,
   combine,
   onSetSaved,
   onExamSaved,

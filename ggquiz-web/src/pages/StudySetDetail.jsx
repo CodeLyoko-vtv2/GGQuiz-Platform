@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
+import { Phone } from "lucide-react";
 import ImageLightbox from "../components/ImageLightbox";
 import StudyTable from "../components/studyset/StudyTable";
 import TermList from "../components/studyset/TermList";
@@ -9,9 +10,11 @@ import AuthorLink from "../components/profile/AuthorLink";
 import AccessDenied from "../components/AccessDenied";
 import GameSection from "../components/games/GameSection";
 import StageBar from "../components/roadmap/StageBar";
+import { openRoleplay, useRoleplayRequest } from "../components/roleplay/roleplayStore";
 import api, {
   getApiErrorMessage,
   getStoredUser,
+  isTokenValid,
 } from "../api/client";
 import { targetLanguagesOf } from "../domain/cardLanguages";
 import DefinitionPicker from "../components/studyset/DefinitionPicker";
@@ -48,6 +51,8 @@ function StudySetDetail() {
   // Menu "..." hoặc trò chơi đang mở: khu học thẻ phía sau không nhận phím, không tự chạy
   const [menuOpen, setMenuOpen] = useState(false);
   const [gameOpen, setGameOpen] = useState(false);
+  // Đang trong phòng hội thoại thì khu học thẻ cũng đứng yên như khi mở trò chơi
+  const inCall = useRoleplayRequest() !== null;
 
   useEffect(() => {
     let cancelled = false;
@@ -120,6 +125,11 @@ function StudySetDetail() {
     studySet.userId != null &&
     Number(currentUser.id) === Number(studySet.userId);
 
+  const talkAboutSet = () => {
+    if (isTokenValid()) openRoleplay({ studySetId: studySet.id });
+    else navigate(`/login?next=${encodeURIComponent(`/set/${studySet.id}`)}`);
+  };
+
   return (
     <div className={`gg-launcher-clear ${arriveClass} min-h-[calc(100vh-4rem)] bg-gg-bg px-4 text-gg-text sm:px-8`}>
       <div className="mx-auto max-w-6xl">
@@ -131,7 +141,13 @@ function StudySetDetail() {
               <h1 className="text-2xl font-extrabold sm:text-3xl">{studySet.title}</h1>
               {studySet.description ? <p className="mt-1 text-sm text-gg-muted">{studySet.description}</p> : null}
             </div>
-            <div className="ml-auto flex items-center gap-3">
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
+              {cards.length > 0 ? (
+                <button type="button" onClick={talkAboutSet} className="gg-btn gap-2 px-3 py-1.5 text-sm">
+                  <Phone className="h-4 w-4 shrink-0" />
+                  {t("Luyện hội thoại theo bộ thẻ này")}
+                </button>
+              ) : null}
               <AuthorLink author={studySet.user} />
               <ResourceActionMenu
                 type="studyset"
@@ -165,7 +181,7 @@ function StudySetDetail() {
                 sourceLanguage={sourceLanguage}
                 targets={practice.targets}
                 menuOpen={menuOpen}
-                gameOpen={gameOpen}
+                gameOpen={gameOpen || inCall}
                 zoomOpen={Boolean(zoomImage)}
                 onZoom={setZoomImage}
               />

@@ -91,6 +91,7 @@ model User {
   achievements     UserAchievement[]
   studyActivities  StudyActivity[]
   resourceEvents   ResourceEvent[]
+  roleplaySessions RoleplaySession[]
 }
 
 // Sổ thưởng XP / GGCoin (services/progressService.js). Ràng buộc duy nhất là chốt chống cộng hai lần.
@@ -968,4 +969,42 @@ model ResourceEvent {
 
   @@unique([kind, type, refId, userId, day])
   @@index([kind, type, refId])
+}
+
+// Một buổi luyện hội thoại nhập vai cùng trợ thủ (services/roleplayService.js)
+model RoleplaySession {
+  id              Int       @id @default(autoincrement())
+  userId          Int
+  // Chỉ là số, không khóa ngoại: trợ thủ có thể bị dung hợp mà lịch sử vẫn còn
+  companionId     Int
+  species         String
+  // language | it
+  track           String
+  language        String
+  explainLanguage String
+  level           String
+  scenarioId      String
+  customScenario  String?
+  studySetId      Int?
+  // { id, title, terms: [{ term, definition }] } chụp lại lúc mở cuộc gọi
+  deck            Json?
+  targetTurns     Int
+  // Các mục theo thứ tự: tutor | user (kèm phân tích) | aside (hỏi nhanh)
+  turns           Json
+  ease            Int       @default(0)
+  // Khóa lạc quan: hai lần gửi song song chỉ một lần được ghi
+  version         Int       @default(0)
+  // active | finished
+  status          String    @default("active")
+  // Đủ số câu để tính là một buổi luyện (thưởng, thành tựu, lịch)
+  completed       Boolean   @default(false)
+  score           Int?
+  // Bộ thẻ đã lưu từ buổi này; 0 = đang tạo
+  savedSetId      Int?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  finishedAt      DateTime?
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }

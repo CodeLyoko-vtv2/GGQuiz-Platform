@@ -11,17 +11,19 @@ import {
   Mic,
   Music,
   Paperclip,
+  Phone,
   SendHorizontal,
   Square,
   Trash2,
   X,
 } from "lucide-react";
 import api, { getApiErrorMessage } from "../../api/client";
-import useVoiceInput from "./useVoiceInput";
+import useSpeechInput from "../../hooks/useSpeechInput";
 import VoiceWave from "./VoiceWave";
 import VoiceLangPicker from "./VoiceLangPicker";
 import { findVoiceLanguage, saveVoiceLang, savedVoiceLang } from "./voiceLanguages";
 import BatPerch from "./BatPerch";
+import { openRoleplay } from "../roleplay/roleplayStore";
 import { useCompanions } from "../../context/CompanionContext";
 import { SPECIES } from "../../domain/companions";
 import useScrollPhase from "./useScrollPhase";
@@ -55,31 +57,13 @@ import {
   optionsSummary,
 } from "../../domain/assistantOptions";
 import { intlLocale, msg, t } from "../../i18n";
+import { voiceErrorMessage } from "../../utils/voiceErrors";
 
 const CHATS_KEY = "ggquiz_ai_chats_v1";
 export const AI_SIDEBAR_WIDTH = 360;
 const NO_ORIGINAL_NOTE = msg("Bản gốc của ảnh này không còn trong trình duyệt nên chỉ hiện được bản xem trước.");
 // Máy chủ nhận tối đa 40MB mỗi lần gửi (dữ liệu tệp mã hóa base64)
 const MAX_UPLOAD_CHARS = 36 * 1024 * 1024;
-const VOICE_ERRORS = {
-  get unsupported() { return t("Trình duyệt này chưa hỗ trợ nhập bằng giọng nói. Hãy dùng Chrome, Edge hoặc Safari."); },
-  get "not-allowed"() {
-return t("Bạn chưa cho phép dùng micro. Hãy cấp quyền micro cho trang web rồi thử lại.");
-},
-  get "service-not-allowed"() {
-return t("Trình duyệt đang chặn nhận diện giọng nói. Hãy cấp quyền micro rồi thử lại.");
-},
-  get "audio-capture"() {
-return t("Không tìm thấy micro. Hãy kiểm tra thiết bị thu âm.");
-},
-  get network() { return t("Không kết nối được dịch vụ nhận diện giọng nói. Hãy kiểm tra mạng rồi thử lại."); },
-  get "no-speech"() {
-return t("Mình chưa nghe thấy gì. Hãy bấm micro và nói lại.");
-},
-  get "language-not-supported"() {
-return t("Trình duyệt chưa nhận diện được ngôn ngữ này.");
-},
-};
 
 /** Lời chào theo trợ thủ đang làm chủ chiến và lĩnh vực của nó. */
 function defaultWelcome(companion) {
@@ -245,7 +229,7 @@ function AiAssistantShell({ open, onClose }) {
   const [voiceCode, setVoiceCode] = useState(savedVoiceLang);
   const voiceLang = findVoiceLanguage(voiceCode);
   const wasListeningRef = useRef(false);
-  const voice = useVoiceInput({
+  const voice = useSpeechInput({
     onTranscript: (text) => {
       setInput(text);
       // Cuộn theo chữ đang được điền vào
@@ -254,7 +238,7 @@ function AiAssistantShell({ open, onClose }) {
       });
     },
     onError: (code) =>
-      toast.error(VOICE_ERRORS[code] || t("Không nhận diện được giọng nói. Hãy thử lại."), { id: "ai-voice" }),
+      toast.error(voiceErrorMessage(code), { id: "ai-voice" }),
   });
   const cancelVoice = voice.cancel;
   const dragCountRef = useRef(0);
@@ -284,6 +268,13 @@ function AiAssistantShell({ open, onClose }) {
   const showHint = Boolean(toolInfo) && !sending && messages.at(-1)?.asking !== createTool;
 
   const showMascotHero = view === "chat" && messages.length <= 1 && !sending;
+
+  /** Chuyển từ hỏi đáp bằng chữ sang phòng luyện hội thoại. */
+  const startVoiceCall = () => {
+    cancelVoice();
+    onClose();
+    openRoleplay();
+  };
 
   const canSend = Boolean(input.trim() || attachments.length) && !sending;
 
@@ -908,6 +899,15 @@ function AiAssistantShell({ open, onClose }) {
               <>
                 <button
                   type="button"
+                  onClick={startVoiceCall}
+                  className="gg-cut-sm p-2 text-gray-500 transition hover:bg-gg-accent/15 hover:text-gg-accent"
+                  title={t("Luyện hội thoại")}
+                  aria-label={t("Luyện hội thoại")}
+                >
+                  <Phone className="h-5 w-5" />
+                </button>
+                <button
+                  type="button"
                   onClick={startNewChat}
                   className="gg-cut-sm p-2 text-gray-500 transition hover:bg-gg-accent/15 hover:text-gg-accent"
                   title={t("Cuộc trò chuyện mới")}
@@ -1010,6 +1010,10 @@ function AiAssistantShell({ open, onClose }) {
                         {tool.label}
                       </button>
                     ))}
+                    <button type="button" onClick={startVoiceCall} className="gg-btn-primary col-span-2 gap-2 px-2 py-2 text-xs">
+                      <Phone className="h-4 w-4 shrink-0" />
+                      {t("Gọi thoại nhập vai")}
+                    </button>
                   </div>
                 </div>
               ) : null}

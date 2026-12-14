@@ -9,6 +9,8 @@ import AiAssistantShell, { AI_SIDEBAR_WIDTH } from "../ai/AiAssistantShell";
 import AiErrorBoundary from "../ai/AiErrorBoundary";
 import AiLauncher from "../ai/AiLauncher";
 import CompanionHub from "../companion/CompanionHub";
+import RoleplayHost from "../roleplay/RoleplayHost";
+import { closeRoleplay, openRoleplay } from "../roleplay/roleplayStore";
 import TourHost from "../tour/TourHost";
 import { FEATURES } from "../../domain/features";
 import { PlannerNotificationsProvider } from "../../context/PlannerNotificationsContext";
@@ -36,6 +38,7 @@ function Shell({ children }) {
     setTranslateOpen(false);
     setFolderOpen(false);
     closeHub();
+    closeRoleplay();
   }, [closeHub]);
 
   // Khách chưa có trợ thủ để quản lý
@@ -46,7 +49,14 @@ function Shell({ children }) {
 
   const chatFromHub = () => {
     closeHub();
+    closeRoleplay();
     setAiOpen(true);
+  };
+
+  const talkFromHub = (companionId) => {
+    closeHub();
+    setAiOpen(false);
+    openRoleplay({ companionId });
   };
 
   useEffect(() => {
@@ -95,7 +105,8 @@ function Shell({ children }) {
         }}
       />
       <TourHost onStart={closeOverlays} onMenu={setIsMobileMenuOpen} />
-      <CompanionHub onChat={chatFromHub} />
+      <RoleplayHost />
+      <CompanionHub onChat={chatFromHub} onTalk={talkFromHub} />
       <AiLauncher hidden={aiOpen} onOpen={() => setAiOpen(true)} />
       <AiErrorBoundary>
         <AiAssistantShell open={aiOpen} onClose={() => setAiOpen(false)} />

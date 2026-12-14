@@ -368,6 +368,31 @@
   font-weight: 900;
 }
 
+/* Ngọn lửa ở góc trên trái: ngày có buổi luyện hội thoại (dấu tích và vương miện ở góc phải) */
+.gg-cal-flame {
+  position: absolute;
+  top: -3px;
+  left: -3px;
+  width: 0.875rem;
+  height: 0.875rem;
+  /* Đĩa nền để ngọn lửa không chìm vào ô "hôm nay" tô màu nhấn */
+  border-radius: 50%;
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff7a1a' d='M12 1c1 4-2 5-4 8s-3 5-3 7a7 7 0 0 0 14 0c0-3-1-5-3-7 0 2-1 3-2 3 1-4 0-8-2-11Z'/%3E%3C/svg%3E")
+    center / 80% no-repeat,
+    var(--gg-surface);
+}
+
+.gg-planner-calendar .fc-daygrid-day.gg-day-flame .fc-daygrid-day-top::before {
+  content: "🔥";
+  margin: 2px auto 0 4px;
+  font-size: 0.85rem;
+}
+
+.gg-planner-calendar .fc-col-header-cell.gg-day-flame .fc-col-header-cell-cushion::before {
+  content: "🔥 ";
+}
+
 /* Lịch lớn (ô tháng và đầu cột tuần / ngày) */
 .gg-planner-calendar .fc-daygrid-day.gg-day-checked .fc-daygrid-day-top::after,
 .gg-planner-calendar .fc-col-header-cell.gg-day-checked .fc-scrollgrid-sync-inner::before {

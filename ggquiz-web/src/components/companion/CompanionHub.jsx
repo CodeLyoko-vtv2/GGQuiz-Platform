@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { MessageSquare, X, Zap } from "lucide-react";
+import { Lock, MessageSquare, Phone, X, Zap } from "lucide-react";
 import toast from "react-hot-toast";
 import { getApiErrorMessage } from "../../api/client";
 import { buyCompanion, companionAction, fuseCompanions } from "../../api/progressApi";
@@ -21,6 +21,7 @@ import { playFx } from "../../utils/fxSounds";
 import { intlLocale, t } from "../../i18n";
 import ThematicLoader from "../common/ThematicLoader";
 import Coin from "../rewards/Coin";
+import QuotaMeter from "./QuotaMeter";
 import CompanionArt from "./CompanionArt";
 import CompanionStage from "./CompanionStage";
 import FusionTab from "./FusionTab";
@@ -47,23 +48,6 @@ function Price({ children }) {
   );
 }
 
-/** Thanh lượt hỏi "15/20". */
-function Quota({ label, used, limit }) {
-  return (
-    <div>
-      <p className="flex justify-between text-xs font-semibold text-gg-muted">
-        <span>{label}</span>
-        <span className="font-mono">
-          {Math.min(used, limit)}/{limit}
-        </span>
-      </p>
-      <div className="gg-quota">
-        <span style={{ width: `${Math.min(100, (used / limit) * 100)}%` }} />
-      </div>
-    </div>
-  );
-}
-
 /** Nguyên liệu xoáy vào tâm, tụ thành quả cầu rồi nổ. */
 function FusionShow({ parts }) {
   return (
@@ -80,7 +64,7 @@ function FusionShow({ parts }) {
 }
 
 /** Popup quản lý trợ thủ linh thú: chi tiết và nâng cấp bên trái, danh sách bên phải. */
-function CompanionHub({ onChat }) {
+function CompanionHub({ onChat, onTalk }) {
   const { data, setData, reload, hubOpen, hubTab, closeHub } = useCompanions();
   const { refreshUser } = useUserSettings();
   const [selectedId, setSelectedId] = useState(null);
@@ -362,8 +346,8 @@ function CompanionHub({ onChat }) {
                     <p className="text-sm font-bold text-gg-text">{t("Đang hỏi không giới hạn.")}</p>
                   ) : (
                     <div className="space-y-2">
-                      <Quota label={t("Lượt hỏi hôm nay")} used={selected.usage.today} limit={selected.limits.day} />
-                      <Quota label={t("Lượt hỏi tuần này")} used={selected.usage.week} limit={selected.limits.week} />
+                      <QuotaMeter label={t("Lượt hỏi hôm nay")} used={selected.usage.today} limit={selected.limits.day} />
+                      <QuotaMeter label={t("Lượt hỏi tuần này")} used={selected.usage.week} limit={selected.limits.week} />
                     </div>
                   )}
                   <div className="flex flex-wrap gap-2">
@@ -384,6 +368,9 @@ function CompanionHub({ onChat }) {
                         {t("Làm chủ chiến")}
                       </button>
                     )}
+                    <button type="button" onClick={() => onTalk(selected.id)} className="gg-btn gap-2 px-4 py-2 text-sm">
+                      <Phone className="h-4 w-4" /> {t("Luyện hội thoại")}
+                    </button>
                   </div>
 
                   <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-gg-border">
@@ -407,14 +394,27 @@ function CompanionHub({ onChat }) {
                   <div role="tabpanel">{panel()}</div>
                 </>
               ) : (
-                <button
-                  type="button"
-                  disabled={busy || ggCoin < selected.price}
-                  onClick={buy}
-                  className="gg-btn-primary gap-2 px-5 py-2.5 text-sm disabled:opacity-50"
-                >
-                  {t("Chiêu mộ")} <Price>{selected.price}</Price>
-                </button>
+                <div className="space-y-3">
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={busy || ggCoin < selected.price}
+                      onClick={buy}
+                      className="gg-btn-primary gap-2 px-5 py-2.5 text-sm disabled:opacity-50"
+                    >
+                      {t("Chiêu mộ")} <Price>{selected.price}</Price>
+                    </button>
+                    <button type="button" disabled className="gg-btn gap-2 px-4 py-2.5 text-sm opacity-50">
+                      <Lock className="h-4 w-4" /> {t("Luyện hội thoại")}
+                    </button>
+                  </div>
+                  <p className="text-xs text-gg-muted">
+                    {t("Chiêu mộ trợ thủ này hoặc ấp trứng để mở luyện hội thoại cùng nó.")}{" "}
+                    <button type="button" onClick={() => setSection("hatch")} className="font-bold text-gg-accent-text underline">
+                      {t("Ấp Trứng")}
+                    </button>
+                  </p>
+                </div>
               )}
             </div>
 

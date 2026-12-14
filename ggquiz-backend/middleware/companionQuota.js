@@ -1,5 +1,5 @@
 // Mỗi câu hỏi AI dùng một lượt của trợ thủ chủ chiến; phản hồi lỗi thì hoàn lại lượt.
-const { reserveQuestion } = require("../services/companionService");
+const { reserveQuestion } = require("../services/companionQuotaService");
 const { sendError } = require("../services/httpError");
 
 async function companionQuota(req, res, next) {

@@ -134,10 +134,11 @@ function StudyPlanner() {
   const { user } = useUserSettings();
   const economy = useEconomy();
   const checkedDays = economy.data?.checkIn.days;
-  // Ngày đã điểm danh và sinh nhật để đánh dấu lên mọi kiểu lịch
+  const flameDays = economy.data?.checkIn.flames;
+  // Ngày đã điểm danh, ngày đã luyện hội thoại và sinh nhật để đánh dấu lên mọi kiểu lịch
   const marks = useMemo(
-    () => ({ checked: new Set(checkedDays), birthday: user?.dateOfBirth || "" }),
-    [checkedDays, user?.dateOfBirth]
+    () => ({ checked: new Set(checkedDays), flames: new Set(flameDays), birthday: user?.dateOfBirth || "" }),
+    [checkedDays, flameDays, user?.dateOfBirth]
   );
   const [state, setState] = useState(() => loadPlannerState());
   const [currentView, setCurrentView] = useState("timeGridWeek");

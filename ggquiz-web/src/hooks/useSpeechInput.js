@@ -1,7 +1,7 @@
 // Nhập bằng giọng nói qua bộ nhận diện có sẵn của trình duyệt (Chrome, Edge, Safari), không qua máy chủ.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import useHoldBgm from "../../hooks/useHoldBgm";
+import useHoldBgm from "./useHoldBgm";
 
 const SILENCE_MS = 3000; // ngưng nói chừng này thì tự dừng
 const NO_SPEECH_MS = 10000; // bấm micro mà không nói gì
@@ -26,15 +26,16 @@ function closeMeter(session) {
 /**
  * `onTranscript(text)` nhận toàn bộ nội dung ô nhập (chữ có sẵn + chữ vừa nghe được).
  * `onError(code)` nhận mã lỗi của Web Speech API, hoặc "unsupported" / "start-failed".
+ * `onEnd({ heard })` (tùy chọn) gọi khi một phiên nghe tự kết thúc hay được `stop()`, không gọi khi `cancel()`.
  */
-export default function useVoiceInput({ onTranscript, onError }) {
+export default function useSpeechInput({ onTranscript, onError, onEnd }) {
   const [listening, setListening] = useState(false);
   useHoldBgm(listening);
   const sessionRef = useRef(null);
-  const handlersRef = useRef({ onTranscript, onError });
+  const handlersRef = useRef({ onTranscript, onError, onEnd });
 
   useEffect(() => {
-    handlersRef.current = { onTranscript, onError };
+    handlersRef.current = { onTranscript, onError, onEnd };
   });
 
   // Bỏ phiên nghe ngay, không nhận thêm chữ (khi gửi tin, gõ tay, đóng khung)
@@ -127,6 +128,7 @@ export default function useVoiceInput({ onTranscript, onError }) {
         clearTimeout(session.timer);
         closeMeter(session);
         setListening(false);
+        handlersRef.current.onEnd?.({ heard: session.heard });
       };
 
       try {

@@ -1,18 +1,20 @@
 /**
  * Nhạc nền "Gunny Lobby", phát lặp. Trình duyệt chỉ cho phát sau khi người dùng chạm vào trang.
- * Trò chơi, phòng thi và mic "giữ" nhạc (holdBgm) để tạm dừng; lời đọc thì hạ nhỏ (duckBgm).
+ * Trò chơi, phòng thi và mic "giữ" nhạc (holdBgm) để tạm dừng; lời đọc và cuộc gọi hội thoại thì
+ * hạ nhỏ (duckBgm), mức nhỏ nhất đang hiệu lực được áp dụng.
  */
 import { soundSettings, subscribeSound } from "./soundSettings";
 
 const SRC = "/audio/gunny-lobby.mp3";
-const DUCKED = 0.25;
+/** Phần âm lượng nhạc còn lại khi đang đọc và khi đang trong cuộc gọi hội thoại. */
+export const BGM_DUCK = { speech: 0.25, call: 0.08 };
 // Thanh âm lượng 0–100% ứng với 0–0.30 của trình phát để nhạc không át tiếng hiệu ứng
 const MAX_VOLUME = 0.3;
 
 let player = null;
 let interacted = false;
 let holds = 0;
-let ducks = 0;
+const ducks = new Set();
 
 function sync() {
   const { bgmOn, bgmVolume } = soundSettings();
@@ -26,7 +28,7 @@ function sync() {
     player.loop = true;
     player.preload = "auto";
   }
-  player.volume = (bgmVolume / 100) * MAX_VOLUME * (ducks ? DUCKED : 1);
+  player.volume = (bgmVolume / 100) * MAX_VOLUME * Math.min(1, ...[...ducks].map((duck) => duck.level));
   // Bị chặn tự phát thì lần chạm sau thử lại
   if (player.paused) player.play().catch(() => {});
 }
@@ -90,5 +92,13 @@ function counted(change) {
 
 /** Tạm dừng nhạc nền; trả về hàm nhả. */
 export const holdBgm = () => counted((step) => (holds += step));
-/** Hạ nhỏ nhạc nền trong lúc đọc; trả về hàm nhả. */
-export const duckBgm = () => counted((step) => (ducks += step));
+
+/** Hạ nhỏ nhạc nền (mặc định mức lúc đọc); trả về hàm nhả. */
+export function duckBgm(level = BGM_DUCK.speech) {
+  const duck = { level };
+  ducks.add(duck);
+  sync();
+  return () => {
+    if (ducks.delete(duck)) sync();
+  };
+}

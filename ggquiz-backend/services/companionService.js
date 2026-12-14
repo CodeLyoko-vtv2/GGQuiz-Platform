@@ -1,36 +1,11 @@
-// Trợ thủ linh thú: sở hữu, nâng cấp bằng GGCoin, dung hợp và hạn mức hỏi AI.
+// Trợ thủ linh thú: sở hữu, nâng cấp bằng GGCoin và dung hợp.
 const prisma = require("./prisma");
-const { HttpError, parseId } = require("./httpError");
+const { HttpError } = require("./httpError");
 const rules = require("../domain/companions");
-const { dayKey, addDays, DEFAULT_TIME_ZONE } = require("../domain/time");
+const { ensureCompanions, requireOwn } = require("./companionRoster");
+const { usageOf } = require("./companionQuotaService");
 
 const NOT_ENOUGH = "Bạn không đủ GGCoin cho thao tác này";
-
-/** Hạn mức tính theo ngày giờ Việt Nam, tuần bắt đầu thứ Hai. */
-function quotaDays(now = new Date()) {
-  const today = dayKey(now, DEFAULT_TIME_ZONE);
-  const weekday = (new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7;
-  return { today, monday: addDays(today, -weekday) };
-}
-
-async function usageOf(ids) {
-  const { today, monday } = quotaDays();
-  const rows = await prisma.companionUsage.findMany({
-    where: { companionId: { in: ids }, day: { gte: monday } },
-  });
-  return new Map(
-    ids.map((id) => {
-      const mine = rows.filter((row) => row.companionId === id);
-      return [
-        id,
-        {
-          today: mine.find((row) => row.day === today)?.count || 0,
-          week: mine.reduce((sum, row) => sum + row.count, 0),
-        },
-      ];
-    })
-  );
-}
 
 function present(companion, usage) {
   const overcharged = rules.isOvercharged(companion);
@@ -51,26 +26,6 @@ function present(companion, usage) {
     nextLevelCost: companion.level < rules.MAX_LEVEL ? rules.levelUpCost(companion.level) : null,
     nextStarCost: companion.stars < rules.MAX_STARS ? rules.starUpCost(companion.stars) : null,
   };
-}
-
-/** Ai cũng có Huyết Dơi khi chưa sở hữu trợ thủ nào; luôn có đúng một trợ thủ làm chủ chiến. */
-async function ensureCompanions(userId) {
-  const list = () => prisma.userCompanion.findMany({ where: { userId }, orderBy: { id: "asc" } });
-  let owned = await list();
-  if (!owned.length) {
-    // Cửa hàng và bảng trợ thủ tải cùng lúc: khóa dòng người dùng để chỉ tạo một trợ thủ khởi đầu
-    await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
-      if (await tx.userCompanion.count({ where: { userId } })) return;
-      await tx.userCompanion.create({ data: { userId, species: rules.STARTER_SPECIES, isActive: true } });
-    });
-    owned = await list();
-  }
-  if (!owned.some((item) => item.isActive)) {
-    await prisma.userCompanion.update({ where: { id: owned[0].id }, data: { isActive: true } });
-    owned = await list();
-  }
-  return owned;
 }
 
 /** Toàn bộ dữ liệu cho bảng Trợ thủ linh thú. */
@@ -102,14 +57,6 @@ function spend(userId, price, work) {
     if (!paid.count) throw new HttpError(402, NOT_ENOUGH);
     await work(tx);
   });
-}
-
-async function requireOwn(userId, rawId) {
-  const companion = await prisma.userCompanion.findFirst({
-    where: { id: parseId(rawId, "Mã trợ thủ"), userId },
-  });
-  if (!companion) throw new HttpError(404, "Không tìm thấy trợ thủ này");
-  return companion;
 }
 
 const CHANGED = "Trợ thủ vừa thay đổi ở nơi khác. Hãy thử lại.";
@@ -205,47 +152,4 @@ async function fuse(userId, rawIds) {
   return { ...(await overview(userId)), fusedId };
 }
 
-/* ---------- Hạn mức hỏi AI ---------- */
-
-/** Trợ thủ đang làm chủ chiến (để dựng lời dặn cho AI). */
-async function activeCompanion(userId) {
-  const owned = await ensureCompanions(userId);
-  return owned.find((item) => item.isActive);
-}
-
-/**
- * Giữ chỗ một lượt hỏi của trợ thủ chủ chiến. Trả về { companion, release }, `release()` hoàn lại
- * lượt khi câu hỏi không được trả lời. Trợ thủ đang quá tải không giới hạn.
- */
-async function reserveQuestion(userId) {
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
-  if (!user) throw new HttpError(404, "Không tìm thấy người dùng");
-  const companion = await activeCompanion(userId);
-  const unlimited = rules.isOvercharged(companion);
-  const { today } = quotaDays();
-  const where = { companionId_day: { companionId: companion.id, day: today } };
-
-  if (!unlimited) {
-    const usage = (await usageOf([companion.id])).get(companion.id);
-    if (usage.week >= rules.weeklyLimit(companion)) {
-      throw new HttpError(429, "Trợ thủ đã dùng hết lượt hỏi của tuần này. Hãy tăng sao hoặc cường hóa để hỏi tiếp.", { code: "COMPANION_QUOTA" });
-    }
-  }
-  // Cộng trước rồi mới so, để nhiều yêu cầu song song không vượt hạn mức ngày
-  const row = await prisma.companionUsage.upsert({
-    where,
-    update: { count: { increment: 1 } },
-    create: { companionId: companion.id, day: today, count: 1 },
-  });
-  const release = () =>
-    prisma.companionUsage
-      .updateMany({ where: { id: row.id, count: { gt: 0 } }, data: { count: { decrement: 1 } } })
-      .catch((error) => console.error("Release quota error:", error));
-  if (!unlimited && row.count > rules.dailyLimit(companion)) {
-    await release();
-    throw new HttpError(429, "Trợ thủ đã dùng hết lượt hỏi hôm nay. Hãy tăng sao hoặc cường hóa để hỏi tiếp.", { code: "COMPANION_QUOTA" });
-  }
-  return { companion, release };
-}
-
-module.exports = { ensureCompanions, overview, buy, activate, levelUp, starUp, overcharge, fuse, activeCompanion, reserveQuestion };
+module.exports = { ensureCompanions, overview, buy, activate, levelUp, starUp, overcharge, fuse };

@@ -4,6 +4,7 @@ import {
   GiBookPile,
   GiBubblingFlask,
   GiBullseye,
+  GiConversation,
   GiCardRandom,
   GiCompass,
   GiDragonHead,
@@ -36,6 +37,7 @@ const GLYPHS = {
   exams: GiSpikedDragonHead,
   books: GiBookPile,
   backpacks: GiKnapsack,
+  roleplay: GiConversation,
 };
 
 // Đường viền khung trên lưới 100×100
@@ -44,7 +46,7 @@ const HEXAGON = "M50 3 91 26.5V73.5L50 97 9 73.5V26.5Z";
 const STAR = "M50 2 63 17 84 16 83 37 98 50 83 63 84 84 63 83 50 98 37 83 16 84 17 63 2 50 17 37 16 16 37 17Z";
 const DIAMOND = "M50 3 80 20 97 50 80 80 50 97 20 80 3 50 20 20Z";
 
-const FRAMES = { badge: SHIELD, "day-streak": STAR, "week-streak": STAR, decks: HEXAGON, exams: HEXAGON, books: DIAMOND, backpacks: DIAMOND };
+const FRAMES = { badge: SHIELD, "day-streak": STAR, "week-streak": STAR, decks: HEXAGON, exams: HEXAGON, books: DIAMOND, backpacks: DIAMOND, roleplay: HEXAGON };
 
 /** `item` là một mục trong domain/achievements; `locked` vẽ xám bạc. */
 function AchievementBadge({ item, locked = false, size = 72, className = "" }) {

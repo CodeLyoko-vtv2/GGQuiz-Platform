@@ -127,6 +127,7 @@ async function metricsOf(userId) {
     companions,
     community,
     days,
+    roleplayDone,
   ] = await Promise.all([
     prisma.completion.count({ where: { userId, kind: "SET" } }),
     prisma.studySet.count({ where: { userId, visibility: "public" } }),
@@ -146,6 +147,7 @@ async function metricsOf(userId) {
     prisma.userCompanion.findMany({ where: { userId }, select: { species: true, fusedFrom: true } }),
     communityCount(userId),
     checkInDays(userId),
+    prisma.roleplaySession.count({ where: { userId, completed: true } }),
   ]);
   const streaks = rules.streaksOf(days, today());
   return {
@@ -156,6 +158,7 @@ async function metricsOf(userId) {
     stagesDone,
     booksDone,
     backpacksDone,
+    roleplayDone,
     nightSessions,
     dawnSessions,
     companions: companionCount(companions),
@@ -286,6 +289,14 @@ const TITLE_SOURCES = {
       ...row,
       visibility: "public",
     })),
+  // Buổi hội thoại không có tên riêng: hiện tên bộ thẻ hoặc tình huống tự mô tả
+  roleplay: async (ids) =>
+    (
+      await prisma.roleplaySession.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, deck: true, customScenario: true },
+      })
+    ).map((row) => ({ id: row.id, title: row.deck?.title || row.customScenario, visibility: "public" })),
   stage: async (ids) =>
     (
       await prisma.folder.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, userId: true, visibility: true } })

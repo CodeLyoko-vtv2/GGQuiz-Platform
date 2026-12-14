@@ -9,6 +9,8 @@ const REWARDS = {
   CREATE_BACKPACK: { xp: 30, perDay: 3 },
   BACKPACK_COMPLETE: { xp: 80, perDay: 3 },
   BOOK_COMPLETE: { xp: 50 },
+  // Một buổi luyện hội thoại đủ số câu (domain/roleplay)
+  ROLEPLAY: { xp: 25, perDay: 3 },
 };
 
 const SAVE_THRESHOLDS = [5, 15, 30, 50, 100];

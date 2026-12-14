@@ -56,6 +56,9 @@ export const MILESTONE_GROUPS = [
   milestones("books", "books", msg("Sách đã đọc xong"), msg("Đọc xong {count} cuốn sách điện tử"), msg("{count} cuốn"), [
     [1, "bronze"], [3, "silver"], [10, "gold"], [25, "diamond"], [50, "legend"],
   ]),
+  milestones("roleplay", "roleplay", msg("Buổi luyện hội thoại"), msg("Hoàn thành {count} buổi luyện hội thoại"), msg("{count} buổi"), [
+    [1, "bronze"], [5, "bronze"], [15, "silver"], [30, "gold"], [60, "diamond"],
+  ]),
   milestones("backpacks", "backpacks", msg("Hành trang chinh phục"), msg("Hoàn thành {count} hành trang"), msg("{count} hành trang"), [
     [1, "bronze"], [3, "silver"], [5, "gold"], [10, "diamond"], [20, "legend"],
   ]),

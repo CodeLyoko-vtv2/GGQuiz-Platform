@@ -15,6 +15,7 @@ const KIND_LABELS = {
   get live() { return t("Thi trong phòng thi"); },
   get book() { return t("Đọc sách điện tử"); },
   get stage() { return t("Chinh phục hành trang"); },
+  get roleplay() { return t("Luyện hội thoại"); },
 };
 
 /** "YYYY-MM-DD" của hôm nay theo múi giờ đang dùng. */

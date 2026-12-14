@@ -64,12 +64,13 @@ function MiniMonthCalendar({ month: shown, selected, today, marks, onSelect, onM
               data-outside={outside || undefined}
               data-checked={mark.checked || undefined}
               data-birthday={mark.birthday || undefined}
-              title={mark.birthday ? t("Sinh nhật của bạn") : mark.checked ? t("Đã điểm danh") : undefined}
+              title={mark.birthday ? t("Sinh nhật của bạn") : mark.flame ? t("Đã luyện hội thoại") : mark.checked ? t("Đã điểm danh") : undefined}
               aria-current={isToday ? "date" : undefined}
               aria-pressed={isSelected}
               className="gg-cal-day h-7 w-7"
             >
               {day.getUTCDate()}
+              {mark.flame ? <span className="gg-cal-flame" data-flame aria-hidden="true" /> : null}
             </button>
           );
         })}

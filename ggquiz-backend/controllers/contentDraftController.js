@@ -1,17 +1,7 @@
 // Trợ thủ đang chủ chiến biên soạn bản nháp học phần / đề thi. Chỉ trả bản nháp, không ghi vào cơ sở dữ liệu:
 // người dùng xem trước rồi lưu qua POST /studysets hoặc POST /exams như khi tạo thủ công.
-const {
-  GEMINI_MODELS,
-  TRANSCRIBE_MODEL,
-  getGenAI,
-  withTimeout,
-  buildUserParts,
-  readLinkedPages,
-  pageParts,
-  linkNotice,
-  isAudioPart,
-  transcribeAudioParts,
-} = require("./aiController");
+const { TRANSCRIBE_MODEL, getGenAI, generateJson, isAudioPart, transcribeAudioParts } = require("../services/geminiClient");
+const { buildUserParts, readLinkedPages, pageParts, linkNotice } = require("./aiController");
 const {
   plainText: clean,
   readDraftLanguages,
@@ -141,24 +131,6 @@ function buildExamDraft(data) {
   };
 }
 
-function parseJson(text) {
-  const raw = String(text || "")
-    .trim()
-    .replace(/^```(?:json)?\s*/i, "")
-    .replace(/\s*```$/, "");
-  try {
-    return JSON.parse(raw);
-  } catch {
-    const match = raw.match(/\{[\s\S]*\}/);
-    if (!match) return null;
-    try {
-      return JSON.parse(match[0]);
-    } catch {
-      return null;
-    }
-  }
-}
-
 /** Kết quả hợp lệ để trả cho trình duyệt, hoặc null để thử model khác. */
 function toResult(data, type, languages) {
   if (!data || typeof data !== "object") return null;
@@ -222,35 +194,19 @@ exports.draftContent = async (req, res) => {
     const genAI = getGenAI();
     let lastError = null;
     const ask = async () => {
-      for (const modelName of GEMINI_MODELS) {
-        const left = BUDGET_MS - (Date.now() - startedAt);
-        if (left < 5000) break;
-        try {
-          const model = genAI.getGenerativeModel({
-            model: modelName,
-            systemInstruction,
-          });
-          const result = await withTimeout(
-            model.generateContent({
-              contents: [...contents, { role: "user", parts }],
-              generationConfig: {
-                temperature: 0.4,
-                maxOutputTokens: 32768,
-                responseMimeType: "application/json",
-              },
-            }),
-            Math.min(left, ATTEMPT_TIMEOUT_MS),
-            `Gemini timeout (${modelName})`
-          );
-          const output = toResult(parseJson(result?.response?.text?.()), type, languages);
-          if (output) return output;
-          console.warn(`Gemini draft ${modelName}: kết quả không dùng được`);
-        } catch (error) {
-          lastError = error;
-          console.warn(`Gemini draft failed (${modelName}):`, error.message);
-        }
-      }
-      return null;
+      const { output, error } = await generateJson(genAI, {
+        system: systemInstruction,
+        contents: [...contents, { role: "user", parts }],
+        accept: (data) => toResult(data, type, languages),
+        temperature: 0.4,
+        maxOutputTokens: 32768,
+        startedAt,
+        budgetMs: BUDGET_MS,
+        attemptMs: ATTEMPT_TIMEOUT_MS,
+        label: "draft",
+      });
+      lastError = error || lastError;
+      return output;
     };
 
     let output = await ask();

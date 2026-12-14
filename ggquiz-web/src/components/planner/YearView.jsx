@@ -76,6 +76,7 @@ function YearView({ year, selected, today, timeZone, events, colorOf, marks: day
                   className="gg-cal-day h-8 w-8"
                 >
                   {day.getUTCDate()}
+                  {special.flame ? <span className="gg-cal-flame" data-flame aria-hidden="true" /> : null}
                   {mark ? (
                     <span className="absolute bottom-0.5 left-1/2 flex -translate-x-1/2 gap-0.5">
                       {[...mark.colors].slice(0, 3).map((color) => (

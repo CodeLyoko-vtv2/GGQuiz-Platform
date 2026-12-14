@@ -27,6 +27,7 @@ const MILESTONES = {
   decks: ["decksDone", [[1, "bronze"], [5, "bronze"], [10, "silver"], [25, "gold"], [50, "gold"], [100, "diamond"], [200, "legend"]]],
   exams: ["attempts", [[1, "bronze"], [5, "silver"], [15, "silver"], [30, "gold"], [50, "diamond"], [100, "legend"]]],
   books: ["booksDone", [[1, "bronze"], [3, "silver"], [10, "gold"], [25, "diamond"], [50, "legend"]]],
+  roleplay: ["roleplayDone", [[1, "bronze"], [5, "bronze"], [15, "silver"], [30, "gold"], [60, "diamond"]]],
   backpacks: ["backpacksDone", [[1, "bronze"], [3, "silver"], [5, "gold"], [10, "diamond"], [20, "legend"]]],
 };
 

@@ -9,6 +9,7 @@ export const EARN_RULES = [
   { xp: 30, title: msg("Tạo hành trang và trang bị học liệu"), limit: msg("Tối đa 3 hành trang mỗi ngày") },
   { xp: 80, title: msg("Hoàn thành 100% một hành trang"), limit: msg("Tối đa 3 hành trang mỗi ngày") },
   { xp: 50, title: msg("Đọc hết một sách điện tử"), limit: msg("Một lần mỗi cuốn") },
+  { xp: 25, title: msg("Hoàn thành một buổi luyện hội thoại (từ 4 câu)"), limit: msg("Tối đa 3 buổi mỗi ngày") },
 ];
 
 export const SAVE_MILESTONES = [

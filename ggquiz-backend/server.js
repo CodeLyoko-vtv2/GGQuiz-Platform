@@ -23,6 +23,7 @@ const shareRoutes = require("./routes/shareRoutes");
 const supportRoutes = require("./routes/supportRoutes");
 const companionRoutes = require("./routes/companionRoutes");
 const progressRoutes = require("./routes/progressRoutes");
+const roleplayRoutes = require("./routes/roleplayRoutes");
 const timeZoneMiddleware = require("./middleware/timeZoneMiddleware");
 const { CARD_IMAGE_DIR } = require("./services/cardImageService");
 
@@ -70,6 +71,7 @@ app.use("/api/share", shareRoutes);
 app.use("/api/support", supportRoutes);
 app.use("/api/companions", companionRoutes);
 app.use("/api/progress", progressRoutes);
+app.use("/api/roleplay", roleplayRoutes);
 app.use("/api/achievements", achievementRoutes);
 app.use("/api/leaderboard", leaderboardRoutes);
 app.use("/api/search", searchRoutes);

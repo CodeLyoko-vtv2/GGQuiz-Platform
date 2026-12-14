@@ -38,7 +38,7 @@ async function requireUser(userId, client = prisma) {
 /** Toàn bộ số dư, vật phẩm, giá cửa hàng và tình trạng điểm danh. */
 async function overview(userId) {
   const user = await requireUser(userId);
-  const [owned, chests, days, pendingTopUps] = await Promise.all([
+  const [owned, chests, days, pendingTopUps, talks] = await Promise.all([
     companions.ensureCompanions(userId),
     prisma.userChest.findMany({
       where: { userId, openedAt: null },
@@ -47,6 +47,8 @@ async function overview(userId) {
     }),
     prisma.checkIn.findMany({ where: { userId }, orderBy: { day: "asc" }, select: { day: true } }),
     prisma.topUpRequest.count({ where: { userId, status: "pending" } }),
+    // Ngày có buổi luyện hội thoại hoàn chỉnh: thắp lửa trên Đồng hồ thời không (không tính vào chuỗi điểm danh)
+    prisma.roleplaySession.findMany({ where: { userId, completed: true }, select: { finishedAt: true } }),
   ]);
   const day = today();
   const streak = rules.liveStreak(user.checkInStreak, user.lastCheckInDate, day, addDays(day, -1));
@@ -68,6 +70,7 @@ async function overview(userId) {
       cycleDay: rules.cycleDay(streak),
       dailyCoin: rules.DAILY_COIN,
       days: days.map((row) => row.day),
+      flames: [...new Set(talks.map((row) => dayKey(row.finishedAt, DEFAULT_TIME_ZONE)))],
     },
     shop: {
       shardPrice: shop.SHARD_PRICE,
