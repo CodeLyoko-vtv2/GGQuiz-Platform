@@ -1,7 +1,7 @@
-// Kệ sách của Ngục cổ ngữ: mỗi kệ gom nhiều Sách điện tử (Textbook)
+// Kệ sách của Thư viện Hogwarts: mỗi kệ gom nhiều Sách điện tử (Textbook)
 const prisma = require("./prisma");
 const { HttpError, parseId } = require("./httpError");
-const { clean, requireText, mediaField } = require("./fields");
+const { clean, requireText } = require("./fields");
 
 const BY_ORDER = [{ order: "asc" }, { id: "asc" }];
 
@@ -11,12 +11,13 @@ function shelfData(body = {}, { partial = false } = {}) {
   const has = (key) => body[key] !== undefined;
   if (!partial || has("title")) data.title = requireText(body.title, 120, "Vui lòng nhập tên kệ");
   if (has("description")) data.description = clean(body.description, 500);
-  if (has("thumbnailUrl")) data.thumbnailUrl = mediaField(body.thumbnailUrl, "Ảnh bìa kệ");
   if (has("isPublished")) data.isPublished = Boolean(body.isPublished);
   return data;
 }
 
-const formatShelf = ({ _count, ...shelf }) => ({ ...shelf, bookCount: _count.books });
+// Cột thumbnailUrl vẫn còn trong database (khỏi phải db push) nhưng không nhận vào, không trả ra
+const presentShelf = ({ thumbnailUrl: _unused, ...shelf }) => shelf;
+const formatShelf = ({ _count, ...shelf }) => ({ ...presentShelf(shelf), bookCount: _count.books });
 
 async function requireShelf(rawId) {
   const shelf = await prisma.bookshelf.findUnique({ where: { id: parseId(rawId, "Mã kệ sách") } });
@@ -43,7 +44,7 @@ async function listLibrary() {
     }),
   ]);
   return {
-    shelves: shelves.map((shelf) => ({ ...shelf, bookCount: shelf.books.length })),
+    shelves: shelves.map((shelf) => ({ ...presentShelf(shelf), bookCount: shelf.books.length })),
     unshelved,
   };
 }
@@ -61,12 +62,14 @@ async function listAll() {
 async function create(body) {
   const data = shelfData(body);
   const last = await prisma.bookshelf.aggregate({ _max: { order: true } });
-  return prisma.bookshelf.create({ data: { ...data, order: (last._max.order ?? -1) + 1 } });
+  const shelf = await prisma.bookshelf.create({ data: { ...data, order: (last._max.order ?? -1) + 1 } });
+  return presentShelf(shelf);
 }
 
 async function update(shelfId, body) {
   const shelf = await requireShelf(shelfId);
-  return prisma.bookshelf.update({ where: { id: shelf.id }, data: shelfData(body, { partial: true }) });
+  const updated = await prisma.bookshelf.update({ where: { id: shelf.id }, data: shelfData(body, { partial: true }) });
+  return presentShelf(updated);
 }
 
 /** Đổi chỗ kệ với kệ đứng ngay trên hoặc dưới. */

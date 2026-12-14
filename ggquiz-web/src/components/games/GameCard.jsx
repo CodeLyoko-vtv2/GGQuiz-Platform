@@ -1,14 +1,24 @@
 import { Play, Trophy } from "lucide-react";
 import GameArt from "./GameArt";
+import FeatureLockOverlay from "../shop/FeatureLockOverlay";
 import { formatScore } from "../../utils/gameRecords";
 import { t } from "../../i18n";
 
 /** Thẻ chọn trò chơi: tấm banner chữ nhật (chữ bên trái, tranh bên phải), khung theo phong cách giao diện. */
-export default function GameCard({ game, record, onOpen }) {
+export default function GameCard({ game, record, locked = false, onOpen }) {
   const Icon = game.icon;
 
   return (
-    <button type="button" className="gg-hero gg-ornate gg-mission" data-game={game.id} data-sfx="hover" onClick={onOpen}>
+    // Lớp khóa là anh em của nút: phần thẻ bên dưới không bấm hay nhận tiêu điểm được
+    <div className="gg-missionslot">
+    <button
+      type="button"
+      className="gg-hero gg-ornate gg-mission"
+      data-game={game.id}
+      data-sfx="hover"
+      inert={locked}
+      onClick={onOpen}
+    >
       <span className="gg-mission__body">
         <span className="gg-hero__eyebrow flex items-center gap-1.5 text-[11px] font-bold tracking-widest uppercase">
           <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -33,5 +43,7 @@ export default function GameCard({ game, record, onOpen }) {
         <GameArt gameId={game.id} />
       </span>
     </button>
+      {locked ? <FeatureLockOverlay feature={game.lock} /> : null}
+    </div>
   );
 }

@@ -2,6 +2,9 @@
 const prisma = require("./prisma");
 const { HttpError, parseId } = require("./httpError");
 const { IDENTITY_SELECT } = require("./users");
+const progress = require("./progressService");
+const { hasFeature, lockedError } = require("./entitlements");
+const { FREE_BACKPACK_STAGES } = require("../domain/shop");
 const {
   parseVisibility,
   canView,
@@ -201,7 +204,7 @@ async function getDetail(rawId, viewerId) {
     where: { id: parseId(rawId, "ID hành trang") },
     include: {
       items: { orderBy: STAGE_ORDER },
-      user: { select: { ...IDENTITY_SELECT, avatar: true } },
+      user: { select: IDENTITY_SELECT },
     },
   });
   if (!folder) throw new HttpError(404, "Không tìm thấy hành trang");
@@ -213,8 +216,16 @@ async function getDetail(rawId, viewerId) {
     await prisma.folder.update({ where: { id: folder.id }, data: { lastAccessedAt: new Date() } });
   }
 
-  const items = await presentStages(folder, viewerId);
+  const [items, saveCount, save] = await Promise.all([
+    presentStages(folder, viewerId),
+    prisma.folderSave.count({ where: { folderId: folder.id } }),
+    viewerId && !isOwner
+      ? prisma.folderSave.findUnique({ where: { userId_folderId: { userId: viewerId, folderId: folder.id } } })
+      : null,
+  ]);
   return formatFolder(folder, {
+    saveCount,
+    isSaved: Boolean(save),
     itemCount: items.length,
     completedCount: items.filter((item) => item.completed).length,
     isOwner,
@@ -247,24 +258,36 @@ async function addItem(userId, rawFolderId, body) {
   const { id: folderId } = await requireOwnFolder(rawFolderId, userId);
   const range = await checkContent(userId, stage, body);
   const variant = variantOf({ ...stage, ...range });
-  const { _max } = await prisma.folderItem.aggregate({ where: { folderId }, _max: { position: true } });
+  const unlimited = await hasFeature(userId, "unlimited_backpack");
 
-  const item = await prisma.folderItem.upsert({
-    where: {
-      folderId_itemType_refId_variant: { folderId, itemType: stage.itemType, refId: stage.refId, variant },
-    },
-    update: {},
-    create: {
-      folderId,
-      itemType: stage.itemType,
-      refId: stage.refId,
-      variant,
-      ...range,
-      position: (_max.position ?? 0) + 1,
-    },
+  const item = await prisma.$transaction(async (tx) => {
+    // Khóa dòng hành trang để trang bị song song không vượt giới hạn
+    await tx.$queryRaw`SELECT id FROM "Folder" WHERE id = ${folderId} FOR UPDATE`;
+    const items = await tx.folderItem.findMany({ where: { folderId } });
+    const equipped = items.some(
+      (entry) => entry.itemType === stage.itemType && entry.refId === stage.refId && entry.variant === variant
+    );
+    if (!unlimited && !equipped) {
+      // Chỉ đếm chặng còn hiện ra: chặng trỏ tới học liệu đã xóa không chiếm chỗ
+      const visible = await visibleFolderItems(tx, [{ id: folderId, userId, items }], userId);
+      if (visible.get(folderId).length >= FREE_BACKPACK_STAGES) {
+        throw lockedError(
+          "unlimited_backpack",
+          `Mỗi hành trang chỉ trang bị được ${FREE_BACKPACK_STAGES} chặng. Hãy mở khóa “Trang bị vô hạn” để thêm.`
+        );
+      }
+    }
+    const position = items.reduce((max, entry) => Math.max(max, entry.position), 0) + 1;
+    return tx.folderItem.upsert({
+      where: {
+        folderId_itemType_refId_variant: { folderId, itemType: stage.itemType, refId: stage.refId, variant },
+      },
+      update: {},
+      create: { folderId, itemType: stage.itemType, refId: stage.refId, variant, ...range, position },
+    });
   });
   await touch(folderId);
-  return item;
+  return { item, reward: await progress.onBackpackEquipped(userId, folderId) };
 }
 
 /** Tháo theo mã chặng; không có mã thì tháo mọi chặng của một học liệu (cách gọi cũ). */
@@ -322,7 +345,47 @@ async function setProgress(userId, rawFolderId, rawItemId, completed) {
   } else {
     await prisma.folderItemProgress.deleteMany({ where: { itemId: item.id, userId } });
   }
-  return { itemId: item.id, completed: Boolean(completed) };
+  const reward = completed ? await progress.onStageProgress(userId, folder.id) : null;
+  return { itemId: item.id, completed: Boolean(completed), reward };
+}
+
+/* ---------- Lưu hành trang của người khác ---------- */
+
+/** Lưu hoặc bỏ lưu một hành trang của người khác. */
+async function toggleSave(userId, rawId) {
+  const folder = await requireFolder(rawId);
+  if (folder.userId === userId) throw new HttpError(400, "Đây là hành trang của bạn");
+  const where = { userId_folderId: { userId, folderId: folder.id } };
+  const existing = await prisma.folderSave.findUnique({ where });
+  // Chủ chuyển sang riêng tư thì vẫn bỏ lưu được, chỉ không lưu mới được
+  if (existing) {
+    await prisma.folderSave.deleteMany({ where: { userId, folderId: folder.id } });
+  } else {
+    if (!canView(folder, userId)) throw new HttpError(403, "Bạn không có quyền truy cập hành trang này");
+    await prisma.folderSave.upsert({ where, update: {}, create: { userId, folderId: folder.id } });
+    await progress.onSaveCount(folder.userId, "folder");
+  }
+  const saveCount = await prisma.folderSave.count({ where: { folderId: folder.id } });
+  return { isSaved: !existing, saveCount };
+}
+
+/** Hành trang đã lưu mà người này còn xem được, mới lưu trước. */
+async function listSaved(userId) {
+  const saves = await prisma.folderSave.findMany({
+    where: { userId },
+    orderBy: { createdAt: "desc" },
+    include: {
+      folder: {
+        include: {
+          user: { select: IDENTITY_SELECT },
+          items: { select: { id: true, itemType: true, refId: true, variant: true } },
+        },
+      },
+    },
+  });
+  const folders = saves.map((save) => save.folder).filter((folder) => canView(folder, userId));
+  const summary = await summarize(folders, userId);
+  return folders.map((folder) => formatFolder(folder, { ...summary.get(folder.id), owner: folder.user }));
 }
 
 async function listOwnExams(userId) {
@@ -334,6 +397,8 @@ async function listOwnExams(userId) {
 }
 
 module.exports = {
+  formatFolder,
+  summarize,
   listMine,
   create,
   update,
@@ -343,5 +408,7 @@ module.exports = {
   removeItem,
   reorderItems,
   setProgress,
+  toggleSave,
+  listSaved,
   listOwnExams,
 };

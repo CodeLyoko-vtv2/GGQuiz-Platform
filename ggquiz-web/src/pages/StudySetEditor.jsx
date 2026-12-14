@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
-import { ArrowLeft, GripVertical, Import, Lock, Plus, Trash2 } from "lucide-react";
+import { GripVertical, Import, Lock, Plus, Trash2 } from "lucide-react";
+import BackButton from "../components/common/BackButton";
 import CardImageField, {
   createImageObjectUrl,
   normalizeImageSrc,
@@ -708,7 +709,7 @@ function StudySetEditor({ mode = "create", studySetId = null, initialSet = null 
   }
 
   return (
-    <div className="relative z-0 min-h-[calc(100vh-4rem)] bg-gg-bg px-8 py-8 text-gg-text">
+    <div className="gg-launcher-clear relative z-0 min-h-[calc(100vh-4rem)] bg-gg-bg px-8 py-8 text-gg-text">
       {importOpen ? (
         <div className="mx-auto max-w-5xl">
           <ImportCardsModal
@@ -724,14 +725,7 @@ function StudySetEditor({ mode = "create", studySetId = null, initialSet = null 
         autoComplete="off"
         className="mx-auto max-w-4xl"
       >
-        <button
-          type="button"
-          onClick={handleBack}
-          className="mb-4 inline-flex items-center gap-2 text-sm font-bold text-slate-700 hover:text-slate-900"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          {t("Quay lại")}
-        </button>
+        <BackButton onClick={handleBack} className="mb-4" />
 
         {draft.restored ? <DraftNotice onClear={resetForm} /> : null}
 

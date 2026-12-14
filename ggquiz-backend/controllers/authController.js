@@ -6,6 +6,7 @@ const { isMailConfigured, sendVerificationEmail, sendResetCode } = require("../s
 const { findUserByEmail } = require("../services/users");
 const { isPendingVerification, createPendingUser } = require("../services/authService");
 const { sendError } = require("../services/httpError");
+const { formatUser } = require("../domain/userProfile");
 
 const prisma = new PrismaClient();
 
@@ -85,18 +86,6 @@ function signAuthToken(user) {
   );
 }
 
-const publicUser = (user) => ({
-  id: user.id,
-  displayName: user.displayName,
-  username: user.username,
-  email: user.email,
-  role: user.role,
-  avatar: user.avatar || "",
-  theme: user.theme || "light",
-  language: user.language || "vi",
-  plan: user.plan || "free",
-});
-
 exports.register = async (req, res) => {
   try {
     const email = asText(req.body.email).trim().toLowerCase();
@@ -116,6 +105,8 @@ exports.register = async (req, res) => {
       username,
       email,
       password,
+      dateOfBirth: asText(req.body.dateOfBirth),
+      isDobPublic: req.body.isDobPublic === true,
       verifyExpiresAt: expiresIn(VERIFY_HOURS * 3600 * 1000),
     });
 
@@ -258,7 +249,7 @@ exports.login = async (req, res) => {
     return res.status(200).json({
       message: "Đăng nhập thành công",
       token: signAuthToken(user),
-      user: publicUser(user),
+      user: formatUser(user),
     });
   } catch (error) {
     return handleError(res, error, "Login error");

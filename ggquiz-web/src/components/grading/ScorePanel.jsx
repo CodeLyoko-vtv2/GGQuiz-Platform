@@ -92,7 +92,7 @@ function ScorePanel({
         <div className="border border-indigo-200 bg-indigo-50 px-4 py-3 dark:border-indigo-500/30 dark:bg-indigo-500/10">
           <p className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wide text-indigo-700 uppercase dark:text-indigo-300">
             <Sparkles className="h-3.5 w-3.5" />
-            {t("Thần thú hộ mệnh gợi ý: {formatTen}/10", { formatTen: formatTen(suggestion.score) })}
+            {t("Trợ thủ linh thú gợi ý: {formatTen}/10", { formatTen: formatTen(suggestion.score) })}
           </p>
           {suggestion.comment ? (
             <p className="mt-1 text-sm whitespace-pre-wrap">{suggestion.comment}</p>

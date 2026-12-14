@@ -84,12 +84,15 @@ function PageJump({ page, numPages, onPageChange }) {
   );
 }
 
+/** Phải dài hơn khoảng giãn cách tối thiểu giữa hai lần báo của máy chủ (2 giây). */
+const READ_AFTER_MS = 2500;
+
 /**
- * `onLastPageChange(page)` báo trang xa nhất đang mở.
+ * `onLastPageChange(page)` báo trang xa nhất đang mở; `onRead(pages, numPages)` báo các trang đã đọc.
  * Sách PDF lật trang ở giữa, thanh công cụ ở dưới: lật, nhảy trang, phóng to, âm thanh, toàn màn hình.
  * `overlay(pages)` trả về phần nổi trên sách cho các trang đang mở (nút xem lời giải).
  */
-function BookPdfViewer({ pdfUrl, page, numPages, zoom, onLoad, onPageChange, onZoomChange, overlay, onLastPageChange }) {
+function BookPdfViewer({ pdfUrl, page, numPages, zoom, onLoad, onPageChange, onZoomChange, overlay, onLastPageChange, onRead }) {
   const shellRef = useRef(null);
   const bookRef = useRef(null);
   const [frameRef, stage] = useStageSize();
@@ -107,6 +110,16 @@ function BookPdfViewer({ pdfUrl, page, numPages, zoom, onLoad, onPageChange, onZ
   const open = openPages(current, { spread: fit.spread, numPages: total });
 
   const lastOpen = open[open.length - 1];
+
+  // Trang mở đủ lâu mới tính là đã đọc; lật lướt qua thì không
+  const openKey = open.join(",");
+  useEffect(() => {
+    if (!pdf || !openKey || !onRead) return undefined;
+    const timer = window.setTimeout(() => {
+      if (!document.hidden) onRead(openKey.split(",").map(Number), pdf.numPages);
+    }, READ_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [openKey, pdf, onRead]);
 
   useEffect(() => preparePageFlipSound(), []);
 

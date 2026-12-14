@@ -7,44 +7,11 @@ const { formatUser } = require("../domain/userProfile");
 
 const prisma = new PrismaClient();
 
-function rankFromXp(xp) {
-  const tiers = [
-    { id: "iron", name: "Sắt", min: 0, next: 100 },
-    { id: "bronze", name: "Đồng", min: 100, next: 300 },
-    { id: "silver", name: "Bạc", min: 300, next: 700 },
-    { id: "gold", name: "Vàng", min: 700, next: 1500 },
-    { id: "plat", name: "Bạch Kim", min: 1500, next: 3000 },
-    { id: "diamond", name: "Kim Cương", min: 3000, next: 6000 },
-    { id: "challenger", name: "Challenger", min: 6000, next: null },
-  ];
-  let current = tiers[0];
-  tiers.forEach((tier) => {
-    if (xp >= tier.min) current = tier;
-  });
-  const span = current.next ? current.next - current.min : 1;
-  const progress = current.next ? Math.min(100, Math.round(((xp - current.min) / span) * 100)) : 100;
-  return { ...current, xp, progress };
-}
-
-function buildBadges({ studySetCount, quizAttemptCount, examCount, averageAccuracy, xp }) {
-  return [
-    { id: "rookie", name: "Tân binh", hint: "Tạo tài khoản GGQuiz", earned: true },
-    { id: "collector", name: "Nhà sưu tập", hint: "Tạo 3 bộ thẻ", earned: studySetCount >= 3 },
-    { id: "examinee", name: "Thí sinh", hint: "Tạo hoặc làm 1 bí kíp", earned: examCount + quizAttemptCount >= 1 },
-    { id: "sniper", name: "Xạ thủ", hint: "Độ chính xác ≥ 80%", earned: averageAccuracy >= 80 },
-    { id: "elite", name: "Cao thủ", hint: "Đạt rank Vàng", earned: xp >= 700 },
-  ];
-}
-
 exports.getMe = async (req, res) => {
   try {
     const user = await prisma.user.findUnique({ where: { id: req.user.id } });
     if (!user) return res.status(404).json({ message: "Không tìm thấy người dùng" });
-    const pending = await prisma.upgradeRequest.findFirst({
-      where: { userId: user.id, status: "pending" },
-      select: { id: true },
-    });
-    return res.json({ user: formatUser({ ...user, upgradePending: Boolean(pending) }) });
+    return res.json({ user: formatUser(user) });
   } catch (error) {
     console.error("Get me error:", error);
     return res.status(500).json({ message: "Không thể tải hồ sơ" });
@@ -112,22 +79,6 @@ exports.deleteMe = async (req, res) => {
   }
 };
 
-exports.sendFeedback = async (req, res) => {
-  try {
-    const message = String(req.body.message || "").trim();
-    if (message.length < 8) {
-      return res.status(400).json({ message: "Nội dung phản hồi cần ít nhất 8 ký tự" });
-    }
-    await prisma.feedback.create({
-      data: { userId: req.user.id, message: message.slice(0, 2000) },
-    });
-    return res.status(201).json({ message: "Cảm ơn bạn đã gửi phản hồi" });
-  } catch (error) {
-    console.error("Feedback error:", error);
-    return res.status(500).json({ message: "Không gửi được phản hồi" });
-  }
-};
-
 exports.getUserStats = async (req, res) => {
   try {
     const userId = req.user?.id;
@@ -136,41 +87,15 @@ exports.getUserStats = async (req, res) => {
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user) return res.status(404).json({ message: "Không tìm thấy người dùng" });
 
-    const [studySetCount, quizAttemptCount, examCount, quizAggregates] = await Promise.all([
+    const [studySetCount, quizAttemptCount, examCount] = await Promise.all([
       prisma.studySet.count({ where: { userId } }),
       prisma.quizResult.count({ where: { userId } }),
       prisma.exam.count({ where: { userId } }),
-      prisma.quizResult.aggregate({
-        where: { userId },
-        _avg: { score: true, accuracy: true },
-      }),
     ]);
-
-    const averageScore =
-      quizAggregates._avg.score != null ? Math.round(quizAggregates._avg.score * 10) / 10 : 0;
-    const averageAccuracy =
-      quizAggregates._avg.accuracy != null ? Math.round(quizAggregates._avg.accuracy * 10) / 10 : 0;
-    const xp = studySetCount * 40 + quizAttemptCount * 25 + examCount * 50;
-    const rank = rankFromXp(xp);
 
     return res.status(200).json({
       user: formatUser(user),
-      stats: {
-        studySetCount,
-        quizAttemptCount,
-        examCount,
-        averageScore,
-        averageAccuracy,
-        xp,
-        rank,
-        badges: buildBadges({
-          studySetCount,
-          quizAttemptCount,
-          examCount,
-          averageAccuracy,
-          xp,
-        }),
-      },
+      stats: { studySetCount, quizAttemptCount, examCount, xp: user.xp, rankTier: user.rankTier },
     });
   } catch (error) {
     console.error("Get user stats error:", error);
@@ -180,7 +105,7 @@ exports.getUserStats = async (req, res) => {
 
 // ───────────── Hồ sơ công khai theo id (liên kết cũ và thư mục) ─────────────
 
-/** GET /users/:id — danh tính và ảnh đại diện (ai cũng xem được). */
+/** GET /users/:id — danh tính, agent và hạng (ai cũng xem được). */
 exports.getPublicProfile = async (req, res) => {
   try {
     const { user } = await userService.findProfileById(req.params.id, req.user?.id);

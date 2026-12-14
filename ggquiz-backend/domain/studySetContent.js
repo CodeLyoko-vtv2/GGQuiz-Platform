@@ -129,9 +129,9 @@ function readCards(cards, targetLanguages, existing = new Map()) {
   return result.length ? { cards: result } : { error: "Mỗi thẻ cần có thuật ngữ và định nghĩa" };
 }
 
-/* ---------- Bản nháp của Thần thú hộ mệnh ---------- */
+/* ---------- Bản nháp của trợ thủ AI ---------- */
 
-/** Tùy chọn ngôn ngữ ở khung nhanh; phần bỏ trống để Thần thú hộ mệnh tự quyết. */
+/** Tùy chọn ngôn ngữ ở khung nhanh; phần bỏ trống để trợ thủ tự quyết. */
 function readDraftLanguages(raw) {
   const count = Math.min(MAX_TARGET_LANGUAGES, Math.max(0, Math.trunc(Number(raw?.count)) || 0));
   const targets = (Array.isArray(raw?.targets) ? raw.targets : []).slice(0, count || 1).map(languageCode);
@@ -157,7 +157,7 @@ function buildStudySetDraft(data, requested = readDraftLanguages()) {
   const count = Math.min(MAX_TARGET_LANGUAGES, requested.count || stated.length || longest || 1);
 
   const targetLanguages = Array.from({ length: count }, (_, i) => requested.targets[i] || stated[i] || "");
-  // Một cột mà không rõ ngôn ngữ: mặc định của Thần thú hộ mệnh là nghĩa tiếng Việt
+  // Một cột mà không rõ ngôn ngữ: mặc định của trợ thủ là nghĩa tiếng Việt
   if (count === 1) targetLanguages[0] ||= "vi";
   if (count > 1 && (targetLanguages.includes("") || new Set(targetLanguages).size !== count)) return null;
 
@@ -183,7 +183,28 @@ function buildStudySetDraft(data, requested = readDraftLanguages()) {
   };
 }
 
+/** Bộ thẻ ở dạng thẻ ngoài danh sách (`set.cards` chỉ cần để đếm). */
+function formatStudySet(set, { isSaved = false, viewedAt = null } = {}) {
+  return {
+    id: set.id,
+    title: set.title,
+    description: set.description,
+    createdAt: set.createdAt,
+    lastAccessedAt: set.lastAccessedAt,
+    viewCount: set.viewCount ?? 0,
+    saveCount: set.saveCount ?? 0,
+    userId: set.userId,
+    user: set.user,
+    cardCount: set.cards.length,
+    ...languagesOf(set),
+    visibility: set.visibility,
+    isSaved: Boolean(isSaved),
+    viewedAt: viewedAt || null,
+  };
+}
+
 module.exports = {
+  formatStudySet,
   MAX_TARGET_LANGUAGES,
   plainText,
   languageCode,

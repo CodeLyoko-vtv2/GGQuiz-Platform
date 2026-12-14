@@ -16,6 +16,8 @@ import {
   practiceDefinition,
   targetLanguagesOf,
 } from "../domain/cardLanguages";
+import Padlock from "../components/shop/Padlock";
+import useFeatureLock from "../hooks/useFeatureLock";
 import { t } from "../i18n";
 import ThematicLoader from "../components/common/ThematicLoader";
 
@@ -82,6 +84,8 @@ function QuizMode() {
   const [combo, setCombo] = useState(0);
   // Cột định nghĩa đang luyện: số thứ tự ngôn ngữ đích hoặc tất cả
   const [choice, setChoice] = useState(0);
+  // Chưa mở khóa 1:N thì mỗi lượt chỉ luyện một định nghĩa
+  const multi = useFeatureLock("multi_definition");
 
   const clearAdvanceTimer = () => {
     if (advanceTimerRef.current) {
@@ -303,15 +307,23 @@ function QuizMode() {
               <button
                 key={value}
                 type="button"
-                onClick={() => value !== choice && startQuiz(studySet, value)}
+                onClick={() => {
+                  if (value === ALL_TARGETS && multi.locked) multi.open();
+                  else if (value !== choice) startQuiz(studySet, value);
+                }}
                 aria-pressed={choice === value}
-                title={t("Đổi ngôn ngữ sẽ bắt đầu lại bài")}
+                title={
+                  value === ALL_TARGETS && multi.locked
+                    ? t("Mở khóa chế độ 1:N để học tất cả định nghĩa cùng lúc")
+                    : t("Đổi ngôn ngữ sẽ bắt đầu lại bài")
+                }
                 className={`rounded-full border px-3 py-1.5 text-sm font-semibold transition ${
                   choice === value
                     ? "border-purple-600 bg-purple-600 text-white"
                     : "border-gray-200 bg-white text-gray-700 hover:border-purple-300"
                 }`}
               >
+                {value === ALL_TARGETS && multi.locked ? <Padlock className="gg-padlock--mini mr-1 inline h-4 w-4" /> : null}
                 {value === ALL_TARGETS ? t("Tất cả") : definitionName(targets[value], value, targets.length)}
               </button>
             ))}

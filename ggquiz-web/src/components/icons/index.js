@@ -19,12 +19,13 @@ const styled = (Valorant, Fallback) =>
 export const Bell = styled(valorant.BellIcon, lucide.Bell);
 export const Bookmark = styled(valorant.BookmarkIcon, lucide.Bookmark);
 export const BookOpen = styled(valorant.BookIcon, lucide.BookOpen);
-// Thần thú hộ mệnh dùng đầu dơi ở cả hai phong cách
+// Trợ thủ linh thú dùng đầu dơi ở cả hai phong cách
 export const Bot = BatHeadIcon;
 export const CalendarPlus = styled(valorant.CalendarAddIcon, lucide.CalendarPlus);
 export const ChevronsLeft = styled(valorant.ChevronsLeftIcon, lucide.ChevronsLeft);
 export const ChevronsRight = styled(valorant.ChevronsRightIcon, lucide.ChevronsRight);
 export const CircleHelp = styled(valorant.QuestionIcon, lucide.CircleHelp);
+export const Compass = styled(valorant.CompassIcon, lucide.Compass);
 export const ClipboardCheck = styled(valorant.PracticeIcon, lucide.ClipboardCheck);
 export const Clock = styled(valorant.ClockIcon, lucide.Clock);
 export const DoorOpen = styled(valorant.DoorIcon, lucide.DoorOpen);
@@ -51,6 +52,7 @@ export const CreateScroll = styled(valorant.ScrollStylusIcon, GiScrollQuill);
 export const BattleGear = styled(valorant.GearKitIcon, GiBattleGear);
 // Tạo thủ công
 export const Quill = styled(valorant.StylusIcon, fantasy.QuillIcon);
+export const Shop = styled(valorant.ShopIcon, lucide.Store);
 export const Search = styled(valorant.SearchIcon, lucide.Search);
 export const Share2 = styled(valorant.ShareIcon, lucide.Share2);
 export const Sparkles = styled(valorant.SparkIcon, lucide.Sparkles);

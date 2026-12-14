@@ -3,44 +3,19 @@
  * Bật/tắt được nhớ trong localStorage (mặc định bật). Tiếng lật sách và trò chơi có công tắc riêng.
  */
 import { readUiStyle } from "./uiStylePrefs";
+import { setSoundSetting, sfxOutput, soundSettings, subscribeSound } from "./soundSettings";
 
-const STORAGE_KEY = "gg_ui_sound";
-const listeners = new Set();
-let enabled = readSetting();
 let context = null;
 
-function readSetting() {
-  try {
-    return localStorage.getItem(STORAGE_KEY) !== "off";
-  } catch {
-    return true;
-  }
-}
-
-export const isUiSoundOn = () => enabled;
-
-export function subscribeUiSound(listener) {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
-
+export const isUiSoundOn = () => soundSettings().sfxOn;
+export const subscribeUiSound = subscribeSound;
 /** Trả về false khi trình duyệt không cho lưu: lựa chọn chỉ giữ đến khi tải lại trang. */
-export function setUiSoundOn(on) {
-  enabled = Boolean(on);
-  let saved = true;
-  try {
-    localStorage.setItem(STORAGE_KEY, enabled ? "on" : "off");
-  } catch {
-    saved = false;
-  }
-  listeners.forEach((listener) => listener());
-  return saved;
-}
+export const setUiSoundOn = (on) => setSoundSetting("sfxOn", Boolean(on));
 
 // Trình duyệt chỉ cho phát tiếng sau khi người dùng đã chạm vào trang
 export function audioContext() {
   const AudioContext = window.AudioContext || window.webkitAudioContext;
-  if (!enabled || !AudioContext || navigator.userActivation?.hasBeenActive === false) return null;
+  if (!isUiSoundOn() || !soundSettings().sfxVolume || !AudioContext || navigator.userActivation?.hasBeenActive === false) return null;
   context ||= new AudioContext();
   if (context.state === "suspended") context.resume().catch(() => {});
   return context;
@@ -52,7 +27,7 @@ function envelope(ctx, at, duration, volume) {
   gain.gain.setValueAtTime(0.0001, at);
   gain.gain.exponentialRampToValueAtTime(volume, at + Math.min(0.012, duration / 4));
   gain.gain.exponentialRampToValueAtTime(0.0001, at + duration);
-  gain.connect(ctx.destination);
+  gain.connect(sfxOutput(ctx));
   return gain;
 }
 
@@ -109,10 +84,10 @@ function riffle(ctx, { from, to, volume, count = 5, step = 0.042 }) {
 
 const SOUNDS = {
   valorant: {
-    hover: (ctx) => tone(ctx, { from: 2100, to: 1700, duration: 0.035, type: "square", volume: 0.012 }),
+    hover: (ctx) => tone(ctx, { from: 2100, to: 1700, duration: 0.035, type: "square", volume: 0.024 }),
     click: (ctx) => {
-      noise(ctx, { duration: 0.03, volume: 0.09, from: 3200, q: 2 });
-      tone(ctx, { from: 760, to: 420, duration: 0.07, type: "square", volume: 0.03 });
+      noise(ctx, { duration: 0.03, volume: 0.225, from: 3200, q: 2 });
+      tone(ctx, { from: 760, to: 420, duration: 0.07, type: "square", volume: 0.075 });
     },
     // Chốt cơ khí trượt hai nhịp rồi một đường quét năng lượng đi lên
     open: (ctx) => {
@@ -128,15 +103,31 @@ const SOUNDS = {
     },
     // Khóa từ của balo nhả chốt: hai tiếng tách nhỏ và một nốt báo mở
     unlock: (ctx) => {
-      noise(ctx, { duration: 0.025, volume: 0.08, from: 3800, q: 4 });
-      noise(ctx, { at: 0.055, duration: 0.035, volume: 0.1, from: 2100, q: 3 });
-      tone(ctx, { at: 0.07, from: 620, to: 1240, duration: 0.12, type: "square", volume: 0.018 });
+      noise(ctx, { duration: 0.025, volume: 0.2, from: 3800, q: 4 });
+      noise(ctx, { at: 0.055, duration: 0.035, volume: 0.25, from: 2100, q: 3 });
+      tone(ctx, { at: 0.07, from: 620, to: 1240, duration: 0.12, type: "square", volume: 0.045 });
     },
     // Xấp bài: trượt đanh, gập lại thì chốt một tiếng gọn
     fan: (ctx) => riffle(ctx, { from: 2200, to: 4600, volume: 0.1 }),
     fold: (ctx) => {
       riffle(ctx, { from: 3800, to: 1800, volume: 0.08, count: 4, step: 0.034 });
       noise(ctx, { at: 0.17, duration: 0.04, volume: 0.14, from: 1400, q: 2 });
+    },
+    // Rê chuột: xấp bài hé ra, sách được kéo khỏi giá, cuộn dữ liệu trải mở
+    peek: (ctx) => riffle(ctx, { from: 2400, to: 4200, volume: 0.1, count: 3, step: 0.03 }),
+    slide: (ctx) => {
+      noise(ctx, { duration: 0.14, volume: 0.175, from: 900, to: 2400, q: 3 });
+      tone(ctx, { at: 0.1, from: 520, to: 780, duration: 0.07, type: "square", volume: 0.04 });
+    },
+    unroll: (ctx) => {
+      tone(ctx, { from: 240, to: 900, duration: 0.24, type: "sawtooth", volume: 0.045, lowpass: 1800 });
+      noise(ctx, { duration: 0.22, volume: 0.088, from: 1400, to: 5200, q: 5 });
+    },
+    // Bấm vào: thẻ / cuộn lao về phía người xem
+    dive: (ctx) => {
+      noise(ctx, { duration: 0.42, volume: 0.225, from: 400, to: 6000, q: 2 });
+      tone(ctx, { from: 160, to: 1500, duration: 0.4, type: "sawtooth", volume: 0.088, lowpass: 2400 });
+      tone(ctx, { at: 0.34, from: 110, to: 60, duration: 0.14, type: "triangle", volume: 0.3 });
     },
     // Phân loại: hai xung đi lên là "đã biết", một cú trượt xuống đanh là "đang học"
     known: (ctx) => {
@@ -157,10 +148,10 @@ const SOUNDS = {
     },
   },
   fantasy: {
-    hover: (ctx) => tone(ctx, { from: 1320, duration: 0.09, volume: 0.016 }),
+    hover: (ctx) => tone(ctx, { from: 1320, duration: 0.09, volume: 0.032 }),
     click: (ctx) => {
-      noise(ctx, { duration: 0.05, volume: 0.12, type: "lowpass", from: 900 });
-      tone(ctx, { from: 660, duration: 0.11, type: "triangle", volume: 0.045 });
+      noise(ctx, { duration: 0.05, volume: 0.3, type: "lowpass", from: 900 });
+      tone(ctx, { from: 660, duration: 0.11, type: "triangle", volume: 0.112 });
     },
     // Ngăn gỗ cổ kéo ra, tiếng kẽo kẹt nhẹ, rồi chuông pha lê
     open: (ctx) => {
@@ -176,15 +167,30 @@ const SOUNDS = {
     },
     // Khóa đồng bật, dây da cọ nhẹ rồi một tiếng chuông nhỏ
     unlock: (ctx) => {
-      noise(ctx, { duration: 0.04, volume: 0.11, from: 2400, q: 5 });
-      noise(ctx, { at: 0.05, duration: 0.16, volume: 0.09, type: "lowpass", from: 700, to: 1200, grain: 0.01 });
-      tone(ctx, { at: 0.1, from: 1760, duration: 0.3, volume: 0.022 });
+      noise(ctx, { duration: 0.04, volume: 0.275, from: 2400, q: 5 });
+      noise(ctx, { at: 0.05, duration: 0.16, volume: 0.225, type: "lowpass", from: 700, to: 1200, grain: 0.01 });
+      tone(ctx, { at: 0.1, from: 1760, duration: 0.3, volume: 0.055 });
     },
     // Giấy dày, trầm hơn
     fan: (ctx) => riffle(ctx, { from: 1100, to: 2300, volume: 0.13 }),
     fold: (ctx) => {
       riffle(ctx, { from: 1900, to: 900, volume: 0.1, count: 4, step: 0.036 });
       noise(ctx, { at: 0.18, duration: 0.07, volume: 0.16, type: "lowpass", from: 420 });
+    },
+    peek: (ctx) => riffle(ctx, { from: 1200, to: 2100, volume: 0.125, count: 3, step: 0.034 }),
+    slide: (ctx) => {
+      noise(ctx, { duration: 0.2, volume: 0.25, type: "lowpass", from: 420, to: 1100, grain: 0.01 });
+      noise(ctx, { at: 0.17, duration: 0.05, volume: 0.2, type: "lowpass", from: 500 });
+    },
+    unroll: (ctx) => {
+      noise(ctx, { duration: 0.3, volume: 0.175, from: 1500, to: 2800, q: 0.7, grain: 0.008 });
+      noise(ctx, { at: 0.27, duration: 0.05, volume: 0.175, type: "lowpass", from: 600 });
+    },
+    dive: (ctx) => {
+      noise(ctx, { duration: 0.45, volume: 0.325, type: "lowpass", from: 300, to: 2600 });
+      [1047, 1568, 2093].forEach((pitch, index) =>
+        tone(ctx, { at: 0.18 + index * 0.07, from: pitch, duration: 0.5, volume: 0.075 })
+      );
     },
     // Chuông pha lê khi đã thuộc; lật lại trang sách phép khi cần luyện tiếp
     known: (ctx) => {
@@ -205,7 +211,10 @@ const SOUNDS = {
   },
 };
 
-/** name: "hover" | "click" | "unlock" | "open" | "close" | "fan" | "fold" | "known" | "learning" | "complete" */
+/**
+ * name: "hover" | "click" | "unlock" | "open" | "close" | "fan" | "fold" | "peek" | "slide" | "unroll" | "dive"
+ *       | "known" | "learning" | "complete"
+ */
 export function playUiSound(name) {
   try {
     const ctx = audioContext();
@@ -213,4 +222,14 @@ export function playUiSound(name) {
   } catch {
     // Không phát được tiếng thì giao diện vẫn hoạt động bình thường
   }
+}
+
+let lastHoverSound = 0;
+
+/** Tiếng khi rê chuột qua lưới: lướt nhanh qua nhiều thẻ không dồn thành một tràng. */
+export function playHoverSound(name) {
+  const now = performance.now();
+  if (now - lastHoverSound < 160) return;
+  lastHoverSound = now;
+  playUiSound(name);
 }

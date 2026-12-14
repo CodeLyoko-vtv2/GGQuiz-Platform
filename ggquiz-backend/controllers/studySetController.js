@@ -3,14 +3,16 @@ const { canView, listableWhere } = require("../services/visibility");
 const { sendError } = require("../services/httpError");
 const { IDENTITY_SELECT } = require("../services/users");
 const studySetService = require("../services/studySetService");
-const { languagesOf } = require("../domain/studySetContent");
+const progress = require("../services/progressService");
+const { formatStudySet } = require("../domain/studySetContent");
 
 const prisma = new PrismaClient();
 
 exports.createStudySet = async (req, res) => {
   try {
     const studySet = await studySetService.create(req.user.id, req.body);
-    return res.status(201).json({ message: "Tạo bộ thẻ thành công", studySet });
+    const reward = await progress.onSetSaved(req.user.id, studySet);
+    return res.status(201).json({ message: "Tạo bộ thẻ thành công", studySet, reward });
   } catch (error) {
     return sendError(res, error, "Lỗi máy chủ", "Create study set error");
   }
@@ -24,25 +26,6 @@ const listInclude = {
     },
   },
 };
-
-function formatStudySet(set, { isSaved = false, viewedAt = null } = {}) {
-  return {
-    id: set.id,
-    title: set.title,
-    description: set.description,
-    createdAt: set.createdAt,
-    lastAccessedAt: set.lastAccessedAt,
-    viewCount: set.viewCount ?? 0,
-    saveCount: set.saveCount ?? 0,
-    userId: set.userId,
-    user: set.user,
-    cardCount: set.cards.length,
-    ...languagesOf(set),
-    visibility: set.visibility,
-    isSaved: Boolean(isSaved),
-    viewedAt: viewedAt || null,
-  };
-}
 
 function sortForAllFilter(sets) {
   return [...sets].sort((a, b) => {
@@ -221,6 +204,8 @@ exports.toggleSaveStudySet = async (req, res) => {
         select: { saveCount: true },
       });
       saveCount = updated?.saveCount ?? 1;
+      // Mốc lượt lưu thưởng cho chủ bộ thẻ, không phải người vừa bấm lưu
+      await progress.onSaveCount(studySet.userId, "studyset");
     }
 
     return res.status(200).json({
@@ -404,7 +389,9 @@ exports.searchStudySets = async (req, res) => {
 exports.updateStudySet = async (req, res) => {
   try {
     const studySet = await studySetService.update(req.user.id, req.params.id, req.body);
-    return res.status(200).json({ message: "Cập nhật bộ thẻ thành công", studySet });
+    // Bộ thẻ tạo dở (chưa đủ số thuật ngữ) được thưởng khi bổ sung cho đủ
+    const reward = await progress.onSetSaved(req.user.id, studySet);
+    return res.status(200).json({ message: "Cập nhật bộ thẻ thành công", studySet, reward });
   } catch (error) {
     return sendError(res, error, "Lỗi máy chủ", "Update study set error");
   }

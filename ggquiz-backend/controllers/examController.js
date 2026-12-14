@@ -1,9 +1,11 @@
 const { PrismaClient } = require("@prisma/client");
+const progress = require("../services/progressService");
 const { gradePractice } = require("../services/practiceService");
 const { IDENTITY_SELECT } = require("../services/users");
 const examList = require("../services/examListService");
 const { assertCanOpenExam } = require("../services/examAccess");
 const { sendError, parseId } = require("../services/httpError");
+const { resolveQuestionType, formatExam } = require("../domain/examPresenter");
 
 const prisma = new PrismaClient();
 
@@ -28,72 +30,12 @@ function parseVisibility(raw, { required = false } = {}) {
   return VISIBILITY_OPTIONS.has(value) ? value : null;
 }
 
-const QUESTION_FORMATS = new Set([
-  "mcq",
-  "pronunciation",
-  "cloze",
-  "reading",
-  "listening_tf",
-  "listening_mcq",
-  "word_form",
-  "sentence_rewrite",
-  "writing",
-  "speaking",
-]);
-
 function stripHtml(value) {
   return String(value || "")
     .replace(/<[^>]+>/g, " ")
     .replace(/&nbsp;/gi, " ")
     .replace(/\s+/g, " ")
     .trim();
-}
-
-function resolveQuestionType(question) {
-  const raw = String(question?.type || "").toLowerCase();
-  if (raw === "standard") return "mcq";
-  if (raw === "listening") return "listening_mcq";
-  if (QUESTION_FORMATS.has(raw)) return raw;
-  if (question?.audioUrl) return "listening_mcq";
-  if (question?.passage) return "reading";
-  return "mcq";
-}
-
-function formatQuestion(question) {
-  return {
-    id: question.id,
-    prompt: question.prompt,
-    type: resolveQuestionType(question),
-    audioUrl: question.audioUrl,
-    passage: question.passage,
-    options: Array.isArray(question.options) ? question.options : [],
-    correctKey: question.correctKey || "",
-    explanation: question.explanation || "",
-    meta: question.meta && typeof question.meta === "object" ? question.meta : {},
-  };
-}
-
-function formatExam(exam, { includeQuestions = false, isSaved = false } = {}) {
-  return {
-    id: exam.id,
-    title: exam.title,
-    description: exam.description || "",
-    grade: exam.grade,
-    durationMinutes: exam.durationMinutes,
-    attemptCount: exam.attemptCount || 0,
-    downloadCount: exam.downloadCount || 0,
-    saveCount: exam.saveCount || 0,
-    createdAt: exam.createdAt,
-    lastAccessedAt: exam.lastAccessedAt,
-    userId: exam.userId,
-    user: exam.user || null,
-    isSaved: Boolean(isSaved),
-    visibility: exam.visibility || "public",
-    questionCount: exam._count?.questions ?? exam.questions?.length ?? 0,
-    questions: includeQuestions
-      ? (exam.questions || []).map(formatQuestion)
-      : undefined,
-  };
 }
 
 function normalizeQuestions(questions) {
@@ -170,8 +112,7 @@ exports.getExamById = async (req, res) => {
     const exam = await prisma.exam.findUnique({
       where: { id },
       include: {
-        // Ảnh đại diện cho cụm "Tạo bởi" ở trang chi tiết
-        user: { select: { ...IDENTITY_SELECT, avatar: true } },
+        user: { select: IDENTITY_SELECT },
         questions: { orderBy: { sortOrder: "asc" } },
         _count: { select: { questions: true } },
       },
@@ -301,6 +242,7 @@ exports.createExam = async (req, res) => {
     return res.status(201).json({
       message: "Tạo bí kíp thành công",
       exam: formatExam(exam, { includeQuestions: true }),
+      reward: await progress.onExamSaved(userId, exam),
     });
   } catch (error) {
     console.error("Create exam error:", error);
@@ -374,6 +316,7 @@ exports.toggleSaveExam = async (req, res) => {
         select: { saveCount: true },
       });
       saveCount = updated?.saveCount ?? 1;
+      await progress.onSaveCount(exam.userId, "exam");
     }
 
     return res.status(200).json({
@@ -477,6 +420,7 @@ exports.updateExam = async (req, res) => {
     return res.json({
       message: "Đã cập nhật bí kíp",
       exam: formatExam(updated, { includeQuestions: true }),
+      reward: await progress.onExamSaved(userId, updated),
     });
   } catch (error) {
     console.error("Update exam error:", error);
@@ -507,7 +451,7 @@ exports.deleteExam = async (req, res) => {
   }
 };
 
-/** Nộp bài thi thử: chấm ngay theo thang 10, tự luận do Thần thú hộ mệnh chấm. */
+/** Nộp bài thi thử: chấm ngay theo thang 10, tự luận do trợ thủ AI chấm. */
 exports.submitPractice = async (req, res) => {
   try {
     const payload = await gradePractice({

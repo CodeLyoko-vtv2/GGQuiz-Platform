@@ -6,7 +6,7 @@ import DashboardPage from "./pages/DashboardPage";
 import LibraryPage from "./pages/LibraryPage";
 import TextbookEditorPage from "./pages/TextbookEditorPage";
 import UsersPage from "./pages/UsersPage";
-import UpgradeRequestsPage from "./pages/UpgradeRequestsPage";
+import TopUpsPage from "./pages/TopUpsPage";
 import ReportsPage from "./pages/ReportsPage";
 import ThematicLoader from "./components/loader/ThematicLoader";
 
@@ -48,10 +48,10 @@ export default function App() {
           }
         />
         <Route
-          path="upgrades"
+          path="top-ups"
           element={
             <Protected adminOnly>
-              <UpgradeRequestsPage />
+              <TopUpsPage />
             </Protected>
           }
         />

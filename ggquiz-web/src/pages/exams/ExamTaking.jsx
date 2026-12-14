@@ -3,12 +3,12 @@ import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import {
   AlertCircle,
-  ArrowLeft,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   LogOut,
 } from "lucide-react";
+import BackButton from "../../components/common/BackButton";
 import api, { getApiErrorMessage } from "../../api/client";
 import ExamFinishScreen from "../../components/exams/ExamFinishScreen";
 import ExamReview from "../../components/exams/ExamReview";
@@ -24,6 +24,7 @@ import {
 } from "../../utils/examFormats";
 import { t } from "../../i18n";
 import ThematicLoader from "../../components/common/ThematicLoader";
+import useHoldBgm from "../../hooks/useHoldBgm";
 
 function formatTime(totalSeconds) {
   const safe = Math.max(0, totalSeconds);
@@ -32,7 +33,7 @@ function formatTime(totalSeconds) {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
-/** Cho biết phần tự luận đã được Thần thú hộ mệnh chấm chưa; chưa thì cho chấm lại. */
+/** Cho biết phần tự luận đã được Trợ thủ linh thú chấm chưa; chưa thì cho chấm lại. */
 function EssayNotice({ grade, grading, onRetry }) {
   const { result, error, fromServer } = grade;
   if (!result.manualCount) return null;
@@ -41,7 +42,7 @@ function EssayNotice({ grade, grading, onRetry }) {
     const graded = fromServer && Object.values(result.questions).some((q) => q.isManual && q.answered);
     return graded ? (
       <p className="mt-4 text-sm font-semibold text-emerald-600">
-        {t("Thần thú hộ mệnh đã chấm phần tự luận, xem nhận xét trong bài đã nộp.")}
+        {t("Trợ thủ linh thú đã chấm phần tự luận, xem nhận xét trong bài đã nộp.")}
       </p>
     ) : null;
   }
@@ -68,6 +69,7 @@ function EssayNotice({ grade, grading, onRetry }) {
 }
 
 function ExamTaking() {
+  useHoldBgm();
   const { id } = useParams();
   const navigate = useNavigate();
   const [exam, setExam] = useState(null);
@@ -187,13 +189,13 @@ function ExamTaking() {
 
   if (phase === "result" && grade) {
     const { result } = grade;
-    // Lần chấm đầu của bài có tự luận: chờ Thần thú hộ mệnh rồi mới hiện điểm
+    // Lần chấm đầu của bài có tự luận: chờ Trợ thủ linh thú rồi mới hiện điểm
     if (grading && !grade.fromServer && result.pendingCount) {
       return (
         <div className="flex min-h-screen items-center justify-center bg-slate-100 px-4">
           <div className="max-w-md text-center" role="status">
             <ThematicLoader size="inline" className="h-10! w-10! text-gg-accent" />
-            <h1 className="mt-4 text-xl font-extrabold text-gray-900">{t("Thần thú hộ mệnh đang chấm bài...")}</h1>
+            <h1 className="mt-4 text-xl font-extrabold text-gray-900">{t("Trợ thủ linh thú đang chấm bài...")}</h1>
             <p className="mt-2 text-sm text-slate-500">
               {t("Phần tự luận được chấm và nhận xét ngay. Việc này có thể mất một, hai phút.")}
             </p>
@@ -238,14 +240,7 @@ function ExamTaking() {
                 <CheckCircle2 className="h-4 w-4" />
                 {t("Quay lại kết quả")}
               </button>
-              <button
-                type="button"
-                onClick={backToDetail}
-                className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-bold text-gray-700 transition hover:bg-gray-50"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                {t("Quay về chi tiết bí kíp")}
-              </button>
+              <BackButton onClick={backToDetail} className="px-2" />
             </div>
           </div>
           <EssayNotice grade={grade} grading={grading} onRetry={retry} />

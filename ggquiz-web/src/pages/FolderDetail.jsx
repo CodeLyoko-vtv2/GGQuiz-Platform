@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import { motion as Motion } from "framer-motion";
-import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import SaveBackpackButton from "../components/backpack/SaveBackpackButton";
+import BackButton from "../components/common/BackButton";
 import { BattleGear } from "../components/icons";
 import CreateGlyph from "../components/common/CreateGlyph";
 import { isTokenValid } from "../api/client";
@@ -145,13 +147,7 @@ function FolderDetail() {
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
       >
-        <Link
-          to={isOwner ? "/inventory" : `/user/${folder.userId}`}
-          className="mb-3 inline-flex items-center gap-2 text-sm font-bold text-gg-muted hover:text-gg-text"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          {t("Quay lại")}
-        </Link>
+        <BackButton to={isOwner ? "/inventory" : `/user/${folder.userId}`} className="mb-3" />
 
         <header className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
@@ -163,6 +159,7 @@ function FolderDetail() {
           </div>
           <div className="flex flex-wrap items-center gap-3">
             {isOwner ? null : <AuthorLink author={folder.owner} />}
+            {loggedIn && !isOwner ? <SaveBackpackButton folder={folder} onChange={backpack.patchFolder} /> : null}
             <ResourceActionMenu
               type="folder"
               variant="page"

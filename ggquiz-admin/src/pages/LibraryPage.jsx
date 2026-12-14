@@ -8,7 +8,7 @@ const TABS = [
   { key: "books", label: "Sách điện tử", children: <TextbooksPanel /> },
 ];
 
-/** Ngục cổ ngữ & Sách điện tử: hai thẻ, thẻ đang mở nằm trên đường dẫn (?tab=). */
+/** Thư viện Hogwarts & Sách điện tử: hai thẻ, thẻ đang mở nằm trên đường dẫn (?tab=). */
 export default function LibraryPage() {
   const [params, setParams] = useSearchParams();
   const active = params.get("tab") === "books" ? "books" : "shelves";
@@ -16,7 +16,7 @@ export default function LibraryPage() {
   return (
     <div>
       <Typography.Title level={3} style={{ marginTop: 0 }}>
-        Ngục cổ ngữ & Sách điện tử
+        Thư viện Hogwarts & Sách điện tử
       </Typography.Title>
       <Tabs
         activeKey={active}

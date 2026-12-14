@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
-import { ArrowLeft, Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
+import BackButton from "../components/common/BackButton";
 import ColorPicker from "../components/planner/ColorPicker";
 import TimeZoneSettings from "../components/planner/TimeZoneSettings";
 import {
@@ -129,13 +130,7 @@ function CalendarSettings() {
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-gg-bg text-gg-text">
       <div className="border-b border-slate-200 px-4 py-3 sm:px-6">
-        <Link
-          to="/schedule"
-          className="inline-flex items-center gap-2 text-sm font-bold text-slate-700 hover:text-slate-900"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          {t("Quay về")}
-        </Link>
+        <BackButton to="/schedule" />
         <h1 className="mt-2 text-xl font-extrabold text-slate-900">{t("Cài đặt lịch")}</h1>
       </div>
 

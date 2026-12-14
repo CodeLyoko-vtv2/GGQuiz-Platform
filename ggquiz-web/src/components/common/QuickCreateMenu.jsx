@@ -34,7 +34,7 @@ function ItemText({ title, description }) {
 }
 
 /**
- * "Tạo bộ thẻ" / "Tạo bí kíp": mở menu chọn tạo thủ công hoặc tạo bằng Thần thú hộ mệnh.
+ * "Tạo bộ thẻ" / "Tạo bí kíp": mở menu chọn tạo thủ công hoặc tạo bằng Trợ thủ linh thú.
  *   variant "button": nút ở đầu trang, menu thả xuống
  *   variant "sidebar": mục trên thanh điều hướng, menu bật ra bên cạnh
  * Cả hai dùng icon của chức năng kèm dấu cộng nhỏ (CreateGlyph).
@@ -137,7 +137,7 @@ function QuickCreateMenu({
         className={itemClass}
       >
         <Bot className="mt-0.5 h-5 w-5 shrink-0 text-gg-accent" />
-        <ItemText title={t("Tạo bằng Thần thú hộ mệnh")} description={t("Thần thú hộ mệnh tự động tạo từ chủ đề hoặc tài liệu")} />
+        <ItemText title={t("Tạo bằng Trợ thủ linh thú")} description={t("Trợ thủ linh thú tự động tạo từ chủ đề hoặc tài liệu")} />
       </button>
     </>
   );

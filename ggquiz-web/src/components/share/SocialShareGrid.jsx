@@ -32,7 +32,7 @@ async function shareTo(platform, { url, title, message }) {
   }
 }
 
-function SocialShareGrid({ url, title, message }) {
+function SocialShareGrid({ url, title, message, onShared }) {
   return (
     <ul aria-label={t("Chia sẻ qua mạng xã hội")} className="grid grid-cols-4 gap-2 sm:grid-cols-7">
       {SHARE_PLATFORMS.map((platform) => {
@@ -43,7 +43,10 @@ function SocialShareGrid({ url, title, message }) {
               type="button"
               data-sfx
               data-platform={platform.id}
-              onClick={() => shareTo(platform, { url, title, message })}
+              onClick={() => {
+                onShared?.();
+                shareTo(platform, { url, title, message });
+              }}
               title={t("Chia sẻ trên {name}", { name: platform.name })}
               aria-label={t("Chia sẻ trên {name}", { name: platform.name })}
               className="gg-tool flex aspect-square w-full flex-col items-center justify-center gap-1.5 !px-0"

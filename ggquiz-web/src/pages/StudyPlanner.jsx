@@ -11,6 +11,10 @@ import ConfirmDeleteModal from "../components/ConfirmDeleteModal";
 import EventDetailPopover from "../components/planner/EventDetailPopover";
 import EventEditorModal from "../components/planner/EventEditorModal";
 import MiniMonthCalendar from "../components/planner/MiniMonthCalendar";
+import CheckInPanel from "../components/planner/CheckInPanel";
+import { dayClassNames } from "../domain/dayMarks";
+import { useUserSettings } from "../context/UserSettingsContext";
+import useEconomy from "../hooks/useEconomy";
 import PlannerEventCard from "../components/planner/PlannerEventCard";
 import useHoverDetail, { anchorOf } from "../components/planner/useHoverDetail";
 import RecurrenceScopeModal from "../components/planner/RecurrenceScopeModal";
@@ -127,6 +131,14 @@ function StudyPlanner() {
   const layoutRef = useRef(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const { timeZone } = useTimeZone();
+  const { user } = useUserSettings();
+  const economy = useEconomy();
+  const checkedDays = economy.data?.checkIn.days;
+  // Ngày đã điểm danh và sinh nhật để đánh dấu lên mọi kiểu lịch
+  const marks = useMemo(
+    () => ({ checked: new Set(checkedDays), birthday: user?.dateOfBirth || "" }),
+    [checkedDays, user?.dateOfBirth]
+  );
   const [state, setState] = useState(() => loadPlannerState());
   const [currentView, setCurrentView] = useState("timeGridWeek");
   // currentDate: kỳ đang xem ở lịch chính; miniMonth: tháng đang lật ở lịch nhỏ;
@@ -211,7 +223,7 @@ function StudyPlanner() {
 
   const getApi = () => calendarRef.current?.getApi?.();
 
-  // FullCalendar chỉ đo lại khi cửa sổ đổi cỡ; mở/đóng Thần thú hộ mệnh hay thu gọn menu chỉ đổi
+  // FullCalendar chỉ đo lại khi cửa sổ đổi cỡ; mở/đóng Trợ thủ linh thú hay thu gọn menu chỉ đổi
   // bề ngang vùng chứa nên phải tự báo cho lịch tính lại các cột.
   useEffect(() => {
     const el = layoutRef.current;
@@ -530,10 +542,13 @@ function StudyPlanner() {
               month={miniMonth}
               selected={selectedDate}
               today={today}
+              marks={marks}
               onSelect={selectDate}
               onMonthChange={setMiniMonth}
             />
           </div>
+
+          <CheckInPanel economy={economy} />
 
           <div className="gg-planner-panel p-3">
             <p className="mb-2 font-display text-xs font-bold tracking-[0.12em] text-gg-muted uppercase">
@@ -627,6 +642,7 @@ function StudyPlanner() {
               timeZone={timeZone}
               events={enabledEvents}
               colorOf={colorOf}
+              marks={marks}
               onSelectDay={openDay}
             />
           ) : (
@@ -640,6 +656,8 @@ function StudyPlanner() {
               plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
               initialView={currentView}
               initialDate={currentDate}
+              dayCellClassNames={(arg) => dayClassNames(arg.date, marks)}
+              dayHeaderClassNames={(arg) => (arg.view.type === "dayGridMonth" ? [] : dayClassNames(arg.date, marks))}
               headerToolbar={false}
               height="auto"
               expandRows

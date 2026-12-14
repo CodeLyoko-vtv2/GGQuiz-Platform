@@ -12,6 +12,7 @@ const {
 } = require("../controllers/aiController");
 const { draftContent } = require("../controllers/contentDraftController");
 const authMiddleware = require("../middleware/authMiddleware");
+const companionQuota = require("../middleware/companionQuota");
 
 const router = express.Router();
 
@@ -23,7 +24,8 @@ router.post("/translate", authMiddleware, translateText);
 router.post("/translate-media", authMiddleware, translateMedia);
 router.post("/translate-pdf", authMiddleware, translatePdf);
 router.post("/translate-web", authMiddleware, translateWeb);
-router.post("/chat", authMiddleware, chatAssistant);
-router.post("/draft", authMiddleware, draftContent);
+// Hai đường này là trò chuyện với trợ thủ: tính lượt trong ngày và theo lĩnh vực của trợ thủ
+router.post("/chat", authMiddleware, companionQuota, chatAssistant);
+router.post("/draft", authMiddleware, companionQuota, draftContent);
 
 module.exports = router;

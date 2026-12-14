@@ -1,0 +1,691 @@
+/* Cửa hàng và lớp khóa tính năng. Màu ổ khóa, laser, xích là tranh nên giữ cố định. */
+
+/* ---------- Ổ khóa: chọn bản vẽ theo phong cách ---------- */
+.gg-padlock {
+  flex: none;
+  fill: none;
+  stroke-linejoin: round;
+  stroke-width: 3;
+}
+
+.gg-padlock__rune {
+  display: none;
+}
+
+[data-style="fantasy"] .gg-padlock__tech {
+  display: none;
+}
+
+[data-style="fantasy"] .gg-padlock__rune {
+  display: inline;
+}
+
+.gg-padlock {
+  filter: drop-shadow(0 0 8px rgb(255 70 85 / 0.75));
+}
+
+.gg-padlock__tech .gg-padlock__shackle {
+  stroke: #8ef6ff;
+  stroke-width: 4;
+}
+
+.gg-padlock__tech .gg-padlock__body {
+  fill: #ff4655;
+  stroke: #ffd7da;
+}
+
+.gg-padlock__tech .gg-padlock__trim {
+  fill: #13202e;
+  stroke: #13202e;
+}
+
+.gg-padlock__tech .gg-padlock__core {
+  fill: #35e6f0;
+  stroke: none;
+  animation: gg-lock-pulse 1.6s ease-in-out infinite;
+}
+
+.gg-padlock__tech .gg-padlock__tick {
+  stroke: #35e6f0;
+}
+
+[data-style="fantasy"] .gg-padlock {
+  filter: drop-shadow(0 0 6px rgb(255 202 77 / 0.85)) drop-shadow(0 0 14px rgb(150 80 255 / 0.7));
+}
+
+.gg-padlock__rune .gg-padlock__shackle {
+  stroke: #cfa44a;
+  stroke-width: 5.5;
+}
+
+.gg-padlock__rune .gg-padlock__body {
+  fill: #3b2a55;
+  stroke: #ffd45e;
+}
+
+.gg-padlock__rune .gg-padlock__trim {
+  fill: #1c1230;
+  stroke: #b48cff;
+  stroke-width: 2;
+}
+
+.gg-padlock__rune .gg-padlock__core {
+  stroke: #ffe08a;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  animation: gg-lock-pulse 2.2s ease-in-out infinite;
+}
+
+.gg-padlock__rune .gg-padlock__rivet {
+  fill: #ffd45e;
+}
+
+/* Ổ khóa cỡ chữ: bỏ quầng sáng (ở 16-20px sẽ nhòe thành đốm) và đậm quai để rõ trên nền sáng. */
+[data-style] .gg-padlock--mini {
+  filter: none;
+}
+
+.gg-padlock--mini .gg-padlock__tech .gg-padlock__shackle {
+  stroke: var(--gg-accent-text);
+  stroke-width: 6;
+}
+
+.gg-padlock--mini .gg-padlock__tick {
+  display: none;
+}
+
+@keyframes gg-lock-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* ---------- Lớp khóa ---------- */
+.gg-lock {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: inherit;
+  background: rgb(9 13 22 / 0.62);
+  container-type: size;
+}
+
+.gg-lock__art {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.gg-lock__seal {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  transition: transform 0.2s;
+}
+
+.gg-lock:hover .gg-lock__seal,
+.gg-lock:focus-visible .gg-lock__seal {
+  transform: scale(1.08);
+}
+
+.gg-lock__label {
+  background: rgb(9 13 22 / 0.85);
+  padding: 0.15rem 0.55rem;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Ô thấp (thẻ trò chơi nhỏ, chip): chỉ còn ổ khóa nhỏ */
+@container (max-height: 7rem) {
+  .gg-lock__seal .gg-padlock {
+    width: 2rem;
+    height: 2rem;
+  }
+  .gg-lock__label {
+    display: none;
+  }
+}
+
+/* Lưới an ninh laser (Valorant) */
+.gg-lock__grid {
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(45deg, transparent 0 26px, rgb(255 70 85 / 0.75) 26px 27.5px, transparent 27.5px 30px),
+    repeating-linear-gradient(-45deg, transparent 0 34px, rgb(53 230 240 / 0.55) 34px 35px, transparent 35px 40px);
+}
+
+.gg-lock__scan {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 2px;
+  background: #35e6f0;
+  box-shadow: 0 0 12px 3px rgb(53 230 240 / 0.7);
+  animation: gg-lock-scan 2.8s ease-in-out infinite alternate;
+}
+
+@keyframes gg-lock-scan {
+  to {
+    top: calc(100% - 2px);
+  }
+}
+
+/* Xích sắt rèn bắt chéo (Fantasy) */
+.gg-lock__chain {
+  display: none;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 170%;
+  height: 22px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='38' height='22'%3E%3Crect x='1.5' y='4' width='24' height='14' rx='7' fill='none' stroke='%23211d1b' stroke-width='6'/%3E%3Crect x='1.5' y='4' width='24' height='14' rx='7' fill='none' stroke='%238d8379' stroke-width='3'/%3E%3Crect x='20' y='8.500' width='22' height='5' rx='2.500' fill='%23a49a8e' stroke='%23211d1b' stroke-width='1.500'/%3E%3Crect x='-18' y='8.500' width='22' height='5' rx='2.500' fill='%23a49a8e' stroke='%23211d1b' stroke-width='1.500'/%3E%3C/svg%3E")
+    repeat-x center / 38px 22px;
+  filter: drop-shadow(0 3px 3px rgb(0 0 0 / 0.65));
+}
+
+.gg-lock__chain--a {
+  transform: translate(-50%, -50%) rotate(22deg);
+}
+
+.gg-lock__chain--b {
+  transform: translate(-50%, -50%) rotate(-22deg);
+}
+
+[data-style="fantasy"] .gg-lock__grid,
+[data-style="fantasy"] .gg-lock__scan {
+  display: none;
+}
+
+[data-style="fantasy"] .gg-lock__chain {
+  display: block;
+}
+
+/* Sân khấu ổ khóa trong hộp mở khóa */
+.gg-lockstage {
+  position: relative;
+  display: flex;
+  height: 9rem;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 50%, #22304a, #0b0f19 75%);
+}
+
+.gg-lockstage--open .gg-lock__art {
+  animation: gg-lock-break 0.7s ease-in forwards;
+}
+
+.gg-lockstage--open .gg-padlock__shackle {
+  animation: gg-lock-unshackle 0.45s ease-out forwards;
+}
+
+@keyframes gg-lock-break {
+  30% {
+    filter: brightness(2.4);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+
+@keyframes gg-lock-unshackle {
+  to {
+    transform: translateY(-7px);
+  }
+}
+
+/* Biểu tượng khóa nhỏ trong chip và nút */
+.gg-lockchip {
+  opacity: 0.85;
+}
+
+/* ---------- Cửa hàng ---------- */
+.gg-shopcard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+}
+
+.gg-shopcard__stage {
+  position: relative;
+  display: flex;
+  height: 9rem;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 60%, #2b3d63, #0b0f19 78%);
+}
+
+.gg-shopcard__stage > img {
+  max-width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 0.4rem;
+  filter: drop-shadow(0 8px 10px rgb(0 0 0 / 0.55));
+  transition: transform 0.2s;
+}
+
+.gg-shopcard:hover .gg-shopcard__stage > img {
+  transform: scale(1.06);
+}
+
+.gg-shopcard__stage .gg-companion {
+  width: 8rem;
+  height: 8rem;
+}
+
+.gg-shopcard__price {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--gg-text);
+  font-family: var(--gg-font-mono);
+  font-size: 1.125rem;
+  font-weight: 800;
+}
+
+.gg-shopcard__ribbon {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 2;
+  background: #ff4655;
+  padding: 0.15rem 0.5rem;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gg-lock__scan,
+  .gg-padlock__core,
+  .gg-lockstage--open .gg-lock__art,
+  .gg-lockstage--open .gg-padlock__shackle {
+    animation: none;
+  }
+}
+
+/* ---------- Điểm danh và sinh nhật trên lịch (màu cố định: xanh đã điểm danh, vàng sinh nhật) ---------- */
+.gg-checkin-done {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  border: 1px solid #1f9d57;
+  border-radius: var(--gg-radius);
+  background: color-mix(in srgb, #22c55e 16%, transparent);
+  padding: 0.55rem;
+  color: var(--gg-text);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+/* Lịch nhỏ và lịch năm: dấu tích xanh ở góc trên phải */
+.gg-cal-day[data-checked]::after {
+  content: "✓";
+  position: absolute;
+  top: -3px;
+  right: -1px;
+  z-index: 2;
+  color: #16a34a;
+  font-size: 0.7rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.gg-cal-day[data-birthday] {
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px #ffc83d;
+  animation: gg-birthday-blink 1.4s ease-in-out infinite;
+}
+
+.gg-cal-day[data-birthday]::after {
+  content: "👑";
+  position: absolute;
+  top: -8px;
+  right: -5px;
+  z-index: 2;
+  font-size: 0.65rem;
+  line-height: 1;
+}
+
+.gg-cal-day[data-birthday][data-checked]::after {
+  content: "👑✓";
+  color: #16a34a;
+  font-weight: 900;
+}
+
+/* Lịch lớn (ô tháng và đầu cột tuần / ngày) */
+.gg-planner-calendar .fc-daygrid-day.gg-day-checked .fc-daygrid-day-top::after,
+.gg-planner-calendar .fc-col-header-cell.gg-day-checked .fc-scrollgrid-sync-inner::before {
+  content: "✓";
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 2px 4px;
+  border: 1px solid #ffd34d;
+  border-radius: 9999px;
+  background: #16a34a;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 900;
+}
+
+.gg-planner-calendar .fc-daygrid-day.gg-day-birthday .fc-daygrid-day-frame,
+.gg-planner-calendar .fc-col-header-cell.gg-day-birthday .fc-scrollgrid-sync-inner {
+  position: relative;
+  box-shadow: inset 0 0 0 3px #ffc83d;
+  animation: gg-birthday-glow 1.4s ease-in-out infinite;
+}
+
+.gg-planner-calendar .fc-dayGridMonth-view .fc-daygrid-day.gg-day-birthday .fc-daygrid-day-frame::after,
+.gg-planner-calendar .fc-col-header-cell.gg-day-birthday .fc-scrollgrid-sync-inner::before {
+  content: "👑 🎂";
+  position: absolute;
+  bottom: 2px;
+  left: 6px;
+  font-size: 0.95rem;
+  pointer-events: none;
+  filter: drop-shadow(0 0 5px rgb(255 200 61 / 0.9));
+}
+
+/* Đầu cột tuần / ngày hẹp: chừa một hàng dưới chữ cho vương miện và dấu tích */
+.gg-planner-calendar .fc-col-header-cell:is(.gg-day-checked, .gg-day-birthday) .fc-scrollgrid-sync-inner {
+  position: relative;
+  padding-bottom: 1.4rem;
+}
+
+/* Đầu cột chỉ dùng ::before: khung góc của Fantasy đã chiếm ::after */
+.gg-planner-calendar .fc-col-header-cell.gg-day-checked .fc-scrollgrid-sync-inner::before {
+  position: absolute;
+  right: 0;
+  bottom: 2px;
+  margin: 0 4px;
+}
+
+.gg-planner-calendar .fc-col-header-cell.gg-day-birthday.gg-day-checked .fc-scrollgrid-sync-inner::before {
+  content: "👑 🎂 ✅";
+  right: auto;
+  left: 2px;
+  width: auto;
+  height: auto;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 0.85rem;
+}
+
+@keyframes gg-birthday-blink {
+  50% {
+    box-shadow:
+      0 0 0 2px #fff0b8,
+      0 0 10px 3px rgb(255 200 61 / 0.8);
+  }
+}
+
+@keyframes gg-birthday-glow {
+  50% {
+    box-shadow:
+      inset 0 0 0 3px #fff0b8,
+      inset 0 0 18px 4px rgb(255 200 61 / 0.65);
+  }
+}
+
+/* ---------- Mở rương ---------- */
+.gg-lootchest {
+  position: relative;
+  display: flex;
+  height: 11rem;
+  align-items: center;
+  justify-content: center;
+}
+
+.gg-lootchest img {
+  position: relative;
+  max-width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform-origin: 50% 90%;
+}
+
+.gg-lootchest--shaking img {
+  animation: gg-lootchest-shake 0.32s ease-in-out infinite;
+}
+
+.gg-lootchest--open img {
+  animation: gg-lootchest-pop 0.5s ease-out;
+}
+
+.gg-lootchest__glow {
+  position: absolute;
+  width: 11rem;
+  height: 11rem;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgb(255 214 90 / 0.85), rgb(255 160 40 / 0.3) 45%, transparent 70%);
+  opacity: 0;
+}
+
+.gg-lootchest--open .gg-lootchest__glow {
+  animation: gg-lootchest-burst 0.8s ease-out forwards;
+}
+
+.gg-loot li {
+  animation: gg-loot-in 0.4s ease-out both;
+}
+
+.gg-loot li:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.gg-loot li:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+.gg-loot li:nth-child(4) {
+  animation-delay: 0.45s;
+}
+
+@keyframes gg-lootchest-shake {
+  25% {
+    transform: rotate(-7deg) translateX(-3px);
+  }
+  75% {
+    transform: rotate(7deg) translateX(3px);
+  }
+}
+
+@keyframes gg-lootchest-pop {
+  40% {
+    transform: scale(1.18);
+  }
+}
+
+@keyframes gg-lootchest-burst {
+  0% {
+    opacity: 1;
+    transform: scale(0.3);
+  }
+  100% {
+    opacity: 0.55;
+    transform: scale(1.35);
+  }
+}
+
+@keyframes gg-loot-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.85);
+  }
+}
+
+/* ---------- Pháo hoa ---------- */
+.gg-fireworks {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.gg-fireworks__burst {
+  position: absolute;
+}
+
+.gg-fireworks__spark {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: var(--color);
+  box-shadow: 0 0 10px 2px var(--color);
+  opacity: 0;
+  animation: gg-firework-spark 1.4s cubic-bezier(0.15, 0.8, 0.35, 1) forwards;
+}
+
+@keyframes gg-firework-spark {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--angle)) translateY(0) scale(1);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--angle)) translateY(var(--reach)) scale(0.3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gg-cal-day[data-birthday],
+  .gg-planner-calendar .gg-day-birthday *,
+  .gg-lootchest img,
+  .gg-loot li {
+    animation: none !important;
+  }
+  .gg-fireworks {
+    display: none;
+  }
+}
+
+/* ---------- Lò ấp trứng ---------- */
+.gg-hatch {
+  position: relative;
+  width: 14rem;
+  height: 15rem;
+  margin: 1rem auto;
+}
+
+.gg-hatch__machine {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.gg-hatch__egg {
+  position: absolute;
+  top: 34%;
+  left: 50%;
+  width: 4.5rem;
+  height: 4.5rem;
+  object-fit: contain;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 0 10px rgb(120 220 255 / 0.7));
+}
+
+.gg-hatch__energy,
+.gg-hatch__flash {
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  width: 9rem;
+  height: 9rem;
+  border-radius: 9999px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.gg-hatch__energy {
+  background:
+    conic-gradient(from 0deg, transparent, rgb(80 220 255 / 0.75), transparent 30%, rgb(190 120 255 / 0.75), transparent 65%);
+  mix-blend-mode: screen;
+  -webkit-mask: radial-gradient(circle, transparent 28%, #000 40%, transparent 70%);
+  mask: radial-gradient(circle, transparent 28%, #000 40%, transparent 70%);
+}
+
+.gg-hatch__flash {
+  background: radial-gradient(circle, #fff, rgb(150 230 255 / 0.7) 40%, transparent 70%);
+}
+
+.gg-hatch[data-phase="charging"] .gg-hatch__energy {
+  animation:
+    gg-hatch-spin 0.5s linear infinite,
+    gg-hatch-charge 2.4s ease-in forwards;
+}
+
+.gg-hatch[data-phase="charging"] .gg-hatch__egg {
+  animation: gg-hatch-wobble 0.3s ease-in-out infinite;
+}
+
+.gg-hatch[data-phase="done"] .gg-hatch__flash {
+  animation: gg-hatch-flash 0.9s ease-out;
+}
+
+@keyframes gg-hatch-spin {
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+@keyframes gg-hatch-charge {
+  from {
+    opacity: 0.2;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes gg-hatch-wobble {
+  25% {
+    transform: translateX(-50%) rotate(-9deg);
+  }
+  75% {
+    transform: translateX(-50%) rotate(9deg);
+  }
+}
+
+@keyframes gg-hatch-flash {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(2.2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gg-hatch * {
+    animation: none !important;
+  }
+}

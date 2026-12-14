@@ -15,6 +15,8 @@ const optionalAuthMiddleware = require("../middleware/optionalAuthMiddleware");
 const gradingRoutes = require("./gradingRoutes");
 const examResultRoutes = require("./examResultRoutes");
 
+const trackStudy = require("../middleware/studyActivityMiddleware");
+
 const router = express.Router();
 
 // Chấm thi và kết quả thi chỉ xem trong phạm vi một đề
@@ -24,7 +26,7 @@ router.get("/", optionalAuthMiddleware, listExams);
 router.post("/:id/save", authMiddleware, toggleSaveExam);
 router.post("/:id/download", optionalAuthMiddleware, recordExamDownload);
 router.post("/:id/live-sessions", authMiddleware, createLiveSession);
-router.post("/:id/practice", authMiddleware, submitPractice);
+router.post("/:id/practice", authMiddleware, trackStudy("practice"), submitPractice);
 router.put("/:id", authMiddleware, updateExam);
 router.delete("/:id", authMiddleware, deleteExam);
 router.get("/:id", optionalAuthMiddleware, getExamById);

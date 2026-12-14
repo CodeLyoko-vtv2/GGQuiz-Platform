@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, ClipboardPen, RefreshCw } from "lucide-react";
+import { ClipboardPen, RefreshCw } from "lucide-react";
+import BackButton from "../common/BackButton";
 import { listGradingSessions } from "../../api/gradingApi";
 import { featureErrorMessage } from "../../api/featureError";
 import { SESSION_STATUS } from "../../domain/gradingStatus";
@@ -90,13 +91,7 @@ function ExamScopedGrading({ examId, sessionId }) {
 
   return (
     <>
-      <Link
-        to={`/exams/${examId}`}
-        className="inline-flex items-center gap-1 text-sm font-semibold text-gg-muted hover:text-gg-text"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        {t("Về bí kíp")}
-      </Link>
+      <BackButton to={`/exams/${examId}`} />
 
       <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">

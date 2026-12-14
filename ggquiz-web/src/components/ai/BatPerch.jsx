@@ -1,19 +1,26 @@
 import { useEffect, useRef, useState } from "react";
-import BatMascot from "./BatMascot";
+import { useCompanions } from "../../context/CompanionContext";
+import { companionArt, SPECIES } from "../../domain/companions";
 import { playBatSound } from "../../utils/batSound";
+import { playFx } from "../../utils/fxSounds";
+import CompanionArt from "../companion/CompanionArt";
 import { t } from "../../i18n";
 
 const TAP_MS = 520;
 
-/** Chỗ dơi đậu ở giữa mép trên khung Thần thú hộ mệnh; bấm vào thì vỗ cánh một nhịp và kêu. */
+/** Chỗ trợ thủ chủ chiến đậu ở giữa mép trên khung trò chuyện; bấm vào thì cử động một nhịp và kêu. */
 function BatPerch({ phase, mood }) {
   const [tapped, setTapped] = useState(false);
   const timerRef = useRef(null);
+  const { active } = useCompanions();
+  const art = active ? companionArt(active) : "bat";
+  const label = t("Chạm vào {name}", { name: active?.name || SPECIES["huyet-doi"].name });
 
   useEffect(() => () => clearTimeout(timerRef.current), []);
 
   const poke = () => {
-    playBatSound("poke");
+    if (art === "bat") playBatSound("poke");
+    else playFx("castoff");
     setTapped(true);
     clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => setTapped(false), TAP_MS);
@@ -39,10 +46,10 @@ function BatPerch({ phase, mood }) {
           type="button"
           onClick={poke}
           className="gg-perch__bat"
-          aria-label={t("Chạm vào thần thú hộ mệnh")}
-          title={t("Chạm vào thần thú hộ mệnh")}
+          aria-label={label}
+          title={label}
         >
-          <BatMascot state={state} carrying={travelling} className="h-full w-full" />
+          <CompanionArt art={art} state={state} carrying={travelling} open={tapped} className="h-full w-full" />
         </button>
       </div>
     </div>

@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, BookOpen, ChevronRight } from "lucide-react";
+import { BookOpen, ChevronRight } from "lucide-react";
+import BackButton from "../../components/common/BackButton";
 import ShareButton from "../../components/share/ShareButton";
 import { getTextbook } from "../../api/curriculumApi";
+import { trackBookView } from "../../api/discoveryApi";
 import { mediaUrl } from "../../api/client";
 import { featureErrorMessage } from "../../api/featureError";
 import { isReviewUnit } from "../../domain/textbook";
@@ -46,7 +48,9 @@ function Overview({ bookId }) {
     let cancelled = false;
     getTextbook(bookId)
       .then((data) => {
-        if (!cancelled) setBook(data);
+        if (cancelled) return;
+        setBook(data);
+        trackBookView(bookId);
       })
       .catch((err) => {
         if (!cancelled) setError(featureErrorMessage(err));
@@ -59,10 +63,7 @@ function Overview({ bookId }) {
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-gg-bg px-4 py-8 text-gg-text sm:px-8">
       <div className="mx-auto max-w-4xl">
-        <Link to={book ? shelfPath(book.bookshelfId) : FEATURES.library.path} className="gg-btn px-3 py-1.5 text-sm">
-          <ArrowLeft className="h-4 w-4" />
-          {book ? t("Về kệ sách") : FEATURES.library.label}
-        </Link>
+        <BackButton to={book ? shelfPath(book.bookshelfId) : FEATURES.library.path} />
 
         {error ? (
           <p role="alert" className="mt-8 text-sm font-semibold text-rose-600">

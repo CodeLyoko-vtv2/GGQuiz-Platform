@@ -4,6 +4,7 @@ import api from "../api/client";
 import AuthShell from "../components/auth/AuthShell";
 import PasswordInput from "../components/auth/PasswordInput";
 import UsernameField from "../components/profile/UsernameField";
+import DobFields from "../components/profile/DobFields";
 import { DISPLAY_NAME_MAX, slugifyUsername, usernameFormatError } from "../domain/username";
 import useUsernameAvailability from "../hooks/useUsernameAvailability";
 import { authError, emailError, inputClass, passwordError } from "../utils/authForm";
@@ -12,13 +13,18 @@ import ThematicLoader from "../components/common/ThematicLoader";
 
 const labelClass = "mb-1.5 block text-sm font-medium text-gg-muted";
 
-function validate({ displayName, username, email, password, confirmPassword }) {
+function validate({ displayName, username, dateOfBirth, email, password, confirmPassword }) {
   const length = Array.from(displayName.replace(/\s+/g, " ").trim()).length;
   if (length < 2 || length > DISPLAY_NAME_MAX) {
     return t("Tên hiển thị phải từ 2 đến {DISPLAY_NAME_MAX} ký tự.", { DISPLAY_NAME_MAX });
   }
+  const birthError =
+    !dateOfBirth || dateOfBirth < "1900-01-01" || new Date(dateOfBirth) > new Date()
+      ? t("Vui lòng nhập ngày sinh hợp lệ.")
+      : "";
   return (
     usernameFormatError(username) ||
+    birthError ||
     emailError(email) ||
     passwordError(password) ||
     (password !== confirmPassword ? t("Mật khẩu nhập lại không khớp.") : "")
@@ -32,6 +38,8 @@ function Register() {
     email: "",
     password: "",
     confirmPassword: "",
+    dateOfBirth: "",
+    isDobPublic: false,
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -52,6 +60,11 @@ function Register() {
 
   const handleUsername = (value) => {
     setTyped(value);
+    setError("");
+  };
+
+  const setField = (name, value) => {
+    setForm((prev) => ({ ...prev, [name]: value }));
     setError("");
   };
 
@@ -84,6 +97,8 @@ function Register() {
           username,
           email: form.email.trim(),
           password: form.password,
+          dateOfBirth: form.dateOfBirth,
+          isDobPublic: form.isDobPublic,
         },
         { skipAuthHandler: true }
       );
@@ -125,6 +140,16 @@ function Register() {
             onChange={handleUsername}
             availability={availability}
             labelClassName="block text-sm font-medium text-gg-muted"
+          />
+
+          <DobFields
+            id="dateOfBirth"
+            value={form.dateOfBirth}
+            onChange={(value) => setField("dateOfBirth", value)}
+            isPublic={form.isDobPublic}
+            onPublicChange={(value) => setField("isDobPublic", value)}
+            inputClassName={inputClass}
+            labelClassName={labelClass}
           />
 
           <div>

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
-import { ArrowLeft, Lock, Plus } from "lucide-react";
+import { Lock, Plus } from "lucide-react";
+import BackButton from "../../components/common/BackButton";
 import api, { getApiErrorMessage } from "../../api/client";
 import GradeField from "../../components/exams/GradeField";
 import { joinGrade } from "../../utils/examGrades";
@@ -257,16 +258,9 @@ function CreateExam() {
   }
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-gg-bg px-4 py-8 text-gg-text sm:px-8">
+    <div className="gg-launcher-clear min-h-[calc(100vh-4rem)] bg-gg-bg px-4 py-8 text-gg-text sm:px-8">
       <form onSubmit={handleSubmit} className="mx-auto max-w-4xl">
-        <button
-          type="button"
-          onClick={handleBack}
-          className="mb-4 inline-flex items-center gap-2 text-sm font-bold text-slate-700 hover:text-slate-900"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          {t("Quay lại")}
-        </button>
+        <BackButton onClick={handleBack} className="mb-4" />
 
         {draft.restored ? <DraftNotice onClear={resetForm} /> : null}
 

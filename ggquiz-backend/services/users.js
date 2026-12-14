@@ -1,5 +1,5 @@
-/** Danh tính công khai của một người dùng. Không kèm email; trang chi tiết thêm `avatar` khi cần. */
-const IDENTITY_SELECT = { id: true, displayName: true, username: true };
+/** Danh tính công khai của một người dùng (không kèm email): tên, agent đang dùng và hạng. */
+const IDENTITY_SELECT = { id: true, displayName: true, username: true, selectedAgent: true, rankTier: true };
 
 /**
  * Tìm tài khoản theo email: khớp chính xác trước (tài khoản cũ có thể không phải email chuẩn),

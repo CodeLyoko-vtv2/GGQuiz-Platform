@@ -1,5 +1,5 @@
 /**
- * Tiếng của con dơi canh cuộn Thần thú hộ mệnh, tổng hợp bằng Web Audio. Dùng chung AudioContext và công tắc
+ * Tiếng của con dơi canh cuộn Trợ thủ linh thú, tổng hợp bằng Web Audio. Dùng chung AudioContext và công tắc
  * loa trên thanh trên cùng (utils/uiSound): tắt loa thì không phát gì. Mỗi phong cách một chất tiếng.
  */
 import { audioContext, noise, tone } from "./uiSound";
@@ -107,6 +107,6 @@ export function playBatSound(name) {
     const ctx = audioContext();
     if (ctx) SOUNDS[name](ctx, readUiStyle());
   } catch {
-    // Không phát được tiếng thì Thần thú hộ mệnh vẫn mở bình thường
+    // Không phát được tiếng thì Trợ thủ linh thú vẫn mở bình thường
   }
 }

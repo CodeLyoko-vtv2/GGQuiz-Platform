@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { dayMarks } from "../../domain/dayMarks";
 import { monthCells, monthTitle, sameDay, WEEKDAYS } from "../../utils/calendarGrid";
 import { t } from "../../i18n";
 
@@ -7,7 +8,7 @@ import { t } from "../../i18n";
  * (cả ba là wall date); `month` và `selected` độc lập.
  * Hôm nay tô đặc, ngày đang chọn (nếu khác hôm nay) tô nhạt; hình ô theo phong cách (styles/planner.css).
  */
-function MiniMonthCalendar({ month: shown, selected, today, onSelect, onMonthChange }) {
+function MiniMonthCalendar({ month: shown, selected, today, marks, onSelect, onMonthChange }) {
   const year = shown.getUTCFullYear();
   const month = shown.getUTCMonth();
   const cells = monthCells(year, month);
@@ -52,6 +53,7 @@ function MiniMonthCalendar({ month: shown, selected, today, onSelect, onMonthCha
           const outside = day.getUTCMonth() !== month;
           const isToday = sameDay(day, today);
           const isSelected = sameDay(day, selected);
+          const mark = outside ? {} : dayMarks(day, marks);
           return (
             <button
               key={day.toISOString()}
@@ -60,6 +62,9 @@ function MiniMonthCalendar({ month: shown, selected, today, onSelect, onMonthCha
               data-today={isToday || undefined}
               data-selected={(!isToday && isSelected) || undefined}
               data-outside={outside || undefined}
+              data-checked={mark.checked || undefined}
+              data-birthday={mark.birthday || undefined}
+              title={mark.birthday ? t("Sinh nhật của bạn") : mark.checked ? t("Đã điểm danh") : undefined}
               aria-current={isToday ? "date" : undefined}
               aria-pressed={isSelected}
               className="gg-cal-day h-7 w-7"

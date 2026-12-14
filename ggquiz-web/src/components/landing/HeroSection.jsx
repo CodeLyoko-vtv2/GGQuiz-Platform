@@ -43,7 +43,7 @@ function HeroSection() {
             transition={{ duration: 0.7, delay: 0.18, ease: EASE }}
             className="mt-5 max-w-xl text-base leading-relaxed text-gg-muted sm:text-lg"
           >
-            {t("Nền tảng học tập ngoại ngữ đa nền tảng. Tạo bộ thẻ, bí kíp cùng Thần thú hộ mệnh, ôn từ vựng bằng xấp bài xòe tay và luyện thi trong phòng thi thật.")}
+            {t("Nền tảng học tập ngoại ngữ đa nền tảng. Tạo bộ thẻ, bí kíp cùng Trợ thủ linh thú, ôn từ vựng bằng xấp bài xòe tay và luyện thi trong phòng thi thật.")}
           </motion.p>
 
           <motion.div

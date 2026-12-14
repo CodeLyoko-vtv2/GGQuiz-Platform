@@ -75,7 +75,7 @@ function AnswerPanel({ question, number, exam, instruction }) {
             className="mt-3 inline-flex items-center gap-2 rounded-xl bg-purple-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-purple-700"
           >
             <Sparkles className="h-4 w-4" />
-            {t("Tạo đáp án mẫu với Thần thú hộ mệnh")}
+            {t("Tạo đáp án mẫu với Trợ thủ linh thú")}
           </button>
         </div>
       ) : null}

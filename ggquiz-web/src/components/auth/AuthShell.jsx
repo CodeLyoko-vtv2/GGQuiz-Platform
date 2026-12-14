@@ -8,7 +8,7 @@ import { t } from "../../i18n";
 const HIGHLIGHTS = [
   { get title() { return t("Thẻ bài ma thuật 3D"); } },
   { get title() { return t("Sách điện tử tương tác"); } },
-  { get title() { return t("Thần thú hộ mệnh GGQuiz"); } },
+  { get title() { return t("Trợ thủ linh thú"); } },
 ];
 
 /** Nửa trái của màn hình tài khoản: luôn tối, như sảnh chờ trước trận. */

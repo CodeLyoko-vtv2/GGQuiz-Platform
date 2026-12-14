@@ -6,6 +6,8 @@ const { HttpError } = require("./httpError");
 const { findUserByEmail } = require("./users");
 const { USERNAME_TAKEN, isUsernameConflict } = require("./userService");
 const rules = require("../domain/usernameValidator");
+const { readDateOfBirth } = require("../domain/userProfile");
+const { STARTER_SPECIES } = require("../domain/companions");
 
 const isPendingVerification = (user) => !user.isVerified && Boolean(user.verificationToken);
 
@@ -13,13 +15,25 @@ const isPendingVerification = (user) => !user.isVerified && Boolean(user.verific
  * Kiểm tra dữ liệu đăng ký (email, mật khẩu đã được controller kiểm tra định dạng) rồi tạo
  * tài khoản chờ xác nhận. `verifyExpiresAt` là hạn của liên kết xác nhận.
  */
-async function createPendingUser({ displayName: rawName, username: rawUsername, email, password, verifyExpiresAt }) {
+async function createPendingUser({
+  displayName: rawName,
+  username: rawUsername,
+  email,
+  password,
+  dateOfBirth: rawBirth,
+  isDobPublic,
+  verifyExpiresAt,
+}) {
   const displayName = rules.normalizeDisplayName(rawName);
   const username = rules.normalizeUsername(rawUsername);
   const invalidName = rules.displayNameError(displayName);
   if (invalidName) throw new HttpError(400, invalidName, { field: "displayName" });
   const invalidUsername = rules.usernameError(username);
   if (invalidUsername) throw new HttpError(400, invalidUsername, { field: "username" });
+  const dateOfBirth = readDateOfBirth(rawBirth);
+  if (!dateOfBirth) {
+    throw new HttpError(400, "Vui lòng nhập ngày sinh hợp lệ", { field: "dateOfBirth" });
+  }
 
   const existing = await findUserByEmail(prisma, email);
   if (existing) {
@@ -45,6 +59,10 @@ async function createPendingUser({ displayName: rawName, username: rawUsername, 
         password: await bcrypt.hash(password, 10),
         isVerified: false,
         verificationToken,
+        dateOfBirth,
+        isDobPublic: isDobPublic === true,
+        // Agent, hạng và GGCoin khởi đầu là giá trị mặc định của cột; trợ thủ đầu tiên tạo kèm
+        companions: { create: { species: STARTER_SPECIES, isActive: true } },
         authCodes: { create: { purpose: "verify", expiresAt: verifyExpiresAt } },
       },
     });

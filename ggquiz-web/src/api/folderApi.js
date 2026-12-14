@@ -24,6 +24,17 @@ export async function setStageDone(folderId, itemId, completed) {
   await api.put(`/folders/${folderId}/items/${itemId}/progress`, { completed });
 }
 
+/** Lưu hoặc bỏ lưu hành trang của người khác; trả về { isSaved, saveCount }. */
+export async function toggleBackpackSave(folderId) {
+  const { data } = await api.post(`/folders/${folderId}/save`);
+  return data;
+}
+
+export async function listSavedBackpacks() {
+  const { data } = await api.get("/folders/saved");
+  return data.folders || [];
+}
+
 export async function listMyExams() {
   const { data } = await api.get("/folders/exams/me");
   return data.exams || [];

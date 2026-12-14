@@ -7,6 +7,7 @@ import EmailShareForm from "./EmailShareForm";
 import SocialShareGrid from "./SocialShareGrid";
 import { isTokenValid } from "../../api/client";
 import { copyText } from "../../utils/clipboard";
+import { trackShare } from "../../api/discoveryApi";
 import { t } from "../../i18n";
 
 /** `path(key)`: địa chỉ trên web của thứ được chia sẻ. Cùng các loại với services/shareResources ở máy chủ. */
@@ -63,6 +64,9 @@ function ShareDialog({ type, resourceId, linkKey = resourceId, title, visibility
   const linkRef = useRef(null);
   const copiedTimerRef = useRef(null);
 
+  // Chép liên kết, gửi thư hay mở mạng xã hội đều là một lượt chia sẻ (bảng xếp hạng)
+  const shared = () => trackShare(type, resourceId);
+
   useEffect(() => {
     const previous = document.activeElement;
     (emailRef.current || linkRef.current)?.focus({ preventScroll: true });
@@ -101,6 +105,7 @@ function ShareDialog({ type, resourceId, linkKey = resourceId, title, visibility
       toast.error(t("Không thể sao chép liên kết. Hãy chép thủ công."));
       return;
     }
+    shared();
     clearTimeout(copiedTimerRef.current);
     setCopied(true);
     copiedTimerRef.current = setTimeout(() => setCopied(false), 2000);
@@ -146,7 +151,7 @@ function ShareDialog({ type, resourceId, linkKey = resourceId, title, visibility
         ) : null}
 
         {isTokenValid() ? (
-          <EmailShareForm type={type} resourceId={resourceId} inputRef={emailRef} />
+          <EmailShareForm type={type} resourceId={resourceId} inputRef={emailRef} onShared={shared} />
         ) : (
           <p className="mt-5 text-sm text-gg-muted">
             <Link to={`/login?next=${encodeURIComponent(sharePath)}`} className="font-bold text-gg-accent underline">
@@ -172,7 +177,7 @@ function ShareDialog({ type, resourceId, linkKey = resourceId, title, visibility
         </div>
 
         <div className="mt-4 border-t border-gg-accent/20 pt-4">
-          <SocialShareGrid url={url} title={title || noun} message={message} />
+          <SocialShareGrid url={url} title={title || noun} message={message} onShared={shared} />
         </div>
       </div>
     </div>,

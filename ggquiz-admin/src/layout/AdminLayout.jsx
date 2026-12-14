@@ -1,16 +1,16 @@
 import { useMemo, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Avatar, Breadcrumb, Dropdown, Layout, Menu } from "antd";
+import { Breadcrumb, Dropdown, Layout, Menu } from "antd";
 import {
   AlertOutlined,
   BookOutlined,
-  CrownOutlined,
   DashboardOutlined,
   LogoutOutlined,
   TeamOutlined,
-  UserOutlined,
+  WalletOutlined,
 } from "@ant-design/icons";
 import { useAuth } from "../auth/AuthContext";
+import AgentAvatar from "../components/AgentAvatar";
 import UserIdentityBadge from "../components/UserIdentityBadge";
 import GGQuizLogo from "../components/brand/GGQuizLogo";
 import ThemeSwitcher from "../components/ThemeSwitcher";
@@ -19,18 +19,18 @@ const { Header, Sider, Content } = Layout;
 
 const ITEMS = [
   { key: "/", icon: <DashboardOutlined />, label: "Tổng quan" },
-  { key: "/curriculum", icon: <BookOutlined />, label: "Ngục cổ ngữ & Sách điện tử" },
+  { key: "/curriculum", icon: <BookOutlined />, label: "Thư viện Hogwarts & Sách điện tử" },
   { key: "/users", icon: <TeamOutlined />, label: "Người dùng" },
-  { key: "/upgrades", icon: <CrownOutlined />, label: "Quản lý Nâng cấp" },
+  { key: "/top-ups", icon: <WalletOutlined />, label: "Nạp GGCoin" },
   { key: "/reports", icon: <AlertOutlined />, label: "Báo cáo" },
 ];
 
 const TITLES = {
   "/": "Tổng quan",
-  "/curriculum": "Ngục cổ ngữ & Sách điện tử",
+  "/curriculum": "Thư viện Hogwarts & Sách điện tử",
   "/users": "Quản lý người dùng",
-  "/upgrades": "Quản lý Nâng cấp",
-  "/reports": "Báo cáo & vi phạm",
+  "/top-ups": "Nạp GGCoin",
+  "/reports": "Báo cáo & phản hồi",
 };
 
 export default function AdminLayout() {
@@ -45,7 +45,7 @@ export default function AdminLayout() {
 
   const menuItems = useMemo(
     () =>
-      ITEMS.filter((item) => isAdmin || !["/users", "/upgrades", "/reports"].includes(item.key)).map((item) => ({
+      ITEMS.filter((item) => isAdmin || !["/users", "/top-ups", "/reports"].includes(item.key)).map((item) => ({
         ...item,
         label: <Link to={item.key}>{item.label}</Link>,
       })),
@@ -96,7 +96,7 @@ export default function AdminLayout() {
             }}
           >
             <div className="admin-user">
-              <Avatar src={user?.avatar || undefined} icon={<UserOutlined />} />
+              <AgentAvatar user={user} />
               <div className="admin-user-meta">
                 <UserIdentityBadge user={user} fallback="Admin" />
                 <div className="admin-user-role">{user?.role}</div>

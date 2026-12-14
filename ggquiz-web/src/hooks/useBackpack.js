@@ -3,6 +3,7 @@ import toast from "react-hot-toast";
 import { equipItem, getBackpack, reorderStages, setStageDone, unequipItem } from "../api/folderApi";
 import { featureErrorMessage } from "../api/featureError";
 import { getApiErrorMessage } from "../api/client";
+import { openIfLocked } from "../components/shop/unlockStore";
 import { moveItem } from "../domain/roadmap";
 import { t } from "../i18n";
 
@@ -55,6 +56,7 @@ export default function useBackpack(folderId) {
       return true;
     } catch (error) {
       toast.error(featureErrorMessage(error));
+      openIfLocked(error);
       await reload();
       return false;
     }

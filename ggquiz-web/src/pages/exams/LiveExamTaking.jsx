@@ -24,6 +24,7 @@ import {
 } from "../../utils/examFormats";
 import { t } from "../../i18n";
 import ThematicLoader from "../../components/common/ThematicLoader";
+import useHoldBgm from "../../hooks/useHoldBgm";
 
 function formatTime(totalSeconds) {
   const safe = Math.max(0, totalSeconds);
@@ -57,6 +58,7 @@ function toViewAnswers(stored) {
 }
 
 function LiveExamTaking() {
+  useHoldBgm();
   const { id } = useParams();
   const navigate = useNavigate();
   const [session, setSession] = useState(null);

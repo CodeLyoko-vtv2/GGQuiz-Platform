@@ -166,7 +166,7 @@ async function move(model, parentKey, row, direction) {
 
 async function listPublished() {
   const books = await prisma.textbook.findMany({
-    // Sách trên kệ đang ẩn thì ẩn theo kệ, như ở Ngục cổ ngữ
+    // Sách trên kệ đang ẩn thì ẩn theo kệ, như ở Thư viện Hogwarts
     where: { isPublished: true, OR: [{ bookshelfId: null }, { bookshelf: { isPublished: true } }] },
     orderBy: { createdAt: "desc" },
     include: { _count: { select: { units: true } } },

@@ -1,4 +1,5 @@
 // Hiệu ứng âm thanh của trò chơi, tổng hợp bằng Web Audio API (không cần tệp âm thanh).
+import { sfxOutput } from "./soundSettings";
 
 const MUTE_KEY = "gg_game_muted";
 let context = null;
@@ -40,7 +41,7 @@ function envelope(audio, gain, delay, duration) {
   const start = audio.currentTime + delay;
   node.gain.setValueAtTime(gain, start);
   node.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-  node.connect(audio.destination);
+  node.connect(sfxOutput(audio));
   return { node, start };
 }
 

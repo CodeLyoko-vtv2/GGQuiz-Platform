@@ -1,6 +1,6 @@
 /**
- * Tùy chọn nhanh khi nhờ Thần thú hộ mệnh soạn học phần / đề thi (hàm thuần túy).
- * Mọi lựa chọn đều không bắt buộc: bỏ trống thì Thần thú hộ mệnh tự chọn theo yêu cầu bằng chữ.
+ * Tùy chọn nhanh khi nhờ Trợ thủ linh thú soạn học phần / đề thi (hàm thuần túy).
+ * Mọi lựa chọn đều không bắt buộc: bỏ trống thì Trợ thủ linh thú tự chọn theo yêu cầu bằng chữ.
  */
 
 import { languageName, MAX_TARGET_LANGUAGES } from "./cardLanguages";
@@ -9,7 +9,7 @@ import { vietnameseLanguageName } from "../data/languages";
 import { msg, t } from "../i18n";
 
 export const TARGET_COUNTS = Array.from({ length: MAX_TARGET_LANGUAGES }, (_, i) => i + 1);
-// Giá trị giữ tiếng Việt vì được gửi cho Thần thú hộ mệnh; nơi hiển thị gọi t()
+// Giá trị giữ tiếng Việt vì được gửi cho Trợ thủ linh thú; nơi hiển thị gọi t()
 export const LEVELS = [
   msg("Cơ bản / A1–A2"),
   msg("Trung cấp / B1–B2"),
@@ -28,7 +28,7 @@ export const EXAM_GRADES = [
 export const DURATIONS = [15, 30, 45, 60, 90];
 export const QUESTION_COUNTS = [10, 15, 20, 40, 50];
 
-/** `hint` nói cho Thần thú hộ mệnh biết dạng đó ứng với loại câu nào trong đề. */
+/** `hint` nói cho Trợ thủ linh thú biết dạng đó ứng với loại câu nào trong đề. */
 export const QUESTION_KINDS = [
   { id: "mcq", get label() { return t("Trắc nghiệm"); }, hint: "trắc nghiệm (type mcq)" },
   { id: "reading", get label() { return t("Đọc hiểu"); }, hint: "đọc hiểu (type reading)" },
@@ -110,7 +110,7 @@ export function optionsSummary(tool, options) {
   return parts.filter(Boolean).join(" · ");
 }
 
-/** Đoạn yêu cầu gửi kèm tin nhắn cho Thần thú hộ mệnh. */
+/** Đoạn yêu cầu gửi kèm tin nhắn cho Trợ thủ linh thú. */
 export function optionsInstruction(tool, options) {
   if (!options) return "";
   const lines =
@@ -137,7 +137,7 @@ export function optionsInstruction(tool, options) {
   return filled.length ? `Tùy chọn đã chọn:\n${filled.map((line) => `- ${line}`).join("\n")}` : "";
 }
 
-/** Khối và thời gian là giá trị cố định: đặt thẳng vào bản nháp để không phụ thuộc Thần thú hộ mệnh. */
+/** Khối và thời gian là giá trị cố định: đặt thẳng vào bản nháp để không phụ thuộc Trợ thủ linh thú. */
 export function applyOptionsToDraft(tool, draft, options) {
   if (tool !== "exam" || !options) return draft;
   return {

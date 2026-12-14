@@ -1,0 +1,221 @@
+/* Đại sảnh huyền thoại: màn hình đầu là bảng người học; nhãn thứ hạng trên thẻ học liệu. */
+.gg-hall {
+  display: flex;
+  min-height: calc(100vh - 4rem);
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-block: 1rem;
+}
+.gg-hall__list {
+  max-height: 28rem;
+  overflow-y: auto;
+  padding-right: 0.25rem;
+}
+/* Đủ cao thì cả bảng nằm trọn trong một màn hình, chỉ danh sách cuộn */
+@media (min-width: 768px) and (min-height: 640px) {
+  .gg-hall { height: calc(100vh - 4rem); }
+  .gg-hall__list { max-height: none; min-height: 9rem; flex: 1; }
+}
+
+/* ---------- Bục vinh danh ---------- */
+.gg-podium {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 0.5rem;
+  max-width: 48rem;
+  width: 100%;
+  margin-inline: auto;
+}
+.gg-podium__spot { min-width: 0; }
+.gg-podium__spot[data-place="1"] { order: 2; --gg-metal: #ffcf4d; }
+.gg-podium__spot[data-place="2"] { order: 1; --gg-metal: #cfe0f2; }
+.gg-podium__spot[data-place="3"] { order: 3; --gg-metal: #d8894a; }
+.gg-podium__link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.gg-podium__figure {
+  position: relative;
+  display: flex;
+  width: 100%;
+  align-items: flex-end;
+  justify-content: center;
+  /* Khung hạng nhô ra ngoài ô ảnh đại diện khoảng 1,25rem */
+  padding-block: 1.25rem 1.5rem;
+}
+.gg-podium__spot[data-place="1"] .gg-podium__figure {
+  height: clamp(10rem, 26vh, 15rem);
+  padding-block: 2rem 0.5rem;
+  background: radial-gradient(ellipse at 50% 65%, color-mix(in srgb, var(--gg-metal) 55%, transparent), transparent 62%);
+}
+.gg-podium__agent {
+  max-width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 0 12px var(--gg-metal));
+}
+.gg-podium__crown {
+  position: absolute;
+  top: 0;
+  left: calc(50% - 1.125rem);
+  width: 2.25rem;
+  height: 2.25rem;
+  color: var(--gg-metal);
+  filter: drop-shadow(0 0 8px var(--gg-metal));
+}
+.gg-podium__base {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.375rem 0.5rem 0.625rem;
+  border: 1px solid var(--gg-border);
+  border-top: 4px solid var(--gg-metal);
+  border-radius: var(--gg-radius);
+  background: var(--gg-panel);
+}
+.gg-podium__spot[data-place="1"] .gg-podium__base {
+  box-shadow: 0 0 22px color-mix(in srgb, var(--gg-metal) 45%, transparent);
+}
+.gg-podium__place {
+  font-family: var(--gg-font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--gg-text);
+}
+.gg-podium__name {
+  display: -webkit-box;
+  width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-weight: 700;
+  color: var(--gg-text);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+}
+@media (max-width: 639px) {
+  .gg-podium__name { font-size: 0.8125rem; line-height: 1.25; -webkit-line-clamp: 2; }
+  .gg-podium__spot[data-place="1"] .gg-podium__figure { height: 10.5rem; }
+}
+.gg-podium__link:hover .gg-podium__base { border-color: var(--gg-metal); }
+
+/* ---------- Danh sách ---------- */
+.gg-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+  padding: 0.875rem 0.75rem;
+  border: 1px solid var(--gg-border);
+  border-radius: var(--gg-radius);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--gg-accent) 10%, var(--gg-panel)), var(--gg-panel) 45%);
+}
+.gg-banner[data-mine] {
+  border-color: var(--gg-accent);
+  box-shadow: 0 0 0 1px var(--gg-accent);
+}
+.gg-banner__place {
+  width: 2.25rem;
+  flex: none;
+  font-family: var(--gg-font-display);
+  font-size: 1.375rem;
+  font-weight: 700;
+  text-align: center;
+  color: var(--gg-text);
+}
+.gg-banner__avatar {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  margin-inline: 0.375rem;
+}
+/* Khung hạng cao gấp 1,6 lần ô ảnh, phải nằm gọn trong chiều cao của hàng */
+.gg-banner__avatar .gg-agent-avatar { --gg-size: 3rem; }
+.gg-banner__medal {
+  position: absolute;
+  bottom: -0.5rem;
+  left: 50%;
+  z-index: 2;
+  width: 1.75rem;
+  height: 1.75rem;
+  object-fit: contain;
+  transform: translateX(-50%);
+}
+.gg-banner__info {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+.gg-banner__you,
+.gg-banner__title {
+  padding: 0 0.375rem;
+  border: 1px solid var(--gg-accent);
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  color: var(--gg-accent-text);
+  white-space: nowrap;
+}
+.gg-banner__title { border-color: var(--gg-rar-2); color: var(--gg-text); }
+.gg-banner__actions {
+  display: flex;
+  flex: none;
+  gap: 0.375rem;
+}
+.gg-banner__pill {
+  padding: 0.25rem 0.875rem;
+  border: 1px solid var(--gg-border);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--gg-text);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.gg-banner__pill[data-main] {
+  border-color: var(--gg-accent);
+  background: var(--gg-accent);
+  color: var(--gg-on-accent);
+}
+.gg-banner__pill:hover { border-color: var(--gg-text); }
+@media (max-width: 639px) {
+  .gg-banner { flex-wrap: wrap; gap: 0.5rem; }
+  .gg-banner__actions { width: 100%; justify-content: flex-end; }
+  .gg-banner__place { width: 1.5rem; }
+}
+
+/* ---------- Nhãn thứ hạng trên thẻ học liệu ---------- */
+.gg-boardtag {
+  position: absolute;
+  top: -0.75rem;
+  left: 0.5rem;
+  z-index: 12;
+  display: inline-flex;
+  max-width: calc(100% - 3.5rem);
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.125rem 0.5rem;
+  border: 1px solid var(--gg-accent);
+  border-radius: 999px;
+  background: var(--gg-panel);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  color: var(--gg-muted);
+  pointer-events: none;
+}
+.gg-boardtag > b {
+  font-family: var(--gg-font-display);
+  font-size: 0.875rem;
+  color: var(--gg-accent-text);
+}
+.gg-boardtag > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

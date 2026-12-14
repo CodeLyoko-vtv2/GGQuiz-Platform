@@ -1,14 +1,17 @@
 import { useEffect, useState } from "react";
 import UiStylePicker from "./UiStylePicker";
-import { ImagePlus, Moon, Sun, Trash2, X } from "lucide-react";
+import { Lock, Moon, Sun, Trash2, X } from "lucide-react";
 import toast from "react-hot-toast";
 import api, { getApiErrorMessage } from "../../api/client";
 import { useUserSettings } from "../../context/UserSettingsContext";
-import { DEFAULT_AVATARS, resizeImageFile } from "../../utils/appearance";
+import useNow from "../../hooks/useNow";
+import { remainingLabel } from "../../utils/countdown";
 import { DISPLAY_NAME_MAX, displayNameOf } from "../../domain/username";
 import useUsernameAvailability from "../../hooks/useUsernameAvailability";
 import { listLocales } from "../../i18n/locales";
+import AgentPicker from "./AgentPicker";
 import AvatarMark from "./AvatarMark";
+import DobFields from "./DobFields";
 import UsernameField from "./UsernameField";
 import { t } from "../../i18n";
 
@@ -24,8 +27,8 @@ function SettingsModal() {
   const [tab, setTab] = useState("profile");
   const [displayName, setDisplayName] = useState(displayNameOf(user, ""));
   const [username, setUsername] = useState(user?.username || "");
-  const [birthday, setBirthday] = useState(user?.birthday ? String(user.birthday).slice(0, 10) : "");
-  const [avatar, setAvatar] = useState(user?.avatar || "");
+  const [dateOfBirth, setDateOfBirth] = useState(user?.dateOfBirth || "");
+  const [isDobPublic, setDobPublic] = useState(Boolean(user?.isDobPublic));
   const [pw, setPw] = useState({ currentPassword: "", newPassword: "", confirm: "" });
   const [confirmDelete, setConfirmDelete] = useState("");
   const [busy, setBusy] = useState("");
@@ -36,18 +39,27 @@ function SettingsModal() {
   const saved = {
     displayName: displayNameOf(user, ""),
     username: user?.username || "",
-    birthday: user?.birthday ? String(user.birthday).slice(0, 10) : "",
-    avatar: user?.avatar || "",
+    dateOfBirth: user?.dateOfBirth || "",
+    isDobPublic: Boolean(user?.isDobPublic),
   };
+
+  // Đang trong thời gian chờ đổi tên thì khóa ô và đếm ngược
+  const now = useNow(30000, modal === "settings");
+  const lockedNote = (until) => {
+    const left = until ? Date.parse(until) - now : 0;
+    return left > 0 ? t("Đổi được sau {time}", { time: remainingLabel(left) }) : "";
+  };
+  const nameLock = lockedNote(user?.displayNameLockedUntil);
+  const usernameLock = lockedNote(user?.usernameLockedUntil);
 
   // Hồ sơ được tải lại định kỳ: chỉ đổ lại ô nhập khi giá trị thật sự đổi, kẻo mất chữ đang gõ
   useEffect(() => {
     if (modal !== "settings") return;
     setDisplayName(saved.displayName);
     setUsername(saved.username);
-    setBirthday(saved.birthday);
-    setAvatar(saved.avatar);
-  }, [modal, saved.displayName, saved.username, saved.birthday, saved.avatar]);
+    setDateOfBirth(saved.dateOfBirth);
+    setDobPublic(saved.isDobPublic);
+  }, [modal, saved.displayName, saved.username, saved.dateOfBirth, saved.isDobPublic]);
 
   if (modal !== "settings") return null;
 
@@ -58,7 +70,7 @@ function SettingsModal() {
     }
     setBusy("profile");
     try {
-      await persist({ displayName, username, birthday: birthday || null, avatar });
+      await persist({ displayName, username, isDobPublic, ...(dateOfBirth ? { dateOfBirth } : {}) });
       toast.success(t("Đã lưu hồ sơ"));
     } catch (err) {
       toast.error(getApiErrorMessage(err));
@@ -129,46 +141,13 @@ function SettingsModal() {
         <div className="flex-1 overflow-y-auto px-5 py-5">
           {tab === "profile" ? (
             <div className="space-y-5">
-              <div className="flex items-center gap-4">
-                <AvatarMark user={{ ...user, displayName, avatar }} size="xl" />
-                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold">
-                  <ImagePlus className="h-4 w-4" />
-                  {t("Tải ảnh từ máy")}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      try {
-                        setAvatar(await resizeImageFile(file));
-                      } catch (err) {
-                        toast.error(err.message);
-                      }
-                    }}
-                  />
-                </label>
+              <div className="flex items-center gap-4 py-2">
+                <AvatarMark user={user} size="xl" />
+                <p className="text-sm text-gg-muted">
+                  {t("Ảnh đại diện là chân dung agent bạn chọn, khung và viền đổi theo hạng.")}
+                </p>
               </div>
-              <div>
-                <p className="mb-2 text-xs font-bold tracking-wide text-slate-400 uppercase">{t("Avatar mặc định · Esports")}</p>
-                <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
-                  {DEFAULT_AVATARS.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      title={`${item.name} · ${item.game}`}
-                      onClick={() => setAvatar(item.src)}
-                      className={`rounded-2xl p-1 ring-2 ${
-                        avatar === item.src ? "ring-indigo-500" : "ring-transparent hover:ring-slate-200"
-                      }`}
-                    >
-                      <img src={item.src} alt={item.name} className="h-14 w-14 rounded-xl bg-slate-100 object-cover" />
-                      <span className="mt-1 block text-center text-[10px] font-bold text-slate-500">{item.name}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <AgentPicker user={user} onEquip={(selectedAgent) => persist({ selectedAgent })} />
               <div>
                 <label htmlFor="settings-display-name" className="block text-sm font-semibold">
                   {t("Tên hiển thị")}
@@ -178,12 +157,19 @@ function SettingsModal() {
                   value={displayName}
                   maxLength={DISPLAY_NAME_MAX}
                   autoComplete="name"
+                  disabled={Boolean(nameLock)}
                   onChange={(e) => setDisplayName(e.target.value)}
                   aria-describedby="settings-display-name-hint"
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 font-medium outline-none dark:bg-gg-input"
                 />
                 <p id="settings-display-name-hint" className="mt-1 text-xs text-gg-muted">
-                  {t("Tên hiển thị trên trang cá nhân, bộ thẻ và bí kíp. Có thể trùng với người khác.")}
+                  {nameLock ? (
+                    <span className="inline-flex items-center gap-1 font-semibold">
+                      <Lock className="h-3 w-3" /> {nameLock}
+                    </span>
+                  ) : (
+                    t("Có thể trùng với người khác. Sau khi đổi phải đợi 7 ngày mới đổi tiếp được.")
+                  )}
                 </p>
               </div>
               <UsernameField
@@ -192,16 +178,20 @@ function SettingsModal() {
                 onChange={setUsername}
                 availability={availability}
                 labelClassName="block text-sm font-semibold"
+                lockedNote={usernameLock}
               />
-              <label className="block text-sm font-semibold">
-                {t("Ngày sinh")}
-                <input
-                  type="date"
-                  value={birthday}
-                  onChange={(e) => setBirthday(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 outline-none dark:bg-gg-input"
-                />
-              </label>
+              {usernameLock ? null : (
+                <p className="-mt-3 text-xs text-gg-muted">{t("Sau khi đổi @username phải đợi 30 ngày mới đổi tiếp được.")}</p>
+              )}
+              <DobFields
+                id="settings-dob"
+                value={dateOfBirth}
+                onChange={setDateOfBirth}
+                isPublic={isDobPublic}
+                onPublicChange={setDobPublic}
+                inputClassName="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 outline-none dark:bg-gg-input"
+                labelClassName="block text-sm font-semibold"
+              />
               <label className="block text-sm font-semibold">
                 Email
                 <input

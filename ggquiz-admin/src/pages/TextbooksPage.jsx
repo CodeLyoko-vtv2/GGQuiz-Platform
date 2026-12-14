@@ -10,7 +10,7 @@ import { GRADES } from "../domain/textbook";
 import useRemote from "../hooks/useRemote";
 import { runAction } from "../utils/runAction";
 
-/** Thẻ "Sách điện tử" của trang Ngục cổ ngữ. */
+/** Thẻ "Sách điện tử" của trang Thư viện Hogwarts. */
 export default function TextbooksPanel() {
   const navigate = useNavigate();
   const { isAdmin } = useAuth();

@@ -1,13 +1,14 @@
 // Khối âm thanh cơ bản (Web Audio) dùng chung cho tiếng động của các trò chơi.
 import { isMuted, unlockAudio } from "../../utils/gameAudio";
 import { isUiSoundOn } from "../../utils/uiSound";
+import { sfxOutput } from "../../utils/soundSettings";
 
 function envelope(ctx, at, duration, volume) {
   const gain = ctx.createGain();
   gain.gain.setValueAtTime(0.0001, at);
   gain.gain.exponentialRampToValueAtTime(volume, at + Math.min(0.012, duration / 4));
   gain.gain.exponentialRampToValueAtTime(0.0001, at + duration);
-  gain.connect(ctx.destination);
+  gain.connect(sfxOutput(ctx));
   return gain;
 }
 

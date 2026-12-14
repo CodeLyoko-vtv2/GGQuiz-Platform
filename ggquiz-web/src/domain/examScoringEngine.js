@@ -38,7 +38,7 @@ export function round2(value) {
   return Math.round(number * 100 + 1e-9) / 100;
 }
 
-/** Câu phải chấm tay (hoặc Thần thú hộ mệnh chấm): tự luận, nói, viết câu, hoặc không có đáp án cố định. */
+/** Câu phải chấm tay (hoặc Trợ thủ linh thú chấm): tự luận, nói, viết câu, hoặc không có đáp án cố định. */
 export function isManualQuestion(question) {
   if (MANUAL_TYPES.has(normalizeType(question?.type))) return true;
   return !String(question?.correctKey || "").trim();

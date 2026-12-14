@@ -3,6 +3,7 @@ import { displayNameOf } from "../domain/username";
 import { PLANNER_CATEGORIES, createDefaultEvents } from "../data/fakePlanner";
 import { deviceTimeZone } from "./timeZonePreference";
 import { msg, t } from "../i18n";
+import { sfxOutput } from "./soundSettings";
 
 const V1_KEY = "ggquiz_planner_events_v1";
 const V2_KEY = "ggquiz_planner_v2";
@@ -230,9 +231,13 @@ export function reminderOffsetMs(notification) {
   return n * 60 * 1000;
 }
 
+let chimeContext = null;
+
 export function playReminderChime() {
   try {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    chimeContext ||= new (window.AudioContext || window.webkitAudioContext)();
+    const ctx = chimeContext;
+    ctx.resume().catch(() => {});
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = "sine";
@@ -241,7 +246,7 @@ export function playReminderChime() {
     gain.gain.setValueAtTime(0.14, ctx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(sfxOutput(ctx));
     osc.start();
     osc.stop(ctx.currentTime + 0.45);
   } catch {

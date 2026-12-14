@@ -57,7 +57,7 @@ function LandingFooter() {
             </span>
           </div>
           <p className="mt-4 max-w-xs text-sm leading-relaxed text-gg-muted">
-            {t("Nền tảng học tập ngoại ngữ đa tiện ích: thẻ bài ma thuật, bí kíp và Thần thú hộ mệnh.")}
+            {t("Nền tảng học tập ngoại ngữ đa tiện ích: thẻ bài ma thuật, bí kíp và Trợ thủ linh thú.")}
           </p>
         </div>
 

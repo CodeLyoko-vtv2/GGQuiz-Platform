@@ -94,7 +94,7 @@ function QuestionList({ questions }) {
   );
 }
 
-/** Thẻ xem trước học phần / đề thi Thần thú hộ mệnh vừa soạn. */
+/** Thẻ xem trước học phần / đề thi Trợ thủ linh thú vừa soạn. */
 function AiDraftCard({ draft, busy, onSave }) {
   const tool = CREATE_TOOLS[draft.type];
   const isExam = draft.type === "exam";

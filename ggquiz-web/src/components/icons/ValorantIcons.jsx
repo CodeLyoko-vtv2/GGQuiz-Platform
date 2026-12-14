@@ -53,7 +53,11 @@ export const PaletteIcon = icon("palette", <><path d="M12 2.5 21.5 12 12 21.5 2.
 export const SoundOnIcon = icon("sound-on", <><path d="M3 9h4l5-5v16l-5-5H3Z" /><path d="M15.5 9.5 17 11v2l-1.5 1.5M18.5 6.5 21 9v6l-2.5 2.5" /></>);
 export const SoundOffIcon = icon("sound-off", <><path d="M3 9h4l5-5v16l-5-5H3Z" /><path d="m15.5 9.5 5 5M20.5 9.5l-5 5" /></>);
 export const BellIcon = icon("bell", <><path d="M6 17V9l3-4h6l3 4v8M3.5 17h17M12 5V2.5" /><Solid d="M9.5 19.5h5L12 22Z" /></>);
+export const CompassIcon = icon("compass", <><path d="M8 3h8l5 5v8l-5 5H8l-5-5V8Z" /><path d="m16 8-2.5 5.5L8 16l2.5-5.5Z" /><Solid d="m16 8-2.5 5.5-3-3Z" /></>);
 export const DoorIcon = icon("door", <><path d="M13 3h7v18h-7" /><path d="M3 12h11M10 8l4 4-4 4" /><Solid d="M17 10.5 18.5 12 17 13.5 15.5 12Z" /></>);
+
+// Cửa hàng: túi vũ khí vát góc có quai
+export const ShopIcon = icon("shop", <><path d="M4 8h16v10l-3 3H4Z" /><path d="M8.5 11V5.5L10 4h4l1.5 1.5V11" /><Solid d="m12 13 2.5 2.5L12 18l-2.5-2.5Z" /></>);
 
 // —— Thẻ tài liệu ——
 export const BookmarkIcon = icon("bookmark", <path d="M6 3h12v18l-6-5-6 5Z" />);

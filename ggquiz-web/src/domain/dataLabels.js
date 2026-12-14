@@ -23,26 +23,6 @@ export const KNOWN_VALUES = [
   msg("Tài liệu"),
 ];
 
-// Hạng đấu và huy hiệu là hằng số do backend trả về (controllers/userController.js)
-export const RANK_VALUES = [
-  msg("Sắt"),
-  msg("Đồng"),
-  msg("Bạc"),
-  msg("Vàng"),
-  msg("Bạch Kim"),
-  msg("Kim Cương"),
-  msg("Tân binh"),
-  msg("Nhà sưu tập"),
-  msg("Thí sinh"),
-  msg("Xạ thủ"),
-  msg("Cao thủ"),
-  msg("Tạo tài khoản GGQuiz"),
-  msg("Tạo 3 bộ thẻ"),
-  msg("Tạo hoặc làm 1 bí kíp"),
-  msg("Độ chính xác ≥ 80%"),
-  msg("Đạt rank Vàng"),
-];
-
 export function gradeLabel(grade) {
   const number = /^Lớp (\d+)$/.exec(grade || "")?.[1];
   return number ? t("Lớp {number}", { number }) : t(grade);

@@ -1,12 +1,13 @@
 // Tiếng động của "Javalorant", tổng hợp bằng Web Audio; `pan` -1 (trái) … 1 (phải).
 import { isMuted, unlockAudio } from "../../../utils/gameAudio";
 import { isUiSoundOn } from "../../../utils/uiSound";
+import { sfxOutput } from "../../../utils/soundSettings";
 
 function output(ctx, pan) {
-  if (!pan || !ctx.createStereoPanner) return ctx.destination;
+  if (!pan || !ctx.createStereoPanner) return sfxOutput(ctx);
   const panner = ctx.createStereoPanner();
   panner.pan.value = pan;
-  panner.connect(ctx.destination);
+  panner.connect(sfxOutput(ctx));
   return panner;
 }
 

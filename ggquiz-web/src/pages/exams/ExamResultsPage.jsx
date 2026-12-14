@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import BackButton from "../../components/common/BackButton";
 import { ScrollText } from "../../components/icons";
 import { listExamResults } from "../../api/resultsApi";
 import { featureErrorMessage } from "../../api/featureError";
@@ -74,10 +74,7 @@ function ResultsOfExam({ examId, sessionId }) {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 text-gg-text sm:px-8">
-      <Link to={backTo} className="inline-flex items-center gap-1 text-sm font-semibold text-gg-muted hover:text-gg-text">
-        <ArrowLeft className="h-4 w-4" />
-        {data?.exam.canView ? t("Về bí kíp") : t("Trang Bí kíp luyện rồng")}
-      </Link>
+      <BackButton to={backTo} />
 
       <p className="mt-3 text-xs font-bold tracking-[0.16em] text-indigo-600 uppercase">{t("Kết quả thi")}</p>
       <h1 className="mt-1 text-3xl font-extrabold [overflow-wrap:anywhere]">{data?.exam.title || t("Bí kíp")}</h1>

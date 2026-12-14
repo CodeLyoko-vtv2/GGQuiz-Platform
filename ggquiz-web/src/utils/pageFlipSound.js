@@ -1,3 +1,4 @@
+import { sfxOutput } from "./soundSettings";
 /**
  * Tiếng lật giấy tổng hợp bằng Web Audio, không cần tệp âm thanh.
  * Bật/tắt được nhớ trong localStorage (mặc định bật).
@@ -107,7 +108,7 @@ export function playPageFlip() {
     const volume = ctx.createGain();
     volume.gain.value = 0.35;
 
-    source.connect(highpass).connect(bandpass).connect(volume).connect(ctx.destination);
+    source.connect(highpass).connect(bandpass).connect(volume).connect(sfxOutput(ctx));
     source.start(now);
   } catch {
     // Không phát được tiếng thì thôi, sách vẫn lật bình thường

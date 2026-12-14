@@ -158,35 +158,39 @@ function SidebarNav({
         {NAV_GROUPS.map((group) => (
           <div key={group.id}>
             <Divider isCollapsed={isCollapsed} />
-            <SectionTitle isCollapsed={isCollapsed}>{group.title}</SectionTitle>
-            <div className="space-y-0.5">
-              {group.items.map((item) => (
-                <NavItem key={item.id} item={item} {...itemProps} />
-              ))}
+            <div data-tour={`nav-${group.id}`}>
+              <SectionTitle isCollapsed={isCollapsed}>{group.title}</SectionTitle>
+              <div className="space-y-0.5">
+                {group.items.map((item) => (
+                  <NavItem key={item.id} item={item} {...itemProps} />
+                ))}
+              </div>
             </div>
           </div>
         ))}
 
         <Divider isCollapsed={isCollapsed} />
-        <SectionTitle isCollapsed={isCollapsed}>{t("Chế tạo nhanh")}</SectionTitle>
-        <div className="space-y-0.5">
-          {["studyset", "exam"].map((tool) => (
-            <QuickCreateMenu
-              key={tool}
-              tool={tool}
-              variant="sidebar"
-              collapsed={isCollapsed}
-              buttonClassName={itemClass(isCollapsed)}
-              onSelect={onClose}
+        <div data-tour="nav-create">
+          <SectionTitle isCollapsed={isCollapsed}>{t("Chế tạo nhanh")}</SectionTitle>
+          <div className="space-y-0.5">
+            {["studyset", "exam"].map((tool) => (
+              <QuickCreateMenu
+                key={tool}
+                tool={tool}
+                variant="sidebar"
+                collapsed={isCollapsed}
+                buttonClassName={itemClass(isCollapsed)}
+                onSelect={onClose}
+              />
+            ))}
+            <CreateBackpackButton
+              isCollapsed={isCollapsed}
+              onClick={() => {
+                onClose?.();
+                onCreateFolder?.();
+              }}
             />
-          ))}
-          <CreateBackpackButton
-            isCollapsed={isCollapsed}
-            onClick={() => {
-              onClose?.();
-              onCreateFolder?.();
-            }}
-          />
+          </div>
         </div>
       </nav>
 

@@ -3,6 +3,7 @@ const prisma = require("./prisma");
 const { HttpError, parseId } = require("./httpError");
 const sessions = require("./examSessionService");
 const notifications = require("./notificationService");
+const progress = require("./progressService");
 const { essayItemsFrom, gradeEssays } = require("./essayGradingService");
 const { normalizeAnswers } = require("../domain/examAnswers");
 const { scoreSubmission, breakdownOf } = require("../domain/participantScoring");
@@ -187,6 +188,8 @@ async function getSessionOverview(target, hostId) {
       id: participant.id,
       displayName: participant.user?.displayName || "Thí sinh",
       username: participant.user?.username || "",
+      selectedAgent: participant.user?.selectedAgent,
+      rankTier: participant.user?.rankTier,
       status: sessions.displayStatus(participant, session),
       finished,
       published,
@@ -237,6 +240,8 @@ async function getParticipantSheet(target, hostId) {
       id: participant.id,
       displayName: participant.user?.displayName || "Thí sinh",
       username: participant.user?.username || "",
+      selectedAgent: participant.user?.selectedAgent,
+      rankTier: participant.user?.rankTier,
       status: participant.status,
       submittedAt: participant.submittedAt,
       violationCount: participant.violationCount || 0,
@@ -338,6 +343,8 @@ async function saveParticipantGrade(target, hostId, body = {}) {
       }),
     ]),
   ]);
+  // Phúc khảo có thể đưa bài lên mức đạt; bài đã thưởng rồi thì không thưởng lại
+  await progress.onLiveResult(participant, result);
   return {
     message: "Đã cập nhật điểm phúc khảo và gửi thông báo cho thí sinh",
     ...(await getParticipantSheet(target, hostId)),
@@ -410,13 +417,15 @@ async function publishSession(target, hostId) {
     ),
   ]);
 
+  for (const { participant, result } of targets) await progress.onLiveResult(participant, result);
+
   return {
     message: `Đã công bố kết quả và gửi thông báo cho ${targets.length} thí sinh`,
     ...(await getSessionOverview(target, hostId)),
   };
 }
 
-/** Thần thú hộ mệnh gợi ý điểm cho các câu tự luận của một bài; không lưu, giáo viên xem rồi quyết định. */
+/** Trợ thủ AI gợi ý điểm cho các câu tự luận của một bài; không lưu, giáo viên xem rồi quyết định. */
 async function suggestGrades(target, hostId) {
   const session = await loadOwned(target, hostId);
   const participant = requireFinished(session, target.participantId);

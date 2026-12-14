@@ -1,4 +1,4 @@
-/** Kệ sách của Ngục cổ ngữ (hàm thuần túy). */
+/** Kệ sách của Thư viện Hogwarts (hàm thuần túy). */
 import { t } from "../i18n";
 
 // Kệ ảo gom sách đã công bố nhưng chưa xếp vào kệ nào
@@ -14,7 +14,6 @@ export function libraryShelves({ shelves = [], unshelved = [] } = {}) {
       id: UNSHELVED_ID,
       title: t("Sách chưa xếp kệ"),
       description: t("Những cuốn sách điện tử đang chờ được xếp lên kệ."),
-      thumbnailUrl: null,
       books: unshelved,
       bookCount: unshelved.length,
     });

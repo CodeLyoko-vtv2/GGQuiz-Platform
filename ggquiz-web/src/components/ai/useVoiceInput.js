@@ -1,6 +1,7 @@
 // Nhập bằng giọng nói qua bộ nhận diện có sẵn của trình duyệt (Chrome, Edge, Safari), không qua máy chủ.
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import useHoldBgm from "../../hooks/useHoldBgm";
 
 const SILENCE_MS = 3000; // ngưng nói chừng này thì tự dừng
 const NO_SPEECH_MS = 10000; // bấm micro mà không nói gì
@@ -28,6 +29,7 @@ function closeMeter(session) {
  */
 export default function useVoiceInput({ onTranscript, onError }) {
   const [listening, setListening] = useState(false);
+  useHoldBgm(listening);
   const sessionRef = useRef(null);
   const handlersRef = useRef({ onTranscript, onError });
 

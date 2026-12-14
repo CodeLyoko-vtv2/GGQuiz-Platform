@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
-import { Avatar, Button, Card, Input, Select, Space, Table, Tag, Typography, message } from "antd";
+import { Button, Card, Input, Select, Space, Table, Tag, Typography, message } from "antd";
 import dayjs from "dayjs";
 import api, { getApiErrorMessage } from "../api/client";
+import AgentAvatar from "../components/AgentAvatar";
+import GiftModal from "../components/GiftModal";
+import { rankLabel } from "../utils/rankLabels";
 
 export default function UsersPage() {
   const [rows, setRows] = useState([]);
@@ -12,6 +15,7 @@ export default function UsersPage() {
   const [role, setRole] = useState();
   const [status, setStatus] = useState();
   const [loading, setLoading] = useState(false);
+  const [gifting, setGifting] = useState(null);
 
   async function load() {
     setLoading(true);
@@ -91,7 +95,7 @@ export default function UsersPage() {
         </Space>
         <Table
           rowKey="id"
-          scroll={{ x: 950 }}
+          scroll={{ x: 1330 }}
           loading={loading}
           dataSource={rows}
           pagination={{
@@ -110,7 +114,7 @@ export default function UsersPage() {
               title: "Tên hiển thị",
               render: (_, row) => (
                 <Space>
-                  <Avatar src={row.avatar || undefined}>{Array.from(row.displayName || "")[0]}</Avatar>
+                  <AgentAvatar user={row} />
                   <div>
                     <div>{row.displayName}</div>
                     <Typography.Text type="secondary">{row.email}</Typography.Text>
@@ -142,6 +146,22 @@ export default function UsersPage() {
               ),
             },
             {
+              title: "Hạng",
+              width: 150,
+              render: (_, row) => (
+                <div>
+                  <div>{rankLabel(row.rankTier)}</div>
+                  <Typography.Text type="secondary">{(row.xp || 0).toLocaleString("vi-VN")} XP</Typography.Text>
+                </div>
+              ),
+            },
+            {
+              title: "GGCoin",
+              dataIndex: "ggCoin",
+              width: 100,
+              render: (value) => (value || 0).toLocaleString("vi-VN"),
+            },
+            {
               title: "Ngày đăng ký",
               dataIndex: "createdAt",
               width: 130,
@@ -159,21 +179,34 @@ export default function UsersPage() {
             },
             {
               title: "",
-              width: 100,
+              width: 230,
               render: (_, row) => (
-                <Button
-                  danger={row.status !== "banned"}
-                  onClick={() =>
-                    patch(row.id, { status: row.status === "banned" ? "active" : "banned" })
-                  }
-                >
-                  {row.status === "banned" ? "Mở khóa" : "Khóa"}
-                </Button>
+                <Space>
+                  <Button onClick={() => setGifting(row)}>Tặng GGCoin</Button>
+                  <Button
+                    danger={row.status !== "banned"}
+                    onClick={() =>
+                      patch(row.id, { status: row.status === "banned" ? "active" : "banned" })
+                    }
+                  >
+                    {row.status === "banned" ? "Mở khóa" : "Khóa"}
+                  </Button>
+                </Space>
               ),
             },
           ]}
         />
       </Card>
+      {gifting ? (
+        <GiftModal
+          user={gifting}
+          onClose={() => setGifting(null)}
+          onDone={() => {
+            setGifting(null);
+            load();
+          }}
+        />
+      ) : null}
     </div>
   );
 }

@@ -6,6 +6,9 @@ import { getApiErrorMessage } from "../../api/client";
 import { createLiveSession } from "../../api/liveExamApi";
 import { t } from "../../i18n";
 import ThematicLoader from "../common/ThematicLoader";
+import Padlock from "../shop/Padlock";
+import { openIfLocked } from "../shop/unlockStore";
+import useFeatureLock from "../../hooks/useFeatureLock";
 
 const primaryClass =
   "gg-btn-primary px-6 py-2.5 text-sm whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-60";
@@ -31,6 +34,7 @@ function ActionCard({ eyebrow, icon: Icon, description, children }) {
 function ExamActionCards({ examId, isOwner }) {
   const navigate = useNavigate();
   const [hosting, setHosting] = useState(false);
+  const unlimited = useFeatureLock("unlimited_live");
 
   const host = async () => {
     if (hosting) return;
@@ -40,6 +44,7 @@ function ExamActionCards({ examId, isOwner }) {
       navigate(`/live/${session.id}`);
     } catch (error) {
       toast.error(getApiErrorMessage(error));
+      openIfLocked(error);
       setHosting(false);
     }
   };
@@ -68,6 +73,16 @@ function ExamActionCards({ examId, isOwner }) {
               {hosting ? <ThematicLoader size="inline" /> : <ShieldCheck className="h-4 w-4" />}
               {hosting ? t("Đang mở phòng...") : t("Tổ chức thi")}
             </button>
+            {unlimited.locked ? (
+              <button
+                type="button"
+                onClick={unlimited.open}
+                className="mt-2 flex w-full items-center justify-center gap-1.5 text-xs font-semibold text-gg-muted hover:text-gg-text"
+              >
+                <Padlock className="gg-padlock--mini h-4 w-4" />
+                {t("Mỗi bí kíp tổ chức 1 lần. Mở khóa vô hạn")}
+              </button>
+            ) : null}
           </ActionCard>
           <ActionCard
             eyebrow={t("Quản lý đánh giá")}

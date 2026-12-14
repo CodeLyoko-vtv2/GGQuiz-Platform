@@ -39,7 +39,7 @@ async function sendInBatches(type, id, emails, onProgress) {
 }
 
 /** Ô dán danh sách email, bộ đếm và nút gửi của hộp Chia sẻ. */
-function EmailShareForm({ type, resourceId, inputRef }) {
+function EmailShareForm({ type, resourceId, inputRef, onShared }) {
   const [text, setText] = useState("");
   const [progress, setProgress] = useState(null); // { done, total } khi đang gửi
   const [status, setStatus] = useState(null); // { tone: "error" | "success", text }
@@ -73,6 +73,7 @@ function EmailShareForm({ type, resourceId, inputRef }) {
     const result = await sendInBatches(type, resourceId, emails, (done) => {
       if (aliveRef.current) setProgress({ done, total });
     });
+    if (result.sent.length) onShared?.();
     if (aliveRef.current) {
       setProgress(null);
       // Giữ lại địa chỉ hỏng hoặc sai định dạng để sửa rồi gửi lại

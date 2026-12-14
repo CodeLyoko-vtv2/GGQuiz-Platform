@@ -25,7 +25,10 @@ import QuizMode from "./pages/QuizMode";
 import Register from "./pages/Register";
 import SearchResults from "./pages/SearchResults";
 import StudySetDetail from "./pages/StudySetDetail";
-import UserProfile from "./pages/UserProfile";
+import OwnProfileRedirect from "./pages/OwnProfileRedirect";
+import RewardHost from "./components/rewards/RewardHost";
+import AchievementHost from "./components/achievements/AchievementHost";
+import Achievements from "./pages/Achievements";
 import VerifyEmail from "./pages/VerifyEmail";
 import ExamList from "./pages/exams/ExamList";
 import CreateExam from "./pages/exams/CreateExam";
@@ -42,6 +45,8 @@ import GradingSheet from "./pages/grading/GradingSheet";
 import StudyPlanner from "./pages/StudyPlanner";
 import CalendarSettings from "./pages/CalendarSettings";
 import FlashcardDashboard from "./pages/FlashcardDashboard";
+import Shop from "./pages/Shop";
+import { startBgm } from "./utils/bgm";
 import { UserSettingsProvider } from "./context/UserSettingsContext";
 import ProfileHost from "./components/profile/ProfileHost";
 import CurriculumLibrary from "./pages/curriculum/CurriculumLibrary";
@@ -154,11 +159,14 @@ function MovedRoute({ to }) {
 function App() {
   // Đổi ngôn ngữ thì vẽ lại cả cây (không dựng lại), nên mọi t() lấy bản dịch mới
   useLocale();
+  useEffect(startBgm, []);
 
   return (
     <BrowserRouter>
       <UserSettingsProvider>
       <ProfileHost />
+      <RewardHost />
+      <AchievementHost />
       <Toaster
         position="top-right"
         containerStyle={{ top: 68 }}
@@ -208,6 +216,7 @@ function App() {
           <Route path="/set/:id/quiz" element={<QuizMode />} />
           {/* Hồ sơ người dùng: công khai để bấm từ tên tác giả của học phần */}
           <Route path="/u/:username" element={<ProfilePage />} />
+          <Route path="/u/:username/achievements" element={<Achievements />} />
           {/* Liên kết cũ theo id: chuyển sang /u/:username */}
           <Route path="/user/:id" element={<ProfilePage />} />
           {/* Thư mục công khai / chỉ có liên kết xem được khi chưa đăng nhập; quyền do máy chủ kiểm tra */}
@@ -255,9 +264,12 @@ function App() {
             <Route path="/inventory" element={<Inventory />} />
             {/* Kho cá nhân từng nằm ở /library */}
             <Route path="/library" element={<MovedRoute to="/inventory" />} />
-            <Route path="/profile" element={<UserProfile />} />
+            <Route path="/profile" element={<OwnProfileRedirect />} />
+            <Route path="/achievements" element={<Achievements />} />
+            <Route path="/hall-of-legends" element={<Navigate to="/" replace />} />
             <Route path="/search" element={<SearchResults />} />
             <Route path="/flashcards" element={<FlashcardDashboard />} />
+            <Route path="/shop" element={<Shop />} />
             <Route path="/practice-tests" element={<ExamList />} />
             <Route path="/exams" element={<Navigate to="/practice-tests" replace />} />
             <Route path="/exams/create" element={<CreateExam />} />

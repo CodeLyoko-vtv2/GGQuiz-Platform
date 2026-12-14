@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import Padlock from "../shop/Padlock";
+import useFeatureLock from "../../hooks/useFeatureLock";
+import { FREE_BACKPACK_STAGES } from "../../domain/shop";
 import { X } from "../icons";
 import DeckTab from "./DeckTab";
 import GameTab from "./GameTab";
@@ -25,6 +28,7 @@ function EquipModal({ items, onEquip, onUnequip, onClose }) {
   const [tab, setTab] = useState(TABS[0].key);
   // Đang ghi thì khóa các nút để không trang bị hai lần
   const [busy, setBusy] = useState(false);
+  const unlimited = useFeatureLock("unlimited_backpack");
   const { Panel } = TABS.find((entry) => entry.key === tab);
 
   useEffect(() => {
@@ -82,7 +86,17 @@ function EquipModal({ items, onEquip, onUnequip, onClose }) {
           <Panel key={tab} {...panelProps} />
         </div>
 
-        <div className="flex justify-end border-t border-gg-border px-5 py-3">
+        <div className="flex flex-wrap items-center justify-end gap-3 border-t border-gg-border px-5 py-3">
+          {unlimited.locked ? (
+            <button
+              type="button"
+              onClick={unlimited.open}
+              className="mr-auto flex items-center gap-1.5 text-sm font-semibold text-gg-muted hover:text-gg-text"
+            >
+              <Padlock className="gg-padlock--mini h-5 w-5" />
+              {t("Đang dùng {used}/{limit} chặng. Mở khóa vô hạn", { used: items.length, limit: FREE_BACKPACK_STAGES })}
+            </button>
+          ) : null}
           <button type="button" onClick={onClose} className="gg-btn-primary px-6 py-2.5 text-sm">
             {t("Hoàn tất")}
           </button>

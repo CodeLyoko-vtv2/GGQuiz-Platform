@@ -4,6 +4,8 @@
 @import "./styles/valorant.css";
 @import "./styles/fantasy.css";
 @import "./styles/bookshelf.css";
+@import "./styles/deckStack.css";
+@import "./styles/examScroll.css";
 @import "./styles/hud.css";
 @import "./styles/cardHand.css";
 @import "./styles/study.css";
@@ -13,6 +15,13 @@
 @import "./styles/planner.css";
 @import "./styles/assistantScroll.css";
 @import "./styles/breadSlice.css";
+@import "./styles/tour.css";
+@import "./styles/agents.css";
+@import "./styles/profileStage.css";
+@import "./styles/shop.css";
+@import "./styles/companion.css";
+@import "./styles/achievements.css";
+@import "./styles/leaderboard.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 /* Theo chiều cao cửa sổ, cho thanh điều hướng bên trái */
@@ -257,7 +266,7 @@ button[data-cursor="grab"].is-grabbing {
   pointer-events: none;
 }
 
-/* —— Thần thú hộ mệnh: nội dung tin nhắn —— */
+/* —— Trợ thủ linh thú: nội dung tin nhắn —— */
 .ai-chat-markdown {
   font-size: 0.875rem;
   line-height: 1.55;

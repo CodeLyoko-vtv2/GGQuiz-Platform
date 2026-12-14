@@ -79,7 +79,14 @@ api.interceptors.request.use((config) => {
 });
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    // Thao tác vừa được thưởng XP / GGCoin: components/rewards/RewardHost báo cho người dùng
+    const reward = response.data?.reward;
+    if (reward?.xp || reward?.coin) {
+      window.dispatchEvent(new CustomEvent("ggquiz:reward", { detail: reward }));
+    }
+    return response;
+  },
   (error) => {
     const status = error.response?.status;
     const message = error.response?.data?.message || "";

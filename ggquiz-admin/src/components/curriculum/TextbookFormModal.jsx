@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AutoComplete, Button, Col, Form, Input, InputNumber, Modal, Row, Select, Space, Switch, Typography, Upload, message } from "antd";
 import { FilePdfOutlined, PictureOutlined, UploadOutlined } from "@ant-design/icons";
 import { getApiErrorMessage, mediaUrl, uploadAdminFile } from "../../api/client";
@@ -10,6 +10,17 @@ import ThematicLoader from "../loader/ThematicLoader";
 
 const asOptions = (list) => list.map((value) => ({ value, label: value }));
 
+/** Ảnh trong khay nhớ tạm (chép từ PDF, chụp màn hình) hoặc đang kéo thả, dưới dạng File. */
+function imageFrom(dataTransfer) {
+  const item = [...(dataTransfer?.items || [])].find(
+    (entry) => entry.kind === "file" && entry.type.startsWith("image/")
+  );
+  const blob = item?.getAsFile();
+  if (!blob) return null;
+  const extension = blob.type.split("/")[1].replace("jpeg", "jpg").replace(/\W.*$/, "");
+  return new File([blob], `anh-bia-${Date.now()}.${extension}`, { type: blob.type });
+}
+
 /** Thêm hoặc sửa thông tin sách, tải ảnh bìa và tệp PDF. `book` rỗng là thêm mới. */
 export default function TextbookFormModal({ book, onClose, onSaved }) {
   const [form] = Form.useForm();
@@ -19,6 +30,9 @@ export default function TextbookFormModal({ book, onClose, onSaved }) {
   const [pdfUrl, setPdfUrl] = useState(book?.pdfUrl || "");
   const [totalPages, setTotalPages] = useState(book?.totalPages || 0);
   const shelves = useRemote(listBookshelves);
+  // Ảnh đang tải lên hiện ngay bằng địa chỉ tạm trong trình duyệt
+  const [preview, setPreview] = useState("");
+  const [dragging, setDragging] = useState(false);
 
   const upload = async (kind, file) => {
     setUploading(kind);
@@ -38,11 +52,48 @@ export default function TextbookFormModal({ book, onClose, onSaved }) {
     }
   };
 
+  const uploadCover = async (file) => {
+    if (uploading) {
+      message.info("Đang tải tệp trước, hãy thử lại sau giây lát");
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    setPreview(url);
+    await upload("cover", file);
+    setPreview("");
+    URL.revokeObjectURL(url);
+  };
+
+  // Ctrl+V ở bất cứ đâu trên hộp thoại; dán chữ vào ô nhập thì vẫn như thường
+  const pasteCover = useRef(uploadCover);
+  useEffect(() => {
+    pasteCover.current = uploadCover;
+  });
+  useEffect(() => {
+    const onPaste = (event) => {
+      const file = imageFrom(event.clipboardData);
+      if (!file) return;
+      event.preventDefault();
+      pasteCover.current(file);
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, []);
+
+  const dropCover = (event) => {
+    event.preventDefault();
+    setDragging(false);
+    const file = imageFrom(event.dataTransfer);
+    if (file) uploadCover(file);
+    else message.warning("Chỉ kéo thả được tệp ảnh");
+  };
+
   const uploadProps = (kind, accept) => ({
     accept,
     showUploadList: false,
     beforeUpload: (file) => {
-      upload(kind, file);
+      if (kind === "cover") uploadCover(file);
+      else upload(kind, file);
       return false;
     },
   });
@@ -127,10 +178,26 @@ export default function TextbookFormModal({ book, onClose, onSaved }) {
           />
         </Form.Item>
 
-        <Form.Item label="Ảnh bìa">
-          <Space align="start">
-            <div className="book-thumb book-thumb-large">
-              {coverUrl ? <img src={mediaUrl(coverUrl)} alt="Ảnh bìa" /> : <PictureOutlined />}
+        <Form.Item label="Ảnh bìa" extra="Kéo thả ảnh, chọn tệp, hoặc nhấn Ctrl + V để dán trực tiếp ảnh từ PDF">
+          <Space
+            align="start"
+            onDragOver={(event) => {
+              event.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setDragging(false);
+            }}
+            onDrop={dropCover}
+          >
+            {/* Bấm vào ô rồi Ctrl+V để dán */}
+            <div
+              className={`book-thumb book-thumb-large book-thumb-drop${dragging ? " is-dragging" : ""}`}
+              tabIndex={0}
+              role="group"
+              aria-label="Ô ảnh bìa: dán hoặc kéo thả ảnh vào đây"
+            >
+              {preview || coverUrl ? <img src={preview || mediaUrl(coverUrl)} alt="Ảnh bìa" /> : <PictureOutlined />}
             </div>
             <Space direction="vertical">
               <Upload {...uploadProps("cover", "image/*")}>

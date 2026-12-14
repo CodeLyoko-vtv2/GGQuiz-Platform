@@ -7,6 +7,9 @@ import { loadRecords } from "../../utils/gameRecords";
 import "./games.css";
 import ThematicLoader from "../common/ThematicLoader";
 import { t } from "../../i18n";
+import useHoldBgm from "../../hooks/useHoldBgm";
+import useFeatureLock from "../../hooks/useFeatureLock";
+import { openUnlock } from "../shop/unlockStore";
 
 // Màn chơi của từng trò trong gameCatalog: chỉ tải mã khi người chơi mở
 const SCREENS = {
@@ -19,11 +22,20 @@ const SCREENS = {
 /** Khu "Trò chơi luyện 4 kỹ năng": băng chuyền thẻ trò chơi và màn chơi đang mở. */
 function GameSection({ setId, cards, sourceLanguage, targetLanguages, isOwner, autoGame, onOpenChange }) {
   // `autoGame`: mở thẳng một trò khi đến từ một chặng trên lộ trình hành trang
-  const [activeId, setActiveId] = useState(() => (cards.length && findGame(autoGame) ? autoGame : null));
+  const [chosenId, setActiveId] = useState(() => (cards.length && findGame(autoGame) ? autoGame : null));
+  const locks = {
+    game_bang_bang: useFeatureLock("game_bang_bang").locked,
+    game_wind_blade: useFeatureLock("game_wind_blade").locked,
+  };
+  const isLocked = (id) => Boolean(locks[findGame(id)?.lock]);
+  // Trò đang khóa thì không mở, kể cả khi đến thẳng từ một chặng hành trang (?game=)
+  const activeId = chosenId && !isLocked(chosenId) ? chosenId : null;
   const [records, setRecords] = useState(() => loadRecords(setId));
   const [edges, setEdges] = useState({ start: true, end: false });
   const trackRef = useRef(null);
   const Screen = activeId ? SCREENS[activeId] : null;
+  // Trò chơi có tiếng riêng nên nhạc nền tạm dừng
+  useHoldBgm(Boolean(activeId));
 
   function updateEdges() {
     const track = trackRef.current;
@@ -42,6 +54,12 @@ function GameSection({ setId, cards, sourceLanguage, targetLanguages, isOwner, a
   useEffect(() => {
     onOpenChange?.(activeId !== null);
   }, [activeId, onOpenChange]);
+
+  // Đến từ chặng hành trang mà trò còn khóa: hỏi mở khóa ngay
+  useEffect(() => {
+    if (autoGame && isLocked(autoGame)) openUnlock(findGame(autoGame).lock);
+    // Chỉ hỏi một lần khi vào trang
+  }, [autoGame]);
 
   // Rời học phần khi đang chơi (nút Back của trình duyệt) thì báo trang là đã đóng trò chơi
   useEffect(() => () => onOpenChange?.(false), [onOpenChange]);
@@ -86,7 +104,13 @@ function GameSection({ setId, cards, sourceLanguage, targetLanguages, isOwner, a
         <div className="min-w-0 flex-1">
           <div ref={trackRef} className="gg-game-track" onScroll={updateEdges}>
             {GAMES.map((game) => (
-              <GameCard key={game.id} game={game} record={records[game.id]} onOpen={() => open(game.id)} />
+              <GameCard
+                key={game.id}
+                game={game}
+                record={records[game.id]}
+                locked={isLocked(game.id)}
+                onOpen={() => open(game.id)}
+              />
             ))}
           </div>
         </div>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { Lock, Mic, Square } from "lucide-react";
 import { t } from "../../i18n";
+import useHoldBgm from "../../hooks/useHoldBgm";
 
 function formatClock(total) {
   const safe = Math.max(0, total);
@@ -25,6 +26,7 @@ function readAsDataUrl(blob) {
  */
 function SpeakingRecorder({ value, onChange, readOnly = false, attempts = null, attemptId }) {
   const [recording, setRecording] = useState(false);
+  useHoldBgm(recording);
   const [starting, setStarting] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [levels, setLevels] = useState(() => Array(16).fill(8));

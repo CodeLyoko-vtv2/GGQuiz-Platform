@@ -1,4 +1,4 @@
-// Thần thú hộ mệnh biên soạn bản nháp học phần / đề thi. Chỉ trả bản nháp, không ghi vào cơ sở dữ liệu:
+// Trợ thủ đang chủ chiến biên soạn bản nháp học phần / đề thi. Chỉ trả bản nháp, không ghi vào cơ sở dữ liệu:
 // người dùng xem trước rồi lưu qua POST /studysets hoặc POST /exams như khi tạo thủ công.
 const {
   GEMINI_MODELS,
@@ -18,6 +18,7 @@ const {
   draftLanguageRule,
   buildStudySetDraft,
 } = require("../domain/studySetContent");
+const { companionName, personaPrompt } = require("../domain/companions");
 
 const MAX_QUESTIONS = 60;
 // Trình duyệt chờ tối đa 150 giây
@@ -30,7 +31,7 @@ const OPEN_TYPES = new Set(["word_form", "sentence_rewrite", "writing", "speakin
 const PASSAGE_TYPES = new Set(["cloze", "reading"]);
 
 const COMMON_RULES = `Quy tắc chung:
-- Bạn là "Thần thú hộ mệnh GGQuiz", giúp học sinh, sinh viên Việt Nam biên soạn nội dung học tập.
+- Bạn giúp học sinh, sinh viên Việt Nam biên soạn nội dung học tập.
 - LUÔN trả về DUY NHẤT một đối tượng JSON đúng mẫu, không markdown, không giải thích ngoài JSON.
 - Nếu người dùng CHƯA cho biết chủ đề và cũng không có tài liệu, ảnh, đường link nào để dựa vào, hoặc họ đang hỏi chuyện khác: trả về {"action":"ask","message":"..."} với message là một câu hỏi (hoặc câu trả lời) ngắn gọn, thân thiện.
 - Đã có chủ đề hoặc tài liệu thì biên soạn NGAY, không hỏi thêm: thiếu cấp độ, số lượng, thời gian thì tự chọn mức hợp lý.
@@ -210,7 +211,11 @@ exports.draftContent = async (req, res) => {
 
     // Ngôn ngữ chọn ở khung tùy chọn nhanh được dặn thêm cho model và áp lại lên bản nháp
     const languages = readDraftLanguages(req.body?.languages);
-    const systemInstruction = [INSTRUCTIONS[type], type === "studyset" ? draftLanguageRule(languages) : ""]
+    const systemInstruction = [
+      personaPrompt(req.companion),
+      INSTRUCTIONS[type],
+      type === "studyset" ? draftLanguageRule(languages) : "",
+    ]
       .filter(Boolean)
       .join("\n\n");
 
@@ -262,7 +267,7 @@ exports.draftContent = async (req, res) => {
     if (!output) {
       console.error("Draft content failed:", lastError?.message);
       return res.status(502).json({
-        message: `Thần thú hộ mệnh chưa soạn được ${type === "exam" ? "bí kíp" : "bộ thẻ"} lúc này. Vui lòng thử lại sau.`,
+        message: `${companionName(req.companion)} chưa soạn được ${type === "exam" ? "bí kíp" : "bộ thẻ"} lúc này. Vui lòng thử lại sau.`,
       });
     }
     // Có đường link không đọc được thì báo để người dùng biết bản nháp không dựa trên trang đó

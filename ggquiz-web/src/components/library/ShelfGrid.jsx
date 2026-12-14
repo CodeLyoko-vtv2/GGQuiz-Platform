@@ -5,15 +5,16 @@ import ShelfCard from "./ShelfCard";
 import { shelfPath } from "../../domain/bookshelf";
 import { playUiSound } from "../../utils/uiSound";
 
-// Nhịp chuyển cảnh: kệ tiến lại gần xong thì mở vào bên trong
-const OPEN_MS = 450;
-const EASE = [0.22, 1, 0.36, 1];
-const REST = { x: 0, y: 0, scale: 1, opacity: 1, filter: "blur(0px)", zIndex: 0 };
+// Nhịp chuyển cảnh: tủ lao vào giữa màn hình rồi mở vào bên trong
+const OPEN_MS = 480;
+const EASE = [0.55, 0, 0.2, 1];
+// Chỉ đổi transform và opacity: làm mờ cả lưới tủ sách thì giật khi có nhiều kệ
+const REST = { x: 0, y: 0, scale: 1, opacity: 1, zIndex: 0 };
 
 /** Lưới kệ sách. `returnFrom` là kệ vừa rời đi: nó thu lùi về chỗ cũ. */
-function ShelfGrid({ shelves, returnFrom }) {
+function ShelfGrid({ shelves, returnFrom, badgeFor }) {
   const navigate = useNavigate();
-  const { opening, open: zoomOpen, reducedMotion } = useZoomOpen({ duration: OPEN_MS, maxScale: 1.7 });
+  const { opening, open: zoomOpen, reducedMotion } = useZoomOpen({ duration: OPEN_MS, maxScale: 2.8 });
 
   const open = (shelf, element) => {
     if (opening) return;
@@ -23,8 +24,9 @@ function ShelfGrid({ shelves, returnFrom }) {
 
   const animationFor = (shelf) => {
     if (!opening) return REST;
-    if (opening.id === shelf.id) return { ...REST, x: opening.x, y: opening.y, scale: opening.scale, zIndex: 30 };
-    return { ...REST, scale: 0.86, opacity: 0.12, filter: "blur(3px)" };
+    if (opening.id !== shelf.id) return { ...REST, scale: 0.86, opacity: 0.1 };
+    const { x, y, scale } = opening;
+    return { ...REST, x, y, scale, opacity: [1, 1, 0], zIndex: 40 };
   };
 
   const entrance = (shelf) => {
@@ -38,11 +40,13 @@ function ShelfGrid({ shelves, returnFrom }) {
         <Motion.li
           key={shelf.id}
           className="relative"
+          data-tour={index === 0 ? "shelf-first" : undefined}
           initial={entrance(shelf)}
           animate={animationFor(shelf)}
           transition={{ duration: OPEN_MS / 1000, ease: EASE }}
         >
-          <ShelfCard shelf={shelf} index={index} onOpen={open} />
+          {badgeFor?.(shelf)}
+          <ShelfCard shelf={shelf} index={index} opening={opening?.id === shelf.id} onOpen={open} />
         </Motion.li>
       ))}
     </ul>

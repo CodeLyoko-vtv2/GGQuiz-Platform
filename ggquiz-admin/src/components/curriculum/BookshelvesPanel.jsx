@@ -6,11 +6,9 @@ import {
   ArrowUpOutlined,
   DeleteOutlined,
   EditOutlined,
-  FileImageOutlined,
   PlusOutlined,
 } from "@ant-design/icons";
 import { useAuth } from "../../auth/AuthContext";
-import { mediaUrl } from "../../api/client";
 import { deleteBookshelf, listBookshelves, moveBookshelf, updateBookshelf } from "../../api/curriculumApi";
 import useRemote from "../../hooks/useRemote";
 import { runAction } from "../../utils/runAction";
@@ -32,15 +30,6 @@ export default function BookshelvesPanel() {
   };
 
   const columns = [
-    {
-      title: "Ảnh bìa",
-      width: 116,
-      render: (_, shelf) => (
-        <div className="book-thumb book-thumb-shelf">
-          {shelf.thumbnailUrl ? <img src={mediaUrl(shelf.thumbnailUrl)} alt="" /> : <FileImageOutlined />}
-        </div>
-      ),
-    },
     {
       title: "Tên kệ",
       render: (_, shelf) => (
@@ -123,7 +112,7 @@ export default function BookshelvesPanel() {
   return (
     <div>
       <Space style={{ width: "100%", justifyContent: "space-between", marginBottom: 16 }} wrap>
-        <Typography.Text type="secondary">Kệ đang ẩn thì cả kệ và sách trên kệ không hiện ở Ngục cổ ngữ.</Typography.Text>
+        <Typography.Text type="secondary">Kệ đang ẩn thì cả kệ và sách trên kệ không hiện ở Thư viện Hogwarts.</Typography.Text>
         <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditing({ shelf: null })}>
           Tạo kệ mới
         </Button>
@@ -139,7 +128,7 @@ export default function BookshelvesPanel() {
           dataSource={shelves}
           columns={columns}
           pagination={false}
-          scroll={{ x: 800 }}
+          scroll={{ x: 680 }}
           locale={{ emptyText: "Chưa có kệ sách nào. Bấm “Tạo kệ mới” để bắt đầu." }}
         />
       </Card>

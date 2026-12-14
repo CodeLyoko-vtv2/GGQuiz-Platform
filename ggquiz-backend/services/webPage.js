@@ -1,4 +1,4 @@
-// Đọc nội dung chữ của một trang web công khai: làm ngữ cảnh cho Thần thú hộ mệnh và để dịch trang web.
+// Đọc nội dung chữ của một trang web công khai: làm ngữ cảnh cho trợ thủ AI và để dịch trang web.
 //
 // Đường link do người dùng gõ nên máy chủ phải tự bảo vệ: chỉ truy cập địa chỉ công khai (kiểm tra
 // ngay lúc kết nối và ở từng lần chuyển hướng), giới hạn dung lượng, thời gian và số lần chuyển hướng.

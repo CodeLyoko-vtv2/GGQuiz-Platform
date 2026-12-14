@@ -2,7 +2,7 @@
  * Quy tắc điểm của một bài nộp thi thật (hàm thuần túy).
  *
  * `grading.items[questionId]` = { score (thang 10) | null, override?, comment, ... }:
- *  - câu chấm tay: score là điểm giáo viên (hoặc Thần thú hộ mệnh) nhập;
+ *  - câu chấm tay: score là điểm giáo viên (hoặc AI gợi ý) nhập;
  *  - câu tự động: chỉ tính score khi override = true (giáo viên chấm lại sau phúc khảo).
  */
 const { scoreExam, isManualQuestion, toTenScale, PART_MAX_POINTS } = require("./examScoringEngine");

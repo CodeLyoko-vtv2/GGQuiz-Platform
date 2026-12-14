@@ -46,7 +46,7 @@ function canSeeInFolder(content, folder, userId) {
   return content.visibility === "public";
 }
 
-// Sách chỉ hiện khi đã công bố và không nằm trên kệ đang ẩn, như ở Ngục cổ ngữ
+// Sách chỉ hiện khi đã công bố và không nằm trên kệ đang ẩn, như ở Thư viện Hogwarts
 const READABLE_TEXTBOOK = {
   isPublished: true,
   OR: [{ bookshelfId: null }, { bookshelf: { isPublished: true } }],

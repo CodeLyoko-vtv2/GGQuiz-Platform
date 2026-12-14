@@ -110,7 +110,7 @@ function EditExam() {
   const shareUrl = `${window.location.origin}/exams/${id}`;
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-gg-bg px-4 py-8 text-gg-text sm:px-8">
+    <div className="gg-launcher-clear min-h-[calc(100vh-4rem)] bg-gg-bg px-4 py-8 text-gg-text sm:px-8">
       <form onSubmit={handleSubmit} className="mx-auto max-w-3xl">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div>

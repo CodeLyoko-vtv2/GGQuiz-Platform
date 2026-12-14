@@ -97,7 +97,7 @@ function EventDetailPopover({
     const el = ref.current;
     const { offsetWidth: width, offsetHeight: height } = el;
     const gap = 8;
-    // Giữ khung trong vùng nội dung: nằm dưới lớp của thanh bên và Thần thú hộ mệnh nên không được lấn vào
+    // Giữ khung trong vùng nội dung: nằm dưới lớp của thanh bên và Trợ thủ linh thú nên không được lấn vào
     const area = document.querySelector("main")?.getBoundingClientRect();
     const minLeft = window.scrollX + (area?.left ?? 0) + gap;
     const maxRight =

@@ -1,4 +1,4 @@
-// Thần thú hộ mệnh chấm câu tự luận (viết câu, viết luận, nói) theo thang 10 và viết nhận xét
+// Trợ thủ AI chấm câu tự luận (viết câu, viết luận, nói) theo thang 10 và viết nhận xét
 const {
   GEMINI_MODELS,
   getGenAI,
@@ -29,7 +29,7 @@ const TYPE_LABELS = {
   speaking: "Nói",
 };
 
-const SYSTEM_INSTRUCTION = `Bạn là "Thần thú hộ mệnh GGQuiz", giám khảo chấm phần tự luận (viết câu, viết luận, nói) của bí kíp cho học sinh, sinh viên Việt Nam.
+const SYSTEM_INSTRUCTION = `Bạn là giám khảo AI của GGQuiz, chấm phần tự luận (viết câu, viết luận, nói) của bí kíp cho học sinh, sinh viên Việt Nam.
 - Chấm mỗi câu theo thang điểm 10 (được lẻ 0.25), bám sát yêu cầu đề: đúng trọng tâm, ngữ pháp, từ vựng, mạch lạc; với câu nói xét thêm phát âm và độ trôi chảy.
 - Viết câu: đúng nghĩa câu gốc và đúng cấu trúc yêu cầu thì cho điểm cao, dù khác đáp án tham khảo.
 - Lạc đề hoặc không liên quan: 0 đến 2 điểm. Bài trống hoặc vô nghĩa: 0 điểm.
@@ -60,7 +60,7 @@ function parseAudio(value) {
   return { mimeType, data: match[2] };
 }
 
-/** Các câu tự luận đã trả lời, kèm đề bài, để gửi cho Thần thú hộ mệnh chấm. */
+/** Các câu tự luận đã trả lời, kèm đề bài, để gửi cho AI chấm. */
 function essayItemsFrom(questions, answers) {
   return (questions || [])
     .map((question, index) => ({ question, number: index + 1 }))
@@ -219,7 +219,7 @@ async function gradeEssays({ examTitle, items }) {
   try {
     genAI = getGenAI();
   } catch {
-    throw new HttpError(502, "Máy chủ chưa cấu hình Thần thú hộ mệnh (thiếu GEMINI_API_KEY).");
+    throw new HttpError(502, "Máy chủ chưa cấu hình AI (thiếu GEMINI_API_KEY).");
   }
 
   const grades = {};
@@ -231,7 +231,7 @@ async function gradeEssays({ examTitle, items }) {
     overall = overall || output.overall;
   }
   if (!Object.keys(grades).length) {
-    throw new HttpError(502, "Thần thú hộ mệnh chưa chấm được phần tự luận lúc này. Vui lòng thử lại sau.");
+    throw new HttpError(502, "Trợ thủ linh thú chưa chấm được phần tự luận lúc này. Vui lòng thử lại sau.");
   }
   return { grades, overall };
 }

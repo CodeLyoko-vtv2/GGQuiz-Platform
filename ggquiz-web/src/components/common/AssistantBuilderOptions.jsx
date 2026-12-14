@@ -171,7 +171,7 @@ function ExamOptions({ value, onChange }) {
   );
 }
 
-/** Thanh tùy chọn nhanh phía trên ô nhập của Thần thú hộ mệnh khi đang tạo học phần / đề thi. */
+/** Thanh tùy chọn nhanh phía trên ô nhập của Trợ thủ linh thú khi đang tạo học phần / đề thi. */
 function AssistantBuilderOptions({ tool, value = {}, onChange }) {
   const [open, setOpen] = useState(true);
   const Fields = tool === "exam" ? ExamOptions : StudySetOptions;

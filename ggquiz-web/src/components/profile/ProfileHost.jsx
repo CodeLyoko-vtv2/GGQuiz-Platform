@@ -1,13 +1,17 @@
+import CoinGuideModal from "../rewards/CoinGuideModal";
+import TopUpModal from "../shop/TopUpModal";
+import UnlockDialog from "../shop/UnlockDialog";
 import HelpModal from "./HelpModal";
-import PremiumModal from "./PremiumModal";
 import SettingsModal from "./SettingsModal";
 
 function ProfileHost() {
   return (
     <>
       <SettingsModal />
-      <PremiumModal />
+      <UnlockDialog />
+      <TopUpModal />
       <HelpModal />
+      <CoinGuideModal />
     </>
   );
 }

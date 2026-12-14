@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import toast from "react-hot-toast";
 import { Backpack } from "../components/icons";
 import CreateGlyph from "../components/common/CreateGlyph";
 import api, { getApiErrorMessage } from "../api/client";
+import { listSavedBackpacks } from "../api/folderApi";
 import ResourceActionMenu from "../components/common/ResourceActionMenu";
 import CreateFolderModal from "../components/CreateFolderModal";
 import BackpackGrid from "../components/backpack/BackpackGrid";
@@ -13,6 +15,11 @@ import LibraryFilterDropdown, {
 import { FEATURES } from "../domain/features";
 import { t } from "../i18n";
 import ThematicLoader from "../components/common/ThematicLoader";
+import TourButton from "../components/tour/TourButton";
+import useAutoTour from "../components/tour/useAutoTour";
+import LocalSearch from "../components/common/LocalSearch";
+import NoMatch from "../components/common/NoMatch";
+import { authorFields, matcher } from "../domain/textSearch";
 
 function folderActivityTime(folder) {
   const candidates = [folder.lastAccessedAt, folder.updatedAt, folder.createdAt]
@@ -44,8 +51,12 @@ function Inventory() {
   const [folders, setFolders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [savedFolders, setSavedFolders] = useState([]);
   const [createOpen, setCreateOpen] = useState(createFolder);
   const [sort, setSort] = useState("recent");
+  const [query, setQuery] = useState("");
+
+  useAutoTour("inventory", !loading && !createOpen);
 
   useEffect(() => {
     setCreateOpen(createFolder);
@@ -68,6 +79,13 @@ function Inventory() {
     };
 
     fetchFolders();
+    listSavedBackpacks()
+      .then((list) => {
+        if (!cancelled) setSavedFolders(list);
+      })
+      .catch((err) => {
+        if (!cancelled) toast.error(getApiErrorMessage(err), { id: "saved-backpacks" });
+      });
     return () => {
       cancelled = true;
     };
@@ -77,6 +95,11 @@ function Inventory() {
     () => sortFolders(folders, sort),
     [folders, sort]
   );
+
+  const matches = matcher(query);
+  const shownFolders = sortedFolders.filter((folder) => matches(folder.name));
+  const shownSaved = savedFolders.filter((folder) => matches(folder.name, ...authorFields(folder.owner)));
+  const nothingFound = Boolean(query) && !shownFolders.length && !shownSaved.length;
 
   const closeFolderModal = () => {
     setCreateOpen(false);
@@ -109,67 +132,85 @@ function Inventory() {
               {t("Cất bộ thẻ, bí kíp vào hành trang — mọi thứ gọn gàng để bạn học tập tập trung hơn mỗi ngày.")}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setCreateOpen(true)}
-            className="gg-btn-primary shrink-0 px-5 py-3 text-sm"
-          >
-            <CreateGlyph icon={Backpack} />
-            <span className="ml-1">{t("Tạo hành trang")}</span>
-          </button>
+          <div className="flex shrink-0 flex-wrap items-stretch gap-2">
+            <TourButton id="inventory" />
+            <button
+              type="button"
+              data-tour="backpack-create"
+              onClick={() => setCreateOpen(true)}
+              className="gg-btn-primary px-5 py-3 text-sm"
+            >
+              <CreateGlyph icon={Backpack} />
+              <span className="ml-1">{t("Tạo hành trang")}</span>
+            </button>
+          </div>
         </header>
         <HudDivider className="mb-4" />
 
-        {!loading && !error && folders.length > 0 ? (
-          <div className="mb-6">
+        {!loading && !error && (folders.length > 0 || savedFolders.length > 0) ? (
+          <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <LibraryFilterDropdown
               value={sort}
               onChange={setSort}
               options={FOLDER_SORT_OPTIONS}
               prefix={t("Sắp xếp:")}
             />
+            <LocalSearch onSearch={setQuery} placeholder={t("Tìm theo tên hành trang, tác giả...")} />
           </div>
         ) : null}
 
-        {loading ? (
-          <ThematicLoader label={t("Đang tải hành trang...")} />
-        ) : error ? (
-          <p className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-700">
-            {error}
-          </p>
-        ) : folders.length === 0 ? (
-          <div className="gg-empty px-6 py-16 text-center">
-            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-purple-50 text-purple-600">
-              <Backpack className="h-7 w-7" />
-            </div>
-            <p className="text-lg font-bold text-slate-900">{t("Bạn chưa có hành trang nào")}</p>
-            <p className="mt-2 text-sm text-slate-500">
-              {t("Tạo hành trang đầu tiên để nhóm tài liệu học tập của bạn.")}
+        {nothingFound ? <NoMatch query={query} /> : null}
+
+        <div data-tour="backpack-list">
+          {loading ? (
+            <ThematicLoader label={t("Đang tải hành trang...")} />
+          ) : error ? (
+            <p className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-700">
+              {error}
             </p>
-            <button
-              type="button"
-              onClick={() => setCreateOpen(true)}
-              className="gg-btn-primary mt-6 px-6 py-3 text-sm"
-            >
-              <CreateGlyph icon={Backpack} />
-              <span className="ml-1">{t("Tạo hành trang")}</span>
-            </button>
-          </div>
-        ) : (
-          <BackpackGrid
-            folders={sortedFolders}
-            menuFor={(item) => (
-              <ResourceActionMenu
-                type="folder"
-                variant="page"
-                resource={item}
-                isOwner
-                onChange={(patch) => patchFolder(item.id, patch)}
-                onDeleted={() => removeFolder(item.id)}
-              />
-            )}
-          />
-        )}
+          ) : folders.length === 0 ? (
+            <div className="gg-empty px-6 py-16 text-center">
+              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-purple-50 text-purple-600">
+                <Backpack className="h-7 w-7" />
+              </div>
+              <p className="text-lg font-bold text-slate-900">{t("Bạn chưa có hành trang nào")}</p>
+              <p className="mt-2 text-sm text-slate-500">
+                {t("Tạo hành trang đầu tiên để nhóm tài liệu học tập của bạn.")}
+              </p>
+              <button
+                type="button"
+                onClick={() => setCreateOpen(true)}
+                className="gg-btn-primary mt-6 px-6 py-3 text-sm"
+              >
+                <CreateGlyph icon={Backpack} />
+                <span className="ml-1">{t("Tạo hành trang")}</span>
+              </button>
+            </div>
+          ) : (
+            <BackpackGrid
+              folders={shownFolders}
+              menuFor={(item) => (
+                <ResourceActionMenu
+                  type="folder"
+                  variant="page"
+                  resource={item}
+                  isOwner
+                  onChange={(patch) => patchFolder(item.id, patch)}
+                  onDeleted={() => removeFolder(item.id)}
+                />
+              )}
+            />
+          )}
+        </div>
+
+        {shownSaved.length ? (
+          <section className="mt-10" aria-labelledby="gg-saved-backpacks">
+            <h2 id="gg-saved-backpacks" className="mb-4 text-xl font-bold text-gg-text">
+              {t("Hành trang đã lưu")}
+            </h2>
+            <BackpackGrid folders={shownSaved} showOwner />
+          </section>
+        ) : null}
       </div>
 
       <CreateFolderModal

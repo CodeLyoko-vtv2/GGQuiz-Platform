@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import { ArrowLeft, ChevronLeft, ChevronRight, Save, Sparkles } from "lucide-react";
+import { ChevronLeft, ChevronRight, Save, Sparkles } from "lucide-react";
+import BackButton from "../../components/common/BackButton";
 import { getParticipantSheet, saveParticipantGrade, suggestGrades } from "../../api/gradingApi";
 import { featureErrorMessage } from "../../api/featureError";
 import {
@@ -185,7 +186,7 @@ function Sheet({ examId, sessionId, participantId }) {
     setBusy("suggest");
     try {
       setSuggested(await suggestGrades(examId, sessionId, participantId));
-      toast.success(t("Thần thú hộ mệnh đã gợi ý điểm. Hãy xem lại trước khi lưu."));
+      toast.success(t("Trợ thủ linh thú đã gợi ý điểm. Hãy xem lại trước khi lưu."));
     } catch (err) {
       toast.error(featureErrorMessage(err));
     } finally {
@@ -197,16 +198,9 @@ function Sheet({ examId, sessionId, participantId }) {
     <div className="flex min-h-screen flex-col bg-gg-bg text-gg-text lg:h-screen">
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-gg-border bg-gg-panel px-4 py-3 sm:px-6">
         <div className="min-w-0">
-          <button
-            type="button"
-            onClick={() => go(backTo)}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-gg-muted hover:text-gg-text"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            {t("Danh sách thí sinh")}
-          </button>
+          <BackButton onClick={() => go(backTo)} className="mb-1" />
           <div className="flex flex-wrap items-center gap-2">
-            <UserIdentityBadge user={participant} size="md" as="h1" />
+            <UserIdentityBadge user={participant} size="md" as="h1" avatar />
             {pendingRequests.length ? <GradingBadge tone="danger" label={t("Cần phúc khảo")} /> : null}
             {published ? <GradingBadge tone="success" label={t("Đã công bố")} /> : null}
             {quit ? <GradingBadge tone="danger" label={t("Bỏ cuộc")} /> : null}
@@ -263,7 +257,7 @@ function Sheet({ examId, sessionId, participantId }) {
               className="gg-btn px-3 py-2 text-sm disabled:opacity-50"
             >
               <Sparkles className="h-4 w-4" />
-              {busy === "suggest" ? t("Đang chấm thử...") : t("Thần thú hộ mệnh gợi ý điểm")}
+              {busy === "suggest" ? t("Đang chấm thử...") : t("Trợ thủ linh thú gợi ý điểm")}
             </button>
           ) : null}
           {participant.locked ? null : (
@@ -389,7 +383,7 @@ function Sheet({ examId, sessionId, participantId }) {
                 className="gg-btn mt-2 px-3 py-1.5 text-xs"
               >
                 <Sparkles className="h-3.5 w-3.5" />
-                {t("Dùng nhận xét chung của Thần thú hộ mệnh")}
+                {t("Dùng nhận xét chung của Trợ thủ linh thú")}
               </button>
             ) : null}
           </div>

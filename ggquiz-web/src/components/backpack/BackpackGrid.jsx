@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion as Motion } from "framer-motion";
 import AdventureBackpack from "./AdventureBackpack";
+import AuthorLink from "../profile/AuthorLink";
 import VisibilityBadge from "../VisibilityBadge";
 import useZoomOpen from "../../hooks/useZoomOpen";
 import { playUiSound } from "../../utils/uiSound";
@@ -17,7 +18,7 @@ const REST = { x: 0, y: 0, scale: 1, opacity: 1, zIndex: 0 };
 const isPlainClick = (event) =>
   event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
-function BackpackCard({ folder, opening, onOpen, menu }) {
+function BackpackCard({ folder, opening, onOpen, menu, showOwner }) {
   const [hover, setHover] = useState(false);
   const artRef = useRef(null);
   const chosen = opening === folder.id;
@@ -62,6 +63,7 @@ function BackpackCard({ folder, opening, onOpen, menu }) {
           </span>
         )}
       </Link>
+      {showOwner && folder.owner ? <AuthorLink author={folder.owner} className="mt-2 self-center" /> : null}
       {menu ? <div className="gg-packcard__menu">{menu}</div> : null}
     </article>
   );
@@ -69,9 +71,9 @@ function BackpackCard({ folder, opening, onOpen, menu }) {
 
 /**
  * Lưới balo hành trang. Mỗi hành trang cần { id, name, backpack, visibility, itemCount, completedCount? };
- * `menuFor(folder)` trả về menu "..." của thẻ (chỉ ở trang của chủ).
+ * `menuFor(folder)` trả về menu "..." của thẻ (chỉ ở trang của chủ); `showOwner` ghi tên chủ dưới balo.
  */
-function BackpackGrid({ folders, menuFor }) {
+function BackpackGrid({ folders, menuFor, showOwner = false, badgeFor }) {
   const navigate = useNavigate();
   const { opening, open: zoomOpen } = useZoomOpen({ duration: OPEN_MS, maxScale: 3.4 });
 
@@ -90,14 +92,16 @@ function BackpackGrid({ folders, menuFor }) {
 
   return (
     <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-      {folders.map((folder) => (
+      {folders.map((folder, index) => (
         <Motion.li
           key={folder.id}
+          data-tour={index === 0 ? "backpack-first" : undefined}
           className={opening?.id === folder.id ? "relative will-change-transform" : "relative"}
           animate={animationFor(folder)}
           transition={{ duration: OPEN_MS / 1000, ease: EASE }}
         >
-          <BackpackCard folder={folder} opening={opening?.id} onOpen={open} menu={menuFor?.(folder)} />
+          {badgeFor?.(folder)}
+          <BackpackCard folder={folder} opening={opening?.id} onOpen={open} menu={menuFor?.(folder)} showOwner={showOwner} />
         </Motion.li>
       ))}
     </ul>

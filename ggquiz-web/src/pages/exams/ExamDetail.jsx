@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import {
   BookOpen,
@@ -12,6 +12,7 @@ import {
   Volume2,
 } from "lucide-react";
 import api, { getApiErrorMessage, getStoredUser } from "../../api/client";
+import BackButton from "../../components/common/BackButton";
 import ResourceActionMenu from "../../components/common/ResourceActionMenu";
 import AuthorLink from "../../components/profile/AuthorLink";
 import ExamActionCards from "../../components/exams/ExamActionCards";
@@ -114,6 +115,8 @@ function QuestionPreview({ question, index, showAnswer, exam, instruction }) {
 
 function ExamDetail() {
   const { id } = useParams();
+  // Mở từ xấp bài hay cuộn bí kíp đang lao tới: trang hiện ra nối tiếp chuyển cảnh
+  const arriveClass = useLocation().state?.fromZoom ? "gg-arrive" : "";
   const navigate = useNavigate();
   const [exam, setExam] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -175,6 +178,9 @@ function ExamDetail() {
     }
   };
 
+  // Có trang trước trong ứng dụng thì lùi lại; mở thẳng từ liên kết thì về danh sách
+  const goBack = () => (window.history.state?.idx > 0 ? navigate(-1) : navigate("/practice-tests"));
+
   if (loading) {
     return (
       <div className="bg-gray-50 px-8 py-12">
@@ -187,6 +193,9 @@ function ExamDetail() {
     const isPrivate = /riêng tư/i.test(error);
     return (
       <div className="bg-gray-50 px-8 py-16">
+        <div className="mx-auto mb-4 max-w-md">
+          <BackButton onClick={goBack} />
+        </div>
         <div className="mx-auto max-w-md rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm">
           <Lock className="mx-auto h-8 w-8 text-slate-400" />
           <h1 className="mt-3 text-lg font-extrabold text-slate-900">
@@ -227,8 +236,9 @@ function ExamDetail() {
     Number(me.id) === Number(exam.userId);
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-gg-bg px-4 py-8 text-gg-text sm:px-8">
+    <div className={`${arriveClass} min-h-[calc(100vh-4rem)] bg-gg-bg px-4 py-8 text-gg-text sm:px-8`}>
       <div className="mx-auto max-w-5xl">
+        <BackButton className="mb-4" onClick={goBack} />
         <StageBar className="mb-4" />
         <header className="mb-6 rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
           <div className="flex items-start justify-between gap-4">
@@ -313,7 +323,7 @@ function ExamDetail() {
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-purple-600" />
               <p className="text-sm leading-relaxed text-slate-700">
                 {t("Bí kíp này gồm các câu thực hành, không có đáp án trắc nghiệm cố định. Hãy tự làm bài, đối chiếu với tiêu chí chấm dưới mỗi câu, rồi bấm {action} để tham khảo.", {
-                  action: <span className="font-bold">{t("Tạo đáp án mẫu với Thần thú hộ mệnh")}</span>,
+                  action: <span className="font-bold">{t("Tạo đáp án mẫu với Trợ thủ linh thú")}</span>,
                 })}
               </p>
             </div>

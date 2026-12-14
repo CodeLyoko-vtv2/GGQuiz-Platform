@@ -1,19 +1,24 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { Bookmark, BookOpen, CircleHelp, ClipboardCheck, ScrollText, Clock, Download, User } from "../../components/icons";
+import { useNavigate } from "react-router-dom";
+import { ScrollText } from "../../components/icons";
 import api, { getApiErrorMessage, getStoredUser } from "../../api/client";
-import { AuthorName } from "../../components/profile/UserIdentityBadge";
+import DragonScroll from "../../components/exams/scroll/DragonScroll";
 import LibraryFilterDropdown, { LIBRARY_FILTERS } from "../../components/LibraryFilterDropdown";
 import JoinExamButton from "../../components/exams/JoinExamButton";
 import QuickCreateMenu from "../../components/common/QuickCreateMenu";
 import ResourceActionMenu from "../../components/common/ResourceActionMenu";
-import StatBadge from "../../components/common/StatBadge";
-import CardArt from "../../components/common/CardArt";
 import HudDivider from "../../components/common/HudDivider";
 import { FEATURES } from "../../domain/features";
 import { t } from "../../i18n";
-import { gradeLabel } from "../../domain/dataLabels";
+import useZoomOpen from "../../hooks/useZoomOpen";
+import { playUiSound } from "../../utils/uiSound";
 import ThematicLoader from "../../components/common/ThematicLoader";
+import TourButton from "../../components/tour/TourButton";
+import useAutoTour from "../../components/tour/useAutoTour";
+import LocalSearch from "../../components/common/LocalSearch";
+import NoMatch from "../../components/common/NoMatch";
+import { authorFields, matcher } from "../../domain/textSearch";
+import { gradeLabel } from "../../domain/dataLabels";
 
 // Hai bộ lọc cuối chỉ có ở trang Đề thi, các thư viện khác không dùng
 const EXAM_FILTERS = [
@@ -55,7 +60,18 @@ function ExamList() {
   const [exams, setExams] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
   const myId = getStoredUser()?.id;
+  const navigate = useNavigate();
+  const { opening, open: zoomOpen } = useZoomOpen({ duration: 440, maxScale: 1.8 });
+
+  useAutoTour("scrolls", !loading);
+
+  const openExam = (exam, element, path) => {
+    if (opening) return;
+    playUiSound("dive");
+    zoomOpen(exam.id, element, () => navigate(path, { state: { fromZoom: true } }));
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -87,10 +103,14 @@ function ExamList() {
   const removeExam = (examId) => setExams((list) => list.filter((item) => item.id !== examId));
 
   // Ở bộ lọc "Đã lưu", thẻ vừa bỏ lưu được ẩn đi; lưu lỗi thì tự hiện lại
-  const visibleExams = filter === "saved" ? exams.filter((item) => item.isSaved) : exams;
+  const filtered = filter === "saved" ? exams.filter((item) => item.isSaved) : exams;
+  const matches = matcher(query);
+  const visibleExams = filtered.filter((exam) =>
+    matches(exam.title, exam.description, exam.grade, gradeLabel(exam.grade), ...authorFields(exam.user))
+  );
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-gg-bg px-4 py-8 text-gg-text sm:px-8">
+    <div className="min-h-[calc(100vh-4rem)] overflow-x-clip bg-gg-bg px-4 py-8 text-gg-text sm:px-8">
       <div className="mx-auto max-w-6xl">
         <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
@@ -102,28 +122,36 @@ function ExamList() {
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap items-stretch gap-2">
-            <JoinExamButton className="px-4" />
-            <QuickCreateMenu
-              tool="exam"
-              className="flex flex-col"
-              buttonClassName="gg-btn-primary h-full px-5 py-3 text-sm"
-            />
+            <TourButton id="scrolls" />
+            <div className="flex" data-tour="scroll-join">
+              <JoinExamButton className="px-4" />
+            </div>
+            <div className="flex" data-tour="scroll-create">
+              <QuickCreateMenu
+                tool="exam"
+                className="flex flex-col"
+                buttonClassName="gg-btn-primary h-full px-5 py-3 text-sm"
+              />
+            </div>
           </div>
         </header>
 
         <HudDivider className="mt-6" />
-        <div className="mt-4">
+        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <LibraryFilterDropdown value={filter} onChange={setFilter} options={EXAM_FILTERS} />
+          <LocalSearch onSearch={setQuery} placeholder={t("Tìm theo tên, khối lớp, mô tả, tác giả...")} />
         </div>
 
-        <div className="mt-6">
+        <div className="mt-6" data-tour="scroll-list">
           {loading ? (
             <ThematicLoader label={t("Đang tải bí kíp...")} />
           ) : error ? (
             <p className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-700">
               {error}
             </p>
-          ) : visibleExams.length === 0 ? (
+          ) : visibleExams.length === 0 && filtered.length > 0 ? (
+            <NoMatch query={query} />
+          ) : filtered.length === 0 ? (
             <div className="gg-empty px-6 py-16 text-center">
               <ScrollText className="mx-auto h-10 w-10 text-slate-300" />
               <p className="mt-3 text-base font-semibold text-slate-800">{EMPTY_TEXT[filter][0]}</p>
@@ -137,74 +165,38 @@ function ExamList() {
               )}
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            /* Chừa chỗ phía dưới cho cuộn ở hàng cuối trải ra */
+            <ul className="grid grid-cols-1 gap-x-8 gap-y-6 pb-44 md:grid-cols-2 lg:grid-cols-3">
               {visibleExams.map((exam, index) => {
                 // Đề đã dự thi nhưng chủ đề không cho xem nữa: chỉ còn trang kết quả của mình
                 const resultsOnly = filter === "taken" && exam.canView === false;
                 return (
-                <div key={exam.id} className="relative flex">
-                <div className="gg-agent group relative flex min-w-0 flex-1 cursor-pointer flex-col rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:border-purple-200 hover:shadow-md">
-                  <CardArt index={index} kind="EXAM" icon={ScrollText} />
-                  <Link to={resultsOnly ? `/exams/${exam.id}/results` : `/exams/${exam.id}`} aria-label={exam.title} className="absolute inset-0" />
-                  <h2 className="pr-10 text-lg font-bold leading-snug [overflow-wrap:anywhere] text-slate-900 group-hover:text-purple-800">
-                    {exam.title}
-                  </h2>
-                  {exam.description ? (
-                    <p className="mt-1.5 line-clamp-2 text-sm text-slate-500">
-                      {exam.description}
-                    </p>
-                  ) : (
-                    <p className="mt-1.5 text-sm italic text-slate-400">
-                      {t("Chưa có mô tả")}
-                    </p>
-                  )}
-
-                  <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-slate-500">
-                    <span className="inline-flex items-center gap-1">
-                      <BookOpen className="h-3.5 w-3.5 text-purple-500" />
-                      {gradeLabel(exam.grade)}
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <Clock className="h-3.5 w-3.5 text-purple-500" />
-                      {t("{durationMinutes} phút", { durationMinutes: exam.durationMinutes })}
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <CircleHelp className="h-3.5 w-3.5 text-purple-500" />
-                      {exam.questionCount || 0}{" "}{t("câu")}
-                    </span>
-                  </p>
-
-                  <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-4 text-xs text-slate-500">
-                    <StatBadge icon={ClipboardCheck} value={exam.myPracticeCount} label={t("lượt thi thử của bạn")} />
-                    <StatBadge icon={Download} value={exam.downloadCount} label={t("lượt tải")} />
-                    <StatBadge icon={Bookmark} value={exam.saveCount} label={t("lượt lưu")} active={exam.isSaved} />
-                  </div>
-
-                  <div className="mt-3 flex items-end justify-between gap-3">
-                    <p className="inline-flex min-w-0 items-center gap-1.5 text-xs text-slate-500">
-                      <User className="h-3.5 w-3.5 shrink-0" />
-                      <AuthorName user={exam.user} className="truncate" />
-                    </p>
-                    <span className="shrink-0 text-sm font-semibold text-purple-600 transition group-hover:text-purple-700">
-                      {resultsOnly ? t("Xem kết quả") : t("Xem chi tiết")} ➔
-                    </span>
-                  </div>
-                </div>
-                {resultsOnly ? null : (
-                  <div className="gg-agent-menu absolute top-3 right-3">
-                    <ResourceActionMenu
-                      type="exam"
-                      resource={exam}
-                      isOwner={Boolean(myId) && Number(myId) === exam.userId}
-                      onChange={(patch) => patchExam(exam.id, patch)}
-                      onDeleted={() => removeExam(exam.id)}
-                    />
-                  </div>
-                )}
-                </div>
+                  <DragonScroll
+                    key={exam.id}
+                    tourId={index === 0 ? "scroll-first" : undefined}
+                    exam={exam}
+                    index={index}
+                    resultsOnly={resultsOnly}
+                    opening={opening}
+                    onOpen={openExam}
+                    renderMenu={
+                      resultsOnly
+                        ? null
+                        : (onOpenChange) => (
+                            <ResourceActionMenu
+                              type="exam"
+                              resource={exam}
+                              isOwner={Boolean(myId) && Number(myId) === exam.userId}
+                              onChange={(patch) => patchExam(exam.id, patch)}
+                              onDeleted={() => removeExam(exam.id)}
+                              onOpenChange={onOpenChange}
+                            />
+                          )
+                    }
+                  />
                 );
               })}
-            </div>
+            </ul>
           )}
         </div>
       </div>

@@ -13,8 +13,23 @@ function zoomTo(element, maxScale) {
   };
 }
 
+/** Bấm thường (không kèm phím, không phải chuột giữa): được phép thay điều hướng bằng chuyển cảnh. */
+export const isPlainClick = (event) =>
+  event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+
 /**
- * Chuyển cảnh "tiến lại gần rồi mở vào trong" của kệ sách và balo.
+ * Thuộc tính cho phần tử mang lớp `gg-zoom`: phần tử được chọn lao vào giữa màn hình, còn lại lùi xuống.
+ * Chuyển động nằm trong CSS (components.css) nên lưới dài không phải tính lại bằng JavaScript.
+ */
+export function zoomProps(opening, id) {
+  if (!opening) return {};
+  if (opening.id !== id) return { "data-zoom": "out" };
+  const { x, y, scale } = opening;
+  return { "data-zoom": "in", style: { "--zx": `${x}px`, "--zy": `${y}px`, "--zs": scale } };
+}
+
+/**
+ * Chuyển cảnh "tiến lại gần rồi mở vào trong" của kệ sách, balo, xấp bài và cuộn bí kíp.
  * `open(id, element, go)` phóng to `element` rồi gọi `go`; người chọn giảm chuyển động thì đi ngay.
  */
 export default function useZoomOpen({ duration, maxScale }) {

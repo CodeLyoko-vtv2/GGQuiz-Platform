@@ -134,7 +134,7 @@
   position: relative;
 }
 
-[data-style="valorant"] :is(.gg-corners, .gg-shelf__frame)::after {
+[data-style="valorant"] .gg-corners::after {
   content: "";
   position: absolute;
   inset: 0;

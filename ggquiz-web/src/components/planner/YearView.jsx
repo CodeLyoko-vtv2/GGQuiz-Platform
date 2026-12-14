@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { dayMarks } from "../../domain/dayMarks";
 import { monthCells, monthTitle, sameDay, WEEKDAYS } from "../../utils/calendarGrid";
 import { addDays, dateKey, startOfDay } from "../../utils/plannerRecurrence";
 import { occurrencesInView, toDisplay } from "../../utils/plannerDisplay";
@@ -32,7 +33,7 @@ function markDays(events, year, colorOf, timeZone) {
   return marks;
 }
 
-function YearView({ year, selected, today, timeZone, events, colorOf, onSelectDay }) {
+function YearView({ year, selected, today, timeZone, events, colorOf, marks: days, onSelectDay }) {
   const marks = useMemo(
     () => markDays(events, year, colorOf, timeZone),
     [events, year, colorOf, timeZone]
@@ -57,6 +58,7 @@ function YearView({ year, selected, today, timeZone, events, colorOf, onSelectDa
               const isToday = !outside && sameDay(day, today);
               const isSelected = !outside && sameDay(day, selected);
               const mark = outside ? null : marks.get(dateKey(day));
+              const special = outside ? {} : dayMarks(day, days);
               const label = `${day.getUTCDate()}/${day.getUTCMonth() + 1}/${day.getUTCFullYear()}`;
               return (
                 <button
@@ -69,6 +71,8 @@ function YearView({ year, selected, today, timeZone, events, colorOf, onSelectDa
                   data-selected={(!isToday && isSelected) || undefined}
                   data-outside={outside || undefined}
                   data-marked={Boolean(mark) || undefined}
+                  data-checked={special.checked || undefined}
+                  data-birthday={special.birthday || undefined}
                   className="gg-cal-day h-8 w-8"
                 >
                   {day.getUTCDate()}

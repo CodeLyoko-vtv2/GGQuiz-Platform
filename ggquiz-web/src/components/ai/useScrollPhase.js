@@ -1,5 +1,5 @@
 /**
- * Các chặng mở / đóng khung Thần thú hộ mệnh:
+ * Các chặng mở / đóng khung Trợ thủ linh thú:
  *   closed → flying (dơi bay vào) → unfurling (thả cuộn) → open
  *   open → furling (cuộn thu lên) → leaving (dơi bay đi) → closed
  * Thời lượng phải khớp với animation trong styles/assistantScroll.css.

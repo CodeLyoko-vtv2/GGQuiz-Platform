@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { t } from "../i18n";
 
 /**
- * Xem ảnh lớn — dùng chung cho Thần thú hộ mệnh và trang học phần.
+ * Xem ảnh lớn — dùng chung cho Trợ thủ linh thú và trang học phần.
  *
  * Ảnh thường được hiện đúng cỡ thật (thu nhỏ nếu vượt màn hình). Với `upscale`, ảnh nhỏ
  * (ví dụ chỉ còn bản xem trước) được phóng lên vừa khung nhìn thay vì nằm bé xíu giữa màn

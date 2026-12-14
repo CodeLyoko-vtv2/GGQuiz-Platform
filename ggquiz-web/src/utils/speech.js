@@ -1,5 +1,6 @@
 import { speechLocale } from "../data/languages";
 import { t } from "../i18n";
+import { duckBgm } from "./bgm";
 
 const API_BASE = "http://localhost:5000/api";
 // Google TTS chỉ nhận đoạn ngắn nên văn bản dài được đọc nối tiếp từng đoạn
@@ -217,6 +218,16 @@ export async function speakSequence(items) {
  *   route(audio) (nối thẻ audio vào Web Audio, trả về hàm tháo; giọng đọc dự phòng của trình duyệt không nối được) }
  */
 export async function speakText(text, options = {}) {
+  // Nhạc nền hạ nhỏ trong lúc đọc
+  const release = duckBgm();
+  try {
+    return await readAloud(text, options);
+  } finally {
+    release();
+  }
+}
+
+async function readAloud(text, options) {
   const chunks = splitForSpeech(text);
   if (!chunks.length) return false;
 

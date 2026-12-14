@@ -85,7 +85,7 @@ function RangeForm({ book, stages, onEquip, onUnequip, busy }) {
   );
 }
 
-/** Chọn một sách điện tử trong Ngục cổ ngữ và phạm vi trang cần học. */
+/** Chọn một sách điện tử trong Thư viện Hogwarts và phạm vi trang cần học. */
 function BookTab({ items, onEquip, onUnequip, busy }) {
   const [openId, setOpenId] = useState(null);
   const [query, setQuery] = useState("");

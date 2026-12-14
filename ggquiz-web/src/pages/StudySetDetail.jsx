@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import ImageLightbox from "../components/ImageLightbox";
 import StudyTable from "../components/studyset/StudyTable";
@@ -14,6 +14,8 @@ import api, {
   getStoredUser,
 } from "../api/client";
 import { targetLanguagesOf } from "../domain/cardLanguages";
+import DefinitionPicker from "../components/studyset/DefinitionPicker";
+import useDefinitionLimit from "../hooks/useDefinitionLimit";
 import { t } from "../i18n";
 import ThematicLoader from "../components/common/ThematicLoader";
 
@@ -27,10 +29,14 @@ function recordStudySetViewOnce(id) {
   api.post(`/studysets/${id}/view`).catch(() => {});
 }
 
+const NO_CARDS = [];
+
 function StudySetDetail() {
   const [zoomImage, setZoomImage] = useState(null);
   const closeZoom = useCallback(() => setZoomImage(null), []);
   const { id } = useParams();
+  // Mở từ xấp bài hay cuộn bí kíp đang lao tới: trang hiện ra nối tiếp chuyển cảnh
+  const arriveClass = useLocation().state?.fromZoom ? "gg-arrive" : "";
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const currentUser = useMemo(() => getStoredUser(), []);
@@ -79,6 +85,13 @@ function StudySetDetail() {
     };
   }, [id]);
 
+  // Hook phải chạy trước các nhánh trả về sớm
+  const practice = useDefinitionLimit(
+    studySet?.id,
+    studySet?.cards || NO_CARDS,
+    targetLanguagesOf(studySet)
+  );
+
   if (loading) {
     return (
       <div className="px-8 py-12">
@@ -108,7 +121,7 @@ function StudySetDetail() {
     Number(currentUser.id) === Number(studySet.userId);
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-gg-bg px-4 pb-8 text-gg-text sm:px-8">
+    <div className={`gg-launcher-clear ${arriveClass} min-h-[calc(100vh-4rem)] bg-gg-bg px-4 text-gg-text sm:px-8`}>
       <div className="mx-auto max-w-6xl">
         <StageBar className="mt-3" />
         {/* Tiêu đề, sân khấu bài và thanh điều khiển vừa trong một màn hình */}
@@ -135,25 +148,37 @@ function StudySetDetail() {
           {cards.length === 0 ? (
             <p className="py-10 text-center text-sm text-gg-muted">{t("Bộ thẻ này chưa có thẻ nào.")}</p>
           ) : (
-            <StudyTable
-              key={studySet.id}
-              cards={cards}
-              sourceLanguage={sourceLanguage}
-              targets={targets}
-              menuOpen={menuOpen}
-              gameOpen={gameOpen}
-              zoomOpen={Boolean(zoomImage)}
-              onZoom={setZoomImage}
-            />
+            <>
+              {practice.limited ? (
+                <DefinitionPicker
+                  targets={targets}
+                  index={practice.index}
+                  onChoose={practice.choose}
+                  onUnlock={practice.unlock}
+                />
+              ) : null}
+              <StudyTable
+                setId={studySet.id}
+                // Đổi định nghĩa thì bắt đầu lại phiên học với bộ lá mới
+                key={`${studySet.id}:${practice.limited ? practice.index : "all"}`}
+                cards={practice.cards}
+                sourceLanguage={sourceLanguage}
+                targets={practice.targets}
+                menuOpen={menuOpen}
+                gameOpen={gameOpen}
+                zoomOpen={Boolean(zoomImage)}
+                onZoom={setZoomImage}
+              />
+            </>
           )}
         </section>
 
         <GameSection
           key={studySet.id}
           setId={studySet.id}
-          cards={cards}
+          cards={practice.cards}
           sourceLanguage={sourceLanguage}
-          targetLanguages={targets}
+          targetLanguages={practice.targets}
           isOwner={isOwner}
           autoGame={searchParams.get("game")}
           onOpenChange={setGameOpen}

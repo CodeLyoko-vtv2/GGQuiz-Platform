@@ -299,3 +299,48 @@
     var(--dot) left bottom / 5px 5px no-repeat,
     var(--dot) right bottom / 5px 5px no-repeat;
 }
+
+/* —— Zoom mở vào trong (hooks/useZoomOpen: zoomProps) và trang đích hiện ra —— */
+.gg-zoom {
+  transition: transform 0.46s cubic-bezier(0.55, 0, 0.2, 1), opacity 0.4s ease;
+}
+
+.gg-zoom[data-zoom="out"] {
+  opacity: 0.1;
+  transform: scale(0.9);
+}
+
+.gg-zoom[data-zoom="in"] {
+  z-index: 40;
+  pointer-events: none;
+  transform: translate(var(--zx), var(--zy)) scale(var(--zs));
+  animation: gg-zoom-fade 0.46s ease-in forwards;
+}
+
+@keyframes gg-zoom-fade {
+  0%,
+  62% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Chỉ "backwards": chạy xong không để lại transform, hộp thoại fixed bên trong vẫn đúng chỗ */
+.gg-arrive {
+  animation: gg-arrive 0.36s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@keyframes gg-arrive {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gg-arrive {
+    animation: none;
+  }
+}

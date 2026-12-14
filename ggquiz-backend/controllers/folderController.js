@@ -36,8 +36,12 @@ exports.deleteFolder = handle(async (req) => {
 
 exports.addFolderItem = handle(async (req) => ({
   message: "Đã trang bị vào hành trang",
-  item: await folders.addItem(req.user.id, req.params.id, req.body),
+  ...(await folders.addItem(req.user.id, req.params.id, req.body)),
 }));
+
+exports.getSavedFolders = handle(async (req) => ({ folders: await folders.listSaved(req.user.id) }));
+
+exports.toggleSaveFolder = handle(async (req) => folders.toggleSave(req.user.id, req.params.id));
 
 exports.removeFolderItem = handle(async (req) => {
   await folders.removeItem(req.user.id, req.params.id, {

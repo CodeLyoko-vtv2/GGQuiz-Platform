@@ -7,6 +7,7 @@ import StudyOptionsDialog from "./StudyOptionsDialog";
 import StudySummary from "./StudySummary";
 import SortStamp from "./sorting/SortStamp";
 import SortingProgress from "./sorting/SortingProgress";
+import useStudyCompletion from "../../hooks/useStudyCompletion";
 import useStudySession from "../../hooks/useStudySession";
 import useSwipeDecision from "../../hooks/useSwipeDecision";
 import { handOf } from "../../domain/cardHand";
@@ -26,11 +27,12 @@ const isTypingTarget = (target) =>
  * Khu học thẻ: xấp bài, phân loại, tổng kết, thanh điều khiển và phím tắt.
  * `menuOpen`, `gameOpen`, `zoomOpen` là các lớp đang che: khi đó khu này không nhận phím, không tự chạy.
  */
-export default function StudyTable({ cards, sourceLanguage, targets, menuOpen, gameOpen, zoomOpen, onZoom }) {
+export default function StudyTable({ setId, cards, sourceLanguage, targets, menuOpen, gameOpen, zoomOpen, onZoom }) {
   const { session, motion, busy, isMoving, browse, decide, ...actions } = useStudySession(cards);
   const { deck, index, mode, done } = session;
   const counts = sortingCounts(session);
   const sorting = mode === "classify";
+  useStudyCompletion(setId, cards, done);
 
   const [dialog, setDialog] = useState(""); // "" | "modes" | "options"
   const [frontFace, setFrontFace] = useState("term");

@@ -13,7 +13,7 @@ const FEATURES = [
     icon: Decks,
   },
   {
-    get title() { return t("Thần thú hộ mệnh GGQuiz"); },
+    get title() { return t("Trợ thủ linh thú"); },
     get description() {
       return t("Tạo bộ thẻ, bí kíp từ chủ đề hoặc tài liệu và hỏi đáp từ vựng, ngữ pháp ngay bên cạnh bài học.");
     },
@@ -47,7 +47,7 @@ function FeaturesSection() {
             {t("Trải nghiệm học tập thế hệ mới")}
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-gg-muted sm:text-base">
-            {t("Một nền tảng ngoại ngữ đa tiện ích — Thần thú hộ mệnh, thẻ bài ma thuật và bí kíp cùng vận hành trên cùng một hệ thống.")}
+            {t("Một nền tảng ngoại ngữ đa tiện ích — Trợ thủ linh thú, thẻ bài ma thuật và bí kíp cùng vận hành trên cùng một hệ thống.")}
           </p>
           <HudDivider className="mx-auto mt-6 max-w-xs" />
         </Reveal>

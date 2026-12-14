@@ -309,7 +309,7 @@ export function sanitizeChats(chats) {
         createdAt: msg.createdAt || new Date().toISOString(),
         // Bản nháp học phần / đề thi: giữ để còn lưu được sau khi tải lại trang
         ...(msg.draft ? { draft: msg.draft } : {}),
-        // Thần thú hộ mệnh đang chờ thêm thông tin để biên soạn
+        // Trợ thủ linh thú đang chờ thêm thông tin để biên soạn
         ...(msg.asking ? { asking: msg.asking } : {}),
         // Tùy chọn nhanh đã gửi kèm tin nhắn nhờ soạn
         ...(msg.options ? { options: msg.options } : {}),

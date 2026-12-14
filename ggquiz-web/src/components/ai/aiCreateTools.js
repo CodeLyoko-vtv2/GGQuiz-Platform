@@ -1,4 +1,4 @@
-// Hai công cụ biên soạn của Thần thú hộ mệnh và cách nhận ra tin nhắn đang nhờ biên soạn.
+// Hai công cụ biên soạn của Trợ thủ linh thú và cách nhận ra tin nhắn đang nhờ biên soạn.
 import { Decks, ScrollText } from "../icons";
 import { definitionsOf, targetLanguagesOf } from "../../domain/cardLanguages";
 import { t } from "../../i18n";
@@ -74,7 +74,7 @@ export function detectRevision(text, messages) {
   return last?.draft && REVISION.test(normalize(text)) ? last.draft.type : null;
 }
 
-/** Nội dung bản nháp dạng chữ, để Thần thú hộ mệnh hiểu yêu cầu chỉnh sửa tiếp theo. */
+/** Nội dung bản nháp dạng chữ, để Trợ thủ linh thú hiểu yêu cầu chỉnh sửa tiếp theo. */
 export function draftAsText(draft) {
   const lines = [`Bản nháp ${CREATE_TOOLS[draft.type]?.noun}: ${draft.title}`];
   if (draft.type === "exam") {

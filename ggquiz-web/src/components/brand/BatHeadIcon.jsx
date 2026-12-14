@@ -1,5 +1,5 @@
 /**
- * Biểu tượng Thần thú hộ mệnh: đầu dơi cơ khí. Cùng lưới 24×24 và nét 1.9 như bộ icon thanh điều hướng.
+ * Biểu tượng Trợ thủ linh thú: đầu dơi cơ khí. Cùng lưới 24×24 và nét 1.9 như bộ icon thanh điều hướng.
  * Rê chuột vào mục chứa nó thì mắt đỏ lên và hai cánh nhấp (styles/assistantScroll.css).
  */
 function BatHeadIcon({ className = "h-5 w-5", ...props }) {

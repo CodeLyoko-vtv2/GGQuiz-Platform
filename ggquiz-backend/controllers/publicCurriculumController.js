@@ -6,7 +6,7 @@ exports.listTextbooks = async (req, res) => {
   try {
     return res.json({ textbooks: await curriculum.listPublished() });
   } catch (error) {
-    return sendError(res, error, "Không thể tải Ngục cổ ngữ", "List textbooks error");
+    return sendError(res, error, "Không thể tải Thư viện Hogwarts", "List textbooks error");
   }
 };
 

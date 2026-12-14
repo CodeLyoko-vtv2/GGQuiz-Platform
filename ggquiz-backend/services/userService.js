@@ -2,9 +2,15 @@
 const prisma = require("./prisma");
 const { HttpError } = require("./httpError");
 const { IDENTITY_SELECT } = require("./users");
-const { SUPPORTED_LANGUAGES, formatUser } = require("../domain/userProfile");
+const {
+  SUPPORTED_LANGUAGES,
+  formatUser,
+  calendarDate,
+  readDateOfBirth,
+} = require("../domain/userProfile");
 const rules = require("../domain/usernameValidator");
-const { parseCalendarDate } = require("../domain/time");
+const { lockedUntil, COOLDOWN_DAYS } = require("../domain/nameCooldown");
+const { findAgent, isAgentUnlocked } = require("../domain/agents");
 
 const USERNAME_TAKEN = "Tên người dùng này đã có người sử dụng.";
 // id là Int 32-bit trong DB: số lớn hơn sẽ làm Prisma báo lỗi (500) thay vì "không tìm thấy"
@@ -48,8 +54,21 @@ async function checkUsername(raw, viewerId) {
   };
 }
 
+const COOLDOWN_LABEL = { displayName: "tên hiển thị", username: "tên người dùng" };
+
+/** Chưa hết thời gian chờ đổi tên thì ném 429 kèm mốc được đổi tiếp. */
+function requireUnlocked(current, field, now) {
+  const until = lockedUntil(current[`${field}UpdatedAt`], field, now);
+  if (!until) return;
+  throw new HttpError(
+    429,
+    `Bạn chỉ có thể đổi ${COOLDOWN_LABEL[field]} ${COOLDOWN_DAYS[field]} ngày một lần.`,
+    { field, availableAt: until.toISOString() }
+  );
+}
+
 /** Đọc các trường được phép sửa; trường không gửi thì giữ nguyên. */
-function readProfilePatch(current, body) {
+function readProfilePatch(current, body, now = new Date()) {
   const data = {};
   // `name` là tên trường cũ, còn nhận để trang đang mở sẵn không bị lỗi
   const rawName = body.displayName ?? body.name;
@@ -58,7 +77,9 @@ function readProfilePatch(current, body) {
     if (displayName !== current.displayName) {
       const invalid = rules.displayNameError(displayName);
       if (invalid) throw new HttpError(400, invalid, { field: "displayName" });
+      requireUnlocked(current, "displayName", now);
       data.displayName = displayName;
+      data.displayNameUpdatedAt = now;
     }
   }
   if (body.username != null) {
@@ -67,17 +88,25 @@ function readProfilePatch(current, body) {
     if (username !== current.username) {
       const invalid = rules.usernameError(username);
       if (invalid) throw new HttpError(400, invalid, { field: "username" });
+      requireUnlocked(current, "username", now);
       data.username = username;
+      data.usernameUpdatedAt = now;
     }
   }
-  if (body.avatar !== undefined) data.avatar = String(body.avatar || "").slice(0, 900000) || null;
-  if (body.birthday !== undefined) {
-    if (!body.birthday) data.birthday = null;
-    else {
-      const date = parseCalendarDate(body.birthday);
-      if (!date) throw new HttpError(400, "Ngày sinh không hợp lệ");
-      data.birthday = date;
+  // Ngày sinh là bắt buộc: đổi được nhưng không xóa được
+  if (body.dateOfBirth !== undefined) {
+    const date = readDateOfBirth(body.dateOfBirth, now);
+    if (!date) throw new HttpError(400, "Ngày sinh không hợp lệ", { field: "dateOfBirth" });
+    data.dateOfBirth = date;
+  }
+  if (typeof body.isDobPublic === "boolean") data.isDobPublic = body.isDobPublic;
+  if (body.selectedAgent !== undefined && body.selectedAgent !== current.selectedAgent) {
+    const agent = findAgent(body.selectedAgent);
+    if (!agent) throw new HttpError(400, "Agent không hợp lệ", { field: "selectedAgent" });
+    if (!isAgentUnlocked(agent, current.rankTier)) {
+      throw new HttpError(403, "Bạn chưa mở khóa agent này", { field: "selectedAgent" });
     }
+    data.selectedAgent = agent.id;
   }
   if (body.theme === "light" || body.theme === "dark") data.theme = body.theme;
   if (SUPPORTED_LANGUAGES.includes(body.language)) data.language = body.language;
@@ -97,11 +126,7 @@ async function updateProfile(userId, body = {}) {
     if (isUsernameConflict(error)) throw takenError();
     throw error;
   }
-  const pending = await prisma.upgradeRequest.findFirst({
-    where: { userId, status: "pending" },
-    select: { id: true },
-  });
-  return formatUser({ ...updated, upgradePending: Boolean(pending) });
+  return formatUser(updated);
 }
 
 // ───────────── Hồ sơ công khai ─────────────
@@ -112,7 +137,13 @@ async function updateProfile(userId, body = {}) {
 async function findProfile(where, viewerId) {
   const owner = await prisma.user.findUnique({
     where,
-    select: { ...IDENTITY_SELECT, avatar: true, status: true },
+    select: {
+      ...IDENTITY_SELECT,
+      status: true,
+      xp: true,
+      dateOfBirth: true,
+      isDobPublic: true,
+    },
   });
   if (!owner || owner.status === "banned") throw new HttpError(404, "Không tìm thấy người dùng");
 
@@ -124,7 +155,13 @@ async function findProfile(where, viewerId) {
       id: owner.id,
       displayName: owner.displayName,
       username: owner.username,
-      avatar: owner.avatar || "",
+      selectedAgent: owner.selectedAgent,
+      rankTier: owner.rankTier,
+      xp: owner.xp,
+      // Ngày sinh riêng tư chỉ chính chủ nhận được, không trả về cho người khác
+      ...(isOwner || owner.isDobPublic
+        ? { dateOfBirth: calendarDate(owner.dateOfBirth), isDobPublic: owner.isDobPublic }
+        : {}),
       isOwner,
     },
   };

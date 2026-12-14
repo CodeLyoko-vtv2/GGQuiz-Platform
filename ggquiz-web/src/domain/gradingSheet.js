@@ -69,7 +69,7 @@ export function parseTenInput(raw) {
   return text === "" ? null : toTenScale(text);
 }
 
-/** Số gợi ý của Thần thú hộ mệnh có thể điền: câu chưa có điểm. */
+/** Số gợi ý của Trợ thủ linh thú có thể điền: câu chưa có điểm. */
 export function countApplicableSuggestions(grading, suggestions) {
   return Object.keys(suggestions || {}).filter(
     (id) => gradeItemOf(grading, id).score === null && suggestions[id].score !== null

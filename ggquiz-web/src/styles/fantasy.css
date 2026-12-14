@@ -109,7 +109,7 @@
   background: linear-gradient(to right, color-mix(in srgb, var(--gg-accent-2) 60%, transparent), transparent);
 }
 
-/* —— Thần thú hộ mệnh: trang giấy da với viền vàng —— */
+/* —— Trợ thủ linh thú: trang giấy da với viền vàng —— */
 [data-style="fantasy"] .gg-ai__header {
   border-bottom: 1px solid color-mix(in srgb, var(--gg-accent-2) 65%, transparent);
 }

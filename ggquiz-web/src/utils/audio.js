@@ -1,3 +1,5 @@
+import { sfxOutput } from "./soundSettings";
+
 let audioContext = null;
 
 function getAudioContext() {
@@ -33,7 +35,7 @@ function playTone({ frequency, duration, type = "sine", volume = 0.08, when = 0 
   gain.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
 
   oscillator.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(sfxOutput(ctx));
 
   oscillator.start(startAt);
   oscillator.stop(startAt + duration + 0.02);

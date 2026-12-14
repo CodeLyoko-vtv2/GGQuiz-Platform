@@ -14,9 +14,11 @@ import {
 import { Backpack, CreateDeck, CreateScroll, Decks, ScrollText } from "../components/icons";
 import BackpackGrid from "../components/backpack/BackpackGrid";
 import api, { isTokenValid } from "../api/client";
-import AvatarMark from "../components/profile/AvatarMark";
-import ShareButton from "../components/share/ShareButton";
-import UserIdentityBadge from "../components/profile/UserIdentityBadge";
+import ProfileHero from "../components/profile/ProfileHero";
+import ProfileStats from "../components/profile/ProfileStats";
+import ScoreChart from "../components/profile/ScoreChart";
+import BadgeShowcase from "../components/achievements/BadgeShowcase";
+import { getProgress } from "../api/progressApi";
 import VisibilityBadge from "../components/VisibilityBadge";
 import { useUserSettings } from "../context/UserSettingsContext";
 import { displayNameOf } from "../domain/username";
@@ -24,6 +26,7 @@ import { FEATURES } from "../domain/features";
 import { intlLocale, t } from "../i18n";
 import { gradeLabel } from "../domain/dataLabels";
 import ThematicLoader from "../components/common/ThematicLoader";
+import { fold } from "../domain/textSearch";
 
 /**
  * Trang hồ sơ người dùng (/u/:username): dùng chung cho hồ sơ của chính mình và của người khác.
@@ -72,16 +75,6 @@ const TABS = [
     },
   },
 ];
-
-/** Bỏ dấu + chữ thường để gõ "tieng han" vẫn tìm ra "Tiếng Hàn". */
-function fold(text) {
-  return String(text || "")
-    .normalize("NFD")
-    .replace(/\p{M}+/gu, "")
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "D")
-    .toLowerCase();
-}
 
 function searchHaystack(item) {
   return fold([item.title, item.description, item.subject, item.grade].filter(Boolean).join(" "));
@@ -193,36 +186,6 @@ function Notice({ icon: Icon, title, children, action }) {
   );
 }
 
-function ProfileHeader({ person, isOwner }) {
-  const { openModal } = useUserSettings();
-  return (
-    <header className="flex items-center gap-5 pb-8 sm:gap-6">
-      <AvatarMark user={person} size="xl" className="shrink-0 sm:h-28 sm:w-28 sm:text-4xl" />
-      <div className="min-w-0">
-        <UserIdentityBadge user={person} size="lg" copyable as="h1" />
-        <div className="mt-2 flex flex-wrap items-center gap-3">
-          {isOwner ? (
-            <button
-              type="button"
-              onClick={() => openModal("settings")}
-              className="text-sm font-semibold text-gg-accent hover:underline"
-            >
-              {t("Chỉnh sửa hồ sơ")}
-            </button>
-          ) : null}
-          <ShareButton
-            type="profile"
-            resourceId={person.id}
-            linkKey={person.username}
-            title={person.displayName}
-            className="gg-btn px-3 py-1.5 text-sm"
-          />
-        </div>
-      </div>
-    </header>
-  );
-}
-
 const readyList = (items) => ({
   status: "ready",
   items: (items || []).map((item) => ({ ...item, hay: searchHaystack(item) })),
@@ -278,6 +241,22 @@ function ProfileView({ username }) {
   }, [username, reloadKey]);
 
   const profileId = profile?.id;
+
+  // Thống kê tải riêng: lỗi ở đây không làm hỏng phần còn lại của hồ sơ. Tải lại khi XP đổi.
+  const [progress, setProgress] = useState(null);
+  const myXp = profile?.isOwner ? me?.xp : undefined;
+  useEffect(() => {
+    if (!profileId) return undefined;
+    let cancelled = false;
+    getProgress(username)
+      .then((data) => {
+        if (!cancelled) setProgress(data);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [username, profileId, myXp]);
 
   // Vừa đổi username trong phần Cài đặt khi đang đứng ở hồ sơ của mình: chuyển sang địa chỉ mới
   const myUsername = useRef(me?.username);
@@ -407,7 +386,11 @@ function ProfileView({ username }) {
           ...profile,
           displayName: displayNameOf(me, profile.displayName),
           username: me.username || profile.username,
-          avatar: me.avatar ?? profile.avatar,
+          selectedAgent: me.selectedAgent || profile.selectedAgent,
+          rankTier: me.rankTier || profile.rankTier,
+          xp: me.xp ?? profile.xp,
+          dateOfBirth: me.dateOfBirth || "",
+          isDobPublic: me.isDobPublic,
         }
       : profile;
 
@@ -485,7 +468,20 @@ function ProfileView({ username }) {
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-gg-bg px-4 py-8 text-gg-text sm:px-8">
       <div className="mx-auto max-w-5xl">
-        <ProfileHeader person={person} isOwner={isOwner} />
+        <ProfileHero person={person} isOwner={isOwner} />
+
+        <BadgeShowcase username={person.username} />
+
+        {progress ? (
+          <section aria-label={t("Thống kê học tập")} className="mb-8 space-y-3">
+            <ProfileStats stats={progress.stats} />
+            {progress.scores ? (
+              <div className="gg-card p-4">
+                <ScoreChart scores={progress.scores} />
+              </div>
+            ) : null}
+          </section>
+        ) : null}
 
         <div
           role="tablist"

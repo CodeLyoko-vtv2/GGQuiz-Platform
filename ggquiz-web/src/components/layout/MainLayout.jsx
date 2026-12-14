@@ -7,10 +7,15 @@ import CreateFolderModal from "../CreateFolderModal";
 import { isTokenValid } from "../../api/client";
 import AiAssistantShell, { AI_SIDEBAR_WIDTH } from "../ai/AiAssistantShell";
 import AiErrorBoundary from "../ai/AiErrorBoundary";
+import AiLauncher from "../ai/AiLauncher";
+import CompanionHub from "../companion/CompanionHub";
+import TourHost from "../tour/TourHost";
 import { FEATURES } from "../../domain/features";
 import { PlannerNotificationsProvider } from "../../context/PlannerNotificationsContext";
+import { CompanionProvider, useCompanions } from "../../context/CompanionContext";
 
-function MainLayout({ children }) {
+function Shell({ children }) {
+  const { hubOpen, openHub, closeHub } = useCompanions();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [translateOpen, setTranslateOpen] = useState(false);
@@ -23,6 +28,25 @@ function MainLayout({ children }) {
   const createFolder = () => {
     if (isTokenValid()) setFolderOpen(true);
     else navigate(`/login?next=${encodeURIComponent(`${FEATURES.inventory.path}?create=1`)}`);
+  };
+
+  // Hướng dẫn bắt đầu thì dẹp các khung đang che trang
+  const closeOverlays = useCallback(() => {
+    setAiOpen(false);
+    setTranslateOpen(false);
+    setFolderOpen(false);
+    closeHub();
+  }, [closeHub]);
+
+  // Khách chưa có trợ thủ để quản lý
+  const openCompanions = () => {
+    if (isTokenValid()) openHub();
+    else navigate("/login?next=/");
+  };
+
+  const chatFromHub = () => {
+    closeHub();
+    setAiOpen(true);
   };
 
   useEffect(() => {
@@ -40,8 +64,8 @@ function MainLayout({ children }) {
         isCollapsed={isCollapsed}
         onToggleCollapse={() => setIsCollapsed((prev) => !prev)}
         onOpenTranslate={() => setTranslateOpen(true)}
-        onToggleAi={() => setAiOpen((prev) => !prev)}
-        aiOpen={aiOpen}
+        onToggleAi={openCompanions}
+        aiOpen={hubOpen}
         onCreateFolder={createFolder}
       />
       <Topbar
@@ -50,13 +74,13 @@ function MainLayout({ children }) {
         aiOpen={aiOpen}
         aiSidebarWidth={AI_SIDEBAR_WIDTH}
       />
+      {/* Khung trò chuyện thả xuống bên phải: từ md trở lên nội dung lùi theo bề rộng của nó,
+          màn hẹp thì khung phủ lên trang. */}
       <main
-        className={`gg-main pt-16 transition-all duration-300 ${
-          isCollapsed ? "md:ml-20" : "md:ml-64"
+        className={`gg-main pt-16 transition-all duration-300 ${isCollapsed ? "md:ml-20" : "md:ml-64"} ${
+          aiOpen ? "md:mr-(--gg-ai-width)" : ""
         }`}
-        style={{
-          marginRight: aiOpen ? `min(${AI_SIDEBAR_WIDTH}px, 100vw)` : 0,
-        }}
+        style={{ "--gg-ai-width": `${AI_SIDEBAR_WIDTH}px` }}
       >
         {children || <Outlet />}
       </main>
@@ -70,11 +94,22 @@ function MainLayout({ children }) {
           navigate(`/folder/${folder.id}`);
         }}
       />
+      <TourHost onStart={closeOverlays} onMenu={setIsMobileMenuOpen} />
+      <CompanionHub onChat={chatFromHub} />
+      <AiLauncher hidden={aiOpen} onOpen={() => setAiOpen(true)} />
       <AiErrorBoundary>
         <AiAssistantShell open={aiOpen} onClose={() => setAiOpen(false)} />
       </AiErrorBoundary>
     </div>
     </PlannerNotificationsProvider>
+  );
+}
+
+function MainLayout(props) {
+  return (
+    <CompanionProvider>
+      <Shell {...props} />
+    </CompanionProvider>
   );
 }
 

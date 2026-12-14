@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { motion as Motion, useReducedMotion } from "framer-motion";
-import { ArrowLeft, BookOpen, Search } from "lucide-react";
+import { BookOpen, Search } from "lucide-react";
+import BackButton from "../../components/common/BackButton";
 import BookCatalogCard from "../../components/curriculum/BookCatalogCard";
 import ShareButton from "../../components/share/ShareButton";
 import { UNSHELVED_ID } from "../../domain/bookshelf";
@@ -118,7 +119,7 @@ function Shelf({ shelfId }) {
     timer.current = setTimeout(go, LEAVE_MS);
   };
 
-  // Kệ đã bị xóa hoặc ẩn: về Ngục cổ ngữ
+  // Kệ đã bị xóa hoặc ẩn: về Thư viện Hogwarts
   if (shelves && !shelf) return <Navigate to={FEATURES.library.path} replace />;
 
   return (
@@ -129,10 +130,7 @@ function Shelf({ shelfId }) {
         animate={leaving ? { opacity: 0, scale: 0.86 } : { opacity: 1, scale: 1 }}
         transition={{ duration: LEAVE_MS / 1000, ease: "easeOut" }}
       >
-        <button type="button" data-sfx="hover" onClick={back} className="gg-btn px-3 py-1.5 text-sm">
-          <ArrowLeft className="h-4 w-4" />
-          {t("Quay lại Ngục cổ ngữ")}
-        </button>
+        <BackButton data-sfx="hover" onClick={back} />
 
         {error ? (
           <div className="mt-8 text-sm">

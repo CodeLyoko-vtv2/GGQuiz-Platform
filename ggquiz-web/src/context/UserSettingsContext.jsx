@@ -12,8 +12,6 @@ export function UserSettingsProvider({ children }) {
   const [user, setUser] = useState(stored);
   const [theme, setTheme] = useState(local.theme || stored?.theme || "light");
   const [language, setLanguage] = useState(local.language || stored?.language || "vi");
-  const [plan, setPlan] = useState(stored?.plan || "free");
-  const [upgradePending, setUpgradePending] = useState(Boolean(stored?.upgradePending));
   const [modal, setModal] = useState("");
   // Lựa chọn ngôn ngữ máy chủ chưa lưu được thì không để hồ sơ tải về ghi đè
   const languagePending = useRef(Boolean(local.languagePending));
@@ -26,11 +24,10 @@ export function UserSettingsProvider({ children }) {
 
   const applyUser = (next) => {
     if (!next) return;
-    setUser(next);
+    // Nơi gọi có thể chỉ gửi vài trường (số dư, mở khóa sau khi mua)
+    setUser((current) => ({ ...current, ...next }));
     if (next.theme) setTheme(next.theme);
     if (next.language && !languagePending.current) setLanguage(next.language);
-    if (next.plan) setPlan(next.plan);
-    if (next.upgradePending != null) setUpgradePending(Boolean(next.upgradePending));
     const token = localStorage.getItem("token");
     saveAuthSession({ token, user: { ...getStoredUser(), ...next } });
   };
@@ -62,12 +59,12 @@ export function UserSettingsProvider({ children }) {
         .catch(() => {});
     };
     load();
-    const timer = window.setInterval(load, upgradePending ? 12000 : 60000);
+    const timer = window.setInterval(load, 60000);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [upgradePending, user?.id]);
+  }, [user?.id]);
 
   const persist = async (patch) => {
     const { data } = await api.patch("/users/profile", patch);
@@ -96,9 +93,6 @@ export function UserSettingsProvider({ children }) {
       user,
       theme,
       language,
-      plan,
-      upgradePending,
-      isPremium: plan === "premium",
       modal,
       openModal: (name) => setModal(name),
       closeModal: () => setModal(""),
@@ -107,21 +101,26 @@ export function UserSettingsProvider({ children }) {
         if (localStorage.getItem("token")) persist({ theme: next }).catch(() => {});
       },
       setLanguage: saveLanguage,
-      setPlan: async (next) => {
-        setPlan(next);
-      },
       persist,
       applyUser,
+      // Tải lại hồ sơ ngay (XP, GGCoin, hạng) thay vì đợi lượt hỏi định kỳ
+      refreshUser: async () => {
+        if (!localStorage.getItem("token")) return;
+        try {
+          const { data } = await api.get("/users/me", { skipAuthHandler: true });
+          if (data.user) applyUser({ ...data.user, language: undefined });
+        } catch {
+          // Lượt hỏi định kỳ sẽ cập nhật sau
+        }
+      },
       logout: () => {
         clearAuthSession();
         markLanguagePending(false);
         setUser(null);
-        setPlan("free");
-        setUpgradePending(false);
         setModal("");
       },
     }),
-    [user, theme, language, plan, upgradePending, modal]
+    [user, theme, language, modal]
   );
 
   return <UserSettingsContext.Provider value={value}>{children}</UserSettingsContext.Provider>;

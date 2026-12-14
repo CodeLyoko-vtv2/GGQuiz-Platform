@@ -3,6 +3,7 @@ import toast from "react-hot-toast";
 import { mediaUrl } from "../api/client";
 import { speakText, stopSpeaking } from "../utils/speech";
 import { t } from "../i18n";
+import useHoldBgm from "./useHoldBgm";
 
 /**
  * Phát âm thanh trong bài: mỗi lúc chỉ một thứ phát, là tệp đã tải lên (url) hoặc giọng đọc
@@ -42,6 +43,9 @@ export default function useSpeechPlayer(lang) {
       element.onerror = () => reject(new Error("audio"));
       element.play().catch(reject);
     });
+
+  // Đang phát bài nghe thì nhạc nền nhường hẳn
+  useHoldBgm(Boolean(playing.key));
 
   const play = async (key, items) => {
     if (playingKey.current === key) {

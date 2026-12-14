@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Bell, Menu, Palette, Search, Volume2, VolumeX } from "../icons";
+import { NavLink, useNavigate } from "react-router-dom";
+import { Bell, Compass, Menu, Palette, Search, Shop } from "../icons";
 import { usePlannerNotifications } from "../../context/PlannerNotificationsContext";
 import { useUserSettings } from "../../context/UserSettingsContext";
-import JoinExamButton from "../exams/JoinExamButton";
+import CoinChip from "../rewards/CoinChip";
 import AvatarMark from "../profile/AvatarMark";
 import ProfileDropdown from "../profile/ProfileDropdown";
 import useUiStyle from "../../hooks/useUiStyle";
-import useUiSound from "../../hooks/useUiSound";
+import SoundMenu from "./SoundMenu";
 import { otherUiStyle, uiStyleLabel } from "../../domain/uiStyle";
+import { startTour } from "../tour/tourStore";
 import { t } from "../../i18n";
 
 function Topbar({
@@ -18,20 +19,16 @@ function Topbar({
   aiSidebarWidth = 360,
 }) {
   const navigate = useNavigate();
-  const { user, openModal, isPremium, upgradePending } = useUserSettings();
+  const { user } = useUserSettings();
   const [profileOpen, setProfileOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const { uiStyle, toggleUiStyle } = useUiStyle();
   const nextStyleName = uiStyleLabel(otherUiStyle(uiStyle));
-  const { soundOn, toggleSound } = useUiSound();
-  const soundLabel = soundOn ? t("Tắt âm thanh giao diện") : t("Bật âm thanh giao diện");
   const profileRef = useRef(null);
   const bellRef = useRef(null);
   const plannerNotes = usePlannerNotifications();
   const unreadCount = plannerNotes?.unreadCount || 0;
-  // Thần thú hộ mệnh mở trên màn hình hẹp thì nhường chỗ cho tìm kiếm; nâng cấp vẫn có trong menu ảnh đại diện
-  const premiumRoom = aiOpen ? "max-xl:hidden!" : "";
   const notifications = plannerNotes?.notifications || [];
 
   useEffect(() => {
@@ -58,12 +55,10 @@ function Topbar({
 
   return (
     <header
-      className={`gg-topbar fixed top-0 left-0 z-40 flex h-16 items-center gap-2 border-b border-gg-accent/20 bg-gg-surface px-3 transition-all duration-300 sm:gap-3 sm:px-4 md:gap-4 md:px-6 ${
+      className={`gg-topbar fixed top-0 right-0 left-0 z-40 flex h-16 items-center gap-2 border-b border-gg-accent/20 bg-gg-surface px-3 transition-all duration-300 sm:gap-3 sm:px-4 md:gap-4 md:px-6 ${
         isCollapsed ? "md:left-20" : "md:left-64"
-      }`}
-      style={{
-        right: aiOpen ? `min(${aiSidebarWidth}px, 100vw)` : 0,
-      }}
+      } ${aiOpen ? "md:right-(--gg-ai-width)" : ""}`}
+      style={{ "--gg-ai-width": `${aiSidebarWidth}px` }}
     >
       <button
         type="button"
@@ -75,82 +70,65 @@ function Topbar({
       </button>
 
       <div className="flex min-w-0 flex-1 justify-start">
-        <div className="relative w-full max-w-md lg:max-w-lg">
-          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
+        {/* Điện thoại: ô hẹp giữa các nút, khi đang gõ thì trải rộng cả thanh */}
+        <div className="relative w-full max-w-md max-sm:focus-within:absolute max-sm:focus-within:inset-0 max-sm:focus-within:z-50 max-sm:focus-within:flex max-sm:focus-within:items-center max-sm:focus-within:max-w-none max-sm:focus-within:w-auto max-sm:focus-within:bg-gg-surface max-sm:focus-within:px-3 lg:max-w-lg" data-tour="search">
+          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-400 max-sm:[div:focus-within>&]:left-6" />
           <input
             type="search"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
             onKeyDown={handleSearchKeyDown}
-            placeholder={t("Tìm bộ thẻ, bí kíp, sách điện tử...")}
-            aria-label={t("Tìm bộ thẻ, bí kíp, sách điện tử...")}
+            placeholder={t("Tìm bộ thẻ, bí kíp, kệ sách, hành trang, người dùng...")}
+            aria-label={t("Tìm bộ thẻ, bí kíp, kệ sách, hành trang, người dùng...")}
             className="w-full border border-gg-accent/25 bg-gg-input py-2.5 pr-4 pl-10 text-sm text-gg-text outline-none transition placeholder:text-gg-muted focus:border-gg-accent"
           />
         </div>
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-        {/* Khung Thần thú hộ mệnh chiếm bớt chiều ngang nên chỉ màn hình rộng mới đủ chỗ cho chữ */}
-        <JoinExamButton
-          className="h-10"
-          labelClassName={aiOpen ? "hidden 2xl:inline" : "hidden lg:inline"}
-        />
+        {/* Khung trợ thủ chiếm bớt chiều ngang nên khi mở thì chỉ màn hình rộng mới đủ chỗ cho số dư */}
+        <CoinChip compact={aiOpen} />
 
-        <button
-          type="button"
-          disabled={upgradePending && !isPremium}
-          onClick={() => openModal("premium")}
-          // Dùng "!" vì .gg-btn-primary đặt display riêng, đè lên class ẩn thông thường
-          className={`hidden items-center whitespace-nowrap px-5 py-2 font-display text-sm font-bold tracking-[0.08em] uppercase transition max-lg:hidden! lg:inline-flex lg:px-6 ${premiumRoom} ${
-            isPremium
-              ? "rounded-lg border border-gg-accent bg-gg-bg text-gg-accent"
-              : upgradePending
-                ? "rounded-lg cursor-not-allowed border border-gg-muted/40 bg-gg-panel text-gg-muted"
-                : "gg-btn-primary"
-          }`}
-        >
-          {isPremium ? "Premium" : upgradePending ? t("Đang xử lý") : t("Nâng cấp Premium")}
-        </button>
-        {/* Điện thoại không đủ chỗ: nâng cấp Premium đã có trong menu ảnh đại diện */}
-        <button
-          type="button"
-          disabled={upgradePending && !isPremium}
-          onClick={() => openModal("premium")}
-          className={`inline-flex whitespace-nowrap px-3 py-2 font-display text-xs font-bold tracking-[0.08em] uppercase max-sm:hidden! lg:hidden! ${premiumRoom} ${
-            isPremium
-              ? "rounded-lg border border-gg-accent bg-gg-bg text-gg-accent"
-              : upgradePending
-                ? "rounded-lg cursor-not-allowed border border-gg-muted/40 bg-gg-panel text-gg-muted"
-                : "gg-btn-primary"
-          }`}
-        >
-          {isPremium ? "Premium" : upgradePending ? t("Chờ duyệt") : t("Nâng cấp Premium")}
-        </button>
-
-        {/* Đổi nhanh Valorant ↔ Fantasy từ mọi trang */}
-        <button
-          type="button"
+        <NavLink
+          to="/shop"
           data-sfx="hover"
-          onClick={toggleUiStyle}
-          title={t("Chuyển sang phong cách {name}", { name: nextStyleName })}
-          aria-label={t("Chuyển sang phong cách {name}", { name: nextStyleName })}
-          className="rounded-lg flex h-10 w-10 items-center justify-center border border-gg-accent/30 text-gg-text transition hover:border-gg-accent"
+          title={t("Cửa hàng")}
+          aria-label={t("Cửa hàng")}
+          className={({ isActive }) =>
+            `gg-shoplink ${isActive ? "gg-shoplink--active" : ""} ${aiOpen ? "gg-shoplink--compact" : ""}`
+          }
         >
-          <Palette className="h-5 w-5" />
-        </button>
+          <Shop className="h-5 w-5" />
+          <span className="gg-shoplink__label">{t("Cửa hàng")}</span>
+        </NavLink>
 
-        {/* Điện thoại: công tắc nằm trong menu ảnh đại diện */}
-        <button
-          type="button"
-          data-sfx="hover"
-          onClick={toggleSound}
-          title={soundLabel}
-          aria-label={soundLabel}
-          aria-pressed={soundOn}
-          className="rounded-lg flex h-10 w-10 items-center justify-center border border-gg-accent/30 text-gg-text transition hover:border-gg-accent max-sm:hidden"
-        >
-          {soundOn ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5 text-gg-muted" />}
-        </button>
+        <div className="flex items-center gap-1.5 sm:gap-2" data-tour="appearance">
+          {/* Đổi nhanh Valorant ↔ Fantasy từ mọi trang */}
+          <button
+            type="button"
+            data-sfx="hover"
+            onClick={toggleUiStyle}
+            title={t("Chuyển sang phong cách {name}", { name: nextStyleName })}
+            aria-label={t("Chuyển sang phong cách {name}", { name: nextStyleName })}
+            // Điện thoại: đổi phong cách trong menu ảnh đại diện
+            className="rounded-lg flex h-10 w-10 items-center justify-center border border-gg-accent/30 text-gg-text transition hover:border-gg-accent max-sm:hidden"
+          >
+            <Palette className="h-5 w-5" />
+          </button>
+
+          <button
+            type="button"
+            data-sfx="hover"
+            onClick={() => startTour("global")}
+            title={t("Hướng dẫn sử dụng trang web")}
+            aria-label={t("Hướng dẫn sử dụng trang web")}
+            className="rounded-lg flex h-10 w-10 items-center justify-center border border-gg-accent/30 text-gg-text transition hover:border-gg-accent max-sm:hidden"
+          >
+            <Compass className="h-5 w-5" />
+          </button>
+
+          <SoundMenu />
+        </div>
 
         <div className="relative" ref={bellRef}>
           <button
@@ -220,7 +198,7 @@ function Topbar({
             aria-label={t("Hồ sơ")}
             aria-expanded={profileOpen}
             onClick={() => setProfileOpen((open) => !open)}
-            className="gg-avatar flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-gg-accent text-sm font-bold text-gg-on-accent"
+            className="mx-2 flex h-10 w-10 items-center justify-center rounded-full"
           >
             <AvatarMark user={user} />
           </button>

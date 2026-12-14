@@ -33,7 +33,7 @@ function ParticipantRow({ row, sheetPath, highlighted }) {
   return (
     <tr className={`border-t border-gg-border ${highlighted ? "bg-amber-50 dark:bg-amber-500/10" : ""}`}>
       <th scope="row" className="px-4 py-3 text-left">
-        <UserIdentityBadge user={row} />
+        <UserIdentityBadge user={row} avatar />
         <span className="block text-xs font-medium text-gg-muted">
           {row.finished ? t("Nộp lúc {formatDateTime}", { formatDateTime: formatDateTime(row.submittedAt) }) : ""}
           {row.violationCount ? t(" · {violationCount} cảnh báo", { violationCount: row.violationCount }) : ""}

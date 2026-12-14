@@ -1,8 +1,9 @@
-// Chấm bài thi thử: câu có đáp án chấm máy, câu tự luận do Thần thú hộ mệnh chấm ngay
+// Chấm bài thi thử: câu có đáp án chấm máy, câu tự luận do trợ thủ AI chấm ngay
 const prisma = require("./prisma");
 const { HttpError } = require("./httpError");
 const { assertCanOpenExam } = require("./examAccess");
 const { essayItemsFrom, gradeEssays } = require("./essayGradingService");
+const progress = require("./progressService");
 const { normalizeAnswers } = require("../domain/examAnswers");
 const {
   scoreExam,
@@ -49,7 +50,7 @@ async function gradePractice({ examId, userId, answers, regrade = false }) {
       aiError =
         error instanceof HttpError
           ? error.message
-          : "Thần thú hộ mệnh chưa chấm được phần tự luận lúc này. Vui lòng thử lại sau.";
+          : "Trợ thủ linh thú chưa chấm được phần tự luận lúc này. Vui lòng thử lại sau.";
     }
   }
 
@@ -67,7 +68,10 @@ async function gradePractice({ examId, userId, answers, regrade = false }) {
     }
   });
 
-  return { result, comments, overallComment: overall, aiError };
+  // Chỉ lượt nộp đầu mới ghi điểm và xét thưởng; chấm lại phần tự luận thì không
+  const reward = regrade ? null : await progress.onPractice(userId, examId, result);
+
+  return { result, comments, overallComment: overall, aiError, reward };
 }
 
 module.exports = { gradePractice };

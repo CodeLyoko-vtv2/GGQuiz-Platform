@@ -309,7 +309,7 @@ function LiveExamHost() {
                           title={FINISHED.includes(row.status) ? t("Chấm bài") : t("Thí sinh chưa nộp bài")}
                           className="hover:underline disabled:cursor-default disabled:no-underline"
                         >
-                          <UserIdentityBadge user={row} />
+                          <UserIdentityBadge user={row} avatar />
                         </button>
                       </td>
                       <td className="px-5 py-3">

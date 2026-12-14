@@ -6,6 +6,7 @@ import { t } from "../../i18n";
 export const GAMES = [
   {
     id: "bang-bang",
+    lock: "game_bang_bang",
     name: "Chiến Cơ Huyền Thoại",
     get skill() { return t("Kỹ năng nói"); },
     icon: Mic,
@@ -20,6 +21,7 @@ export const GAMES = [
   },
   {
     id: "wind-blade",
+    lock: "game_wind_blade",
     name: "Phong Thần Kiếm",
     get skill() { return t("Kỹ năng viết"); },
     icon: Swords,

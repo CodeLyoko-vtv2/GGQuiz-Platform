@@ -1,6 +1,10 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
+import toast from "react-hot-toast";
 import { Link } from "react-router-dom";
-import { ArrowLeft, ChevronRight, FileText, Lightbulb, PanelLeftOpen } from "lucide-react";
+import { ChevronRight, FileText, Lightbulb, PanelLeftOpen } from "lucide-react";
+import { getApiErrorMessage, isTokenValid } from "../../api/client";
+import { reportBookPages } from "../../api/progressApi";
+import BackButton from "../../components/common/BackButton";
 import BookPdfViewer from "../../components/curriculum/BookPdfViewer";
 import BookTocPanel from "../../components/curriculum/BookTocPanel";
 import InteractiveSolutionView from "../../components/curriculum/InteractiveSolutionView";
@@ -53,6 +57,19 @@ function BookWorkspace() {
   const [tocOpen, setTocOpen] = useState(() => window.matchMedia(WIDE_SCREEN).matches);
   const [lastPage, setLastPage] = useState(0);
   const { content, error, retry } = useLessonContent(book?.id, mode === "solution" ? lesson?.id : null);
+  const bookId = book?.id;
+  // Đọc hết sách được thưởng một lần; máy chủ giữ các trang đã đọc
+  const reportRead = useCallback(
+    (pages, numPages) => {
+      if (!bookId || !isTokenValid()) return;
+      reportBookPages(bookId, pages, numPages).catch((requestError) => {
+        toast.error(t("Chưa lưu được tiến độ đọc: {message}", { message: getApiErrorMessage(requestError) }), {
+          id: "book-progress",
+        });
+      });
+    },
+    [bookId]
+  );
 
   if (!book) {
     return (
@@ -94,14 +111,7 @@ function BookWorkspace() {
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-gg-border bg-gg-panel px-3 py-2">
         {/* Bề ngang tối thiểu để màn hình hẹp đẩy nút chế độ xuống dòng thay vì đè lên nhau */}
         <div className="flex min-w-48 flex-1 items-center gap-2">
-          <Link
-            to={`/curriculum/${book.id}`}
-            className="gg-btn shrink-0 p-2"
-            aria-label={t("Về mục lục sách")}
-            title={t("Về mục lục sách")}
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </Link>
+          <BackButton to={`/curriculum/${book.id}`} title={t("Về mục lục sách")} />
           {tocOpen ? null : (
             <button
               type="button"
@@ -194,6 +204,7 @@ function BookWorkspace() {
               onPageChange={reader.setPage}
               onZoomChange={reader.setZoom}
               onLastPageChange={setLastPage}
+              onRead={reportRead}
               overlay={(openPageList) => (
                 <SolutionButtons
                   lessons={solvedLessonsOnPages(reader.lessons, openPageList)}

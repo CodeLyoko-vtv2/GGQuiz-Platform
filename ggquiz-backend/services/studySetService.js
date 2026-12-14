@@ -35,8 +35,7 @@ async function getForViewer(rawId, viewerId) {
   const studySet = await prisma.studySet.findUnique({
     where: { id },
     include: {
-      // Ảnh đại diện để hiện cụm "Tạo bởi" ở trang chi tiết (chỉ 1 người nên nhẹ)
-      user: { select: { ...IDENTITY_SELECT, avatar: true } },
+      user: { select: IDENTITY_SELECT },
       cards: CARDS_IN_ORDER,
     },
   });

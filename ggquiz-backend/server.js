@@ -3,6 +3,9 @@ require("dotenv").config();
 const path = require("path");
 const express = require("express");
 const cors = require("cors");
+const achievementRoutes = require("./routes/achievementRoutes");
+const leaderboardRoutes = require("./routes/leaderboardRoutes");
+const searchRoutes = require("./routes/searchRoutes");
 const authRoutes = require("./routes/authRoutes");
 const studySetRoutes = require("./routes/studySetRoutes");
 const aiRoutes = require("./routes/aiRoutes");
@@ -15,8 +18,11 @@ const ttsRoutes = require("./routes/ttsRoutes");
 const imageRoutes = require("./routes/imageRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const curriculumRoutes = require("./routes/curriculumRoutes");
-const billingRoutes = require("./routes/billingRoutes");
+const economyRoutes = require("./routes/economyRoutes");
 const shareRoutes = require("./routes/shareRoutes");
+const supportRoutes = require("./routes/supportRoutes");
+const companionRoutes = require("./routes/companionRoutes");
+const progressRoutes = require("./routes/progressRoutes");
 const timeZoneMiddleware = require("./middleware/timeZoneMiddleware");
 const { CARD_IMAGE_DIR } = require("./services/cardImageService");
 
@@ -59,8 +65,14 @@ app.use("/api/ai", aiRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/curriculum", curriculumRoutes);
-app.use("/api/billing", billingRoutes);
+app.use("/api/economy", economyRoutes);
 app.use("/api/share", shareRoutes);
+app.use("/api/support", supportRoutes);
+app.use("/api/companions", companionRoutes);
+app.use("/api/progress", progressRoutes);
+app.use("/api/achievements", achievementRoutes);
+app.use("/api/leaderboard", leaderboardRoutes);
+app.use("/api/search", searchRoutes);
 
 const PORT = process.env.PORT || 5000;
 

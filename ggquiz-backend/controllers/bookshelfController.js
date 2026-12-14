@@ -10,7 +10,7 @@ const handle = (action, fallback, status = 200) => async (req, res) => {
   }
 };
 
-exports.listLibrary = handle(() => bookshelves.listLibrary(), "Không thể tải Ngục cổ ngữ");
+exports.listLibrary = handle(() => bookshelves.listLibrary(), "Không thể tải Thư viện Hogwarts");
 
 exports.list = handle(async () => ({ bookshelves: await bookshelves.listAll() }), "Không thể tải danh sách kệ sách");
 exports.create = handle(

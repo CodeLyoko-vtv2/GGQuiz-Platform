@@ -9,7 +9,7 @@ const TONES = {
 };
 
 /** Ô nhập @username kèm trạng thái kiểm tra trực tiếp (từ useUsernameAvailability). */
-function UsernameField({ id, value, onChange, availability, labelClassName = "" }) {
+function UsernameField({ id, value, onChange, availability, labelClassName = "", lockedNote = "" }) {
   const { status, message, suggestion } = availability;
   const failed = status === "taken" || status === "invalid";
   const Icon = status === "available" ? Check : failed ? X : null;
@@ -40,10 +40,11 @@ function UsernameField({ id, value, onChange, availability, labelClassName = "" 
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
+          disabled={Boolean(lockedNote)}
           aria-invalid={failed}
           aria-describedby={`${id}-status`}
           placeholder="ten_cua_ban"
-          className="w-full min-w-0 border-0! px-3 py-2.5 font-medium text-gg-text outline-none placeholder:text-gg-muted"
+          className="w-full min-w-0 border-0! px-3 py-2.5 font-medium text-gg-text outline-none placeholder:text-gg-muted disabled:text-gg-muted"
         />
       </div>
       <p
@@ -52,7 +53,7 @@ function UsernameField({ id, value, onChange, availability, labelClassName = "" 
         className={`mt-1 flex min-h-4 items-start gap-1 text-xs font-medium ${TONES[status] || "text-gg-muted"}`}
       >
         {Icon ? <Icon className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" /> : null}
-        <span>{message || t("3–30 ký tự: chữ không dấu, số, dấu _ và dấu chấm.")}</span>
+        <span>{lockedNote || message || t("3–30 ký tự: chữ không dấu, số, dấu _ và dấu chấm.")}</span>
       </p>
       {status === "taken" && suggestion ? (
         <button

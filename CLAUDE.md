@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-GGQuiz is a Vietnamese-language learning platform (flashcards, exams, live exams, a library of interactive textbooks on bookshelves, study planner, and an assistant called "Thần thú hộ mệnh" in the UI). Features have themed names in the UI, see "Feature names". UI strings, API error messages and many comments are in Vietnamese; write new user-facing text in Vietnamese (in `ggquiz-web` it must also be translated, see "Interface languages").
+GGQuiz is a Vietnamese-language learning platform (flashcards, exams, live exams, a library of interactive textbooks on bookshelves, study planner, XP / ranks / GGCoin, and AI companions, "Trợ thủ linh thú" in the UI). Features have themed names in the UI, see "Feature names". UI strings, API error messages and many comments are in Vietnamese; write new user-facing text in Vietnamese (in `ggquiz-web` it must also be translated, see "Interface languages").
 
 Four independent npm projects with no root `package.json` or workspace tooling. Run commands from inside each folder.
 
@@ -26,6 +26,7 @@ npx prisma generate
 npx prisma db push          # the repo has no migrations folder
                             # after pulling a schema change: db push + generate, then restart the backend
 node scripts/backfill-usernames.js [--apply]   # once, before db push, on a database without User.username
+node scripts/backfill-achievements.js [--apply] # optional, see "Achievements"; --apply grants XP and GGCoin
 
 # web / admin
 npm run dev
@@ -49,16 +50,16 @@ Frontend: `VITE_API_URL` (includes the `/api` suffix) and, for web, `VITE_PIXABA
 
 ## Backend
 
-`server.js` mounts one router per domain under `/api/*`, following `routes/xRoutes.js` → `controllers/xController.js`. Textbooks, bookshelves, grading, exam results, live exams, notifications, practice runs, the exam list, folders, study set read / create / update, registration, user profiles, sharing and card image uploads go further, `routes` → `controllers` → `services` → Prisma: the controller only handles HTTP, the service holds the rules and throws `HttpError` (`services/httpError.js`), and pure logic with no I/O sits in `domain/`. Write new code that way. The older controllers (admin, auth, billing, exam, quiz result, share, study set, user) still query Prisma directly for the rest. `services/` also holds shared helpers (mail, visibility, Gemini client, document and web page reading, and `translatedPdf.js`, which uses Puppeteer).
+`server.js` mounts one router per domain under `/api/*`, following `routes/xRoutes.js` → `controllers/xController.js`. Textbooks, bookshelves, grading, exam results, live exams, notifications, practice runs, the exam list, folders, study set read / create / update, registration, user profiles, sharing, card image uploads, support (reports and feedback) and the shop / check-in economy go further, `routes` → `controllers` → `services` → Prisma: the controller only handles HTTP, the service holds the rules and throws `HttpError` (`services/httpError.js`), and pure logic with no I/O sits in `domain/`. Write new code that way. The older controllers (admin, auth, exam, quiz result, share, study set, user) still query Prisma directly for the rest. `services/` also holds shared helpers (mail, visibility, Gemini client, document and web page reading, and `translatedPdf.js`, which uses Puppeteer).
 
 - **Auth**: `authMiddleware` (JWT required; sets `req.user.id` from the token's `userId`), `optionalAuthMiddleware` (public routes that personalise when logged in), and `adminMiddleware(roles)`, which re-reads the user from the DB to check role and ban status and sets `req.admin`.
-- **Roles**: `STUDENT` (default), `TEACHER`, `ADMIN`. All back-office endpoints live in `routes/adminRoutes.js`, even those implemented in curriculum or billing controllers. `TEACHER` gets most content editing; deletes, users, reports and upgrade approvals are `ADMIN` only.
+- **Roles**: `STUDENT` (default), `TEACHER`, `ADMIN`. All back-office endpoints live in `routes/adminRoutes.js`, even those implemented in curriculum or economy controllers. `TEACHER` gets most content editing; deletes, users, reports, top-up approvals and gifts are `ADMIN` only.
 - **Route order**: static paths (`/me`, `/search`, `/join`) must be declared before `/:id`.
 - **Seeding**: there is no seed command. The admin login handler calls `ensureAdminUser` (`services/adminAccount.js`), which creates the first admin from `ADMIN_EMAIL` / `ADMIN_PASSWORD`. Nothing else is seeded; textbooks are entered in the admin app.
 - **Schema conventions**: statuses, roles, types and visibility are plain strings, not Prisma enums. Structured payloads (exam options, answers, grading) are `Json` columns. `FolderItem` is polymorphic (`itemType` + `refId`) with no foreign key.
-- **Premium**: manual bank transfer. The user creates an `UpgradeRequest`, an admin approves it, and `plan`/`premiumUntil` are set. The "is premium" check lives in `billingController.js`.
+- **No subscription**: there is no Premium plan. Everything paid is bought with GGCoin, see "Shop, check-in and hatching".
 - **AI**: Gemini calls try a fallback list of model names (`GEMINI_MODELS` in `services/geminiClient.js`). `POST /api/ai/chat` is the chat. `POST /api/ai/draft` (`contentDraftController.js`) returns either a follow-up question or a study set / exam draft and writes nothing to the database; the web saves an accepted draft through the ordinary `POST /api/studysets` and `/api/exams`.
-- **Files**: uploads are written to local `uploads/` and only `/uploads/curriculum` (with range headers exposed for the PDF reader) and `/uploads/cards` (`nosniff`; see "Card pictures") are served statically; the DB stores relative paths. Textbook files go through `POST /api/admin/upload?kind=pdf|cover|audio`, 80 MB at most. `uploads/` is ignored by `ggquiz-backend/.gitignore` (keep that file UTF-8; git cannot read UTF-16), so uploaded files exist only on the machine that received them.
+- **Files**: uploads are written to local `uploads/` and only `/uploads/curriculum` (with range headers exposed for the PDF reader) and `/uploads/cards` (`nosniff`; see "Card pictures") are served statically; the DB stores relative paths. Report and feedback pictures (`uploads/evidence`) are never served statically, see "Help center, reports and feedback". Textbook files go through `POST /api/admin/upload?kind=pdf|cover|audio`, 80 MB at most. `uploads/` is ignored by `ggquiz-backend/.gitignore` (keep that file UTF-8; git cannot read UTF-16), so uploaded files exist only on the machine that received them.
 
 ## Time and time zones
 
@@ -95,13 +96,13 @@ The UI uses these names; code, routes, API and database keep the plain ones (`st
 | home | Đại sảnh huyền thoại | `/` |
 | flashcards | Thẻ bài ma thuật | `/flashcards` |
 | exams (list) | Bí kíp luyện rồng | `/practice-tests` |
-| library (bookshelves) | Ngục cổ ngữ | `/curriculum` |
+| library (bookshelves) | Thư viện Hogwarts | `/curriculum` |
 | personal folders | Hành trang thám hiểm | `/inventory` |
-| assistant | Thần thú hộ mệnh | drawer |
+| assistant | Trợ thủ linh thú | drawer on the right; floating companion at the bottom right; the sidebar item opens the companion manager |
 | dictionary | Bánh mì chuyển ngữ | modal |
 | planner | Đồng hồ thời không | `/schedule` |
 
-A single item is a **Bộ thẻ** (study set), **Bí kíp** (exam), **Hành trang** (folder, drawn as a backpack, "balo") or **Sách điện tử** (textbook) on a **Kệ sách** (bookshelf). "Trang bị" is only the verb and button for putting material into a backpack; the button that creates one is "Tạo hành trang". Older names ("Thư viện", "Sách mềm", "Trợ thủ") must not come back in UI text. Do not write "học phần", "đề thi", "thư mục" or "giáo trình" in new UI text or server messages. "Thi thử", "phòng thi", "đợt thi" and "đề bài" (a question prompt) stay. Page names come from `domain/features.js` (`FEATURES`), the sidebar tree from `components/layout/navigation.js`. `/library` was the folder page and now redirects to `/inventory`; `inventory` is a reserved username. `detectCreateRequest` (`components/ai/aiCreateTools.js`) accepts both the new and the old words.
+A single item is a **Bộ thẻ** (study set), **Bí kíp** (exam), **Hành trang** (folder, drawn as a backpack, "balo") or **Sách điện tử** (textbook) on a **Kệ sách** (bookshelf). "Trang bị" is only the verb and button for putting material into a backpack; the button that creates one is "Tạo hành trang". Older names ("Ngục cổ ngữ", "Thư viện" on its own, "Sách mềm", "Trợ thủ") must not come back in UI text (nor may "Thần thú hộ mệnh" or "Hắc Bức Vương"; "Thần Thú" in the magic duel game is something else). Companion names ("Huyết Dơi Hầu Cận", "Thánh Giáp Trùng", "Huyết Giáp Thần Thú") are proper names and not translated. Do not write "học phần", "đề thi", "thư mục" or "giáo trình" in new UI text or server messages. "Thi thử", "phòng thi", "đợt thi" and "đề bài" (a question prompt) stay. Page names come from `domain/features.js` (`FEATURES`), the sidebar tree from `components/layout/navigation.js`. `/library` was the folder page and now redirects to `/inventory`; `inventory` is a reserved username. `detectCreateRequest` (`components/ai/aiCreateTools.js`) accepts both the new and the old words.
 
 ## Interface styles (web)
 
@@ -114,31 +115,117 @@ Two independent axes, both visual only: names are the same in every style (icons
 - Contrast rules: text on an accent fill uses `--gg-on-accent` (ink on Valorant red, white on Fantasy light); accent-coloured text uses `--gg-accent-text` (darker than the fill on light themes); error text uses `--gg-danger-text`. Use `readableTextOn()` (`utils/readableText.js`) for colours the user picks (planner calendars).
 - **Logo**: `components/brand/GGQuizLogo.jsx`, drawn in `logoMarks.jsx`: "GG" made of three separate blades per letter with 45° gaps; Valorant in a two-corner chamfered ink frame with cyan and cream slashes, Fantasy in a gold academy crest. The same paths are copied into `public/favicon.svg`, `public/favicon-fantasy.svg` and `ggquiz-admin` (`components/brand`, `public`); `logo-icon.png` is only the apple touch icon, rendered from `favicon.svg`. Change them together.
 - **Icons**: the sidebar, top bar and resource cards import from `components/icons` (or `ValorantIcons.jsx` in `navigation.js`), not from `lucide-react`: each export draws the custom Valorant icon in that style and the lucide, `react-icons/gi` or `FantasyIcons.jsx` one otherwise. Add the Valorant drawing and the export together. Solid (game-icons) fallbacks disappear with `fill="none"`, so pass `fill` to an icon only when it should be filled.
-- **HUD details** (`hud.css`): `.gg-agent` + `components/common/CardArt.jsx` is the agent-card header of deck, exam, gear and search cards (Valorant only; the card needs `p-5`, a `⋯` wrapper over it takes `gg-agent-menu`); `.gg-corners` draws L brackets (not together with `.gg-card`, both use `::after`); `HudDivider` is the `◇──◇` line under page titles; sidebar labels take `gg-nav__label` (uppercase, with a diamond on hover / active, cyan for `featured`).
+- **HUD details** (`hud.css`): `.gg-agent` + `components/common/CardArt.jsx` is the agent-card header of deck, gear and search cards (Valorant only; the card needs `p-5`, a `⋯` wrapper over it takes `gg-agent-menu`); `.gg-corners` draws L brackets (not together with `.gg-card`, both use `::after`); `HudDivider` is the `◇──◇` line under page titles; sidebar labels take `gg-nav__label` (uppercase, with a diamond on hover / active, cyan for `featured`).
 - Account pages (login, register, verify email) sit in `components/auth/AuthShell.jsx`.
 - Valorant: Barlow Condensed (headings, `font-display`, uppercase), JetBrains Mono (`font-mono`: room code, countdown), Be Vietnam Pro for content; square corners; chamfers only on `.gg-hero`, `.gg-btn-primary`, `.gg-card--featured` and `.gg-cut*` (a chamfer on an ordinary card clips its popovers, and on an outlined button cuts its border); red sweep on button hover, HUD grid and `+` marks. Fantasy: Philosopher headings, 5px radius, no chamfer, SVG book-frame corners on `.gg-card` and `.gg-ornate` (CSS mask in `index.css`), and `react-icons/gi` icons in the sidebar (`fantasyIcon` in `components/layout/Sidebar.jsx`).
 - Hero banners use `.gg-hero` (+ `.gg-ornate`, `.gg-hero__muted`, `.gg-hero__eyebrow`): always a dark panel from the hero tokens.
 - Switching: Settings → "Giao diện" has the "Phong cách giao diện" section (`components/profile/UiStylePicker.jsx`, real previews), the top bar has a one-tap Valorant ↔ Fantasy button, and the avatar menu has a "Phong cách" row.
-- Interface sounds are synthesized with Web Audio per style (`utils/uiSound.js`, `localStorage` `gg_ui_sound`). `components/common/UiSoundEffects.jsx` plays them for `.gg-btn`, `.gg-btn-primary` and `[data-sfx]` (`data-sfx="hover"` is hover only). The toggle is in the top bar and the avatar menu.
+- Interface sounds are synthesized with Web Audio per style (`utils/uiSound.js`). `components/common/UiSoundEffects.jsx` plays them for `.gg-btn`, `.gg-btn-primary` and `[data-sfx]` (`data-sfx="hover"` is hover only).
+- **Sound settings** (`utils/soundSettings.js`): effects and background music are switched and sized separately (`localStorage` `gg_ui_sound`, `gg_ui_sound_volume`, `gg_bgm`, `gg_bgm_volume`). `components/layout/SoundMenu.jsx` is the top bar menu; the avatar menu holds the same controls on phones. Every Web Audio graph must end at `sfxOutput(ctx)`, never `ctx.destination`, or the volume slider skips it. `sfxOutput` boosts the graph and runs it through a limiter before the slider, so effects at 100% are loud without clipping; the music slider's 100% is only 0.3 of full volume (`MAX_VOLUME` in `bgm.js`) so effects stay audible over it.
+- **Background music** (`utils/bgm.js`, `public/audio/gunny-lobby.mp3`) starts after the first click or key press. Games, exams and the microphone pause it (`holdBgm` / `useHoldBgm`), read-aloud lowers it (`duckBgm`), and any `<audio>` / `<video>` playing on the page pauses it. A new screen with its own sound should hold it.
 - **Waiting states**: use `components/common/ThematicLoader.jsx` (`size` `page` | `section` | `inline`), never a lucide spinner. Valorant is a HUD (split diamond, scan bar, `LOADING //` line), Fantasy a rune ring with sparks; glyphs are in `LoaderGlyph.jsx`, colours and motion in `styles/loader.css` (also the placeholder on unrendered flip-book pages). Admin has a copy in `components/loader/`, which is also the antd `Spin` indicator (`ThemeRoot.jsx`) and replaces the `LoadingOutlined` icon; change both.
 - Fixed palettes on purpose: the game arena and the card art (`components/games`), the PDF reader and `.gg-paper` stay as they are. The game picker cards (`GameCard.jsx`) do follow the style, and so does all of "Chiến Cơ Huyền Thoại" (`components/games/bangbang`) except the battlefield art.
-- **Assistant panel** (`components/ai`): a scroll hung by an original mechanical bat (`BatMascot.jsx`, two wing groups; not a licensed character). `useScrollPhase.js` runs closed → flying → unfurling → open → furling → leaving, and its durations must match `styles/assistantScroll.css` (brass scroll in Fantasy, 45° holo sheet in Valorant). Sounds are in `utils/batSound.js` and follow `gg_ui_sound`. Popups inside the sheet must be portalled or fit within it (it is clipped by `clip-path`).
+- **Assistant panel** (`components/ai`, see "Companions"): a full-height drawer on the right edge (from `md` up `MainLayout` and `Topbar` make room for `--gg-ai-width` on the right; below that it overlays the page; the sidebar is never covered). It is opened by `AiLauncher.jsx`, the active companion standing on a tome at the bottom right (`.gg-launcher`, `styles/companion.css`, hidden while the drawer is open), or by "Trò chuyện" in the companion manager. Because that button floats over the page: a page whose main action sits at the end of its content takes `gg-launcher-clear` (bottom padding), and on the study page (`.gg-study`) below 1360px the button moves up above the card controls. It is a scroll hung by the active companion (`BatPerch.jsx` + `components/companion/CompanionArt.jsx`; the bat is `BatMascot.jsx`, an original mechanical bat with two wing groups). `useScrollPhase.js` runs closed → flying → unfurling → open → furling → leaving, and its durations must match `styles/assistantScroll.css` (brass scroll in Fantasy, 45° holo sheet in Valorant). Sounds are in `utils/batSound.js` and follow `gg_ui_sound`. Popups inside the sheet must be portalled or fit within it (it is clipped by `clip-path`).
 - **Own icons** in `components/brand`: `BatHeadIcon` (assistant; also exported as `Bot` by `components/icons`) and `BanhMiLogo` (dictionary). The bat is the same in both styles. The dictionary is a sliced loaf in both: `BanhMiLogo` in Valorant, `GiSlicedBread` in Fantasy (sidebar: `navigation.js`, modal header: `TranslatorBadge.jsx`).
 - **Dictionary text tab**: two bread slices with the swap button as the bridge, stacked below `lg`. `components/translate/BreadSlice.jsx` measures its box and draws the outline from `domain/breadSlice.js` in real pixels (no stretched artwork); colours, crust layers, glow and the Valorant scan beam are in `styles/breadSlice.css`. The image, document and web tabs keep the single language row.
 - `.gg-seg` (`data-active`, `data-empty`) is the angular chip for the dictionary's language slots and mode tabs. The planner's look (grid, event cards, `.gg-cal-day`, `.gg-cal-check`) is in `styles/planner.css`; an event's calendar colour reaches CSS as `--gg-cal`, set by `PlannerEventCard`. The "+" marks of the Valorant grid assume 50px per hour.
-- The only ad slot in the app is on the home page (`pages/Home.jsx`); do not add it elsewhere.
+- The only ad slot in the app is `components/common/AdSpace.jsx`, on the home page and in the Shop's "Quảng Cáo" tab; do not add it elsewhere.
 - Fonts come from Google Fonts in `index.html` (Barlow Condensed, Be Vietnam Pro, JetBrains Mono, Philosopher, all with Vietnamese glyphs).
+
+## Browsing pages: decks, bookcases, dragon scrolls
+
+The three list pages draw each item as a physical object. All three follow the style and theme, play hover sounds through `playHoverSound` (throttled, so sweeping a grid is not a burst) and obey `gg_ui_sound`.
+
+- **Opening**: `hooks/useZoomOpen.js` zooms the clicked item to the middle, then navigates; reduced motion navigates at once. Use its `isPlainClick` (modified clicks keep the normal link) and `zoomProps(opening, id)` on an element with class `gg-zoom` (`styles/components.css`; bookshelves and backpacks animate with framer-motion instead). Pages opened this way get `state.fromZoom` and fade in with `gg-arrive` (deck and exam detail).
+- **`/flashcards`**: `components/flashcards/DeckStack.jsx` + `styles/deckStack.css`, a thick deck whose four back cards fan out on hover. Back patterns are painted only while fanned.
+- **`/curriculum`**: `components/library/Bookcase.jsx` + `styles/bookshelf.css`, a wooden cabinet (Fantasy) or a holo-rack (Valorant) with 55 drawn spines. The first `min(bookCount, 55)` spines in reading order (`data-real`) tilt 27.5° toward the viewer on hover, one after another; the first two carry their book titles. An empty shelf tilts nothing and makes no sound.
+- **`/practice-tests`**: `components/exams/scroll/` + `styles/examScroll.css`. A closed scroll shows the title only; hover or keyboard focus unrolls it over the row below (the grid never reflows, so keep the list's bottom padding). Touch screens show it unrolled. An open `⋯` menu keeps it open (`data-pinned`). Each exam has a guardian dragon chosen by id (`dragons.js`), reusing the "Đấu Trường Bài Ma Thuật" pictures with a soft-edged mask (they have painted backgrounds, not transparency), so a "wing beat" scales the whole picture. It flies in when the item first scrolls into view (`hooks/useInView.js`).
+- **Rendering cost** matters here: lists have no paging. A shelf has about 55 spines, so a spine is a solid fill plus one pseudo-element (gradients, two-colour borders, rounding or `clip-path` on them made scrolling stutter), 3D (and the page-edge `::after` of a real book) is switched on only for the hovered cabinet, and off-screen cabinets use `content-visibility`. Do not put `filter` on a bookcase: it flattens the 3D books.
+- **Class names**: `.gg-scroll*` belongs to the assistant panel and `.gg-qscroll*` to the exam scrolls, `.gg-chest*` to the roadmap and `.gg-lootchest*` to chest opening; unlayered CSS beats Tailwind utilities, so a shared class or `@keyframes` name silently restyles the other feature.
+- **Back button**: page-level "back" controls are `components/common/BackButton.jsx` (arrow + "Quay lại", no box). Result screens and game panels keep their action buttons. `/exams/:id` goes back in history, or to `/practice-tests` when it was opened directly.
+
+## Product tour (web)
+
+Spotlight tours built in `components/tour` (no library): `tours.js` holds the steps (each a function so `t()` runs at render), `tourStore.js` runs one tour at a time and remembers the ones already shown in `localStorage` `gg_tours_seen`, `SpotlightTour.jsx` draws the dimmed page, the highlighted element and the "Bước X / Y" card (`styles/tour.css`).
+
+- The `global` tour opens once for a logged-in user (`TourHost` in `MainLayout`); the compass button in the top bar and the help center replay it. `decks`, `scrolls`, `library` and `inventory` open once on the first visit to their page (`useAutoTour`); the "Hướng dẫn" button (`TourButton`) replays them.
+- A step names its target with `data-tour="..."` selectors (an array = first one visible, so an empty list still has a target). `menu: true` opens the mobile drawer. Renaming or removing such an element breaks the step silently.
+- The highlighted element gets `data-tour-active`; hover-only effects (deck fan, exam scroll, bookcase tilt) also match it, so they play during their step.
+
+## Help center, reports and feedback
+
+- The avatar menu item "Trung tâm trợ giúp" (`components/profile/HelpModal.jsx`) has three actions: replay the global tour, report a violation, send feedback. There is no FAQ. `components/support/` holds the forms; "Báo cáo người dùng" on someone else’s `/u/:username` opens the report form with the username locked.
+- `POST /api/support/reports` and `/feedback` (login, multipart field `images`), `GET /api/support/users?q=` for suggestions. Limits are in `domain/support.js`: 4 pictures of 5 MB, 10 submissions per hour. Reason, category and status codes are repeated in web and admin `domain/support.js`; change all three.
+- Evidence pictures go to `uploads/evidence` (checked by file content) and are served only to admins through `GET /api/admin/evidence/:name`.
+- Admin `pages/ReportsPage.jsx` has two tabs (reports, feedback) with statuses `pending|resolved|dismissed`; a report also offers hide exam, warn and ban. `ContentReport.reportedUsername` keeps the name as it was when reported.
 
 ## Users: display name and @username
 
 - `User.displayName` is free text, may repeat (Vietnamese, spaces, emoji; 2–80 characters). It is `@map("name")`: the database column is still `name`, so raw SQL uses `name`. There is no `user.name` in Prisma or in API responses.
+- **Name cooldowns**: `displayName` changes once per 7 days, `username` once per 30 (`displayNameUpdatedAt`, `usernameUpdatedAt`; backend `domain/nameCooldown.js`, 429 with `field` and `availableAt`). Sending the unchanged name is not a change. The profile response carries `displayNameLockedUntil` / `usernameLockedUntil`.
+- **Date of birth** is required at registration and cannot be cleared: `User.dateOfBirth` (column `birthday`, a calendar date) with `isDobPublic` (default false). Others receive it only when public.
 - `User.username` is unique and required: lowercase `a-z 0-9 _ .`, 3–30 characters, starting and ending with a letter or digit, no `..`, not a reserved word. The rules live in backend `domain/usernameValidator.js`; web `domain/username.js` repeats the format part (not the reserved list), so change both. A new top-level web route should be added to `RESERVED_USERNAMES`.
 - Any code that creates a user must set both. Without a chosen username (first admin, a future social login) use `userService.suggestUsername(name, emailPrefix)`. There is no Google / OAuth login yet.
 - `services/userService.js` holds username checks, profile updates and public profiles; `services/authService.js` holds registration. A taken username is a 409 with `field: "username"`.
-- Return other people with `IDENTITY_SELECT` (`services/users.js`: `id`, `displayName`, `username`; no email), adding `avatar` only on detail pages because avatars can be large data URLs.
+- Return other people with `IDENTITY_SELECT` (`services/users.js`: `id`, `displayName`, `username`, `selectedAgent`, `rankTier`; no email).
+- **There are no uploaded or default avatars** (removed; the `User.avatar` column stays unread). A person's picture is the portrait of their agent inside their rank frame (`components/profile/AvatarMark.jsx`; `UserIdentityBadge` takes `avatar`). Do not add an upload back.
 - API: `GET /api/users/check-username` (public), `PATCH /api/users/profile` (`PUT /me` is the same handler), `GET /api/users/u/:username` (profile with study sets and exams; profile pages are always public, visibility is set per study set, exam and folder). The `/:id` routes remain for folders and old links.
-- Web: the profile is `/u/:username`; `/user/:id` redirects there. Show identity with `components/profile/UserIdentityBadge.jsx` (two lines) or its `AuthorName` (one linked line). On a clickable card, put an `absolute inset-0` link under the content so the author link is not nested inside it. `hooks/useUsernameAvailability.js` + `components/profile/UsernameField.jsx` do the live check.
+- Web: the profile is `/u/:username`; `/user/:id` redirects there. Show identity with `components/profile/UserIdentityBadge.jsx` (two lines) or its `AuthorName` (one linked line). On a clickable card, put an `absolute inset-0` link under the content so the author link is not nested inside it. `hooks/useUsernameAvailability.js` + `components/profile/UsernameField.jsx` do the live check. Next to `@username` on a profile there is only "copy username" (the copy-link icon was removed on purpose; sharing covers it).
 - Admin has its own `components/UserIdentityBadge.jsx`; user search matches display name, username and email.
+
+## XP, ranks, GGCoin and agents
+
+- **Rules**: backend `domain/rewards.js` (XP per action, daily caps, save milestones), `domain/ranks.js` (10 tiers from `IRON` 0 XP to `CHALLENGER` 21000, rank-up coin bonus), `domain/agents.js` (which tier unlocks which agent). Web repeats them for display (`domain/{rewards,ranks,agents}.js`); change both.
+- **Granting** of XP is only in `services/progressService.js` (check-in, chests, top-ups and gifts add GGCoin without XP, in `economyService.js` / `topUpService.js`). Every grant is an `XpEvent` whose unique keys make it happen once (`refKey`: the object, a content fingerprint or a milestone) and enforce the daily cap (`slot`, Vietnam days, not `X-Timezone`). GGCoin equals XP, plus the bonus on a new tier. A reward must never make the action itself fail (`safely`).
+- A response that granted something carries `reward: { xp, coin }` (do not use the key `reward` for anything else); the web axios client turns it into the `ggquiz:reward` event, and `components/rewards/RewardHost.jsx` shows the toast and, when `rankTier` is above `seenRankTier`, the rank-up dialog (not during an exam).
+- **Completion**: `POST /api/studysets/:id/complete` (all card ids; the web sends it when a round in either mode ends), `POST /api/curriculum/textbooks/:id/progress` (2 pages per report at most, reports at least 2s apart, books under 8 pages never count; the reader reports after a spread stays open 2.5s), backpack progress, practice and published live results (≥50% right).
+- **Saves by others** (verified, active accounts) feed the milestones. Backpacks can be saved (`FolderSave`, `POST /api/folders/:id/save`, `GET /api/folders/saved`).
+- **Profile**: `GET /api/progress/u/:username` (rank and 10 counters are public; the score chart is for the owner). `components/profile/{ProfileHero,AgentStage,ProfileStats,ScoreChart}.jsx`, styles `agents.css` and `profileStage.css`.
+- **Art**: `ggquiz-backend/scripts/cut-game-assets.js` cuts `scripts/asset-sources/` into `ggquiz-web/public/{agents,ranks,companions,items}` and `ggquiz-admin/public/agents`; rerun it rather than editing the outputs. It prints the frame ratios copied into web `domain/ranks.js`. The sources are third-party art (fan art of Riot agents, League rank frames, a Kamen Rider prop), not GGQuiz originals.
+- Effects sounds are in `utils/fxSounds.js` (Web Audio, silent when the header sound switch is off).
+
+## Achievements
+
+`/u/:username/achievements` (public, login; `/achievements` is your own) has the latest badge, a monthly study calendar, day and week streaks, 10 behaviour badges and 6 milestone ladders. The profile shows a few badges.
+
+- **Rules**: backend `domain/achievements.js` (keys, metric, goal, rarity, XP per rarity, streaks, night 23:00–03:00 and dawn 05:00–07:30); web `domain/achievements.js` holds names, descriptions and groups. Change both. Badge art is SVG in `components/achievements/AchievementBadge.jsx` (glyphs from game-icons.net, CC BY 3.0); rarity colours are fixed (`styles/achievements.css`).
+- **Unlocking is lazy**: `services/achievementService.js` recomputes every metric from stored history in `sync`. It runs from `AchievementHost` (on load and shortly after any successful write) and when someone's page is opened. A user's first sync also rebuilds `StudyActivity` from old records, so history counts without a migration. Unlocks grant XP + GGCoin through `progressService` (`XpEvent` kind `ACHIEVEMENT`), including those from old history; `seenAt` drives the one-time popup.
+- **Study log**: `middleware/studyActivityMiddleware.js` (`trackStudy(kind, refIdOf)`) writes `StudyActivity` after a successful practice, live submit, set result / completion, book progress or completed stage; at most one row per object per hour. `minute` is local to `X-Timezone` at the time of study. A new way of studying needs the middleware.
+- **Streaks** come from `CheckIn` days (Vietnam time, same as the planner), not from the study log. Others see the calendar's counts but never the titles of what was studied.
+- "Nhà Sưu Tầm Linh Thú" needs 3 companions, counted as distinct species (fused ones included) plus one for owning a fusion, since only two species exist.
+- API: `POST /api/achievements/{sync,seen}`, `GET /api/achievements/u/:username` and `/calendar?month=YYYY-MM`.
+
+## Home: leaderboard and popular boards
+
+`/` opens with the learner ranking (`.gg-hall`, one screen high): a podium (first place shows the full agent and a crown) and a scrolling list up to 50, with the viewer highlighted or pinned below. Then "Học tiếp", five boards of at most 10 (decks, scrolls, shelves, books, backpacks) drawn with the list pages' own components (`components/resources/ResourceGrids.jsx`, also used by search), and the ad slot.
+
+- API: `GET /api/leaderboard/players` and `/resources`. The formulas are in `domain/popularity.js` (ties by title A→Z); players sort by XP, then display name.
+- `ResourceEvent` records shares (`POST /api/share/track`, sent by the share dialog) and textbook views (`POST /api/curriculum/textbooks/:id/view`), once per person, object and day, logged-in users only.
+
+## Search
+
+- **Global** (`/search?q=&tab=`, the top bar box): `GET /api/search` returns totals and up to 48 items each of users (name or `@username`), decks, scrolls, shelves, books and backpacks the viewer may open. On phones the box widens over the top bar while focused.
+- **On list pages** (flashcards, scrolls, library, backpacks): `components/common/LocalSearch.jsx` (250ms, × clears) filters the loaded list together with the page's filters, ignoring case and accents (`domain/textSearch.js`). Deck terms are not loaded in the list, so `hooks/useTermMatches.js` asks `GET /api/studysets/term-matches`.
+
+## Companions
+
+- Species: `huyet-doi` (free starter; languages) and `thanh-giap` (950 GGCoin; IT); `fusion` consumes 2–5 companions and keeps all their domains, the highest level and stars and the summed daily limit. Rules and prices: backend `domain/companions.js`; web `domain/companions.js` repeats the display part.
+- Level 1–60 deepens the AI system prompt (`personaPrompt`), stars 1–10 raise the limits (daily `20 + 10×(stars−1)`, weekly 5× daily), overcharge (24h / 7 days) gives max level and unlimited questions.
+- `middleware/companionQuota.js` reserves one question for `/api/ai/chat` and `/api/ai/draft` and refunds it on failure. Any new AI chat route needs it.
+- API `/api/companions` (overview, `buy`, `fuse`, `/:id/{activate,level,star,overcharge}`); every write returns the overview. A starter is created at registration, or lazily for older accounts (`ensureCompanions` locks the user row, because the shop and the manager load at the same time).
+- Web: `context/CompanionContext.jsx` (inside `MainLayout`), `components/companion/` (manager popup, art, effects) and `styles/companion.css`.
+
+## Shop, check-in and hatching
+
+- **Rules** are pure: backend `domain/shop.js` (locked features and prices, VIP packs, top-up packs, free limits) and `domain/checkin.js` (streak, chests, birthday). The web receives prices from `GET /api/economy`; web `domain/shop.js` holds only names and art, plus a copy of the free backpack limit.
+- **API** `/api/economy` (login): overview, `buy`, `unlock`, `check-in`, `chests/:id/open`, `hatch`, `top-ups`. Admin: `GET /api/admin/top-ups`, `/:id/approve|reject`, `POST /api/admin/users/:id/gift`. Every write is one conditional statement or a transaction, so a double click never pays or grants twice; keep it that way. Chest and hatch results come back as `loot`.
+- **Wallet** on `User`: `ggCoin`, `keyShards`, `companionEggs`, `incubators`, `unlockedFeatures` (also holds bought VIP pack ids).
+- **Locked features**: `game_bang_bang`, `game_wind_blade`, `multi_definition` (1:N study), `unlimited_live` (else one live exam per exam), `unlimited_backpack` (else 4 stages per backpack); unlocked with GGCoin or 10 key shards. The server enforces the last two (403 `{ code: "FEATURE_LOCKED", feature }`, `services/entitlements.js`); the games and 1:N are locked in the web only. Web: `useFeatureLock(feature)`, `openUnlock` / `openIfLocked` (`components/shop/unlockStore.js`), `FeatureLockOverlay`. While 1:N is locked a set is studied with one definition (`DefinitionPicker`, `hooks/useDefinitionLimit.js`).
+- A VIP pack can be bought once; features already owned are taken off its price at the same discount rate.
+- **Top-up** is a manual bank transfer: `TopUpModal` shows `public/images/payment-qr.png` and the content `GGQUIZ @username`, the user reports the transfer (3 pending at most) and an admin approves it. There is no payment gateway; the QR does not encode the amount.
+- **Check-in** (`CheckInPanel` on `/schedule`): 50 GGCoin a day, where "a day" is always Vietnam time (not `X-Timezone`, which the client controls). The streak cycles every 21 days with chests on days 5, 12 and 21; checking in on the birthday adds a birthday chest once a year. Calendar marks come from `domain/dayMarks.js`.
+- **Hatching** (`HatchTab` in the companion manager) uses 1 egg and 1 incubator. A species already owned is paid back as coins and shards.
+- `hooks/useEconomy.js` is the one shared copy of the overview; pass write responses to `apply` so the header balance follows.
 
 ## Sharing
 
@@ -163,6 +250,8 @@ One dialog (`components/share/ShareModal.jsx`) for every shareable thing: `study
 
 ## Study set page: the card hand (`/set/:id`)
 
+`multi_definition` decides whether a hand holds every definition or one, see "Shop, check-in and hatching".
+
 `pages/StudySetDetail.jsx` only loads the set and composes: header, `components/studyset/StudyTable.jsx` (everything about studying), the game picker and `TermList.jsx`. Header, stage and controls fit one laptop screen (`.gg-study` in `styles/study.css`), so the stage takes the leftover height and cards shrink to it.
 
 A vocabulary item is a hand of 2–5 cards (term + one per definition), stacked with the edges showing and fanned out on click or Space. It replaced the 3D flip, and the "Hiển thị gợi ý" hint was removed on purpose.
@@ -176,6 +265,8 @@ A vocabulary item is a hand of 2–5 cards (term + one per definition), stacked 
 - A fanned hand is remembered by its hand key, so changing item always returns to the stack. Clicking a stacked hand fans it out and clicking any fanned card folds it again; the speak and zoom buttons stop the event. Apart from a card, only the "Thu bài" button and Space fold it: there is deliberately no click-outside listener. Sounds are `playUiSound("fan" | "fold" | "known" | "learning" | "complete")`, so the top-bar sound switch covers them.
 
 ## Game: "Chiến Cơ Huyền Thoại" (speaking, on `/set/:id`)
+
+Locked until bought (`lock` in `gameCatalog.js`), like "Phong Thần Kiếm"; `GameSection` also refuses `?game=` for a locked game.
 
 A tank defence over the deck: saying a card's answer makes the chosen tanks fire at the enemy carrying its prompt. It is the first card of the game carousel (`id: "bang-bang"`). `BangBangGame.jsx` (lazy-loaded) is setup → battle → results. Answers are **spoken only** (typing and multiple choice were removed on purpose): a browser without speech recognition cannot start, and a blocked or broken mic holds the battle with retry / exit.
 
@@ -235,7 +326,7 @@ A card-shedding duel: the CPU seats lay down a prompt and the player answers wit
 
 ## Exams: practice and list filters
 
-- "Thi thử" (practice) is graded and returned on the spot; answers are never stored and it creates no live session, participant or grading rows. Only the counter `ExamPracticeStat` (per user and exam) and `Exam.attemptCount` go up. The exam card shows the viewer's own `myPracticeCount`.
+- "Thi thử" (practice) is graded and returned on the spot; answers are never stored and it creates no live session, participant or grading rows. Only the counter `ExamPracticeStat` (per user and exam), `Exam.attemptCount` and a `PracticeScore` row (score only, for the owner's chart) are written. The exam card shows the viewer's own `myPracticeCount`.
 - `GET /api/exams?filter=` takes `all|created|saved|recent|taken|hosted` (`services/examListService.js`). A taken exam the viewer can no longer open (`canView: false`) links to its results page.
 - An exam an admin hid (`Exam.hidden`) stays listed only for its owner: public lists use `listableExamWhere` / `isHiddenFrom` (`services/visibility.js`). The "taken" filter keeps it. Opening its content (detail, practice, download) goes through `assertCanOpenExam` (`services/examAccess.js`): only the owner and people who took it for real. Use that helper for any new route that returns questions or answers. A hidden exam also gets no new live room, even from its owner (`createOrReuse` in `services/examSessionService.js`); a room already open before it was hidden is reused and can still be joined by code.
 - A saved item only colours and fills its bookmark icon (card stat row and `⋯` menu) with `SAVED_ICON_CLASS` in `components/common/savedStyle.js`; neither has a box or background.
@@ -247,8 +338,8 @@ A card-shedding duel: the CPU seats lay down a prompt and the player answers wit
 ## Library: bookshelves and textbooks
 
 - `Bookshelf` 1–N `Textbook` through the optional `Textbook.bookshelfId` (`onDelete: SetNull`, so deleting a shelf keeps its books). A hidden shelf also hides its books from `/api/curriculum` listings. Published books without a shelf appear on a virtual shelf "Sách chưa xếp kệ" (`domain/bookshelf.js`, id `other`).
-- API: `GET /api/curriculum/bookshelves` (published shelves with their books, plus `unshelved`); `/api/admin/bookshelves` (list, create, update, `/:id/move`; delete is `ADMIN` only). Thumbnails go through `POST /api/admin/upload?kind=cover`.
-- Web: `/curriculum` is the shelf grid and `/curriculum/shelves/:shelfId` the inside of a shelf (grade filter and search). `components/library/ShelfGrid.jsx` zooms the chosen shelf for 450 ms before navigating; going back reverses it, and reduced motion skips both. `ShelfArt.jsx` is the default art per style.
+- API: `GET /api/curriculum/bookshelves` (published shelves with their books, plus `unshelved`); `/api/admin/bookshelves` (list, create, update, `/:id/move`; delete is `ADMIN` only). Shelves have no picture: the `Bookshelf.thumbnailUrl` column stays in the schema so `db push` keeps old data, but it is neither accepted nor returned.
+- Web: `/curriculum` is the shelf grid and `/curriculum/shelves/:shelfId` the inside of a shelf (grade filter and search). `components/library/ShelfGrid.jsx` zooms the chosen shelf for 450 ms before navigating; going back reverses it, and reduced motion skips both. What a shelf looks like is described in "Browsing pages".
 
 A textbook is a PDF with an interactive answer key laid over its table of contents: `Textbook` → `TextbookUnit` (Units and Reviews alike) → `TextbookLesson` → `LessonExercise` (`exerciseType` plus `itemsJson`).
 
@@ -274,7 +365,7 @@ Both exist only inside one exam; there are deliberately no cross-exam lists.
 A folder is shown as a 2.5D backpack and opened as a map of stages.
 
 - **Data**: `Folder.backpack` is a model key `classic|forest|azure|ember` (empty = picked from the id); each key is one leather model in Fantasy and one tactical model in Valorant. A `FolderItem` is a stage: `itemType` `STUDY_SET|SET_GAME|EXAM|TEXTBOOK`, `refId`, `variant` (game id for `SET_GAME`, `from-to` for a textbook range; part of the unique key, so one deck can be equipped with several games and one book with several ranges), `pageFrom` / `pageTo` (PDF file pages, both null = whole book) and `position`. `FolderItemProgress` is per viewer, so people following a shared backpack each keep their own. Completion is always marked by the learner; games and reading never set it. Rows from before have `variant` "" and `position` 0 and sort by `createdAt`.
-- **Backend**: rules in `domain/folderItem.js` and `services/folderService.js`. Routes add `PUT /api/folders/:id/items/order` and `PUT /api/folders/:id/items/:itemId/progress` (any logged-in viewer). Stages whose material the viewer cannot open are left out (`visibleFolderItems`, `services/visibility.js`); reordering leaves hidden stages in their slots.
+- **Backend**: rules in `domain/folderItem.js` and `services/folderService.js` (4 stages per backpack without `unlimited_backpack`). Routes add `PUT /api/folders/:id/items/order` and `PUT /api/folders/:id/items/:itemId/progress` (any logged-in viewer). Stages whose material the viewer cannot open are left out (`visibleFolderItems`, `services/visibility.js`); reordering leaves hidden stages in their slots.
 - **Ids must match across apps**: game ids are in web `components/games/gameCatalog.js` (plus the old `flashcards` stage in `setGames.js`, no longer offered in the equip dialog) and backend `SET_GAMES`; a stage of a removed game is hidden by `visibleFolderItems`, so callers must select `variant`; backpack keys in web `domain/backpack.js` and backend `BACKPACKS`.
 - **Backpacks** (`components/backpack/`): SVG with flap and clasp as separate layers (`FantasyPack.jsx`, `TacticalPack.jsx`, `PackLoot.jsx`, motion in `backpack.css`). Hover opens the flap with the `unlock` sound; a click zooms into the backpack (`hooks/useZoomOpen.js`, shared with the bookshelf) and opens `/folder/:id`. Animate only transform and opacity there.
 - **Map** (`components/roadmap/`, `pages/FolderDetail.jsx`): pure layout in `domain/roadmap.js` (8 stages per area with a pager, treasure on the last one). Backgrounds are `public/images/roadmap/{fantasy,valorant}-roadmap-bg.png`, with a drawn fallback in `MapArt.jsx`. The route points are fractions of those pictures, so move them if a picture changes.
@@ -291,6 +382,7 @@ Lesson plans ("Giáo án"), specialized language courses ("Ngoại ngữ chuyên
 - Old rows can still point at these features: `visibleFolderItems` hides folder items of unknown types, and `notificationController.js` filters out notifications linking to `/lesson-plans`.
 - Files uploaded for lesson plans may remain on disk under `storage/` and `uploads/`.
 - The custom wallpaper (image / YouTube background) is gone too. The `User.background` column stays in the schema and is not read.
+- Premium is gone (buttons, badges, `/api/billing`, the admin upgrade page). The `User.plan` / `premiumUntil` columns and the `UpgradeRequest` model stay in the schema and are not read.
 - The account-wide privacy dialog (public profile, leaderboard, hide email, friend requests) is gone too. The `User.privacy` column stays in the schema for the same reason and is not read.
 
 ## Web (`ggquiz-web`)
@@ -309,5 +401,7 @@ Lesson plans ("Giáo án"), specialized language courses ("Ngoại ngữ chuyên
 
 Separate app with its own `api/client.js`, using `admin_token` / `admin_user` in `localStorage` so its session does not collide with the web app. Its theme (default Valorant dark) comes from `theme/palettes.js`, the single source for both the `--gg-*` CSS variables (`theme/prefs.js`, keys `admin_ui_style` / `admin_theme`) and the antd theme (`theme/antdTheme.js`); keep the colours equal to web's `theme.css`. Use `var(--gg-*)` or `useAdminTheme().palette` (charts), never hex colours. `auth/AuthContext.jsx` loads the user from `/api/admin/me`; `adminOnly` routes in `App.jsx` should match the backend's `ADMIN`-only routes.
 
-- "Ngục cổ ngữ & Sách điện tử" is `pages/LibraryPage.jsx`: tabs for shelves (`components/curriculum/BookshelvesPanel.jsx`) and books (`pages/TextbooksPage.jsx`). The textbook editor is `pages/TextbookEditorPage.jsx`, with its parts in `components/curriculum/`. These load data with `hooks/useRemote.js` and wrap writes in `utils/runAction.js`, which shows the error toast.
+- "Thư viện Hogwarts & Sách điện tử" is `pages/LibraryPage.jsx`: tabs for shelves (`components/curriculum/BookshelvesPanel.jsx`) and books (`pages/TextbooksPage.jsx`). The textbook editor is `pages/TextbookEditorPage.jsx`, with its parts in `components/curriculum/`. These load data with `hooks/useRemote.js` and wrap writes in `utils/runAction.js`, which shows the error toast.
+- "Nạp GGCoin" (`pages/TopUpsPage.jsx`) approves or rejects transfer requests; `UsersPage` has "Tặng GGCoin" (`components/GiftModal.jsx`: coins, shards, chests). Both are `ADMIN` only.
+- The textbook cover in `TextbookFormModal` also takes a pasted (Ctrl+V anywhere on the dialog) or dropped image.
 - antd v5 on React 19: the static `message` and `Modal.confirm` render nothing without the `unstableSetRender` patch in `src/main.jsx`; they get the current theme from `ConfigProvider.config({ holderRender })` in `theme/ThemeRoot.jsx`.

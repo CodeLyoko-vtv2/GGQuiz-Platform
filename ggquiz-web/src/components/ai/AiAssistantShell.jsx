@@ -22,6 +22,8 @@ import VoiceWave from "./VoiceWave";
 import VoiceLangPicker from "./VoiceLangPicker";
 import { findVoiceLanguage, saveVoiceLang, savedVoiceLang } from "./voiceLanguages";
 import BatPerch from "./BatPerch";
+import { useCompanions } from "../../context/CompanionContext";
+import { SPECIES } from "../../domain/companions";
 import useScrollPhase from "./useScrollPhase";
 import ImageLightbox from "../ImageLightbox";
 import ConfirmDeleteModal from "../ConfirmDeleteModal";
@@ -79,14 +81,17 @@ return t("Trình duyệt chưa nhận diện được ngôn ngữ này.");
 },
 };
 
-function defaultWelcome() {
-  return {
-    id: `msg-welcome`,
-    role: "assistant",
-    content:
-      t("Xin chào! Mình là **Thần thú hộ mệnh GGQuiz**. Hỏi mình về từ vựng, ngữ pháp, mẹo học, hoặc nhờ mình tạo bộ thẻ và bí kíp nhé!"),
-    createdAt: new Date().toISOString(),
-  };
+/** Lời chào theo trợ thủ đang làm chủ chiến và lĩnh vực của nó. */
+function defaultWelcome(companion) {
+  const name = companion?.name || SPECIES["huyet-doi"].name;
+  const domains = companion?.domains || ["language"];
+  const content =
+    domains.length > 1
+      ? t("Xin chào! Mình là **{name}**. Hỏi mình về ngoại ngữ hay công nghệ thông tin, hoặc nhờ mình tạo bộ thẻ và bí kíp nhé!", { name })
+      : domains[0] === "it"
+        ? t("Xin chào! Mình là **{name}**. Hỏi mình về lập trình, thuật toán, cơ sở dữ liệu, mạng máy tính, hoặc nhờ mình tạo bộ thẻ và bí kíp nhé!", { name })
+        : t("Xin chào! Mình là **{name}**. Hỏi mình về từ vựng, ngữ pháp, mẹo học, hoặc nhờ mình tạo bộ thẻ và bí kíp nhé!", { name });
+  return { id: `msg-welcome`, role: "assistant", content, createdAt: new Date().toISOString() };
 }
 
 // Màn hình "Cuộc trò chuyện mới" chỉ là bản nháp trên trình duyệt: chưa có phiên nào được tạo.
@@ -125,7 +130,7 @@ function loadChats() {
   }
 }
 
-// Công cụ đang dở của một cuộc trò chuyện: Thần thú hộ mệnh vừa hỏi thêm thông tin để biên soạn
+// Công cụ đang dở của một cuộc trò chuyện: Trợ thủ linh thú vừa hỏi thêm thông tin để biên soạn
 const askingOf = (chat) => chat?.messages.at(-1)?.asking || null;
 
 // Câu liệt kê định dạng khá dài: để lâu hơn cho kịp đọc, chọn sai liên tiếp cũng chỉ hiện một thông báo
@@ -194,7 +199,7 @@ function AttachmentChip({ item, onRemove, onPreview }) {
   );
 }
 
-// Lời của thần thú hộ mệnh trên màn hình chào, theo việc đang làm
+// Lời của Trợ thủ linh thú trên màn hình chào, theo việc đang làm
 const MOOD_CAPTIONS = {
   idle: msg("Hỏi mình bất cứ điều gì nhé!"),
   listening: msg("Mình đang lắng nghe..."),
@@ -203,6 +208,8 @@ const MOOD_CAPTIONS = {
 };
 
 function AiAssistantShell({ open, onClose }) {
+  const { active: companion, reload: reloadCompanions } = useCompanions();
+  const name = companion?.name || SPECIES["huyet-doi"].name;
   const phase = useScrollPhase(open);
   const [view, setView] = useState("chat");
   const [chats, setChats] = useState(loadChats);
@@ -268,10 +275,10 @@ function AiAssistantShell({ open, onClose }) {
   const mascotMood = sending ? "thinking" : voice.listening ? "listening" : mood;
   const lastQuestion = [...messages].reverse().find((m) => m.role === "user")?.content || "";
   const busyText = drafting[activeChatId]
-    ? t("Thần thú hộ mệnh đang soạn {noun}, có thể mất một phút...", { noun: CREATE_TOOLS[drafting[activeChatId]].noun })
+    ? t("{name} đang soạn {noun}, có thể mất một phút...", { name, noun: CREATE_TOOLS[drafting[activeChatId]].noun })
     : /https?:\/\/\S/i.test(lastQuestion)
       ? t("Đang đọc trang web...")
-      : t("Thần thú hộ mệnh đang suy nghĩ...");
+      : t("{name} đang suy nghĩ...", { name });
   const toolInfo = createTool ? CREATE_TOOLS[createTool] : null;
   // Lời gợi ý khi vừa bật công cụ mà chưa nhắn gì
   const showHint = Boolean(toolInfo) && !sending && messages.at(-1)?.asking !== createTool;
@@ -640,6 +647,8 @@ function AiAssistantShell({ open, onClose }) {
       });
       setMood("idle");
     } finally {
+      // Lượt hỏi còn lại vừa đổi
+      reloadCompanions();
       finishPending(chatId);
       setDrafting((prev) => {
         const next = { ...prev };
@@ -751,7 +760,7 @@ function AiAssistantShell({ open, onClose }) {
     requestReply({ chatId: chat.id, text, historyForApi: [], pending: [], tool: null });
   };
 
-  // "Tạo bằng Thần thú hộ mệnh" từ trang: mở cuộc trò chuyện mới, bật sẵn công cụ, giữ phần đang soạn dở
+  // "Tạo bằng Trợ thủ linh thú" từ trang: mở cuộc trò chuyện mới, bật sẵn công cụ, giữ phần đang soạn dở
   const startFromPage = (tool) => {
     setView("chat");
     cancelVoice();
@@ -857,7 +866,7 @@ function AiAssistantShell({ open, onClose }) {
       data-phase={phase}
       aria-hidden={!open}
       role="complementary"
-      aria-label={t("Thần thú hộ mệnh")}
+      aria-label={name}
       onDragEnter={handleDragEnter}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
@@ -882,10 +891,16 @@ function AiAssistantShell({ open, onClose }) {
         <div className="gg-ai__header flex items-center justify-between gap-2 bg-gg-panel/80 px-3 py-3 backdrop-blur">
           <div className="flex min-w-0 items-center gap-2">
             <div className="min-w-0 pl-1">
-              <p className="truncate font-display text-base font-bold tracking-wide text-gg-text">{t("Thần thú hộ mệnh")}</p>
-              <p className="truncate text-[11px] text-gg-accent">
-                {view === "history" ? t("Lịch sử trò chuyện") : t("Gia sư ngoại ngữ thông minh")}
-              </p>
+              <p className="truncate font-display text-base font-bold tracking-wide text-gg-text">{name}</p>
+              {view === "history" ? (
+                <p className="truncate text-[11px] text-gg-accent">{t("Lịch sử trò chuyện")}</p>
+              ) : companion ? (
+                <p className="truncate text-[11px] text-gg-muted">
+                  {companion.unlimited
+                    ? t("Đang hỏi không giới hạn.")
+                    : t("{used}/{limit} lượt hôm nay", { used: companion.usage.today, limit: companion.limits.day })}
+                </p>
+              ) : null}
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1">
@@ -1068,7 +1083,7 @@ function AiAssistantShell({ open, onClose }) {
                           }}
                         >
                           {/* Lời chào dịch lúc vẽ để đổi theo ngôn ngữ đang dùng */}
-                          {msg.id === "msg-welcome" ? defaultWelcome().content : String(msg.content || "")}
+                          {msg.id === "msg-welcome" ? defaultWelcome(companion).content : String(msg.content || "")}
                         </Markdown>
                         {msg.draft ? (
                           <AiDraftCard
@@ -1160,7 +1175,7 @@ function AiAssistantShell({ open, onClose }) {
                   placeholder={
                     voice.listening
                       ? t("Đang nghe {replace}, bạn cứ nói...", { replace: voiceLang.name.replace(/^Tiếng/, "tiếng") })
-                      : toolInfo?.placeholder || t("Hỏi Thần thú hộ mệnh...")
+                      : toolInfo?.placeholder || t("Hỏi {name}...", { name })
                   }
                   className="w-full resize-none bg-transparent px-2 py-1.5 text-sm text-gg-text outline-none placeholder:text-gg-muted"
                 />

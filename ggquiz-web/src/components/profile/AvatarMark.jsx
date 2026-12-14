@@ -1,22 +1,28 @@
+import { agentPortrait, findAgent } from "../../domain/agents";
+import { rankById, rankFrame } from "../../domain/ranks";
 import { displayNameOf } from "../../domain/username";
 
+/**
+ * Ảnh đại diện: chân dung agent người dùng đang chọn, viền màu và cánh khung theo hạng
+ * (styles/agents.css). Khung nhô ra ngoài nhưng không chiếm thêm chỗ trong bố cục.
+ */
 function AvatarMark({ user, size = "md", className = "" }) {
-  const initial = Array.from(displayNameOf(user, "U"))[0].toUpperCase();
-  const box = size === "lg" ? "h-16 w-16 text-2xl" : size === "xl" ? "h-24 w-24 text-3xl" : "h-10 w-10 text-sm";
-  if (user?.avatar) {
-    return (
-      <img
-        src={user.avatar}
-        alt={displayNameOf(user, "Avatar")}
-        className={`gg-avatar ${box} rounded-full object-cover ring-2 ring-gg-accent/70 ${className}`}
-      />
-    );
-  }
+  const agent = findAgent(user?.selectedAgent);
+  const rank = rankById(user?.rankTier);
+  const { w, h, cy } = rank.frame;
   return (
     <span
-      className={`gg-avatar inline-flex ${box} items-center justify-center rounded-full bg-gg-accent font-bold text-gg-on-accent ${className}`}
+      className={`gg-agent-avatar gg-agent-avatar--${size} ${className}`}
+      data-rank={rank.id}
+      style={{ "--gg-frame-w": w, "--gg-frame-h": h, "--gg-frame-cy": cy, "--gg-fit": Math.min(0.9, 1.6 / Math.max(w, h)) }}
     >
-      {initial}
+      <img className="gg-agent-avatar__frame" src={rankFrame(rank.id)} alt="" draggable={false} />
+      <img
+        className="gg-agent-avatar__face"
+        src={agentPortrait(agent.id)}
+        alt={displayNameOf(user, agent.name)}
+        draggable={false}
+      />
     </span>
   );
 }
