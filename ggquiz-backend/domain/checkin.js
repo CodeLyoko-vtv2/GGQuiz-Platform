@@ -60,6 +60,41 @@ function rollChest(kind, pick) {
   };
 }
 
+/**
+ * Bảng tỉ lệ rơi công khai của một rương, dựng từ đúng các hằng số rollChest dùng nên luôn khớp.
+ * Mỗi dòng: { item: "coin" | "key" | "egg_common" | "egg_rare", chance (0..1), min?, max? }.
+ */
+function chestOdds(kind) {
+  const coinRange = (min, max) => ({ item: "coin", chance: 1, min, max });
+  const chance = (perMille) => perMille / 1000;
+  if (kind === "birthday") {
+    return [
+      coinRange(BIRTHDAY_COIN, BIRTHDAY_COIN),
+      { item: "egg_common", chance: 1 },
+      { item: "key", chance: chance(DROP_RATES.birthday.key) },
+    ];
+  }
+  const coin = coinRange(
+    Math.round(DAILY_COIN * Math.min(...MULTIPLIERS)),
+    Math.round(DAILY_COIN * Math.max(...MULTIPLIERS))
+  );
+  if (kind === "day5") return [coin];
+  if (kind === "day12") return [coin, { item: "key", chance: chance(DROP_RATES.day12.key) }];
+  if (kind === "day21") {
+    const rare = chance(DROP_RATES.day21.rareEgg);
+    return [
+      coin,
+      { item: "key", chance: chance(DROP_RATES.day21.key) },
+      { item: "egg_rare", chance: rare },
+      { item: "egg_common", chance: 1 - rare },
+    ];
+  }
+  return [];
+}
+
+/** Tỉ lệ rơi của mọi loại rương: { day5: [...], day12: [...], ... }. */
+const allChestOdds = () => Object.fromEntries(CHEST_KINDS.map((kind) => [kind, chestOdds(kind)]));
+
 module.exports = {
   DAILY_COIN,
   CYCLE_DAYS,
@@ -72,4 +107,6 @@ module.exports = {
   chestForStreak,
   isBirthday,
   rollChest,
+  chestOdds,
+  allChestOdds,
 };

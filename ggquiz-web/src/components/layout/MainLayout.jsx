@@ -1,21 +1,25 @@
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { Outlet, useNavigate } from "react-router-dom";
+import AppFooter from "./AppFooter";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
+import LazyMount from "../common/LazyMount";
 import ThematicLoader from "../common/ThematicLoader";
-import TranslateModal from "../TranslateModal";
 import CreateFolderModal from "../CreateFolderModal";
 import { isTokenValid } from "../../api/client";
 import AiAssistantShell, { AI_SIDEBAR_WIDTH } from "../ai/AiAssistantShell";
 import AiErrorBoundary from "../ai/AiErrorBoundary";
 import AiLauncher from "../ai/AiLauncher";
-import CompanionHub from "../companion/CompanionHub";
 import RoleplayHost from "../roleplay/RoleplayHost";
 import { closeRoleplay, openRoleplay } from "../roleplay/roleplayStore";
 import TourHost from "../tour/TourHost";
 import { FEATURES } from "../../domain/features";
 import { PlannerNotificationsProvider } from "../../context/PlannerNotificationsContext";
 import { CompanionProvider, useCompanions } from "../../context/CompanionContext";
+
+// Hộp thoại nặng: chỉ tải mã khi được mở lần đầu
+const TranslateModal = lazy(() => import("../TranslateModal"));
+const CompanionHub = lazy(() => import("../companion/CompanionHub"));
 
 function Shell({ children }) {
   const { hubOpen, openHub, closeHub } = useCompanions();
@@ -95,9 +99,12 @@ function Shell({ children }) {
       >
         {/* Trang tải lười: khung (thanh bên, thanh đầu) vẫn đứng yên trong lúc chờ */}
         <Suspense fallback={<ThematicLoader size="page" />}>{children || <Outlet />}</Suspense>
+        <AppFooter />
       </main>
 
-      <TranslateModal open={translateOpen} onClose={() => setTranslateOpen(false)} />
+      <LazyMount active={translateOpen}>
+        <TranslateModal open={translateOpen} onClose={() => setTranslateOpen(false)} />
+      </LazyMount>
       <CreateFolderModal
         open={folderOpen}
         onClose={closeFolder}
@@ -108,7 +115,9 @@ function Shell({ children }) {
       />
       <TourHost onStart={closeOverlays} onMenu={setIsMobileMenuOpen} />
       <RoleplayHost />
-      <CompanionHub onChat={chatFromHub} onTalk={talkFromHub} />
+      <LazyMount active={hubOpen}>
+        <CompanionHub onChat={chatFromHub} onTalk={talkFromHub} />
+      </LazyMount>
       <AiLauncher hidden={aiOpen} onOpen={() => setAiOpen(true)} />
       <AiErrorBoundary>
         <AiAssistantShell open={aiOpen} onClose={() => setAiOpen(false)} />

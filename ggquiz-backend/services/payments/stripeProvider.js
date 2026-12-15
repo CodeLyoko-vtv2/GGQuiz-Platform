@@ -34,6 +34,17 @@ const stripeProvider = {
     return { checkoutUrl: json.url, providerRef: json.id };
   },
 
+  /** Hỏi Stripe trạng thái thật của phiên Checkout (providerRef là id phiên). */
+  async queryPayment(order) {
+    if (!order.providerRef) return { paid: false };
+    const response = await fetch(`${API}/${encodeURIComponent(order.providerRef)}`, {
+      headers: { Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}` },
+    });
+    const json = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(`Stripe: ${json.error?.message || response.status}`);
+    return { paid: json.payment_status === "paid", amount: Number(json.amount_total), reference: String(json.id) };
+  },
+
   parseWebhook(req) {
     const header = String(req.headers["stripe-signature"] || "");
     const parts = Object.fromEntries(header.split(",").map((part) => part.split("=")));

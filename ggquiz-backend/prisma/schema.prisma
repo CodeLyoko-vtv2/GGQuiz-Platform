@@ -53,11 +53,16 @@ model User {
   companionEggs        Int                      @default(0)
   rareEggs             Int                      @default(0)
   legendaryEggs        Int                      @default(0)
+  // Bùa Đóng Băng Trứng đang có và các ngày ("YYYY-MM-DD", giờ Việt Nam) đã được bùa bảo vệ
+  eggCharms            Int                      @default(0)
+  eggFreezeDays        String[]                 @default([])
   // Số máy ấp kiểu cũ (không có độ bền): đổi thành UserIncubator ở lần tải ví kế tiếp
   incubators           Int                      @default(0)
   // Vật phẩm trang trí đã có (domain/cosmetics.js) và đồ đang mặc { frame, pedestal, accessory }
   cosmetics            String[]                 @default([])
   equippedCosmetics    Json?
+  // Lựa chọn cookie quảng cáo: all | essential | null (chưa chọn)
+  adConsent            String?
   // Đã yêu cầu xóa tài khoản: quá 7 ngày thì xóa hẳn, đăng nhập lại trước đó là khôi phục
   deletionRequestedAt  DateTime?
   // Điểm danh (domain/checkin.js); ngày lịch "YYYY-MM-DD" theo giờ Việt Nam
@@ -313,6 +318,9 @@ model Incubation {
   startDay    String
   cared       Int            @default(0)
   lastCareDay String?
+  // GGCoin đã chi để chăm quả trứng này, và số đã hoàn khi trứng hỏng
+  careSpent   Int            @default(0)
+  refund      Int            @default(0)
   status      String         @default("incubating")
   result      Json?
   createdAt   DateTime       @default(now())

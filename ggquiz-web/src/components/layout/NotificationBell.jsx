@@ -3,7 +3,7 @@
 // tiếng báo khẽ (theo công tắc âm thanh).
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { CalendarClock, FileCheck2, ShieldAlert } from "lucide-react";
+import { CalendarClock, Egg, FileCheck2, ShieldAlert } from "lucide-react";
 import { Bell } from "../icons";
 import { usePlannerNotifications } from "../../context/PlannerNotificationsContext";
 import useClickOutside from "../../hooks/useClickOutside";
@@ -39,6 +39,7 @@ function KindIcon({ item }) {
   if (item.source === "planner") return <CalendarClock className="h-4 w-4" />;
   if (item.type === "billing") return <Coin className="h-4 w-4" />;
   if (item.type === "warning") return <ShieldAlert className="h-4 w-4" />;
+  if (item.type === "hatchery") return <Egg className="h-4 w-4" />;
   if (String(item.type || "").startsWith("exam")) return <FileCheck2 className="h-4 w-4" />;
   return <Bell className="h-4 w-4" />;
 }

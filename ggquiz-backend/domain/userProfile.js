@@ -7,6 +7,9 @@ const { lockedUntil } = require("./nameCooldown");
 // Phải khớp danh sách ngôn ngữ của web (ggquiz-web/src/i18n/locales.js)
 const SUPPORTED_LANGUAGES = ["vi", "en", "zh", "ko", "ja"];
 
+// Lựa chọn cookie quảng cáo (khớp ggquiz-web/src/ads/adConsent.js): all = được cá nhân hóa, essential = không
+const AD_CONSENTS = ["all", "essential"];
+
 /** Ngày lịch "YYYY-MM-DD" của ngày sinh (lưu là 0 giờ UTC), hoặc null. */
 const calendarDate = (value) => (value ? new Date(value).toISOString().slice(0, 10) : null);
 
@@ -42,10 +45,11 @@ function formatUser(user) {
     language: SUPPORTED_LANGUAGES.includes(user.language) ? user.language : "vi",
     unlockedFeatures: ownedFeatures(user.unlockedFeatures || []),
     adFree: hasAdFree(user.unlockedFeatures || []),
+    adConsent: AD_CONSENTS.includes(user.adConsent) ? user.adConsent : null,
     gameKeys: user.gameKeys ?? 0,
     equippedCosmetics: user.equippedCosmetics || {},
     createdAt: user.createdAt,
   };
 }
 
-module.exports = { SUPPORTED_LANGUAGES, formatUser, calendarDate, readDateOfBirth };
+module.exports = { SUPPORTED_LANGUAGES, AD_CONSENTS, formatUser, calendarDate, readDateOfBirth };

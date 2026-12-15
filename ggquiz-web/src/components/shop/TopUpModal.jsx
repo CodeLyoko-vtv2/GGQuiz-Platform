@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
-import { Check, ExternalLink, Gift, Lock, ShieldCheck, X } from "lucide-react";
+import { Check, ExternalLink, Gift, Lock, ShieldCheck, ShieldHalf, X } from "lucide-react";
 import { cancelPaymentOrder, createPaymentOrder, getMyPaymentOrders, getTopUpPacks } from "../../api/paymentApi";
 import { featureErrorMessage } from "../../api/featureError";
 import { getApiErrorMessage } from "../../api/client";
@@ -16,12 +16,16 @@ import Coin from "../rewards/Coin";
 
 const number = (value) => Number(value || 0).toLocaleString(intlLocale());
 
-function PackButton({ pack, active, onPick }) {
+// Gói vượt hạn mức nạp còn lại (người dưới 18 tuổi) thì không chọn được
+const withinLimit = (limits, pack) => limits?.left == null || pack.amount <= limits.left;
+
+function PackButton({ pack, active, disabled, onPick }) {
   return (
     <button
       type="button"
       role="radio"
       aria-checked={active}
+      disabled={disabled}
       data-sfx
       onClick={onPick}
       className="gg-paypack"
@@ -41,6 +45,36 @@ function PackButton({ pack, active, onPick }) {
       )}
       <span className="mt-1 font-mono text-sm font-bold text-gg-text">{number(pack.amount)}đ</span>
     </button>
+  );
+}
+
+/** Hạn mức nạp của người dưới 18 tuổi (hoặc tài khoản chưa có ngày sinh): mức trần và phần còn lại. */
+function LimitNotice({ limits }) {
+  if (!limits?.limited) return null;
+  const params = {
+    daily: number(limits.daily.limit),
+    monthly: number(limits.monthly.limit),
+    today: number(limits.daily.left),
+    month: number(limits.monthly.left),
+  };
+  return (
+    <div className="flex items-start gap-2 border border-gg-border bg-gg-panel px-3 py-2 text-sm text-gg-text">
+      <ShieldHalf className="mt-0.5 h-4 w-4 shrink-0 text-(--gg-accent-text)" />
+      <div className="space-y-1">
+        <p>
+          {limits.reason === "noBirthday"
+            ? t("Tài khoản chưa có ngày sinh nên áp dụng hạn mức nạp dành cho người dưới 18 tuổi: tối đa {daily}đ mỗi ngày và {monthly}đ mỗi tháng.", params)
+            : t("Để bảo vệ người học dưới 18 tuổi, bạn nạp được tối đa {daily}đ mỗi ngày và {monthly}đ mỗi tháng.", params)}
+        </p>
+        <p className="text-gg-muted">
+          {limits.left > 0
+            ? t("Hôm nay còn {today}đ, tháng này còn {month}đ.", params)
+            : limits.daily.left === 0
+              ? t("Bạn đã dùng hết hạn mức nạp hôm nay. Hẹn bạn ngày mai nhé!")
+              : t("Bạn đã dùng hết hạn mức nạp tháng này. Hẹn bạn tháng sau nhé!")}
+        </p>
+      </div>
+    </div>
   );
 }
 
@@ -69,7 +103,10 @@ function TopUpContent({ onClose }) {
 
   const { data, error } = state;
   const packs = data?.packs || [];
-  const chosen = packs.find((pack) => pack.id === packId) || packs[2] || packs[0] || null;
+  const allowed = (pack) => withinLimit(data?.limits, pack);
+  // Mặc định là gói thứ ba, hoặc gói lớn nhất trong ba gói đầu còn nằm trong hạn mức
+  const chosen =
+    packs.find((pack) => pack.id === packId && allowed(pack)) || packs.slice(0, 3).reverse().find(allowed) || null;
 
   const go = (url) => {
     const target = checkoutTarget(url);
@@ -90,6 +127,8 @@ function TopUpContent({ onClose }) {
       go(order.checkoutUrl);
     } catch (failure) {
       toast.error(featureErrorMessage(failure));
+      // Hạn mức có thể vừa đổi (đơn mở ở tab khác): tải lại để các gói hiện đúng
+      if (failure.response?.data?.code === "TOP_UP_LIMIT") fetchAll();
     } finally {
       setPaying(false);
     }
@@ -140,9 +179,17 @@ function TopUpContent({ onClose }) {
               </p>
             ) : null}
 
+            <LimitNotice limits={data.limits} />
+
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label={t("Gói nạp")}>
               {packs.map((pack) => (
-                <PackButton key={pack.id} pack={pack} active={pack === chosen} onPick={() => setPackId(pack.id)} />
+                <PackButton
+                  key={pack.id}
+                  pack={pack}
+                  active={pack === chosen}
+                  disabled={!allowed(pack)}
+                  onPick={() => setPackId(pack.id)}
+                />
               ))}
             </div>
 
@@ -169,7 +216,11 @@ function TopUpContent({ onClose }) {
                 className="gg-btn-primary w-full gap-2 px-4 py-3 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <Lock className="h-4 w-4" />
-                {paying ? t("Đang tạo phiên thanh toán...") : t("Thanh toán {amount}đ", { amount: number(chosen?.amount) })}
+                {paying
+                  ? t("Đang tạo phiên thanh toán...")
+                  : chosen
+                    ? t("Thanh toán {amount}đ", { amount: number(chosen.amount) })
+                    : t("Đã hết hạn mức nạp")}
               </button>
             ) : (
               <p className="text-sm text-(--gg-danger-text)">{t("Cổng thanh toán chưa được cấu hình. Vui lòng thử lại sau.")}</p>

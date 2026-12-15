@@ -6,6 +6,7 @@ import { CheckCircle2, CircleX } from "lucide-react";
 import { cancelPaymentOrder } from "../../api/paymentApi";
 import ThematicLoader from "../../components/common/ThematicLoader";
 import Coin from "../../components/rewards/Coin";
+import ReconcileButton from "../../components/shop/ReconcileButton";
 import { useUserSettings } from "../../context/UserSettingsContext";
 import { ORDER_STATUS } from "../../domain/payment";
 import useAccountActions from "../../hooks/useAccountActions";
@@ -77,6 +78,7 @@ function TopUpResult() {
               : t("Đơn này không bị trừ tiền. Bạn có thể tạo đơn mới bất cứ lúc nào.")}
           </p>
         )}
+        {!paid ? <ReconcileButton orderCode={code} onOrder={setOrder} className="mx-auto mt-5 max-w-xs" /> : null}
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <Link to="/shop" className="gg-btn-primary px-5 py-2.5 text-sm">{t("Tới Cửa hàng")}</Link>
           {!paid && !waiting ? (

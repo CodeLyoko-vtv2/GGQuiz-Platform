@@ -2,8 +2,11 @@
 // (mật khẩu hiện tại + từ khóa), có 7 ngày khôi phục bằng cách đăng nhập lại.
 import { useId, useState } from "react";
 import toast from "react-hot-toast";
-import { AlertTriangle, Eye, EyeOff, KeyRound, Trash2 } from "lucide-react";
+import { AlertTriangle, Cookie, Eye, EyeOff, KeyRound, Trash2 } from "lucide-react";
 import api, { getApiErrorMessage } from "../../api/client";
+import { consentLabel } from "../../ads/adConsent";
+import ConsentChoices from "../../ads/ConsentChoices";
+import useAdConsent from "../../ads/useAdConsent";
 import { useUserSettings } from "../../context/UserSettingsContext";
 import { DELETE_CONFIRM_WORD, DELETE_GRACE_DAYS, deleteConfirmMatches } from "../../domain/accountDeletion";
 import { PASSWORD_MIN, passwordStrength } from "../../domain/passwordStrength";
@@ -195,10 +198,44 @@ function DeleteAccount() {
   );
 }
 
+/** Cookie và quảng cáo: lựa chọn hiện tại (lưu trên tài khoản) và nút đổi lựa chọn. */
+function CookieChoice() {
+  const { consent, choose } = useAdConsent();
+  const [open, setOpen] = useState(false);
+
+  const pick = async (value) => {
+    await choose(value);
+    setOpen(false);
+  };
+
+  return (
+    <section className="gg-settings-section space-y-2">
+      <p className="flex items-center gap-2 text-sm font-bold text-gg-text">
+        <Cookie className="h-4 w-4" /> {t("Cookie và quảng cáo")}
+      </p>
+      <p className="text-sm text-gg-muted">
+        {consent
+          ? t("Lựa chọn hiện tại: {choice}. Lựa chọn được lưu vào tài khoản và áp dụng trên mọi thiết bị bạn đăng nhập.", {
+              choice: consentLabel(consent),
+            })
+          : t("Bạn chưa chọn. Khi chưa chọn, quảng cáo không được cá nhân hóa.")}
+      </p>
+      {open ? (
+        <ConsentChoices current={consent} onChoose={pick} />
+      ) : (
+        <button type="button" onClick={() => setOpen(true)} className="gg-btn px-4 py-2 text-sm">
+          {t("Thay đổi lựa chọn cookie")}
+        </button>
+      )}
+    </section>
+  );
+}
+
 function SecuritySettings() {
   return (
     <div className="space-y-8">
       <ChangePassword />
+      <CookieChoice />
       <DeleteAccount />
     </div>
   );

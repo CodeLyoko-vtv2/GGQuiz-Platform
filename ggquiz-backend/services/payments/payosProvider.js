@@ -51,6 +51,21 @@ const payosProvider = {
     return { checkoutUrl: json.data.checkoutUrl, providerRef: json.data.paymentLinkId };
   },
 
+  /** Hỏi PayOS trạng thái thật của đơn (GET /v2/payment-requests/{orderCode}). */
+  async queryPayment(order) {
+    const response = await fetch(`${API}/${order.orderCode}`, {
+      headers: { "x-client-id": process.env.PAYOS_CLIENT_ID, "x-api-key": process.env.PAYOS_API_KEY },
+    });
+    const json = await response.json().catch(() => ({}));
+    if (!response.ok || json.code !== "00") throw new Error(`PayOS: ${json.desc || response.status}`);
+    const data = json.data || {};
+    return {
+      paid: data.status === "PAID",
+      amount: Number(data.amountPaid ?? data.amount),
+      reference: String(data.id || order.orderCode),
+    };
+  },
+
   parseWebhook(req) {
     const body = req.body || {};
     if (!body.data || !sameHex(body.signature, signData(body.data))) throw new Error("Sai chữ ký webhook");

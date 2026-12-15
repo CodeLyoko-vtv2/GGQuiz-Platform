@@ -40,3 +40,29 @@ test("GGCoin từ học tập chỉ bằng 40% XP", () => {
   assert.equal(coinOfXp(80), 32);
   assert.equal(coinOfXp(-5), 0);
 });
+
+test("bảng tỉ lệ rơi khớp đúng cách rương được mở", () => {
+  const odds = rules.allChestOdds();
+  assert.deepEqual(Object.keys(odds), rules.CHEST_KINDS);
+  // Đếm thật qua cả 1000 giá trị của lượt quay tỉ lệ (pick(1000)); lượt chọn hệ số GGCoin lấy 0
+  for (const kind of ["day12", "day21", "birthday"]) {
+    const keyRow = odds[kind].find((row) => row.item === "key");
+    let keys = 0;
+    let rare = 0;
+    for (let value = 0; value < 1000; value += 1) {
+      const loot = rules.rollChest(kind, (n) => (n === 1000 ? value : 0));
+      if (loot.keys) keys += 1;
+      if (loot.eggs.rare) rare += 1;
+    }
+    assert.equal(keys / 1000, keyRow.chance, kind);
+    assert.equal(rare / 1000, odds[kind].find((row) => row.item === "egg_rare")?.chance || 0, kind);
+  }
+  const coin = odds.day5[0];
+  assert.equal(coin.item, "coin");
+  for (let i = 0; i < 3; i += 1) {
+    const got = rules.rollChest("day5", () => i).coin;
+    assert.ok(got >= coin.min && got <= coin.max);
+  }
+  const eggs = odds.day21.filter((row) => row.item.startsWith("egg_"));
+  assert.equal(eggs.reduce((sum, row) => sum + row.chance, 0), 1);
+});

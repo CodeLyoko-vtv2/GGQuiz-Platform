@@ -102,3 +102,24 @@
 }
 @keyframes gg-consent-in { from { opacity: 0; transform: translateY(12px); } }
 @media (prefers-reduced-motion: reduce) { .gg-consent { animation: none; } }
+
+/* Chân trang của khung ứng dụng (components/layout/AppFooter.jsx); bên phải chừa chỗ cho trợ thủ nổi */
+.gg-app-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  padding: 1rem 7rem 1.25rem 1.5rem;
+  border-top: 1px solid var(--gg-border);
+  font-size: 0.75rem;
+  color: var(--gg-muted);
+}
+.gg-app-footer__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--gg-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.gg-app-footer__link:hover { color: var(--gg-accent-text); }

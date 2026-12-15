@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { openConsentSettings } from "../../ads/adConsent";
 import GGQuizLogo from "../brand/GGQuizLogo";
 import { t } from "../../i18n";
 
@@ -92,6 +93,11 @@ function LandingFooter() {
               <Link to="/login" className="text-sm text-gg-muted transition hover:text-white">
                 {t("Đăng nhập")}
               </Link>
+            </li>
+            <li>
+              <button type="button" onClick={openConsentSettings} className="text-left text-sm text-gg-muted transition hover:text-white">
+                {t("Thay đổi lựa chọn cookie")}
+              </button>
             </li>
           </ul>
         </div>

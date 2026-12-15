@@ -60,6 +60,13 @@ const dayKey = (instant, timeZone) => toWall(instant, timeZone).toISOString().sl
 const addDays = (key, days) =>
   new Date(Date.parse(`${key}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
 
+/** Ngày thứ Hai "YYYY-MM-DD" của tuần chứa ngày `key` (tuần bắt đầu từ thứ Hai). */
+function weekStartKey(key) {
+  // getUTCDay: 0 là Chủ nhật
+  const weekday = new Date(`${key}T00:00:00Z`).getUTCDay();
+  return addDays(key, -((weekday + 6) % 7));
+}
+
 /** Mốc thật bắt đầu ngày `key` tại `timeZone`. */
 function startOfDay(key, timeZone) {
   const wall = Date.parse(`${key}T00:00:00Z`);
@@ -87,6 +94,7 @@ module.exports = {
   resolveTimeZone,
   dayKey,
   addDays,
+  weekStartKey,
   startOfDay,
   parseCalendarDate,
 };

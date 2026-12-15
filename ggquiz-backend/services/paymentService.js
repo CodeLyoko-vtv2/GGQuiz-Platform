@@ -1,11 +1,14 @@
 // Nạp GGCoin qua cổng thanh toán: tạo đơn → cổng mở trang thanh toán → webhook đã ký báo "đã trả" →
 // cộng GGCoin. Một đơn chỉ đổi sang "paid" một lần (câu lệnh có điều kiện) và mỗi sự kiện webhook chỉ được
-// xử lý một lần (PaymentEvent), nên cổng gửi lại bao nhiêu lần cũng không cộng trùng.
+// xử lý một lần (PaymentEvent), nên cổng gửi lại bao nhiêu lần cũng không cộng trùng. Webhook trễ hay thất
+// lạc thì đối soát (reconcile) hỏi lại cổng; người dưới 18 tuổi có hạn mức nạp (domain/payments.js).
 const crypto = require("crypto");
 const prisma = require("./prisma");
 const { HttpError } = require("./httpError");
 const { IDENTITY_SELECT } = require("./users");
 const shop = require("../domain/shop");
+const rules = require("../domain/payments");
+const { dayKey, startOfDay, DEFAULT_TIME_ZONE } = require("../domain/time");
 const { activeProvider, providerById } = require("./payments");
 
 const ORDER_TTL_MS = 15 * 60 * 1000;
@@ -26,8 +29,6 @@ const present = (order) => ({
   createdAt: order.createdAt,
 });
 
-const number = (value) => value.toLocaleString("vi-VN");
-
 /** Mã đơn: chuỗi số tăng dần theo thời gian, đủ ngắn để PayOS nhận làm số nguyên. */
 const newOrderCode = () => `${Date.now()}${crypto.randomInt(100, 1000)}`;
 
@@ -42,12 +43,51 @@ function requireProvider() {
   return provider;
 }
 
-/** Các gói nạp, số GGCoin nhận được của từng gói và cổng đang dùng. */
+const number = (value) => value.toLocaleString("vi-VN");
+
+/** Tổng tiền đơn đã trả hoặc còn đang chờ (chưa hết hạn) tạo từ mốc `since`. */
+async function committedSince(userId, since, client) {
+  const { _sum } = await client.paymentOrder.aggregate({
+    _sum: { amount: true },
+    where: {
+      userId,
+      createdAt: { gte: since },
+      OR: [{ status: "paid" }, { status: "pending", expiresAt: { gt: new Date() } }],
+    },
+  });
+  return _sum.amount || 0;
+}
+
+/** Hạn mức nạp còn lại (ngày và tháng theo giờ Việt Nam). */
+async function allowanceFor(userId, client = prisma) {
+  const user = await client.user.findUnique({ where: { id: userId }, select: { dateOfBirth: true } });
+  if (!user) throw new HttpError(404, "Không tìm thấy người dùng");
+  const day = dayKey(new Date(), DEFAULT_TIME_ZONE);
+  const limited = rules.isLimited(user.dateOfBirth, day);
+  if (!limited) return { ...rules.topUpAllowance(false), reason: null };
+  const usedToday = await committedSince(userId, startOfDay(day, DEFAULT_TIME_ZONE), client);
+  const usedMonth = await committedSince(userId, startOfDay(`${day.slice(0, 7)}-01`, DEFAULT_TIME_ZONE), client);
+  return { ...rules.topUpAllowance(true, usedToday, usedMonth), reason: user.dateOfBirth ? "minor" : "noBirthday" };
+}
+
+/** Lời báo lịch sự khi đơn vượt hạn mức của người dưới 18 tuổi. */
+function limitMessage(block) {
+  const daily = block.scope === "daily";
+  const limit = number(rules.MINOR_TOP_UP_LIMITS[block.scope]);
+  const head = daily
+    ? `Để bảo vệ người học dưới 18 tuổi, mỗi ngày bạn nạp tối đa ${limit}đ.`
+    : `Để bảo vệ người học dưới 18 tuổi, mỗi tháng bạn nạp tối đa ${limit}đ.`;
+  if (block.left > 0) return `${head} ${daily ? "Hôm nay" : "Tháng này"} bạn còn nạp được ${number(block.left)}đ, hãy chọn gói nhỏ hơn nhé.`;
+  return `${head} ${daily ? "Hẹn bạn ngày mai nhé!" : "Hẹn bạn tháng sau nhé!"}`;
+}
+
+/** Các gói nạp, số GGCoin nhận được của từng gói, hạn mức còn lại và cổng đang dùng. */
 async function packs(userId) {
   const provider = activeProvider();
   const first = !(await hasPaidBefore(userId));
   return {
     provider: provider ? { id: provider.id, label: provider.label, simulate: provider.canSimulate() } : null,
+    limits: await allowanceFor(userId),
     firstTopUp: first,
     firstTopUpMultiplier: shop.FIRST_TOP_UP_MULTIPLIER,
     packs: shop.TOP_UP_PACKS.map((pack) => ({ ...pack, ...shop.topUpCoins(pack, first) })),
@@ -59,25 +99,31 @@ async function createOrder(userId, body = {}) {
   const pack = shop.findTopUpPack(String(body.packId || ""));
   if (!pack) throw new HttpError(400, "Gói nạp không hợp lệ");
   const provider = requireProvider();
-  const open = await prisma.paymentOrder.count({
-    where: { userId, status: "pending", expiresAt: { gt: new Date() } },
-  });
-  if (open >= MAX_OPEN_ORDERS) {
-    throw new HttpError(429, "Bạn đang có nhiều đơn chưa thanh toán. Hãy hoàn tất hoặc hủy bớt rồi thử lại.");
-  }
-  const coins = shop.topUpCoins(pack, !(await hasPaidBefore(userId)));
-  const order = await prisma.paymentOrder.create({
-    data: {
-      orderCode: newOrderCode(),
-      userId,
-      packId: pack.id,
-      amount: pack.amount,
-      coin: coins.total,
-      bonus: coins.bonus,
-      firstBonus: coins.firstBonus,
-      provider: provider.id,
-      expiresAt: new Date(Date.now() + ORDER_TTL_MS),
-    },
+  const order = await prisma.$transaction(async (tx) => {
+    // Khóa dòng người dùng: hai đơn tạo song song không cùng lọt qua hạn mức
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+    const open = await tx.paymentOrder.count({
+      where: { userId, status: "pending", expiresAt: { gt: new Date() } },
+    });
+    if (open >= MAX_OPEN_ORDERS) {
+      throw new HttpError(429, "Bạn đang có nhiều đơn chưa thanh toán. Hãy hoàn tất hoặc hủy bớt rồi thử lại.");
+    }
+    const block = rules.topUpBlock(await allowanceFor(userId, tx), pack.amount);
+    if (block) throw new HttpError(403, limitMessage(block), { code: "TOP_UP_LIMIT", scope: block.scope, left: block.left });
+    const coins = shop.topUpCoins(pack, !(await hasPaidBefore(userId, tx)));
+    return tx.paymentOrder.create({
+      data: {
+        orderCode: newOrderCode(),
+        userId,
+        packId: pack.id,
+        amount: pack.amount,
+        coin: coins.total,
+        bonus: coins.bonus,
+        firstBonus: coins.firstBonus,
+        provider: provider.id,
+        expiresAt: new Date(Date.now() + ORDER_TTL_MS),
+      },
+    });
   });
   try {
     const session = await provider.createCheckout(order);
@@ -99,15 +145,57 @@ async function requireOwnOrder(userId, orderCode) {
   return order;
 }
 
-/** Đơn của chính mình; đơn chờ quá hạn thì ghi là hết hạn (webhook đến muộn vẫn được cộng). */
+// Lần hỏi cổng gần nhất của từng đơn (mili giây), để không hỏi dồn dập
+const lastChecked = new Map();
+
+function rememberCheck(orderCode, now) {
+  lastChecked.set(orderCode, now);
+  if (lastChecked.size <= 1000) return;
+  for (const [code, at] of lastChecked) if (now - at > rules.RECONCILE.lookbackMs) lastChecked.delete(code);
+}
+
+/**
+ * Đối soát một đơn: hỏi cổng xem tiền đã về chưa, đã về thì ghi nhận như webhook (markPaid chống cộng trùng).
+ * Trả về { checked, paid?, credited?, error? }; `checked: false` khi chưa tới lúc hỏi lại.
+ */
+async function reconcileOrder(order, manual = false) {
+  const now = Date.now();
+  if (!rules.shouldReconcile(order, now, lastChecked.get(order.orderCode) ?? null, manual)) return { checked: false };
+  const provider = providerById(order.provider);
+  if (!provider?.queryPayment || (provider.sandbox && !provider.canSimulate())) return { checked: false };
+  rememberCheck(order.orderCode, now);
+  let status;
+  try {
+    status = await provider.queryPayment(order);
+  } catch (error) {
+    console.error(`Reconcile ${order.orderCode} error:`, error.message);
+    return { checked: true, error: true };
+  }
+  if (!status.paid) return { checked: true, paid: false };
+  const result = await markPaid(order.orderCode, status.amount, provider.id);
+  return { checked: true, paid: true, credited: Boolean(result.credited) };
+}
+
+/**
+ * Đơn của chính mình. Đơn chờ lâu thì tự đối soát với cổng trước; đơn chờ quá hạn thì ghi là hết hạn
+ * (webhook đến muộn vẫn được cộng).
+ */
 async function getOrder(userId, orderCode) {
   let order = await requireOwnOrder(userId, orderCode);
+  if (order.status === "pending" && (await reconcileOrder(order)).paid) order = await requireOwnOrder(userId, orderCode);
   if (order.status === "pending" && order.expiresAt < new Date()) {
     await prisma.paymentOrder.updateMany({ where: { id: order.id, status: "pending" }, data: { status: "expired" } });
     order = await requireOwnOrder(userId, orderCode);
   }
   const provider = providerById(order.provider);
   return { order: present(order), simulate: Boolean(provider?.canSimulate()) };
+}
+
+/** Người dùng bấm "Kiểm tra trạng thái giao dịch": hỏi cổng ngay, kể cả đơn đã hủy hay hết hạn. */
+async function reconcile(userId, orderCode) {
+  const order = await requireOwnOrder(userId, orderCode);
+  const check = await reconcileOrder(order, true);
+  return { ...(await getOrder(userId, orderCode)), check };
 }
 
 async function cancel(userId, orderCode) {
@@ -175,11 +263,18 @@ async function handleWebhook(providerId, req) {
   return { ok: true, ...result };
 }
 
-/** Môi trường phát triển: giả lập cổng gửi webhook "đã thanh toán" cho đơn của chính mình. */
-async function simulate(userId, orderCode) {
+/**
+ * Môi trường phát triển: giả lập cổng gửi webhook "đã thanh toán" cho đơn của chính mình. `webhook: false`
+ * giả lập tiền đã về cổng nhưng webhook thất lạc, để thử đối soát.
+ */
+async function simulate(userId, orderCode, body = {}) {
   const order = await requireOwnOrder(userId, orderCode);
   const provider = providerById(order.provider);
   if (!provider?.canSimulate()) throw new HttpError(403, "Chỉ mô phỏng được ở môi trường phát triển");
+  if (body.webhook === false && provider.markPaidWithoutWebhook) {
+    provider.markPaidWithoutWebhook(order);
+    return getOrder(userId, orderCode);
+  }
   const webhook = provider.simulatedWebhook(order);
   await handleWebhook(provider.id, webhook);
   return getOrder(userId, orderCode);
@@ -209,4 +304,4 @@ async function list(query = {}) {
   return { orders: rows.map((row) => ({ ...present(row), user: row.user })), total, page, pageSize };
 }
 
-module.exports = { packs, createOrder, getOrder, cancel, handleWebhook, markPaid, simulate, mine, list };
+module.exports = { packs, createOrder, getOrder, reconcile, cancel, handleWebhook, markPaid, simulate, mine, list };

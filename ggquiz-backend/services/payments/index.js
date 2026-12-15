@@ -1,5 +1,5 @@
 // Chọn cổng thanh toán (Adapter / Strategy): mọi cổng có cùng giao diện
-// { id, label, canSimulate(), createCheckout(order), parseWebhook(req) }. Đổi cổng chỉ cần đặt
+// { id, label, canSimulate(), createCheckout(order), queryPayment(order), parseWebhook(req) }. Đổi cổng chỉ cần đặt
 // PAYMENT_PROVIDER = mock | payos | stripe trong .env. Thiếu cấu hình thì không bao giờ rơi về luồng lộ
 // tài khoản cá nhân: ở production báo lỗi, ở máy phát triển dùng cổng mô phỏng.
 const mock = require("./mockProvider");

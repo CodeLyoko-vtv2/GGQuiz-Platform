@@ -1,18 +1,11 @@
 // Bảng xếp hạng người học theo giai đoạn (hàm thuần túy, kiểm thử ở test/leaderboard.test.js).
 // "Mọi thời đại" xếp theo tổng XP; "Tuần này" xếp theo XP kiếm được từ 0 giờ thứ Hai (giờ Việt Nam)
 // để người mới cũng có một cuộc đua công bằng mỗi tuần.
-const { addDays, dayKey, startOfDay, DEFAULT_TIME_ZONE } = require("./time");
+const { dayKey, startOfDay, weekStartKey, DEFAULT_TIME_ZONE } = require("./time");
 
 const PERIODS = ["all", "week"];
 
 const readPeriod = (value) => (PERIODS.includes(value) ? value : "all");
-
-/** Ngày thứ Hai "YYYY-MM-DD" của tuần chứa ngày `key`. */
-function weekStartKey(key) {
-  const weekday = new Date(`${key}T00:00:00Z`).getUTCDay();
-  // getUTCDay: 0 là Chủ nhật; tuần bắt đầu từ thứ Hai
-  return addDays(key, -((weekday + 6) % 7));
-}
 
 /** Mốc thật bắt đầu tuần hiện tại (giờ Việt Nam, giống điểm danh). */
 function weekStart(now = new Date()) {

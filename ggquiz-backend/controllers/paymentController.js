@@ -14,6 +14,7 @@ exports.packs = handle("Payment packs error", (req) => payments.packs(req.user.i
 exports.mine = handle("Payment orders error", (req) => payments.mine(req.user.id));
 exports.createOrder = handle("Create payment order error", (req) => payments.createOrder(req.user.id, req.body));
 exports.getOrder = handle("Get payment order error", (req) => payments.getOrder(req.user.id, req.params.code));
+exports.reconcile = handle("Reconcile payment order error", (req) => payments.reconcile(req.user.id, req.params.code));
 exports.cancel = handle("Cancel payment order error", (req) => payments.cancel(req.user.id, req.params.code));
-exports.simulate = handle("Simulate payment error", (req) => payments.simulate(req.user.id, req.params.code));
+exports.simulate = handle("Simulate payment error", (req) => payments.simulate(req.user.id, req.params.code, req.body));
 exports.webhook = handle("Payment webhook error", (req) => payments.handleWebhook(req.params.provider, req));

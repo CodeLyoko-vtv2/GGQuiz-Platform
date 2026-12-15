@@ -4,6 +4,7 @@ const { HttpError } = require("./httpError");
 const { IDENTITY_SELECT } = require("./users");
 const {
   SUPPORTED_LANGUAGES,
+  AD_CONSENTS,
   formatUser,
   calendarDate,
   readDateOfBirth,
@@ -110,6 +111,7 @@ function readProfilePatch(current, body, now = new Date()) {
   }
   if (body.theme === "light" || body.theme === "dark") data.theme = body.theme;
   if (SUPPORTED_LANGUAGES.includes(body.language)) data.language = body.language;
+  if (AD_CONSENTS.includes(body.adConsent)) data.adConsent = body.adConsent;
   return data;
 }
 

@@ -1,19 +1,22 @@
 // Thẻ "Ấp Trứng" trong bảng trợ thủ. Vòng ấp (backend domain/incubation.js): đặt trứng vào một máy ấp còn
 // lượt → mỗi ngày chăm sóc một lần (tốn GGCoin) → chăm đủ số ngày thì nở. Bỏ bê 2 ngày liền thì trứng hỏng,
 // mỗi máy ấp chỉ dùng được vài lần rồi hỏng. "Ngày" tính theo giờ Việt Nam, giống điểm danh.
+// Ngày có phiên học hợp lệ được đóng băng (không tính là bỏ bê); Bùa Đóng Băng Trứng tự cứu trứng sắp hỏng
+// (1 lần mỗi tuần); trứng vẫn hỏng thì được hoàn 20% GGCoin đã chăm.
 import { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { Link } from "react-router-dom";
-import { HeartHandshake, Skull, Sparkles, Trash2 } from "lucide-react";
+import { HeartHandshake, Skull, Snowflake, Sparkles, Trash2 } from "lucide-react";
 import { careEgg, discardEgg, hatchEgg, startIncubation } from "../../api/economyApi";
 import { featureErrorMessage } from "../../api/featureError";
-import { EGG_INFO, EGG_ORDER, ITEM_ART, eggCount } from "../../domain/shop";
+import { CHARM_INFO, EGG_INFO, EGG_ORDER, ITEM_ART, eggCount } from "../../domain/shop";
 import useEconomy from "../../hooks/useEconomy";
 import { playFx } from "../../utils/fxSounds";
 import { toWall } from "../../utils/zonedTime";
 import { intlLocale, t } from "../../i18n";
 import ThematicLoader from "../common/ThematicLoader";
 import Coin from "../rewards/Coin";
+import CharmArt from "../shop/CharmArt";
 import EggArt from "../shop/EggArt";
 import { RewardList } from "../shop/InventoryDialog";
 
@@ -68,12 +71,16 @@ function Progress({ cared, required }) {
 }
 
 /** Một máy ấp: đang trống (chọn trứng để đặt) hoặc đang ấp (chăm sóc / nở / dọn trứng hỏng). */
-function Machine({ machine, egg, eggs, today, now, total, busy, onStart, onCare, onHatch, onDiscard }) {
+function Machine({ machine, egg, eggs, today, now, total, busy, frozen, onStart, onCare, onHatch, onDiscard }) {
   const [tier, setTier] = useState(() => EGG_ORDER.find((id) => eggs[id] > 0) || "common");
   const number = (value) => value.toLocaleString(intlLocale());
 
   return (
-    <li className="gg-incubator" data-state={egg?.status || "idle"}>
+    <li
+      className="gg-incubator"
+      data-state={egg?.status || "idle"}
+      data-frozen={(frozen && egg?.status === "incubating") || undefined}
+    >
       <div className="flex items-center justify-between gap-2 text-xs text-gg-muted">
         <span className="font-bold text-gg-text">{t("Máy ấp #{id}", { id: machine.id })}</span>
         <Durability usesLeft={machine.usesLeft} total={total} />
@@ -120,6 +127,11 @@ function Machine({ machine, egg, eggs, today, now, total, busy, onStart, onCare,
       ) : egg.status === "dead" ? (
         <div className="space-y-2 text-center">
           <p className="text-sm font-bold text-(--gg-danger-text)">{t("Trứng đã hỏng vì bị bỏ bê quá lâu")}</p>
+          {egg.refund > 0 ? (
+            <p className="text-xs text-gg-muted">
+              {t("Đã hoàn {amount} GGCoin (20% số GGCoin đã chăm).", { amount: number(egg.refund) })}
+            </p>
+          ) : null}
           <button type="button" disabled={busy} onClick={() => onDiscard(egg.id)} className="gg-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold">
             <Trash2 className="h-4 w-4" /> {t("Dọn trứng hỏng")}
           </button>
@@ -152,6 +164,30 @@ function Machine({ machine, egg, eggs, today, now, total, busy, onStart, onCare,
         </div>
       )}
     </li>
+  );
+}
+
+/** Hôm nay trứng có được đóng băng không, và tình trạng Bùa Đóng Băng Trứng tuần này. */
+function ProtectionNote({ hatchery }) {
+  const { frozenToday, charms } = hatchery;
+  return (
+    <div className="gg-frozen-note">
+      <Snowflake className="gg-frozen-note__icon mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+      <div className="space-y-0.5">
+        <p className="font-semibold">
+          {frozenToday
+            ? t("Hôm nay bạn đã học: trứng được đóng băng, ngày này không tính là bỏ bê.")
+            : t("Hoàn thành một phiên học hoặc bài thi hôm nay để đóng băng trứng nếu quên chăm.")}
+        </p>
+        <p className="text-gg-muted">
+          {charms.usedThisWeek
+            ? t("Tuần này đã dùng Bùa Đóng Băng Trứng. Lá tiếp theo dùng được từ thứ Hai tới.")
+            : charms.held > 0
+              ? t("Còn {count} Bùa Đóng Băng Trứng: sẽ tự dùng nếu một quả trứng sắp hỏng.", { count: charms.held })
+              : t("Chưa có Bùa Đóng Băng Trứng. Mua ở Cửa hàng để phòng khi quên chăm.")}
+        </p>
+      </div>
+    </div>
   );
 }
 
@@ -236,6 +272,7 @@ function HatchTab({ onHatched, onLeave }) {
   // Trứng hỏng không còn chiếm máy, nhưng vẫn hiện để người chơi thấy rồi dọn
   const lost = hatchery.incubations.filter((row) => row.status === "dead");
   const total = data.shop.incubator.uses;
+  const running = hatchery.incubations.some((row) => row.status === "incubating");
 
   return (
     <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
@@ -252,13 +289,20 @@ function HatchTab({ onHatched, onLeave }) {
           <span className="text-gg-muted">{t("Máy Ấp Trứng")}</span>
           <b className="font-mono text-gg-text">×{hatchery.incubators.length}</b>
         </li>
+        <li className="flex items-center gap-2 border border-gg-border px-3 py-1.5 text-sm">
+          <CharmArt className="h-7 w-6" />
+          <span className="text-gg-muted">{t(CHARM_INFO.name)}</span>
+          <b className="font-mono text-gg-text">×{hatchery.charms.held}</b>
+        </li>
       </ul>
 
       <p className="text-center text-xs text-gg-muted">
-        {t("Mỗi ngày chăm sóc trứng một lần. Bỏ bê 2 ngày liền thì trứng hỏng. Mỗi máy ấp dùng được {count} lần.", {
+        {t("Mỗi ngày chăm sóc trứng một lần. Bỏ bê 2 ngày liền thì trứng hỏng (được hoàn 20% GGCoin đã chăm). Mỗi máy ấp dùng được {count} lần.", {
           count: total,
         })}
       </p>
+
+      {running ? <ProtectionNote hatchery={hatchery} /> : null}
 
       {phase !== "idle" ? (
         <div className="text-center" aria-live="polite">
@@ -289,6 +333,7 @@ function HatchTab({ onHatched, onLeave }) {
               now={now}
               total={total}
               busy={busy}
+              frozen={hatchery.frozenToday}
               onStart={(id, tier) => act(() => startIncubation(id, tier), "unlock")}
               onCare={(id) => act(() => careEgg(id), "coin")}
               onHatch={hatch}

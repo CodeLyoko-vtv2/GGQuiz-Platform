@@ -15,13 +15,14 @@ import CompanionArt from "../components/companion/CompanionArt";
 import HudDivider from "../components/common/HudDivider";
 import ThematicLoader from "../components/common/ThematicLoader";
 import Coin from "../components/rewards/Coin";
+import CharmArt from "../components/shop/CharmArt";
 import EggArt from "../components/shop/EggArt";
 import StudyDialog from "../components/studyset/StudyDialog";
 import { openUnlock } from "../components/shop/unlockStore";
 import { useCompanions } from "../context/CompanionContext";
 import { COSMETIC_INFO, SLOTS } from "../domain/cosmetics";
 import { SPECIES } from "../domain/companions";
-import { EGG_INFO, FEATURE_INFO, ITEM_ART, VIP_NAMES } from "../domain/shop";
+import { CHARM_INFO, EGG_INFO, FEATURE_INFO, ITEM_ART, VIP_NAMES } from "../domain/shop";
 import useAccountActions from "../hooks/useAccountActions";
 import useEconomy from "../hooks/useEconomy";
 import { playFx } from "../utils/fxSounds";
@@ -97,10 +98,11 @@ function PriceAndBuy({ price, balance, busy, onBuy, onTopUp, label }) {
 }
 
 /** Ô chọn số lượng và nút mua cho vật phẩm cộng dồn. */
-function QuantityBuy({ price, balance, busy, onBuy, onTopUp }) {
-  const [quantity, setQuantity] = useState(1);
+function QuantityBuy({ price, balance, busy, onBuy, onTopUp, max = MAX_QUANTITY }) {
+  const [picked, setQuantity] = useState(1);
+  const quantity = Math.min(picked, max);
   const total = price * quantity;
-  const step = (change) => setQuantity((value) => Math.min(MAX_QUANTITY, Math.max(1, value + change)));
+  const step = (change) => setQuantity((value) => Math.min(max, Math.max(1, value + change)));
 
   return (
     <div className="space-y-2">
@@ -111,7 +113,7 @@ function QuantityBuy({ price, balance, busy, onBuy, onTopUp }) {
             <Minus className="h-4 w-4" />
           </button>
           <span className="w-8 text-center font-mono text-sm font-bold text-gg-text">{quantity}</span>
-          <button type="button" onClick={() => step(1)} disabled={quantity >= MAX_QUANTITY} aria-label={t("Thêm một")} className="gg-tool p-1.5 disabled:opacity-40">
+          <button type="button" onClick={() => step(1)} disabled={quantity >= max} aria-label={t("Thêm một")} className="gg-tool p-1.5 disabled:opacity-40">
             <Plus className="h-4 w-4" />
           </button>
         </span>
@@ -124,6 +126,30 @@ function QuantityBuy({ price, balance, busy, onBuy, onTopUp }) {
         <BuyButton onClick={onTopUp}>{t("Thiếu {amount} GGCoin, nạp thêm", { amount: number(total - balance) })}</BuyButton>
       )}
     </div>
+  );
+}
+
+/** Bùa Đóng Băng Trứng: mua cộng dồn tới mức giữ tối đa. */
+function CharmCard({ charm, held, balance, busy, onTopUp, onBuy }) {
+  return (
+    <Card
+      title={t(CHARM_INFO.name)}
+      detail={`${t(CHARM_INFO.detail)} ${t("Giữ tối đa {max} lá. Đang có: {count}.", { max: charm.maxHeld, count: held })}`}
+      stage={<CharmArt className="h-24 w-20" />}
+    >
+      {held >= charm.maxHeld ? (
+        <Owned>{t("Đã giữ tối đa")}</Owned>
+      ) : (
+        <QuantityBuy
+          price={charm.price}
+          max={charm.maxHeld - held}
+          balance={balance}
+          busy={busy}
+          onTopUp={onTopUp}
+          onBuy={onBuy}
+        />
+      )}
+    </Card>
   );
 }
 
@@ -253,6 +279,14 @@ function Shop() {
           onBuy={(quantity) => buy({ item: "incubator", quantity }, t("Đã mua Máy Ấp Trứng"))}
         />
       </Card>
+      <CharmCard
+        charm={data.shop.eggCharm}
+        held={data.hatchery.charms.held}
+        balance={data.ggCoin}
+        busy={busy}
+        onTopUp={topUp}
+        onBuy={(quantity) => buy({ item: "egg_charm", quantity }, t("Đã mua {name}", { name: t(CHARM_INFO.name) }))}
+      />
     </ul>
   );
 

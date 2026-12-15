@@ -11,6 +11,7 @@ router.get("/packs", authMiddleware, payments.packs);
 router.get("/orders", authMiddleware, payments.mine);
 router.post("/orders", authMiddleware, payments.createOrder);
 router.get("/orders/:code", authMiddleware, payments.getOrder);
+router.post("/orders/:code/reconcile", authMiddleware, payments.reconcile);
 router.post("/orders/:code/cancel", authMiddleware, payments.cancel);
 router.post("/orders/:code/simulate", authMiddleware, payments.simulate);
 

@@ -8,6 +8,7 @@ import { useCompanions } from "../../context/CompanionContext";
 import { CHEST_INFO, STREAK_MILESTONES } from "../../domain/shop";
 import { playFx } from "../../utils/fxSounds";
 import { t } from "../../i18n";
+import ChestOddsDialog from "../shop/ChestOdds";
 import Fireworks from "../shop/Fireworks";
 import InventoryDialog from "../shop/InventoryDialog";
 
@@ -19,6 +20,7 @@ function CheckInPanel({ economy }) {
   const [busy, setBusy] = useState(false);
   const [bag, setBag] = useState(null); // null = đóng; { chest } = mở túi đồ
   const [fireworks, setFireworks] = useState(false);
+  const [odds, setOdds] = useState(null); // null = đóng; loại rương đang xem tỉ lệ rơi
   const info = data?.checkIn;
 
   const checkIn = async () => {
@@ -78,10 +80,13 @@ function CheckInPanel({ economy }) {
               const reached = info.cycleDay >= mark.day;
               const chest = CHEST_INFO[mark.chest];
               return (
-                <span
+                <button
+                  type="button"
                   key={mark.day}
+                  onClick={() => setOdds(mark.chest)}
                   title={`${t(chest.name)}: ${t(chest.hint)}`}
-                  className={`flex flex-1 flex-col items-center border p-1 ${
+                  aria-label={t("Xem tỉ lệ rơi của {chest}", { chest: t(chest.name) })}
+                  className={`flex flex-1 flex-col items-center border p-1 transition-colors hover:border-gg-accent ${
                     reached ? "border-gg-accent bg-gg-accent/10" : "border-gg-border"
                   }`}
                 >
@@ -89,7 +94,7 @@ function CheckInPanel({ economy }) {
                   <span className="font-mono text-[10px] text-gg-muted">
                     {Math.min(info.cycleDay, mark.day)}/{mark.day}
                   </span>
-                </span>
+                </button>
               );
             })}
           </div>
@@ -105,6 +110,7 @@ function CheckInPanel({ economy }) {
       )}
 
       {fireworks ? <Fireworks /> : null}
+      {odds ? <ChestOddsDialog odds={info?.chestOdds} focus={odds} onClose={() => setOdds(null)} /> : null}
       {bag ? (
         <InventoryDialog
           initialChest={bag.chest}

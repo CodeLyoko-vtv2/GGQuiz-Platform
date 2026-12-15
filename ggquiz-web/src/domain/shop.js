@@ -47,6 +47,12 @@ export const EGG_INFO = {
 };
 export const EGG_ORDER = ["common", "rare", "legendary"];
 
+// Bùa Đóng Băng Trứng (backend domain/incubation.js, EGG_CHARM): tự dùng khi một quả trứng sắp hỏng
+export const CHARM_INFO = {
+  name: msg("Bùa Đóng Băng Trứng"),
+  detail: msg("Tự dùng khi một quả trứng sắp hỏng vì bị bỏ bê: đóng băng ngày đó cho mọi quả trứng. Mỗi tuần dùng tối đa 1 lá."),
+};
+
 export const CHEST_INFO = {
   day5: { name: msg("Rương 5 Ngày"), art: "/items/chest-day5.webp", hint: msg("GGCoin") },
   day12: { name: msg("Rương 12 Ngày"), art: "/items/chest-day12.webp", hint: msg("GGCoin, may mắn thì có Chìa khóa") },

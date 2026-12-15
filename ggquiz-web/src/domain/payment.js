@@ -12,6 +12,24 @@ export const ORDER_STATUS = {
 export const isFinalStatus = (status) => status !== "pending";
 
 /**
+ * Lời báo sau "Kiểm tra trạng thái giao dịch": `check` là kết quả đối soát của máy chủ, `order` là đơn sau khi
+ * đối soát. Trả về { text, tone } với tone `success` | `info` | `error`.
+ */
+export function reconcileNotice(check = {}, order = {}) {
+  if (order.status === "paid") {
+    return check.credited
+      ? { text: msg("Đã tìm thấy giao dịch: GGCoin vừa được cộng vào ví của bạn."), tone: "success" }
+      : { text: msg("Đơn này đã được cộng GGCoin."), tone: "success" };
+  }
+  if (order.status === "failed") {
+    return { text: msg("Số tiền giao dịch không khớp với đơn. Hãy gửi phản hồi trong Trung tâm trợ giúp để được hỗ trợ."), tone: "error" };
+  }
+  if (!check.checked) return { text: msg("Chưa kiểm tra lại được lúc này. Hãy thử lại sau vài giây."), tone: "info" };
+  if (check.error) return { text: msg("Chưa liên lạc được cổng thanh toán. Hãy thử lại sau ít phút."), tone: "error" };
+  return { text: msg("Cổng thanh toán chưa ghi nhận khoản thanh toán nào cho đơn này."), tone: "info" };
+}
+
+/**
  * Trang thanh toán của cổng: cổng mô phỏng trả về một trang của chính web (đi bằng router),
  * cổng thật là trang ngoài (chuyển hẳn cửa sổ). Chỉ chấp nhận http(s).
  */

@@ -783,6 +783,7 @@
 }
 .gg-paypack:hover { border-color: color-mix(in srgb, var(--gg-accent) 60%, var(--gg-border)); transform: translateY(-2px); }
 .gg-paypack[data-active] { border-color: var(--gg-accent); background: color-mix(in srgb, var(--gg-accent) 10%, var(--gg-panel)); }
+.gg-paypack:disabled { cursor: not-allowed; opacity: 0.45; transform: none; border-color: var(--gg-border); }
 .gg-paypack__check { position: absolute; top: 0.375rem; right: 0.375rem; color: var(--gg-accent-text); }
 .gg-paypack__flag {
   position: absolute;
@@ -841,3 +842,54 @@
   .gg-earn-topup { transition: none; }
   .gg-earn-topup:hover { transform: none; }
 }
+
+/* Bảng tỉ lệ rơi công khai của rương (components/shop/ChestOdds.jsx) */
+.gg-odds { border-collapse: collapse; }
+.gg-odds th {
+  padding: 0.25rem 0.5rem;
+  border-bottom: 1px solid var(--gg-border);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: uppercase;
+  color: var(--gg-muted);
+}
+.gg-odds td { padding: 0.375rem 0.5rem; color: var(--gg-muted); }
+.gg-odds tbody tr + tr td { border-top: 1px dashed color-mix(in srgb, var(--gg-border) 70%, transparent); }
+.gg-odds th:last-child,
+.gg-odds td:last-child { text-align: right; }
+.gg-odds-chest > summary { list-style: none; }
+.gg-odds-chest > summary::-webkit-details-marker { display: none; }
+.gg-odds-chest > summary::after {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.375rem;
+  border-right: 2px solid var(--gg-muted);
+  border-bottom: 2px solid var(--gg-muted);
+  transform: rotate(45deg);
+  transition: transform 0.15s ease;
+}
+.gg-odds-chest[open] > summary::after { transform: rotate(225deg); }
+
+/* Bùa Đóng Băng Trứng (components/shop/CharmArt.jsx): màu băng cố định như hình các vật phẩm khác */
+.gg-charm { display: inline-block; overflow: visible; filter: drop-shadow(0 0 6px rgb(125 211 252 / 0.45)); }
+.gg-charm__cord { stroke: #b08d57; stroke-width: 2; fill: none; }
+.gg-charm__ring { fill: none; stroke: #d9b36c; stroke-width: 2; }
+.gg-charm__paper { fill: #e0f4ff; stroke: #38bdf8; stroke-width: 2; stroke-linejoin: round; }
+.gg-charm__trim { stroke: #7dd3fc; stroke-width: 2; }
+.gg-charm__flake path { fill: none; stroke: #0284c7; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+/* Lò ấp: hôm nay đã học, trứng được đóng băng */
+.gg-frozen-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid color-mix(in srgb, #38bdf8 55%, var(--gg-border));
+  background: color-mix(in srgb, #38bdf8 10%, var(--gg-panel));
+  font-size: 0.8125rem;
+  color: var(--gg-text);
+}
+.gg-incubator[data-frozen] .gg-incubator__glass { box-shadow: inset 0 0 0 2px color-mix(in srgb, #7dd3fc 70%, transparent), 0 0 18px rgb(125 211 252 / 0.35); }
+.gg-frozen-note__icon { color: #0ea5e9; }

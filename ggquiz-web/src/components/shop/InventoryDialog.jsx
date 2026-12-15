@@ -12,6 +12,7 @@ import ThematicLoader from "../common/ThematicLoader";
 import CompanionArt from "../companion/CompanionArt";
 import EggArt from "./EggArt";
 import Coin from "../rewards/Coin";
+import { ChestOddsTable } from "./ChestOdds";
 import StudyDialog from "../studyset/StudyDialog";
 
 const SHAKE_MS = 950;
@@ -166,15 +167,27 @@ function InventoryDialog({ initialChest = null, onClose, onHatch }) {
                   const info = CHEST_INFO[chest.kind];
                   if (!info) return null;
                   return (
-                    <li key={chest.id} className="flex items-center gap-3 border border-gg-border p-2">
-                      <img src={info.art} alt="" className="h-14 w-14 object-contain" />
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-bold text-gg-text">{t(info.name)}</span>
-                        <span className="block text-xs text-gg-muted">{t(info.hint)}</span>
-                      </span>
-                      <button type="button" onClick={() => setOpening(chest)} className="gg-btn-primary px-4 py-2 text-sm font-bold">
-                        {t("Mở")}
-                      </button>
+                    <li key={chest.id} className="border border-gg-border p-2">
+                      <div className="flex items-center gap-3">
+                        <img src={info.art} alt="" className="h-14 w-14 object-contain" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-bold text-gg-text">{t(info.name)}</span>
+                          <span className="block text-xs text-gg-muted">{t(info.hint)}</span>
+                        </span>
+                        <button type="button" onClick={() => setOpening(chest)} className="gg-btn-primary px-4 py-2 text-sm font-bold">
+                          {t("Mở")}
+                        </button>
+                      </div>
+                      {data.checkIn?.chestOdds?.[chest.kind] ? (
+                        <details className="gg-odds-chest mt-2">
+                          <summary className="flex cursor-pointer items-center justify-between text-xs font-semibold text-(--gg-accent-text)">
+                            {t("Tỉ lệ rơi")}
+                          </summary>
+                          <div className="mt-1">
+                            <ChestOddsTable odds={data.checkIn.chestOdds[chest.kind]} />
+                          </div>
+                        </details>
+                      ) : null}
                     </li>
                   );
                 })}

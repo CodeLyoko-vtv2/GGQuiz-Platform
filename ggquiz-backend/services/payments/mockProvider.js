@@ -7,6 +7,10 @@ const SECRET = () => process.env.MOCK_PAYMENT_SECRET || "ggquiz-mock-payment-sec
 const FRONTEND_URL = () => (process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/+$/, "");
 const HEADER = "x-mock-signature";
 
+// Sổ của cổng mô phỏng: đơn đã được trả ở cổng nhưng webhook bị "thất lạc" (nút mô phỏng mất webhook).
+// Chỉ nằm trong bộ nhớ, đủ để thử đối soát ở môi trường phát triển.
+const gatewayLedger = new Map();
+
 const mockProvider = {
   id: "mock",
   label: "GGPay Sandbox",
@@ -27,6 +31,17 @@ const mockProvider = {
       status: "paid",
     });
     return { rawBody: Buffer.from(body), headers: { [HEADER]: hmacHex(SECRET(), body) } };
+  },
+
+  /** Giả lập cổng đã nhận tiền nhưng không gửi webhook: chỉ đối soát mới phát hiện được. */
+  markPaidWithoutWebhook(order) {
+    gatewayLedger.set(order.orderCode, { amount: order.amount, reference: `mockpay_${crypto.randomUUID()}` });
+  },
+
+  /** Hỏi cổng trạng thái thật của đơn: { paid, amount, reference }. */
+  async queryPayment(order) {
+    const paid = gatewayLedger.get(order.orderCode);
+    return paid ? { paid: true, amount: paid.amount, reference: paid.reference } : { paid: false };
   },
 
   /** { eventId, orderCode, amount, paid } hoặc ném lỗi khi chữ ký sai. */

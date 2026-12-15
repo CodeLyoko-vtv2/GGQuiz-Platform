@@ -10,7 +10,7 @@ const shop = require("../domain/shop");
 const rules = require("../domain/checkin");
 const incubation = require("../domain/incubation");
 const cosmetics = require("../domain/cosmetics");
-const { dayKey, addDays, DEFAULT_TIME_ZONE } = require("../domain/time");
+const { dayKey, addDays, startOfDay, DEFAULT_TIME_ZONE } = require("../domain/time");
 
 const pick = (n) => crypto.randomInt(n);
 const NOT_ENOUGH = "Bạn không đủ GGCoin cho thao tác này";
@@ -31,6 +31,8 @@ const WALLET_SELECT = {
   rareEggs: true,
   legendaryEggs: true,
   incubators: true,
+  eggCharms: true,
+  eggFreezeDays: true,
   unlockedFeatures: true,
   cosmetics: true,
   equippedCosmetics: true,
@@ -67,32 +69,122 @@ async function migrateLegacy(userId, user) {
   return true;
 }
 
-const presentIncubation = (row, day) => ({
+const presentIncubation = (row, day, frozen) => ({
   id: row.id,
   incubatorId: row.incubatorId,
   tier: row.tier,
   startDay: row.startDay,
   lastCareDay: row.lastCareDay,
   result: row.result,
-  ...incubation.incubationState(row, day),
+  refund: row.refund,
+  ...incubation.incubationState(row, day, frozen),
 });
 
-/** Lượt ấp đang dở và máy ấp còn dùng được (máy đang ấp vẫn hiện dù đã hết lượt). */
-async function hatchery(userId, day) {
-  const [machines, active] = await Promise.all([
-    prisma.userIncubator.findMany({ where: { userId }, orderBy: { id: "asc" } }),
-    prisma.incubation.findMany({ where: { userId, status: "incubating" }, orderBy: { id: "asc" } }),
-  ]);
-  // Trứng bị bỏ bê quá hạn: ghi nhận là hỏng (điều kiện status giữ cho việc này chỉ xảy ra một lần)
-  const dead = active.filter((row) => incubation.incubationState(row, day).status === "dead");
-  if (dead.length) {
-    await prisma.incubation.updateMany({
-      where: { id: { in: dead.map((row) => row.id) }, status: "incubating" },
-      data: { status: "dead", finishedAt: new Date() },
-    });
+// Ngày dùng bùa chỉ cần nhớ trong khoảng này (đủ cho trứng lâu nhất và giới hạn mỗi tuần)
+const CHARM_MEMORY_DAYS = 60;
+
+/** Ngày sớm nhất cần xét bỏ bê trong các lượt ấp đang dở. */
+const earliestAnchor = (rows) => rows.map((row) => row.lastCareDay || row.startDay).sort()[0];
+
+/** Các ngày (giờ Việt Nam) từ `fromDay` có ít nhất một phiên học hợp lệ (StudyActivity). */
+async function studyDays(userId, fromDay, client = prisma) {
+  const rows = await client.studyActivity.findMany({
+    where: { userId, at: { gte: startOfDay(fromDay, DEFAULT_TIME_ZONE) } },
+    select: { at: true },
+  });
+  return new Set(rows.map((row) => dayKey(row.at, DEFAULT_TIME_ZONE)));
+}
+
+/** Ngày được đóng băng: ngày có học và ngày đã dùng Bùa Đóng Băng Trứng. */
+async function frozenDays(userId, rows, charmDays, client = prisma) {
+  if (!rows.length) return new Set(charmDays);
+  return new Set([...(await studyDays(userId, earliestAnchor(rows), client)), ...charmDays]);
+}
+
+const notifyHatchery = (client, userId, title, body) =>
+  client.appNotification.create({ data: { userId, type: "hatchery", title, body } });
+
+/**
+ * Xử lý trứng bị bỏ bê quá hạn, trong một giao dịch khóa dòng người dùng: trước hết tự dùng Bùa Đóng Băng
+ * Trứng (nếu cứu được), quả nào vẫn hỏng thì ghi là hỏng và hoàn 20% GGCoin đã chăm. Điều kiện trạng thái
+ * giữ cho mỗi quả chỉ hỏng và được hoàn một lần.
+ */
+async function settleNeglected(userId, day) {
+  await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+    const user = await tx.user.findUnique({ where: { id: userId }, select: { eggCharms: true, eggFreezeDays: true } });
+    const rows = await tx.incubation.findMany({ where: { userId, status: "incubating" }, orderBy: { id: "asc" } });
+    if (!user || !rows.length) return;
+    const study = await studyDays(userId, earliestAnchor(rows), tx);
+    const charmDays = [...user.eggFreezeDays];
+    let charms = user.eggCharms;
+    const frozen = () => new Set([...study, ...charmDays]);
+
+    // Lượt 1: dùng bùa cho quả nào cứu được. Một ngày đã đóng băng thì bảo vệ mọi quả trứng ngày đó.
+    const rescued = [];
+    for (const row of rows) {
+      const state = incubation.incubationState(row, day, frozen());
+      if (state.status !== "dead") continue;
+      const days = incubation.charmRescue(state.missedDays, charms, charmDays);
+      if (!days?.length) continue;
+      charmDays.push(...days);
+      charms -= days.length;
+      rescued.push(...days);
+    }
+    if (rescued.length) {
+      const keepFrom = addDays(day, -CHARM_MEMORY_DAYS);
+      await tx.user.update({
+        where: { id: userId },
+        data: { eggCharms: charms, eggFreezeDays: charmDays.filter((charmDay) => charmDay >= keepFrom).sort() },
+      });
+      await notifyHatchery(
+        tx,
+        userId,
+        "Bùa Đóng Băng Trứng đã được dùng",
+        `Bùa đã đóng băng ngày ${rescued.join(", ")} nên trứng của bạn không bị hỏng. Nhớ ghé chăm trứng nhé!`
+      );
+    }
+
+    // Lượt 2: quả nào vẫn hỏng với bộ ngày đóng băng cuối cùng thì hỏng hẳn
+    for (const row of rows) {
+      if (incubation.incubationState(row, day, frozen()).status !== "dead") continue;
+      const refund = incubation.spoilRefund(row.careSpent);
+      const done = await tx.incubation.updateMany({
+        where: { id: row.id, status: "incubating" },
+        data: { status: "dead", finishedAt: new Date(), refund },
+      });
+      if (!done.count) continue;
+      if (refund > 0) await tx.user.update({ where: { id: userId }, data: { ggCoin: { increment: refund } } });
+      await notifyHatchery(
+        tx,
+        userId,
+        "Một quả trứng đã hỏng",
+        refund > 0
+          ? `Trứng bị bỏ bê quá lâu nên đã hỏng. Bạn được hoàn ${refund} GGCoin (20% số đã chăm).`
+          : "Trứng bị bỏ bê quá lâu nên đã hỏng."
+      );
+    }
+  });
+}
+
+/** Lượt ấp đang dở và máy ấp còn dùng được (máy đang ấp vẫn hiện dù đã hết lượt), kèm tình trạng bùa. */
+async function hatchery(userId, day, user) {
+  const load = () =>
+    Promise.all([
+      prisma.userIncubator.findMany({ where: { userId }, orderBy: { id: "asc" } }),
+      prisma.incubation.findMany({ where: { userId, status: "incubating" }, orderBy: { id: "asc" } }),
+    ]);
+  let [machines, running] = await load();
+  let charm = { held: user.eggCharms, days: user.eggFreezeDays };
+  let frozen = await frozenDays(userId, running, charm.days);
+  // Có quả quá hạn: dùng bùa hoặc ghi hỏng (kèm hoàn tiền) rồi đọc lại
+  if (running.some((row) => incubation.incubationState(row, day, frozen).status === "dead")) {
+    await settleNeglected(userId, day);
+    const fresh = await requireUser(userId);
+    charm = { held: fresh.eggCharms, days: fresh.eggFreezeDays };
+    [machines, running] = await load();
+    frozen = await frozenDays(userId, running, charm.days);
   }
-  const deadIds = new Set(dead.map((row) => row.id));
-  const running = active.filter((row) => !deadIds.has(row.id));
   const busy = new Set(running.map((row) => row.incubatorId));
   // Trứng hỏng chưa được dọn vẫn hiện để người chơi biết chuyện gì đã xảy ra
   const lost = await prisma.incubation.findMany({
@@ -103,7 +195,14 @@ async function hatchery(userId, day) {
     incubators: machines
       .filter((row) => row.usesLeft > 0 || busy.has(row.id))
       .map((row) => ({ id: row.id, usesLeft: row.usesLeft, busy: busy.has(row.id) })),
-    incubations: [...running, ...lost].map((row) => presentIncubation(row, day)),
+    incubations: [...running, ...lost].map((row) => presentIncubation(row, day, frozen)),
+    // Hôm nay đã có phiên học: không trứng nào bị tính bỏ bê hôm nay
+    frozenToday: frozen.has(day),
+    charms: {
+      held: charm.held,
+      usedThisWeek: incubation.charmUsedThisWeek(charm.days, day),
+      lastUsed: charm.days.at(-1) || null,
+    },
   };
 }
 
@@ -123,7 +222,7 @@ async function overview(userId) {
     prisma.topUpRequest.count({ where: { userId, status: "pending" } }),
     // Ngày có buổi luyện hội thoại hoàn chỉnh: thắp lửa trên Đồng hồ thời không (không tính vào chuỗi điểm danh)
     prisma.roleplaySession.findMany({ where: { userId, completed: true }, select: { finishedAt: true } }),
-    hatchery(userId, day),
+    hatchery(userId, day, user),
     prisma.paymentOrder.count({ where: { userId, status: "paid" } }),
   ]);
   const streak = rules.liveStreak(user.checkInStreak, user.lastCheckInDate, day, addDays(day, -1));
@@ -148,12 +247,14 @@ async function overview(userId) {
       streak,
       cycleDay: rules.cycleDay(streak),
       dailyCoin: rules.DAILY_COIN,
+      chestOdds: rules.allChestOdds(),
       days: days.map((row) => row.day),
       flames: [...new Set(talks.map((row) => dayKey(row.finishedAt, DEFAULT_TIME_ZONE)))],
     },
     shop: {
       keyPrice: shop.KEY_PRICE,
       incubator: incubation.INCUBATOR,
+      eggCharm: incubation.EGG_CHARM,
       eggs: incubation.EGG_ORDER.map((tier) => ({ tier, ...incubation.EGG_TIERS[tier] })),
       games: shop.GAMES.map((id) => ({ id, owned: features.includes(id) })),
       companions: Object.entries(SPECIES).map(([species, info]) => ({
@@ -240,7 +341,7 @@ async function buyPack(userId, item, body) {
 }
 
 /**
- * Mua vật phẩm: "key", "incubator", "egg_common" / "egg_rare" / "egg_legendary" (kèm số lượng),
+ * Mua vật phẩm: "key", "incubator", "egg_charm", "egg_common" / "egg_rare" / "egg_legendary" (kèm số lượng),
  * một vật phẩm trang trí hoặc một gói VIP.
  */
 async function buy(userId, body = {}) {
@@ -258,6 +359,15 @@ async function buy(userId, body = {}) {
       await spend(userId, incubation.INCUBATOR.price * quantity, {}, {}, tx);
       await tx.userIncubator.createMany({ data: incubatorRows(userId, quantity) });
     });
+  } else if (item === "egg_charm") {
+    const { price, maxHeld } = incubation.EGG_CHARM;
+    await spend(userId, price * quantity, { eggCharms: { increment: quantity } }, { eggCharms: { lte: maxHeld - quantity } }).catch(
+      async (error) => {
+        const user = await requireUser(userId);
+        if (user.eggCharms + quantity > maxHeld) throw new HttpError(409, `Bạn chỉ giữ được tối đa ${maxHeld} Bùa Đóng Băng Trứng`);
+        throw error;
+      }
+    );
   } else if (eggTier && incubation.isEggTier(eggTier)) {
     await spend(userId, incubation.EGG_TIERS[eggTier].price * quantity, {
       [EGG_COLUMNS[eggTier]]: { increment: quantity },
@@ -388,14 +498,15 @@ async function requireIncubation(userId, rawId) {
 async function care(userId, rawId) {
   const row = await requireIncubation(userId, rawId);
   const day = today();
-  const state = incubation.incubationState(row, day);
+  const user = await requireUser(userId);
+  const state = incubation.incubationState(row, day, await frozenDays(userId, [row], user.eggFreezeDays));
   const blocker = incubation.careBlocker(state);
   if (blocker) throw new HttpError(409, blocker);
   await prisma.$transaction(async (tx) => {
     // Chỉ một lần chăm trong ngày thắng: điều kiện trên số lần đã chăm và ngày chăm gần nhất
     const done = await tx.incubation.updateMany({
       where: { id: row.id, status: "incubating", cared: row.cared, lastCareDay: row.lastCareDay },
-      data: { cared: { increment: 1 }, lastCareDay: day },
+      data: { cared: { increment: 1 }, lastCareDay: day, careSpent: { increment: state.careCost } },
     });
     if (!done.count) throw new HttpError(409, CHANGED);
     await spend(userId, state.careCost, {}, {}, tx);
