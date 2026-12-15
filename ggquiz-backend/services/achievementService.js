@@ -110,8 +110,7 @@ const checkInDays = async (userId) =>
 
 /** Mọi chỉ số dùng để xét thành tựu. */
 async function metricsOf(userId) {
-  const { NIGHT, DAWN } = rules;
-  const activity = (where) => prisma.studyActivity.count({ where: { userId, ...where } });
+  const { DAWN } = rules;
   const [
     decksDone,
     publicDecks,
@@ -122,8 +121,7 @@ async function metricsOf(userId) {
     stagesDone,
     booksDone,
     backpacksDone,
-    nightSessions,
-    dawnSessions,
+    dawnRows,
     companions,
     community,
     days,
@@ -142,8 +140,10 @@ async function metricsOf(userId) {
     prisma.folderItemProgress.count({ where: { userId } }),
     prisma.bookReadProgress.count({ where: { userId, completedAt: { not: null } } }),
     prisma.completion.count({ where: { userId, kind: "FOLDER" } }),
-    activity({ OR: [{ minute: { gte: NIGHT.from } }, { minute: { lt: NIGHT.to } }] }),
-    activity({ minute: { gte: DAWN.from, lte: DAWN.to } }),
+    prisma.studyActivity.findMany({
+      where: { userId, minute: { gte: DAWN.from, lt: DAWN.to } },
+      select: { at: true },
+    }),
     prisma.userCompanion.findMany({ where: { userId }, select: { species: true, fusedFrom: true } }),
     communityCount(userId),
     checkInDays(userId),
@@ -159,8 +159,8 @@ async function metricsOf(userId) {
     booksDone,
     backpacksDone,
     roleplayDone,
-    nightSessions,
-    dawnSessions,
+    dawnSessions: dawnRows.length,
+    dawnMornings: rules.countMornings(dawnRows.map((row) => row.at)),
     companions: companionCount(companions),
     community,
     bestDayStreak: streaks.day.best,

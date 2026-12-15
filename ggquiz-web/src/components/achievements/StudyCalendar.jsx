@@ -13,7 +13,7 @@ const KIND_LABELS = {
   get set() { return t("Học bộ thẻ"); },
   get practice() { return t("Luyện bí kíp"); },
   get live() { return t("Thi trong phòng thi"); },
-  get book() { return t("Đọc sách điện tử"); },
+  get book() { return t("Đọc sách"); },
   get stage() { return t("Chinh phục hành trang"); },
   get roleplay() { return t("Luyện hội thoại"); },
 };

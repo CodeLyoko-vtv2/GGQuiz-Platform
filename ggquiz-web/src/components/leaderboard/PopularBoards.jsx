@@ -1,4 +1,5 @@
-// Năm bảng học liệu được yêu thích, mỗi mục kèm thứ hạng và số liệu thật
+// Năm bảng học liệu ở Đại sảnh huyền thoại, mỗi mục kèm thứ hạng; số liệu nằm ngay trên thẻ.
+// Bộ lọc "Mọi thời đại" / "Thịnh hành 7 ngày" đổi cả năm bảng cùng lúc.
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { FEATURES } from "../../domain/features";
@@ -6,61 +7,57 @@ import { t } from "../../i18n";
 import BackpackGrid from "../backpack/BackpackGrid";
 import ShelfGrid from "../library/ShelfGrid";
 import { BookGrid, DeckGrid, ScrollGrid } from "../resources/ResourceGrids";
+import PeriodTabs from "../common/PeriodTabs";
 
 const FIRST = 6;
+
+const PERIODS = [
+  { id: "all", get label() { return t("Mọi thời đại"); } },
+  { id: "7d", get label() { return t("Thịnh hành 7 ngày"); } },
+];
 
 const BOARDS = [
   {
     key: "sets",
-    get title() { return t("Bộ thẻ được yêu thích"); },
+    get title() { return t("Bảo điển được săn đón"); },
     feature: FEATURES.decks,
-    metrics: (m) => t("{completions} hoàn thành · {views} xem · {saves} lưu · {shares} chia sẻ", m),
     render: (items, tagFor) => <DeckGrid sets={items} tagFor={tagFor} />,
   },
   {
     key: "exams",
-    get title() { return t("Bí kíp được luyện nhiều"); },
+    get title() { return t("Đấu trường bí kíp sôi động"); },
     feature: FEATURES.scrolls,
-    metrics: (m) => t("{attempts} lượt thi · {downloads} tải · {views} xem · {saves} lưu · {shares} chia sẻ", m),
     render: (items, tagFor) => <ScrollGrid exams={items} tagFor={tagFor} />,
   },
   {
     key: "shelves",
-    get title() { return t("Kệ sách nổi bật"); },
+    get title() { return t("Tủ sách trứ danh"); },
     feature: FEATURES.library,
-    metrics: (m) => t("{books} sách · {views} xem · {saves} lưu · {shares} chia sẻ", m),
     render: (items, tagFor) => <ShelfGrid shelves={items} badgeFor={tagFor} />,
   },
   {
     key: "books",
-    get title() { return t("Sách điện tử được đọc nhiều"); },
+    get title() { return t("Kinh thư được nghiền ngẫm"); },
     feature: FEATURES.library,
-    metrics: (m) => t("{finished} đọc xong · {views} xem · {saves} lưu · {shares} chia sẻ", m),
     render: (items, tagFor) => <BookGrid books={items} tagFor={tagFor} />,
   },
   {
     key: "backpacks",
-    get title() { return t("Hành trang được chinh phục"); },
+    get title() { return t("Lộ trình chinh phục đỉnh cao"); },
     feature: FEATURES.inventory,
-    metrics: (m) => t("{completions} chinh phục · {views} xem · {saves} lưu · {shares} chia sẻ", m),
-    render: (items, tagFor) => <BackpackGrid folders={items} badgeFor={tagFor} showOwner />,
+    render: (items, tagFor) => <BackpackGrid folders={items} badgeFor={tagFor} />,
   },
 ];
 
 function Board({ board, rows }) {
   const [expanded, setExpanded] = useState(false);
   const shown = expanded ? rows : rows.slice(0, FIRST);
-  const places = new Map(rows.map((row, index) => [row.item.id, { place: index + 1, metrics: row.metrics }]));
-  const tagFor = (item) => {
-    const entry = places.get(item.id);
-    const text = board.metrics(entry.metrics);
-    return (
-      <span className="gg-boardtag" title={text}>
-        <b>#{entry.place}</b>
-        <span>{text}</span>
-      </span>
-    );
-  };
+  const places = new Map(rows.map((row, index) => [row.item.id, index + 1]));
+  const tagFor = (item) => (
+    <span className="gg-boardtag">
+      <b>#{places.get(item.id)}</b>
+    </span>
+  );
 
   return (
     <section aria-labelledby={`board-${board.key}`}>
@@ -72,7 +69,13 @@ function Board({ board, rows }) {
           {t("Xem tất cả")}
         </Link>
       </div>
-      {board.render(shown.map((row) => row.item), tagFor)}
+      {rows.length ? (
+        board.render(shown.map((row) => row.item), tagFor)
+      ) : (
+        <p className="gg-empty px-6 py-10 text-center text-sm text-gg-muted">
+          {t("Chưa có mục công khai nào để xếp hạng.")}
+        </p>
+      )}
       {rows.length > FIRST ? (
         <div className="mt-4 text-center">
           <button type="button" className="gg-btn px-4 py-2 text-sm" onClick={() => setExpanded((value) => !value)}>
@@ -84,12 +87,21 @@ function Board({ board, rows }) {
   );
 }
 
-function PopularBoards({ data }) {
+/** `data`: kết quả của bộ lọc `period` (null khi đang tải); `children`: thông báo đang tải hoặc lỗi. */
+function PopularBoards({ data, period, onPeriod, children }) {
   return (
     <div className="space-y-12">
-      {BOARDS.map((board) =>
-        data[board.key]?.length ? <Board key={board.key} board={board} rows={data[board.key]} /> : null
-      )}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-gg-muted">
+          {period === "7d"
+            ? t("Xếp theo lượt học, xem, lưu và chia sẻ trong 7 ngày gần nhất")
+            : t("Xếp theo tổng lượt học, xem, lưu và chia sẻ từ trước tới nay")}
+        </p>
+        <PeriodTabs options={PERIODS} value={period} onChange={onPeriod} label={t("Bảng học liệu")} />
+      </div>
+      {children}
+      {/* Đổi bộ lọc thì dựng lại các bảng để "Xem thêm" thu về như cũ */}
+      {data ? BOARDS.map((board) => <Board key={`${period}-${board.key}`} board={board} rows={data[board.key] || []} />) : null}
     </div>
   );
 }

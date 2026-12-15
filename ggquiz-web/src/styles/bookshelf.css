@@ -154,16 +154,27 @@
   border-color: var(--gg-accent);
 }
 
-/* Menu "..." nằm trên bảng tên, ngoài liên kết của tủ */
+/* Menu "..." ở góc trên bên phải tủ, ngoài liên kết của tủ; nền mờ để nổi trên gỗ / khung holo */
 .gg-shelf__menu {
   position: absolute;
-  right: 0.25rem;
-  bottom: 0.25rem;
+  top: 0.5rem;
+  right: 0.5rem;
   z-index: 10;
+  border-radius: var(--gg-radius);
+  background: color-mix(in srgb, var(--gg-panel) 82%, transparent);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+  backdrop-filter: blur(4px);
 }
-li:has(> .gg-shelf__menu) .gg-shelf__plate {
-  padding-right: 2.75rem;
+/* "Xem chi tiết ➔" ở góc dưới bên phải bảng tên, như thẻ bộ thẻ và bí kíp */
+.gg-shelf__more {
+  align-self: flex-end;
+  flex: none;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--gg-accent-text);
+  white-space: nowrap;
 }
+.gg-shelf__plate { gap: 0.75rem; }
 
 /* —— Fantasy: tủ sách cổ bằng gỗ, đỉnh vòm viền vàng đồng —— */
 [data-style="fantasy"] .gg-case {

@@ -84,15 +84,14 @@ export function ScrollGrid({ exams, tagFor }) {
   );
 }
 
-/** `menuFor(book)`: menu "..." đặt ở góc trên bìa, ngoài liên kết của thẻ. */
-export function BookGrid({ books, tagFor, menuFor }) {
+/** `onChange(book, patch)`: trang muốn tự giữ trạng thái lưu của từng cuốn. */
+export function BookGrid({ books, tagFor, onChange }) {
   return (
     <ul className="grid grid-cols-2 gap-x-4 gap-y-6 pt-3 sm:grid-cols-3 lg:grid-cols-5">
       {books.map((book) => (
         <li key={book.id} className="relative">
           {tagFor?.(book)}
-          <BookCatalogCard book={book} />
-          {menuFor ? <div className="absolute top-2 right-2 z-10 bg-gg-panel">{menuFor(book)}</div> : null}
+          <BookCatalogCard book={book} onChange={onChange ? (change) => onChange(book, change) : undefined} />
         </li>
       ))}
     </ul>

@@ -1,12 +1,10 @@
 import { Download, ExternalLink, FileText, X } from "lucide-react";
 import { getLanguageLabel } from "../../data/languages";
 import { intlLocale, t } from "../../i18n";
-import ThematicLoader from "../common/ThematicLoader";
+import BreadStage from "./BreadStage";
 
-const primaryClass =
-  "inline-flex h-11 items-center gap-2 rounded-lg bg-blue-600 px-5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-blue-600";
-const secondaryClass =
-  "inline-flex h-11 items-center gap-2 rounded-lg border border-blue-200 px-5 text-sm font-semibold text-blue-700 transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent";
+const primaryClass = "gg-btn-primary h-11 px-5 text-sm disabled:cursor-not-allowed disabled:opacity-45";
+const secondaryClass = "gg-btn h-11 px-5 text-sm disabled:cursor-not-allowed disabled:opacity-45";
 
 function formatSize(bytes) {
   const mb = bytes / 1024 / 1024;
@@ -20,21 +18,26 @@ function DocumentTranslateView({ file, translating, creating, error, pdfUrl, tar
   const busyText = translating ? t("Đang dịch tài liệu...") : creating ? t("Đang tạo tệp PDF...") : "";
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col items-center gap-5 overflow-y-auto px-4 py-10 [justify-content:safe_center] md:min-h-[320px]">
-      <div className="flex w-full max-w-md items-center gap-3 rounded-xl border border-gray-200 bg-white p-4">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+    <BreadStage
+      icon={FileText}
+      title={t("Lát bánh tài liệu")}
+      busy={translating || creating}
+      pulse={pdfUrl}
+    >
+      <div className="flex w-full max-w-md items-center gap-3 border border-gg-border bg-gg-panel p-4 text-left">
+        <span className="gg-loaf-drop__icon !h-12 !w-12 shrink-0">
           <FileText className="h-6 w-6" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-slate-800" title={file.name}>
+          <p className="truncate text-sm font-semibold text-gg-text" title={file.name}>
             {file.name}
           </p>
-          <p className="text-xs text-slate-500">{formatSize(file.size)}</p>
+          <p className="text-xs text-gg-muted">{formatSize(file.size)}</p>
         </div>
         <button
           type="button"
           onClick={onClose}
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center self-start rounded-full text-gray-500 transition hover:bg-gray-100 hover:text-gray-800"
+          className="gg-tool h-9 w-9 shrink-0 self-start"
           title={t("Xóa tệp")}
           aria-label={t("Xóa tệp")}
         >
@@ -68,22 +71,25 @@ function DocumentTranslateView({ file, translating, creating, error, pdfUrl, tar
         )}
       </div>
 
+      {busyText && !error ? (
+        <div className="gg-loaf-progress" role="progressbar" aria-label={busyText}>
+          <span />
+        </div>
+      ) : null}
+
       <p
         role="status"
-        className={`flex min-h-5 items-center gap-2 text-center text-sm ${error ? "text-red-600" : "text-slate-500"}`}
+        className={`flex min-h-5 items-center gap-2 text-center text-sm ${error ? "text-gg-danger-text" : "text-gg-muted"}`}
       >
         {error ? (
           error
         ) : busyText ? (
-          <>
-            <ThematicLoader size="inline" />
-            {busyText}
-          </>
+          busyText
         ) : pdfUrl ? (
           t("Bản dịch {getLanguageLabel} đã sẵn sàng.", { getLanguageLabel: getLanguageLabel(targetLang) })
         ) : null}
       </p>
-    </div>
+    </BreadStage>
   );
 }
 

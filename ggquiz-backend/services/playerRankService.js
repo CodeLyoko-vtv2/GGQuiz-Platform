@@ -3,7 +3,8 @@
 const prisma = require("./prisma");
 const { IDENTITY_SELECT } = require("./users");
 
-const PLAYER_WHERE = { status: "active", verificationToken: null };
+// Tài khoản đang chờ xóa (7 ngày khôi phục) không có mặt trên bảng
+const PLAYER_WHERE = { status: "active", verificationToken: null, deletionRequestedAt: null };
 const PLAYER_ORDER = [{ xp: "desc" }, { displayName: "asc" }, { id: "asc" }];
 const PLAYER_SELECT = { ...IDENTITY_SELECT, xp: true };
 

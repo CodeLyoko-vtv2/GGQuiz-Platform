@@ -3,6 +3,7 @@ import { agentImage, findAgent } from "../../domain/agents";
 import { pedestalTier } from "../../domain/leaderboard";
 import { rankById } from "../../domain/ranks";
 import CharacterPedestalAura from "../common/CharacterPedestalAura";
+import PedestalFx from "../cosmetics/PedestalFx";
 
 const PARTICLES = Array.from({ length: 18 }, (_, index) => ({
   "--x": `${8 + ((index * 47) % 84)}%`,
@@ -15,13 +16,14 @@ const PARTICLES = Array.from({ length: 18 }, (_, index) => ({
  * Agent toàn thân đứng trên bệ đá năng lượng (styles/profileStage.css). Ba người đứng đầu bảng xếp hạng
  * có hào quang Vàng / Bạc / Đồng, người hạng nhất thêm vương miện; còn lại hào quang theo nguyên tố.
  */
-function AgentStage({ agentId, rankTier, position }) {
+function AgentStage({ agentId, rankTier, position, pedestal }) {
   const agent = findAgent(agentId);
   const tier = pedestalTier(position);
   return (
     <div className="gg-stage" data-fx={agent.fx} data-rank={rankById(rankTier).id} data-aura={tier}>
       <span className="gg-stage__beam" aria-hidden="true" />
       <CharacterPedestalAura tier={tier} />
+      <PedestalFx id={pedestal} />
       <img className="gg-stage__agent" src={agentImage(agent.id)} alt={agent.name} draggable={false} />
       <div className="gg-stage__particles" aria-hidden="true">
         {PARTICLES.map((style, index) => (

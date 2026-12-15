@@ -2,7 +2,7 @@
 // Web có bản hiển thị (tên, mô tả, hình) ở ggquiz-web/src/domain/achievements.js: sửa thì sửa cả hai.
 const { addDays } = require("./time");
 
-/** XP (kèm GGCoin bằng đúng số đó) nhận khi mở khóa, theo độ hiếm. */
+/** XP nhận khi mở khóa theo độ hiếm (GGCoin kèm theo tỉ lệ ở domain/rewards.js). */
 const RARITY_XP = { bronze: 20, silver: 50, gold: 100, diamond: 250, legend: 500 };
 const RARITIES = Object.keys(RARITY_XP);
 
@@ -14,8 +14,10 @@ const BADGES = [
   ["sharpshooter", "perfectScores", 1, "gold"],
   ["pioneer", "stagesDone", 1, "bronze"],
   ["scholar", "booksDone", 1, "silver"],
-  ["night-owl", "nightSessions", 1, "silver"],
-  ["early-bird", "dawnSessions", 1, "silver"],
+  // Khung giờ vàng buổi sáng (05:00 – 07:00). Huy hiệu "cú đêm" (23:00 – 03:00) và "Bình Minh Khởi Hành"
+  // (05:00 – 07:30) đã bỏ: mã cũ còn trong cơ sở dữ liệu bị bỏ qua vì không có trong BY_KEY.
+  ["dawn-warrior", "dawnSessions", 1, "silver"],
+  ["dawn-keeper", "dawnMornings", 7, "gold"],
   ["torchbearer", "community", 1, "gold"],
   ["collector", "companions", 3, "diamond"],
 ];
@@ -81,16 +83,33 @@ function streaksOf(days, today) {
   return { day: runs(days, 1, today), week: runs(days.map(weekKey), 7, weekKey(today)) };
 }
 
-/** Phút trong ngày thuộc khung "cú đêm" (23:00–03:00) hay "bình minh" (05:00–07:30). */
-const NIGHT = { from: 23 * 60, to: 3 * 60 };
-const DAWN = { from: 5 * 60, to: 7 * 60 + 30 };
+/** Khung giờ vàng buổi sáng theo phút trong ngày: từ 05:00 tới trước 07:00. */
+const DAWN = { from: 5 * 60, to: 7 * 60 };
+const isDawnMinute = (minute) => minute >= DAWN.from && minute < DAWN.to;
+
+/**
+ * Số buổi sáng khác nhau trong danh sách mốc học thuộc khung giờ vàng. Hai buổi sáng khác ngày cách nhau gần
+ * một ngày, còn các lần học cùng một buổi sáng chỉ cách nhau dưới 2 giờ, nên tách cụm khi khoảng cách > 12 giờ
+ * (không cần biết múi giờ của người học).
+ */
+function countMornings(instants) {
+  const times = instants.map((value) => new Date(value).getTime()).sort((a, b) => a - b);
+  let count = 0;
+  let last = -Infinity;
+  for (const time of times) {
+    if (time - last > 12 * 3600000) count += 1;
+    last = time;
+  }
+  return count;
+}
 
 module.exports = {
   RARITY_XP,
   ACHIEVEMENTS,
   BY_KEY,
-  NIGHT,
   DAWN,
+  isDawnMinute,
+  countMornings,
   reached,
   featuredKey,
   weekKey,

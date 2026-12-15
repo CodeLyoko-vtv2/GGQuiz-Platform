@@ -1,15 +1,14 @@
 import { useEffect, useState } from "react";
-import { Check, Copy, Download, X } from "lucide-react";
+import { Check, Copy, Download, Image as ImageIcon, X } from "lucide-react";
 import { renderTranslatedImage } from "../../utils/imageTranslation";
 import { t } from "../../i18n";
 import ThematicLoader from "../common/ThematicLoader";
 
-const toolClass =
-  "inline-flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-slate-700 transition hover:bg-blue-50 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-slate-700";
+const toolClass = "gg-tool h-10 gap-2 px-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40";
 
 // Ảnh cao nhất bằng phần modal còn lại sau thanh công cụ; giữ khớp với PICTURE_MAX_HEIGHT_CSS
-const PICTURE_MAX_HEIGHT = "max-h-[calc(92vh-19.5rem)]";
-const PICTURE_MAX_HEIGHT_CSS = "(92vh - 19.5rem)";
+const PICTURE_MAX_HEIGHT = "max-h-[calc(92vh-23rem)]";
+const PICTURE_MAX_HEIGHT_CSS = "(92vh - 23rem)";
 // Chú thích "Bản gốc" / "Bản dịch" phía trên mỗi ảnh khi đặt cạnh nhau (chữ 16px + khe 8px)
 const CAPTION_ROOM = "24px";
 
@@ -61,11 +60,11 @@ function PictureFrame({ src, alt, caption, busy = false }) {
   return (
     <figure className="m-0 flex min-w-0 flex-col items-center gap-2">
       {caption ? (
-        <figcaption className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+        <figcaption className="text-xs font-semibold tracking-wide text-gg-muted uppercase">
           {caption}
         </figcaption>
       ) : null}
-      <div className="relative w-fit max-w-full overflow-hidden rounded-lg border border-gg-border shadow-sm">
+      <div className="relative w-fit max-w-full overflow-hidden border border-gg-border shadow-sm">
         <img
           src={src}
           alt={alt}
@@ -110,17 +109,17 @@ function ImageTranslateView({ image, fileName, loading, error, data, targetLang,
 
   return (
     <div className="flex min-h-[320px] flex-1 flex-col overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-gray-100 px-3 py-2 sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-gg-border bg-gg-panel px-3 py-2 sm:px-6">
         <button
           type="button"
           role="switch"
           aria-checked={showOriginal}
           disabled={!url || busy}
           onClick={() => setOriginalFor(showOriginal ? null : data)}
-          className="inline-flex h-10 items-center gap-2.5 text-sm font-semibold text-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex h-10 items-center gap-2.5 text-sm font-semibold text-gg-text disabled:cursor-not-allowed disabled:opacity-40"
         >
           <span
-            className={`relative h-5 w-9 shrink-0 rounded-full transition ${showOriginal ? "bg-blue-600" : "bg-slate-300"}`}
+            className={`relative h-5 w-9 shrink-0 rounded-full transition ${showOriginal ? "bg-gg-accent" : "bg-gg-border"}`}
           >
             <span
               className={`gg-keep-white absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${showOriginal ? "left-[18px]" : "left-0.5"}`}
@@ -153,7 +152,7 @@ function ImageTranslateView({ image, fileName, loading, error, data, targetLang,
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full text-gray-500 transition hover:bg-gray-100 hover:text-gray-800"
+            className="gg-tool h-10 w-10"
             title={t("Đóng ảnh")}
             aria-label={t("Đóng ảnh")}
           >
@@ -162,10 +161,20 @@ function ImageTranslateView({ image, fileName, loading, error, data, targetLang,
         </div>
       </div>
 
-      <div className="@container min-h-0 flex-1 overflow-y-auto bg-slate-50 p-4">
-        {error ? <p className="mb-3 text-center text-sm text-red-600">{error}</p> : null}
+      <div className="gg-bread-board flex min-h-0 flex-1 flex-col overflow-y-auto p-3 sm:p-4">
+        <div className="gg-bread gg-loaf-tray @container flex-1">
+        <p className="gg-loaf-title mb-2">
+          <ImageIcon className="h-4 w-4" />
+          {t("Lát bánh hình ảnh")}
+        </p>
+        {busy ? (
+          <div className="gg-loaf-progress mx-auto mb-3 shrink-0" role="progressbar" aria-label={t("Đang đọc chữ trong ảnh và dịch...")}>
+            <span />
+          </div>
+        ) : null}
+        {error ? <p className="mb-3 text-center text-sm text-gg-danger-text">{error}</p> : null}
         {noText ? (
-          <p className="mb-3 text-center text-sm text-slate-500">{t("Không tìm thấy chữ nào trong ảnh.")}</p>
+          <p className="mb-3 text-center text-sm text-gg-muted">{t("Không tìm thấy chữ nào trong ảnh.")}</p>
         ) : null}
         {/*
           Tắt "Hiện bản gốc": một khung ở giữa chứa ảnh đã dịch. Bật: hai cột đặt cạnh nhau,
@@ -200,10 +209,11 @@ function ImageTranslateView({ image, fileName, loading, error, data, targetLang,
           />
         </div>
         {textOnly ? (
-          <p className="mx-auto mt-4 max-w-3xl whitespace-pre-wrap text-base leading-relaxed text-slate-800">
+          <p className="mx-auto mt-4 max-w-3xl whitespace-pre-wrap text-base leading-relaxed text-gg-text">
             {text}
           </p>
         ) : null}
+        </div>
       </div>
     </div>
   );

@@ -1,77 +1,106 @@
-// Nạp GGCoin: chọn gói, chuyển khoản theo mã QR rồi gửi yêu cầu để quản trị viên duyệt.
+// Nạp GGCoin qua cổng thanh toán: chọn gói → tạo đơn → sang trang thanh toán của cổng. GGCoin được cộng
+// tự động khi cổng báo về (webhook có chữ ký). Web không bao giờ hiển thị số tài khoản hay mã QR cá nhân.
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
-import { Check, Copy, X } from "lucide-react";
-import { createTopUp, getTopUps } from "../../api/economyApi";
+import { Check, ExternalLink, Gift, Lock, ShieldCheck, X } from "lucide-react";
+import { cancelPaymentOrder, createPaymentOrder, getMyPaymentOrders, getTopUpPacks } from "../../api/paymentApi";
 import { featureErrorMessage } from "../../api/featureError";
+import { getApiErrorMessage } from "../../api/client";
 import { useUserSettings } from "../../context/UserSettingsContext";
 import useEconomy from "../../hooks/useEconomy";
-import { copyText } from "../../utils/clipboard";
-import { intlLocale, msg, t } from "../../i18n";
+import { ORDER_STATUS, checkoutTarget } from "../../domain/payment";
+import { intlLocale, t } from "../../i18n";
 import ThematicLoader from "../common/ThematicLoader";
 import Coin from "../rewards/Coin";
 
-const QR_SRC = "/images/payment-qr.png";
-// Tài khoản in trên mã QR, dùng khi không tải được ảnh
-const ACCOUNT = { bank: "TPBank", number: "99995142004", owner: "NGUYEN VU HUY" };
+const number = (value) => Number(value || 0).toLocaleString(intlLocale());
 
-const STATUS = {
-  pending: { label: msg("Chờ duyệt"), tone: "text-gg-muted" },
-  approved: { label: msg("Đã cộng GGCoin"), tone: "text-(--gg-accent-text)" },
-  rejected: { label: msg("Bị từ chối"), tone: "text-(--gg-danger-text)" },
-};
-
-function CopyRow({ label, value }) {
-  const copy = async () => {
-    if (await copyText(value)) toast.success(t("Đã sao chép"), { id: "gg-copy" });
-    else toast.error(t("Không sao chép được. Hãy bôi đen rồi chép tay."), { id: "gg-copy" });
-  };
+function PackButton({ pack, active, onPick }) {
   return (
-    <div className="flex items-center gap-2 border border-gg-border px-3 py-2">
-      <span className="min-w-0 flex-1">
-        <span className="block text-xs text-gg-muted">{label}</span>
-        <span className="block truncate font-mono text-sm font-bold text-gg-text select-all">{value}</span>
+    <button
+      type="button"
+      role="radio"
+      aria-checked={active}
+      data-sfx
+      onClick={onPick}
+      className="gg-paypack"
+      data-active={active || undefined}
+    >
+      {active ? <Check className="gg-paypack__check h-4 w-4" /> : null}
+      {pack.firstBonus ? <span className="gg-paypack__flag">x2</span> : null}
+      <span className="flex items-center gap-1 text-lg font-black text-gg-text">
+        <Coin className="h-5 w-5" /> {number(pack.total)}
       </span>
-      <button type="button" onClick={copy} aria-label={t("Sao chép {name}", { name: label })} className="gg-tool p-2">
-        <Copy className="h-4 w-4" />
-      </button>
-    </div>
+      {pack.bonus || pack.firstBonus ? (
+        <span className="text-xs text-(--gg-accent-text)">
+          {number(pack.base)} + {number(pack.bonus + pack.firstBonus)} {t("thưởng")}
+        </span>
+      ) : (
+        <span className="text-xs text-gg-muted">{t("Không kèm thưởng")}</span>
+      )}
+      <span className="mt-1 font-mono text-sm font-bold text-gg-text">{number(pack.amount)}đ</span>
+    </button>
   );
 }
 
 function TopUpContent({ onClose }) {
+  const navigate = useNavigate();
   const { user } = useUserSettings();
-  const { data, error, reload } = useEconomy();
-  const [amount, setAmount] = useState(null);
-  const [history, setHistory] = useState([]);
-  const [sending, setSending] = useState(false);
-  const [sent, setSent] = useState(false);
-  const [qrMissing, setQrMissing] = useState(false);
-  const number = (value) => value.toLocaleString(intlLocale());
+  const { data: economy } = useEconomy();
+  const [state, setState] = useState({ data: null, error: "" });
+  const [orders, setOrders] = useState([]);
+  const [packId, setPackId] = useState(null);
+  const [paying, setPaying] = useState(false);
 
-  const packs = data?.shop.topUps || [];
-  const chosen = packs.find((pack) => pack.amount === amount) || packs[1] || null;
-  const content = `GGQUIZ @${user?.username || ""}`;
-  const loadHistory = () =>
-    getTopUps()
-      .then((result) => setHistory(result.requests))
+  const fetchAll = () => {
+    getTopUpPacks()
+      .then((data) => setState({ data, error: "" }))
+      .catch((error) => setState({ data: null, error: getApiErrorMessage(error) }));
+    getMyPaymentOrders()
+      .then((result) => setOrders(result.orders))
       .catch(() => {});
+  };
+  useEffect(fetchAll, []);
+  const load = () => {
+    setState({ data: null, error: "" });
+    fetchAll();
+  };
 
-  useEffect(() => {
-    loadHistory();
-  }, []);
+  const { data, error } = state;
+  const packs = data?.packs || [];
+  const chosen = packs.find((pack) => pack.id === packId) || packs[2] || packs[0] || null;
 
-  const confirm = async () => {
-    if (!chosen) return;
-    setSending(true);
+  const go = (url) => {
+    const target = checkoutTarget(url);
+    if (!target) {
+      toast.error(t("Không mở được trang thanh toán."));
+      return;
+    }
+    onClose();
+    if (target.internal) navigate(target.path);
+    else window.location.assign(target.href);
+  };
+
+  const pay = async () => {
+    if (!chosen || paying) return;
+    setPaying(true);
     try {
-      await createTopUp(chosen.amount);
-      setSent(true);
-      await Promise.all([loadHistory(), reload()]);
+      const { order } = await createPaymentOrder(chosen.id);
+      go(order.checkoutUrl);
     } catch (failure) {
       toast.error(featureErrorMessage(failure));
     } finally {
-      setSending(false);
+      setPaying(false);
+    }
+  };
+
+  const cancel = async (code) => {
+    try {
+      const { order } = await cancelPaymentOrder(code);
+      setOrders((list) => list.map((item) => (item.orderCode === code ? order : item)));
+    } catch (failure) {
+      toast.error(getApiErrorMessage(failure));
     }
   };
 
@@ -83,9 +112,7 @@ function TopUpContent({ onClose }) {
           <h2 id="gg-topup-title" className="text-lg font-bold text-gg-text">
             {t("Nạp GGCoin")}
           </h2>
-          <p className="text-sm text-gg-muted">
-            {t("Số dư: {amount} GGCoin", { amount: number(data?.ggCoin ?? user?.ggCoin ?? 0) })}
-          </p>
+          <p className="text-sm text-gg-muted">{t("Số dư: {amount} GGCoin", { amount: number(economy?.ggCoin ?? user?.ggCoin) })}</p>
         </div>
         <button type="button" onClick={onClose} aria-label={t("Đóng")} className="gg-tool p-2">
           <X className="h-5 w-5" />
@@ -97,7 +124,7 @@ function TopUpContent({ onClose }) {
           error ? (
             <div className="space-y-3 py-6 text-center">
               <p className="text-sm text-(--gg-danger-text)">{error}</p>
-              <button type="button" onClick={reload} className="gg-btn px-4 py-2 text-sm">
+              <button type="button" onClick={load} className="gg-btn px-4 py-2 text-sm">
                 {t("Thử lại")}
               </button>
             </div>
@@ -105,108 +132,87 @@ function TopUpContent({ onClose }) {
             <ThematicLoader size="section" />
           )
         ) : (
-          <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,16rem)]">
-            <div className="space-y-4">
-              <div>
-                <p className="text-sm font-bold text-gg-text">{t("1. Chọn gói")}</p>
-                <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label={t("Gói nạp")}>
-                  {packs.map((pack) => {
-                    const active = pack === chosen;
-                    return (
-                      <button
-                        key={pack.amount}
-                        type="button"
-                        role="radio"
-                        aria-checked={active}
-                        data-sfx
-                        onClick={() => {
-                          setAmount(pack.amount);
-                          setSent(false);
-                        }}
-                        className={`relative border px-3 py-2 text-left transition ${
-                          active
-                            ? "border-gg-accent bg-gg-accent/10"
-                            : "border-gg-border hover:border-gg-accent/60"
-                        }`}
-                      >
-                        {active ? <Check className="absolute top-1 right-1 h-4 w-4 text-(--gg-accent-text)" /> : null}
-                        <span className="flex items-center gap-1 text-base font-black text-gg-text">
-                          <Coin className="h-4 w-4" /> {number(pack.coin)}
-                        </span>
-                        <span className="block text-xs text-gg-muted">{number(pack.amount)}đ</span>
-                      </button>
-                    );
-                  })}
+          <div className="space-y-4">
+            {data.firstTopUp ? (
+              <p className="flex items-center gap-2 border border-gg-accent/50 bg-gg-accent/10 px-3 py-2 text-sm text-gg-text">
+                <Gift className="h-4 w-4 shrink-0 text-(--gg-accent-text)" />
+                {t("Lần nạp đầu tiên: nhân {times} số GGCoin cơ bản của gói.", { times: data.firstTopUpMultiplier })}
+              </p>
+            ) : null}
+
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label={t("Gói nạp")}>
+              {packs.map((pack) => (
+                <PackButton key={pack.id} pack={pack} active={pack === chosen} onPick={() => setPackId(pack.id)} />
+              ))}
+            </div>
+
+            {chosen ? (
+              <div className="gg-paysum">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-gg-muted">{t("Bạn nhận được")}</span>
+                  <span className="flex items-center gap-1 font-bold text-gg-text">
+                    <Coin className="h-4 w-4" /> {number(chosen.total)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-gg-muted">{t("Thanh toán")}</span>
+                  <span className="font-mono text-lg font-black text-gg-text">{number(chosen.amount)}đ</span>
                 </div>
               </div>
+            ) : null}
 
-              <div className="space-y-2">
-                <p className="text-sm font-bold text-gg-text">{t("2. Chuyển khoản đúng số tiền và nội dung")}</p>
-                <CopyRow label={t("Số tiền")} value={chosen ? String(chosen.amount) : ""} />
-                <CopyRow label={t("Nội dung chuyển khoản")} value={content} />
-                <p className="text-xs text-gg-muted">
-                  {t("Ngân hàng tự bỏ ký tự \"@\" cũng không sao, chỉ cần còn đúng tên đăng nhập.")}
-                </p>
-              </div>
-
-              {sent ? (
-                <p role="status" className="border border-gg-accent/50 bg-gg-accent/10 px-3 py-2 text-sm text-gg-text">
-                  {t("Đã gửi yêu cầu. GGCoin sẽ được cộng sau khi quản trị viên đối chiếu chuyển khoản.")}
-                </p>
-              ) : null}
+            {data.provider ? (
               <button
                 type="button"
-                onClick={confirm}
-                disabled={sending || sent || !chosen}
-                className="gg-btn-primary w-full px-4 py-3 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-60"
+                onClick={pay}
+                disabled={paying || !chosen}
+                className="gg-btn-primary w-full gap-2 px-4 py-3 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {sending ? t("Đang gửi...") : t("Tôi đã chuyển khoản")}
+                <Lock className="h-4 w-4" />
+                {paying ? t("Đang tạo phiên thanh toán...") : t("Thanh toán {amount}đ", { amount: number(chosen?.amount) })}
               </button>
-            </div>
-
-            <div className="order-first md:order-none">
-              {qrMissing ? (
-                <div className="border border-gg-border p-4 text-center">
-                  <p className="text-sm text-gg-muted">{t("Không tải được mã QR. Chuyển khoản tới:")}</p>
-                  <p className="mt-2 text-sm font-bold text-gg-text">{ACCOUNT.bank}</p>
-                  <p className="font-mono text-lg font-black text-gg-text select-all">{ACCOUNT.number}</p>
-                  <p className="text-sm text-gg-text">{ACCOUNT.owner}</p>
-                </div>
-              ) : (
-                <img
-                  src={QR_SRC}
-                  alt={t("Mã QR chuyển khoản {bank} {number} của {owner}", ACCOUNT)}
-                  onError={() => setQrMissing(true)}
-                  className="mx-auto w-full max-w-56 border border-gg-border bg-white md:max-w-none"
-                />
-              )}
-              <p className="mt-2 text-center text-xs text-gg-muted">
-                {t("Quét mã bằng ứng dụng ngân hàng rồi nhập số tiền của gói đã chọn.")}
+            ) : (
+              <p className="text-sm text-(--gg-danger-text)">{t("Cổng thanh toán chưa được cấu hình. Vui lòng thử lại sau.")}</p>
+            )}
+            {data.provider ? (
+              <p className="flex items-start gap-2 text-xs text-gg-muted">
+                <ShieldCheck className="h-4 w-4 shrink-0" />
+                {t("Thanh toán an toàn qua {provider}. GGCoin được cộng tự động ngay khi cổng xác nhận, không cần chờ duyệt.", {
+                  provider: data.provider.label,
+                })}
               </p>
-            </div>
+            ) : null}
           </div>
         )}
 
-        {history.length ? (
+        {orders.length ? (
           <div className="mt-5">
-            <p className="text-sm font-bold text-gg-text">{t("Yêu cầu gần đây")}</p>
+            <p className="text-sm font-bold text-gg-text">{t("Đơn nạp gần đây")}</p>
             <ul className="mt-2 space-y-1">
-              {history.slice(0, 5).map((item) => (
-                <li key={item.id} className="border border-gg-border px-3 py-2 text-sm">
-                  <span className="flex flex-wrap items-center gap-x-3">
-                    <span className="font-bold text-gg-text">
-                      {number(item.coin)} GGCoin · {number(item.amount)}đ
+              {orders.map((item) => {
+                const status = ORDER_STATUS[item.status] || ORDER_STATUS.pending;
+                return (
+                  <li key={item.orderCode} className="border border-gg-border px-3 py-2 text-sm">
+                    <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span className="font-bold text-gg-text">
+                        {number(item.coin)} GGCoin · {number(item.amount)}đ
+                      </span>
+                      <span className="text-xs text-gg-muted">{new Date(item.createdAt).toLocaleString(intlLocale())}</span>
+                      <span className={`ml-auto text-xs font-bold ${status.tone}`}>{t(status.label)}</span>
                     </span>
-                    <span className="text-xs text-gg-muted">
-                      {new Date(item.createdAt).toLocaleString(intlLocale())}
-                    </span>
-                    <span className={`ml-auto text-xs font-bold ${STATUS[item.status]?.tone || ""}`}>
-                      {t(STATUS[item.status]?.label || item.status)}
-                    </span>
-                  </span>
-                  {item.note ? <span className="block text-xs text-gg-muted">{item.note}</span> : null}
-                </li>
-              ))}
+                    {item.status === "pending" && item.checkoutUrl ? (
+                      <span className="mt-1 flex gap-3 text-xs">
+                        <button type="button" onClick={() => go(item.checkoutUrl)} className="inline-flex items-center gap-1 font-bold text-(--gg-accent-text) underline">
+                          <ExternalLink className="h-3.5 w-3.5" /> {t("Tiếp tục thanh toán")}
+                        </button>
+                        <button type="button" onClick={() => cancel(item.orderCode)} className="text-gg-muted underline">
+                          {t("Hủy đơn")}
+                        </button>
+                      </span>
+                    ) : null}
+                  </li>
+                );
+              })}
             </ul>
           </div>
         ) : null}
@@ -233,7 +239,7 @@ function TopUpModal() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="gg-topup-title"
-        className="gg-dialog flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden"
+        className="gg-dialog flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden"
         onClick={(event) => event.stopPropagation()}
       >
         <TopUpContent onClose={closeModal} />

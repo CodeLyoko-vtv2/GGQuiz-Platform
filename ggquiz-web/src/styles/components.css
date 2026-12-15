@@ -344,3 +344,373 @@
     animation: none;
   }
 }
+
+/* —— Hàng chỉ số trên thẻ học liệu và chú thích khi rê chuột —— */
+.gg-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.75rem;
+  row-gap: 0.25rem;
+}
+
+/* Nằm trên liên kết phủ kín thẻ để rê chuột được */
+.gg-metrics--above {
+  position: relative;
+  z-index: 1;
+  cursor: pointer;
+}
+
+.gg-metric {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.gg-metric:hover {
+  color: var(--gg-accent-text);
+}
+
+.gg-tip {
+  position: fixed;
+  z-index: 120;
+  translate: -50% calc(-100% - 8px);
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--gg-accent);
+  border-radius: var(--gg-radius);
+  background: var(--gg-panel);
+  color: var(--gg-text);
+  box-shadow: 0 8px 22px rgb(0 0 0 / 0.3);
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.gg-tip::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  translate: -50% -4px;
+  rotate: 45deg;
+  border: solid var(--gg-accent);
+  border-width: 0 1px 1px 0;
+  background: var(--gg-panel);
+}
+
+[data-style="valorant"] .gg-tip {
+  border-width: 0 0 0 3px;
+}
+
+[data-style="valorant"] .gg-tip::after {
+  display: none;
+}
+
+/* "Gói VIP" ở cuối thanh điều hướng: vạch mảnh mờ hai đầu và icon vương miện màu vàng */
+.gg-nav-vip-divider {
+  height: 1px;
+  margin: 0.75rem 0.5rem;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, #f5c542 55%, var(--gg-border)), transparent);
+}
+.gg-nav[data-vip] > svg { color: #e0a82e; }
+.gg-nav[data-vip]:is(:hover, :focus-visible) > svg { filter: drop-shadow(0 0 4px rgb(245 197 66 / 0.6)); }
+
+/* —— Thanh đầu trang: nút công cụ, Nạp GGCoin, công tắc Sáng/Tối, chuông thông báo —— */
+.gg-topbtn {
+  position: relative;
+  display: inline-flex;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid color-mix(in srgb, var(--gg-accent) 30%, transparent);
+  border-radius: var(--gg-radius);
+  color: var(--gg-text);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.gg-topbtn:hover,
+.gg-topbtn[aria-expanded="true"] { border-color: var(--gg-accent); }
+
+/* Nạp GGCoin: nút vàng nổi bật nhất cụm, có vệt sáng lướt qua */
+.gg-topup-btn {
+  position: relative;
+  display: inline-flex;
+  height: 2.5rem;
+  flex: none;
+  align-items: center;
+  gap: 0.375rem;
+  overflow: hidden;
+  padding-inline: 0.5rem 0.75rem;
+  border: 1px solid #f5c542;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #ffd65a, #e09a12);
+  color: #2a1800;
+  font-family: var(--gg-font-display);
+  font-size: 0.875rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  box-shadow: 0 0 0 1px rgb(255 214 90 / 0.25), 0 2px 10px rgb(224 154 18 / 0.35);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.gg-topup-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / 0.55) 50%, transparent 65%);
+  background-size: 250% 100%;
+  animation: gg-topup-shine 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+.gg-topup-btn:hover { transform: translateY(-1px); box-shadow: 0 0 16px rgb(255 200 60 / 0.65); }
+.gg-topup-btn__icon { position: relative; display: inline-flex; }
+.gg-topup-btn__plus {
+  position: absolute;
+  right: -0.3rem;
+  bottom: -0.2rem;
+  width: 0.75rem;
+  height: 0.75rem;
+  padding: 1px;
+  border-radius: 9999px;
+  background: #1b63d6;
+  color: #fff;
+}
+[data-style="valorant"] .gg-topup-btn { border-radius: 0; clip-path: polygon(0.5rem 0, 100% 0, 100% calc(100% - 0.5rem), calc(100% - 0.5rem) 100%, 0 100%, 0 0.5rem); }
+
+/* Số dư là một nút duy nhất */
+button.gg-coinchip { cursor: pointer; }
+
+/* Công tắc Sáng / Tối: núm mang mặt trời trượt sang phải thành mặt trăng */
+.gg-daynight { display: inline-flex; flex: none; align-items: center; gap: 0.5rem; color: var(--gg-text); }
+.gg-daynight__track {
+  position: relative;
+  display: block;
+  width: 3.25rem;
+  height: 1.75rem;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--gg-accent) 35%, var(--gg-border));
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #8fd3ff, #4aa3ff);
+  transition: background 0.4s ease, border-color 0.15s ease;
+}
+.gg-daynight:hover .gg-daynight__track { border-color: var(--gg-accent); }
+.gg-daynight[aria-checked="true"] .gg-daynight__track { background: linear-gradient(180deg, #0b1330, #1e2a5a); }
+.gg-daynight__stars {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(1px 1px at 22% 30%, #fff, transparent),
+    radial-gradient(1px 1px at 38% 70%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 30% 48%, #fff, transparent);
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+.gg-daynight[aria-checked="true"] .gg-daynight__stars { opacity: 1; }
+.gg-daynight__knob {
+  position: absolute;
+  top: 0.1875rem;
+  left: 0.1875rem;
+  display: grid;
+  width: 1.3rem;
+  height: 1.3rem;
+  place-items: center;
+  border-radius: 9999px;
+  background: #fff7d1;
+  box-shadow: 0 0 8px rgb(255 214 90 / 0.8);
+  transition: transform 0.45s cubic-bezier(0.4, 1.4, 0.5, 1), background-color 0.4s ease, box-shadow 0.4s ease;
+}
+.gg-daynight[aria-checked="true"] .gg-daynight__knob {
+  transform: translateX(1.5rem) rotate(-30deg);
+  background: #e8ecf7;
+  box-shadow: 0 0 8px rgb(190 205 255 / 0.7);
+}
+.gg-daynight__sun,
+.gg-daynight__moon {
+  grid-area: 1 / 1;
+  width: 0.9rem;
+  height: 0.9rem;
+  transition: opacity 0.3s ease, transform 0.45s ease;
+}
+.gg-daynight__sun { color: #e09a12; }
+.gg-daynight__moon { color: #3b4a7a; opacity: 0; transform: rotate(90deg) scale(0.4); }
+.gg-daynight[aria-checked="true"] .gg-daynight__sun { opacity: 0; transform: rotate(-90deg) scale(0.4); }
+.gg-daynight[aria-checked="true"] .gg-daynight__moon { opacity: 1; transform: none; }
+.gg-daynight[data-size="lg"] .gg-daynight__track { width: 4rem; height: 2.125rem; }
+.gg-daynight[data-size="lg"] .gg-daynight__knob { width: 1.625rem; height: 1.625rem; }
+.gg-daynight[data-size="lg"][aria-checked="true"] .gg-daynight__knob { transform: translateX(1.875rem) rotate(-30deg); }
+.gg-daynight__text { font-size: 0.875rem; font-weight: 700; }
+
+/* Chuông thông báo */
+.gg-bell__count {
+  position: absolute;
+  top: -0.25rem;
+  right: -0.25rem;
+  display: flex;
+  min-width: 1.05rem;
+  height: 1.05rem;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 0.25rem;
+  border-radius: 9999px;
+  background: var(--gg-accent);
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--gg-on-accent);
+  box-shadow: 0 0 0 2px var(--gg-surface);
+}
+.gg-bell__icon { display: inline-flex; transform-origin: 50% 10%; }
+.gg-bell__icon[data-ring] { animation: gg-bell-ring 0.9s ease-in-out; }
+.gg-bell__panel {
+  position: absolute;
+  right: 0;
+  z-index: 50;
+  width: 22rem;
+  max-width: calc(100vw - 1.5rem);
+  margin-top: 0.5rem;
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-6px) scale(0.98);
+  transform-origin: top right;
+  transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.1), visibility 0s linear 0.22s;
+}
+.gg-bell__panel[data-open] {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.1), visibility 0s;
+}
+.gg-bell__pill {
+  margin-left: 0.5rem;
+  padding: 0 0.375rem;
+  border-radius: 9999px;
+  background: var(--gg-accent);
+  font-family: var(--gg-font-mono);
+  font-size: 0.6875rem;
+  color: var(--gg-on-accent);
+}
+.gg-bell__item {
+  position: relative;
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--gg-border);
+  transition: background-color 0.15s ease;
+}
+.gg-bell__item:hover,
+.gg-bell__item:focus-visible { background: color-mix(in srgb, var(--gg-accent) 8%, transparent); }
+.gg-bell__item[data-read] { opacity: 0.7; }
+.gg-bell__kind {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+  place-items: center;
+  border: 1px solid var(--gg-border);
+  border-radius: var(--gg-radius);
+  color: var(--gg-accent-text);
+  background: color-mix(in srgb, var(--gg-accent) 10%, var(--gg-panel));
+}
+.gg-bell__kind[data-kind="warning"] { color: var(--gg-danger-text); }
+.gg-bell__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  flex: none;
+  margin-top: 0.375rem;
+  border-radius: 9999px;
+  background: var(--gg-accent);
+  box-shadow: 0 0 6px var(--gg-accent);
+}
+
+@keyframes gg-topup-shine { 0%, 60% { background-position: 130% 0; } 100% { background-position: -130% 0; } }
+@keyframes gg-bell-ring {
+  15% { transform: rotate(16deg); }
+  30% { transform: rotate(-14deg); }
+  45% { transform: rotate(10deg); }
+  60% { transform: rotate(-6deg); }
+  75% { transform: rotate(3deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gg-topup-btn::after,
+  .gg-bell__icon[data-ring] { animation: none; }
+  .gg-bell__panel,
+  .gg-daynight__knob,
+  .gg-daynight__sun,
+  .gg-daynight__moon { transition: none; }
+}
+
+/* Menu ảnh đại diện: hai vạch chia nhóm, Nạp GGCoin màu vàng, Đăng xuất màu cảnh báo */
+.gg-account-menu__sep { height: 1px; margin: 0.375rem 0.5rem; background: var(--gg-border); }
+.gg-account-menu .menu-row > svg { color: var(--gg-muted); transition: color 0.15s ease; }
+.gg-account-menu .menu-row:hover > svg { color: var(--gg-accent-text); }
+.gg-account-menu .gg-account-menu__topup { font-weight: 700; }
+.gg-account-menu .gg-account-menu__logout { color: var(--gg-danger-text); }
+.gg-account-menu .gg-account-menu__logout > svg { color: currentColor; }
+.gg-account-menu .gg-account-menu__logout:hover { background: color-mix(in srgb, var(--gg-danger-text) 10%, transparent); }
+[data-style="valorant"] .gg-account-menu .menu-row { text-transform: uppercase; font-family: var(--gg-font-display); letter-spacing: 0.04em; }
+
+/* —— Cài đặt: thẻ, ô nhập, đo độ mạnh mật khẩu, vùng nguy hiểm —— */
+.gg-settings-tab {
+  padding: 0.375rem 0.875rem;
+  border: 1px solid transparent;
+  border-radius: var(--gg-radius);
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--gg-muted);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.gg-settings-tab:hover { color: var(--gg-text); background: color-mix(in srgb, var(--gg-accent) 10%, transparent); }
+.gg-settings-tab[aria-selected="true"] { background: var(--gg-accent); color: var(--gg-on-accent); }
+[data-style="valorant"] .gg-settings-tab { font-family: var(--gg-font-display); text-transform: uppercase; letter-spacing: 0.06em; }
+.gg-settings-section + .gg-settings-section { padding-top: 1.5rem; border-top: 1px solid var(--gg-border); }
+
+.gg-field {
+  border: 1px solid var(--gg-border);
+  border-radius: var(--gg-radius);
+  background: var(--gg-input, var(--gg-panel));
+  color: var(--gg-text);
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.gg-field:focus,
+.gg-field:focus-visible { border-color: var(--gg-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gg-accent) 20%, transparent); }
+
+.gg-strength { display: flex; flex-direction: column; gap: 0.375rem; }
+.gg-strength__bars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.25rem; }
+.gg-strength__bars i { height: 0.3rem; border-radius: 9999px; background: var(--gg-border); transition: background-color 0.25s ease; }
+.gg-strength[data-level="weak"] i[data-on] { background: #e5484d; }
+.gg-strength[data-level="fair"] i[data-on] { background: #f5a524; }
+.gg-strength[data-level="good"] i[data-on] { background: #3ba7f5; }
+.gg-strength[data-level="strong"] i[data-on] { background: #2fb36b; }
+
+.gg-danger-zone {
+  padding: 1rem;
+  border: 1px solid color-mix(in srgb, var(--gg-danger-text) 45%, var(--gg-border));
+  border-radius: var(--gg-radius);
+  background: color-mix(in srgb, var(--gg-danger-text) 6%, transparent);
+}
+.gg-danger-zone .gg-btn {
+  border-color: color-mix(in srgb, var(--gg-danger-text) 55%, var(--gg-border));
+  color: var(--gg-danger-text);
+}
+.gg-btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: var(--gg-radius);
+  background: #d92d3a;
+  font-weight: 700;
+  color: #fff;
+  transition: filter 0.15s ease;
+}
+.gg-btn-danger:not(:disabled):hover { filter: brightness(1.1); }

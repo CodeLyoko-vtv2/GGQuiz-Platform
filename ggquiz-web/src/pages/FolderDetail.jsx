@@ -164,7 +164,8 @@ function FolderDetail() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            {isOwner ? null : <AuthorLink author={folder.owner} />}
+            {/* Người tạo ở góc phải, ngay bên trái nút "..." (chủ balo cũng thấy tên mình) */}
+            {folder.owner ? <AuthorLink author={folder.owner} /> : null}
             <ResourceActionDropdown
               type="folder"
               variant="page"
@@ -200,7 +201,7 @@ function FolderDetail() {
                 </h2>
                 <p className="mt-2 text-sm text-gg-muted">
                   {isOwner
-                    ? t("Trang bị bộ thẻ, trò chơi, bí kíp hoặc sách điện tử để mở lộ trình.")
+                    ? t("Trang bị bộ thẻ, trò chơi, bí kíp hoặc sách để mở lộ trình.")
                     : t("Hành trang này chưa có học liệu được chia sẻ.")}
                 </p>
                 {isOwner ? equipButton("mt-4") : null}

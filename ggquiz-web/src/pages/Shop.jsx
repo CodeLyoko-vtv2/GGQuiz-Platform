@@ -1,36 +1,43 @@
-// Cửa hàng GGCoin: trợ thủ, mở khóa tính năng, gói VIP và quảng cáo.
+// Cửa hàng GGCoin: trợ thủ, trứng và máy ấp, Chìa khóa mở trò chơi, vật phẩm trang trí, gói VIP và quảng cáo.
+// Giá và quyền sở hữu do máy chủ trả (GET /api/economy); trang này chỉ hiển thị và gửi lệnh mua.
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { useSearchParams } from "react-router-dom";
 import { Check, Minus, Plus } from "lucide-react";
-import { buyItem } from "../api/economyApi";
+import { buyItem, equipCosmetic } from "../api/economyApi";
 import { buyCompanion } from "../api/progressApi";
 import { featureErrorMessage } from "../api/featureError";
 import AdSpace from "../components/common/AdSpace";
+import CosmeticPreview from "../components/cosmetics/CosmeticPreview";
 import GameArt from "../components/games/GameArt";
 import "../components/games/games.css";
 import CompanionArt from "../components/companion/CompanionArt";
 import HudDivider from "../components/common/HudDivider";
 import ThematicLoader from "../components/common/ThematicLoader";
 import Coin from "../components/rewards/Coin";
-import Padlock from "../components/shop/Padlock";
+import EggArt from "../components/shop/EggArt";
 import StudyDialog from "../components/studyset/StudyDialog";
 import { openUnlock } from "../components/shop/unlockStore";
 import { useCompanions } from "../context/CompanionContext";
-import { useUserSettings } from "../context/UserSettingsContext";
+import { COSMETIC_INFO, SLOTS } from "../domain/cosmetics";
 import { SPECIES } from "../domain/companions";
-import { FEATURE_INFO, ITEM_ART, VIP_NAMES } from "../domain/shop";
+import { EGG_INFO, FEATURE_INFO, ITEM_ART, VIP_NAMES } from "../domain/shop";
+import useAccountActions from "../hooks/useAccountActions";
 import useEconomy from "../hooks/useEconomy";
 import { playFx } from "../utils/fxSounds";
 import { intlLocale, t } from "../i18n";
 
 const TABS = [
   { id: "companions", get label() { return t("Trợ Thủ"); } },
-  { id: "unlock", get label() { return t("Mở Khóa Tính Năng"); } },
+  { id: "eggs", get label() { return t("Trứng & Máy Ấp"); } },
+  { id: "keys", get label() { return t("Chìa Khóa"); } },
+  { id: "cosmetics", get label() { return t("Trang Trí"); } },
   { id: "vip", get label() { return t("Gói VIP"); } },
   { id: "ads", get label() { return t("Quảng Cáo"); } },
 ];
-const MAX_QUANTITY = 99;
+// Liên kết cũ: ?tab=unlock là thẻ Chìa Khóa
+const ALIASES = { unlock: "keys" };
+const MAX_QUANTITY = 20;
 
 const number = (value) => value.toLocaleString(intlLocale());
 
@@ -42,15 +49,11 @@ function Price({ value }) {
   );
 }
 
-function Stage({ children }) {
-  return <div className="gg-shopcard__stage">{children}</div>;
-}
-
 function Card({ title, detail, stage, ribbon, children }) {
   return (
     <li className="gg-card gg-shopcard">
       {ribbon ? <span className="gg-shopcard__ribbon">{ribbon}</span> : null}
-      <Stage>{stage}</Stage>
+      <div className="gg-shopcard__stage">{stage}</div>
       <div className="flex-1">
         <h3 className="text-base font-bold text-gg-text">{title}</h3>
         {detail ? <p className="mt-1 text-sm text-gg-muted">{detail}</p> : null}
@@ -76,6 +79,22 @@ const Owned = ({ children }) => (
     <Check className="h-4 w-4" /> {children}
   </p>
 );
+
+/** Giá + nút mua; thiếu GGCoin thì nút chuyển sang nạp thêm. */
+function PriceAndBuy({ price, balance, busy, onBuy, onTopUp, label }) {
+  return (
+    <div className="space-y-2">
+      <Price value={price} />
+      {balance >= price ? (
+        <BuyButton disabled={busy} onClick={onBuy}>
+          {label || t("Mua")}
+        </BuyButton>
+      ) : (
+        <BuyButton onClick={onTopUp}>{t("Thiếu {amount} GGCoin, nạp thêm", { amount: number(price - balance) })}</BuyButton>
+      )}
+    </div>
+  );
+}
 
 /** Ô chọn số lượng và nút mua cho vật phẩm cộng dồn. */
 function QuantityBuy({ price, balance, busy, onBuy, onTopUp }) {
@@ -108,15 +127,42 @@ function QuantityBuy({ price, balance, busy, onBuy, onTopUp }) {
   );
 }
 
+function PackContents({ pack, unlocked }) {
+  const row = (key, icon, text, muted = false) => (
+    <li key={key} className="flex items-center gap-2">
+      {icon}
+      <span className={muted ? "text-gg-muted" : "text-gg-text"}>{text}</span>
+    </li>
+  );
+  const check = <Check className="h-4 w-4 shrink-0 text-(--gg-accent-text)" />;
+  return (
+    <ul className="flex-1 space-y-1 text-sm">
+      {pack.features.map((id) => {
+        const have = unlocked.includes(id);
+        return row(id, check, have ? `${t(FEATURE_INFO[id].name)} (${t("đã có")})` : t(FEATURE_INFO[id].name), have);
+      })}
+      {pack.adFree ? row("ads", check, t("Học không quảng cáo")) : null}
+      {pack.keys ? row("keys", <img src={ITEM_ART.key} alt="" className="h-4 w-4 object-contain" />, t("{count} Chìa khóa", { count: pack.keys })) : null}
+      {pack.incubators
+        ? row("inc", <img src={ITEM_ART.incubator} alt="" className="h-4 w-4 object-contain" />, t("{count} Máy Ấp Trứng", { count: pack.incubators }))
+        : null}
+      {Object.entries(pack.eggs || {}).map(([tier, count]) =>
+        row(`egg-${tier}`, <EggArt tier={tier} className="h-4 w-4" />, `${count} × ${t(EGG_INFO[tier].name)}`)
+      )}
+      {(pack.cosmetics || []).map((id) => row(id, check, t(COSMETIC_INFO[id]?.name || id)))}
+    </ul>
+  );
+}
+
 function Shop() {
   const [params, setParams] = useSearchParams();
-  const tab = TABS.some((item) => item.id === params.get("tab")) ? params.get("tab") : TABS[0].id;
-  const { openModal } = useUserSettings();
+  const asked = ALIASES[params.get("tab")] || params.get("tab");
+  const tab = TABS.some((item) => item.id === asked) ? asked : TABS[0].id;
+  const { openTopUp: topUp } = useAccountActions();
   const { setData: setCompanions } = useCompanions();
   const { data, error, reload, apply } = useEconomy();
   const [busy, setBusy] = useState(false);
   const [confirmPack, setConfirmPack] = useState(null);
-  const topUp = () => openModal("topup");
 
   const run = async (work, message) => {
     if (busy) return;
@@ -124,7 +170,7 @@ function Shop() {
     try {
       await work();
       playFx("coin");
-      toast.success(message);
+      if (message) toast.success(message);
     } catch (failure) {
       toast.error(featureErrorMessage(failure));
       // Giá hoặc số dư đã khác so với màn hình: tải lại
@@ -140,6 +186,7 @@ function Shop() {
       setCompanions(await buyCompanion(item.species));
       await reload();
     }, t("Đã chiêu mộ {name}", { name: item.name }));
+  const wear = (slot, id) => run(async () => apply(await equipCosmetic(slot, id)), id ? t("Đã trang bị") : t("Đã tháo"));
 
   const companionsTab = () => (
     <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -147,144 +194,176 @@ function Shop() {
         <Card
           key={item.species}
           title={item.name}
-          detail={
-            item.species === "thanh-giap" ? t("Chuyên gia Công nghệ Thông tin.") : t("Chuyên gia Sư phạm Ngoại ngữ.")
-          }
+          detail={item.species === "thanh-giap" ? t("Chuyên gia Công nghệ Thông tin.") : t("Chuyên gia Sư phạm Ngoại ngữ.")}
           stage={<CompanionArt art={SPECIES[item.species]?.art} />}
         >
           {item.owned ? (
             <Owned>{t("Đã sở hữu")}</Owned>
           ) : (
-            <div className="space-y-2">
-              <Price value={item.price} />
-              {data.ggCoin >= item.price ? (
-                <BuyButton disabled={busy} onClick={() => recruit(item)}>
-                  {t("Chiêu mộ")}
-                </BuyButton>
-              ) : (
-                <BuyButton onClick={topUp}>
-                  {t("Thiếu {amount} GGCoin, nạp thêm", { amount: number(item.price - data.ggCoin) })}
-                </BuyButton>
-              )}
-            </div>
+            <PriceAndBuy
+              price={item.price}
+              balance={data.ggCoin}
+              busy={busy}
+              onTopUp={topUp}
+              onBuy={() => recruit(item)}
+              label={t("Chiêu mộ")}
+            />
           )}
+        </Card>
+      ))}
+    </ul>
+  );
+
+  const eggsTab = () => (
+    <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {data.shop.eggs.map((egg) => (
+        <Card
+          key={egg.tier}
+          title={t(EGG_INFO[egg.tier].name)}
+          ribbon={egg.tier === "legendary" ? t("Hiếm nhất") : null}
+          detail={`${t(EGG_INFO[egg.tier].detail)} ${t("Chăm {days} ngày, mỗi lần {cost} GGCoin. Đang có: {count}.", {
+            days: egg.days,
+            cost: egg.careCost,
+            count: data.eggs[egg.tier],
+          })}`}
+          stage={<EggArt tier={egg.tier} className="h-24 w-24" glow={egg.tier !== "common"} />}
+        >
+          <QuantityBuy
+            price={egg.price}
+            balance={data.ggCoin}
+            busy={busy}
+            onTopUp={topUp}
+            onBuy={(quantity) => buy({ item: `egg_${egg.tier}`, quantity }, t("Đã mua {name}", { name: t(EGG_INFO[egg.tier].name) }))}
+          />
         </Card>
       ))}
       <Card
         title={t("Máy Ấp Trứng")}
-        detail={t("Cùng 1 Trứng Trợ Thủ để ấp ra một trợ thủ ngẫu nhiên. Đang có: {count}.", { count: data.incubators })}
+        detail={t("Mỗi máy ấp được {uses} lần rồi hỏng. Đang có {count} máy còn dùng được.", {
+          uses: data.shop.incubator.uses,
+          count: data.incubators,
+        })}
         stage={<img src={ITEM_ART.incubator} alt="" />}
       >
         <QuantityBuy
-          price={data.shop.incubatorPrice}
+          price={data.shop.incubator.price}
           balance={data.ggCoin}
           busy={busy}
           onTopUp={topUp}
-          onBuy={(quantity) =>
-            buy({ item: "incubator", quantity, price: data.shop.incubatorPrice }, t("Đã mua Máy Ấp Trứng"))
-          }
+          onBuy={(quantity) => buy({ item: "incubator", quantity }, t("Đã mua Máy Ấp Trứng"))}
         />
       </Card>
     </ul>
   );
 
-  const unlockTab = () => (
-    <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      {data.shop.features.map((item) => {
-        const info = FEATURE_INFO[item.id];
-        if (!info) return null;
-        return (
-          <Card
-            key={item.id}
-            title={t(info.name)}
-            detail={t(info.detail)}
-            stage={
-              info.gameArt ? (
-                <GameArt gameId={info.gameArt} />
+  const keysTab = () => (
+    <div className="space-y-4">
+      <p className="text-sm text-gg-muted">
+        {t("Bốn trò chơi luyện kỹ năng mở khóa bằng Chìa khóa (mỗi trò 1 chìa) hoặc đi kèm Gói VIP. Chìa khóa mua bằng GGCoin hoặc may mắn nhặt được trong rương điểm danh.")}
+      </p>
+      <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <Card
+          title={t("Chìa khóa")}
+          ribbon={t("Đang có {count}", { count: data.gameKeys })}
+          detail={t("Phá một ổ khóa trò chơi vĩnh viễn.")}
+          stage={<img src={ITEM_ART.key} alt="" />}
+        >
+          <QuantityBuy
+            price={data.shop.keyPrice}
+            balance={data.ggCoin}
+            busy={busy}
+            onTopUp={topUp}
+            onBuy={(quantity) => buy({ item: "key", quantity }, t("Đã mua Chìa khóa"))}
+          />
+        </Card>
+        {data.shop.games.map((game) => {
+          const info = FEATURE_INFO[game.id];
+          if (!info) return null;
+          return (
+            <Card key={game.id} title={t(info.name)} detail={t(info.detail)} stage={<GameArt gameId={info.gameArt} />}>
+              {game.owned ? (
+                <Owned>{t("Đã mở khóa")}</Owned>
               ) : (
-                <Padlock className="h-20 w-20" />
-              )
-            }
-          >
-            {item.owned ? (
-              <Owned>{t("Đã sở hữu")}</Owned>
-            ) : (
-              <div className="space-y-2">
-                <Price value={item.price} />
-                <BuyButton onClick={() => openUnlock(item.id)}>{t("Mở khóa")}</BuyButton>
-              </div>
-            )}
-          </Card>
-        );
-      })}
-      <Card
-        title={t("Mảnh Chìa Khóa")}
-        detail={t("Gom đủ {needed} mảnh để phá một ổ khóa vĩnh viễn. Đang có: {count}.", {
-          needed: data.shardsToUnlock,
-          count: data.keyShards,
+                <BuyButton onClick={() => openUnlock(game.id)}>
+                  <img src={ITEM_ART.key} alt="" className="mr-1.5 inline h-5 w-5 object-contain" />
+                  {t("Mở bằng Chìa khóa")}
+                </BuyButton>
+              )}
+            </Card>
+          );
         })}
-        stage={<img src={ITEM_ART.shard} alt="" />}
-      >
-        <QuantityBuy
-          price={data.shop.shardPrice}
-          balance={data.ggCoin}
-          busy={busy}
-          onTopUp={topUp}
-          onBuy={(quantity) =>
-            buy({ item: "shard", quantity, price: data.shop.shardPrice }, t("Đã mua Mảnh Chìa Khóa"))
-          }
-        />
-      </Card>
-    </ul>
+      </ul>
+    </div>
+  );
+
+  const cosmeticsTab = () => (
+    <div className="space-y-6">
+      {SLOTS.map((slot) => (
+        <section key={slot.id} aria-labelledby={`slot-${slot.id}`}>
+          <h2 id={`slot-${slot.id}`} className="mb-3 font-display text-xl font-bold text-gg-text uppercase">
+            {t(slot.label)}
+          </h2>
+          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {data.shop.cosmetics
+              .filter((item) => item.slot === slot.id)
+              .map((item) => {
+                const info = COSMETIC_INFO[item.id];
+                const worn = data.cosmetics.equipped[slot.id] === item.id;
+                return (
+                  <Card
+                    key={item.id}
+                    title={t(info?.name || item.id)}
+                    detail={info ? t(info.detail) : null}
+                    ribbon={worn ? t("Đang dùng") : null}
+                    stage={<CosmeticPreview id={item.id} slot={slot.id} />}
+                  >
+                    {item.owned ? (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => wear(slot.id, worn ? null : item.id)}
+                        aria-pressed={worn}
+                        className={`${worn ? "gg-btn" : "gg-btn-primary"} w-full justify-center px-4 py-2.5 text-sm font-bold`}
+                      >
+                        {worn ? t("Tháo ra") : t("Trang bị")}
+                      </button>
+                    ) : item.price === null ? (
+                      <Owned>{t("Chỉ có trong Gói VIP")}</Owned>
+                    ) : (
+                      <PriceAndBuy
+                        price={item.price}
+                        balance={data.ggCoin}
+                        busy={busy}
+                        onTopUp={topUp}
+                        onBuy={() => buy({ item: item.id }, t("Đã mua {name}", { name: t(info?.name || item.id) }))}
+                      />
+                    )}
+                  </Card>
+                );
+              })}
+          </ul>
+        </section>
+      ))}
+    </div>
   );
 
   const vipTab = () => (
     <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {data.shop.packs.map((pack) => (
-        <li key={pack.id} className="gg-card gg-shopcard">
+        <li key={pack.id} className="gg-card gg-shopcard" data-vip={pack.id}>
           <span className="gg-shopcard__ribbon">-{pack.discount}%</span>
-          <Stage>
-            <img
-              src={pack.id === "vip5" || pack.id === "vip4" ? "/items/chest-day21.webp" : "/items/chest-day12.webp"}
-              alt=""
-            />
-          </Stage>
+          <div className="gg-shopcard__stage">
+            <img src={pack.id === "vip3" ? "/items/chest-day21.webp" : "/items/chest-day12.webp"} alt="" />
+          </div>
           <h3 className="text-base font-bold text-gg-text">{t(VIP_NAMES[pack.id])}</h3>
-          <ul className="flex-1 space-y-1 text-sm">
-            {pack.features.map((id) => {
-              const have = data.unlockedFeatures.includes(id);
-              return (
-                <li key={id} className="flex gap-2">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-(--gg-accent-text)" />
-                  <span className={have ? "text-gg-muted" : "text-gg-text"}>
-                    {t(FEATURE_INFO[id].name)}
-                    {have ? <span className="text-xs"> ({t("đã có")})</span> : null}
-                  </span>
-                </li>
-              );
-            })}
-            {pack.shards ? (
-              <li className="flex items-center gap-2 text-gg-text">
-                <img src={ITEM_ART.shard} alt="" className="h-4 w-4 object-contain" />
-                {t("{count} Mảnh Chìa Khóa", { count: pack.shards })}
-              </li>
-            ) : null}
-            {pack.incubators ? (
-              <li className="flex items-center gap-2 text-gg-text">
-                <img src={ITEM_ART.incubator} alt="" className="h-4 w-4 object-contain" />
-                {t("{count} Máy Ấp Trứng", { count: pack.incubators })}
-              </li>
-            ) : null}
-          </ul>
+          <PackContents pack={pack} unlocked={data.unlockedFeatures} />
           {pack.owned ? (
             <Owned>{t("Đã sở hữu")}</Owned>
           ) : (
             <div className="space-y-2">
               <div className="flex items-baseline gap-2">
                 <Price value={pack.price} />
-                {pack.retail > pack.price ? (
-                  <s className="font-mono text-sm text-gg-muted">{number(pack.retail)}</s>
-                ) : null}
+                {pack.retail > pack.price ? <s className="font-mono text-sm text-gg-muted">{number(pack.retail)}</s> : null}
               </div>
               {data.ggCoin >= pack.price ? (
                 <BuyButton disabled={busy} onClick={() => setConfirmPack(pack)}>
@@ -305,20 +384,24 @@ function Shop() {
   const adsTab = () => (
     <div className="mx-auto max-w-2xl space-y-4">
       <div className="gg-card p-5 text-center">
-        <p className="text-xs font-bold tracking-[0.2em] text-(--gg-accent-text) uppercase">{t("Sắp mở bán")}</p>
-        <h3 className="mt-2 text-lg font-bold text-gg-text">{t("Gỡ bỏ quảng cáo toàn trang")}</h3>
+        <h3 className="text-lg font-bold text-gg-text">
+          {data.adFree ? t("Bạn đang học không quảng cáo") : t("Gỡ bỏ quảng cáo toàn trang")}
+        </h3>
         <p className="mt-1 text-sm text-gg-muted">
-          {t("Sắp mở bán khi kích hoạt Google AdSense. Hiện trang web chỉ có một ô quảng cáo ở ngay tab này.")}
+          {t("Quảng cáo ngắn xuất hiện khi học thẻ đến giữa bộ, vào thi thử, mở sách PDF và đi được nửa hành trang. Mọi Gói VIP đều tắt toàn bộ quảng cáo.")}
         </p>
-        <button type="button" disabled className="gg-btn mt-4 px-5 py-2.5 text-sm font-bold disabled:opacity-50">
-          {t("Chưa mở bán")}
-        </button>
+        {data.adFree ? null : (
+          <button type="button" onClick={() => setParams({ tab: "vip" }, { replace: true })} className="gg-btn mt-4 px-5 py-2.5 text-sm font-bold">
+            {t("Xem Gói VIP")}
+          </button>
+        )}
       </div>
-      <AdSpace />
+      {data.adFree ? null : <AdSpace />}
     </div>
   );
 
-  const panels = { companions: companionsTab, unlock: unlockTab, vip: vipTab, ads: adsTab };
+  const panels = { companions: companionsTab, eggs: eggsTab, keys: keysTab, cosmetics: cosmeticsTab, vip: vipTab, ads: adsTab };
+  const eggTotal = data ? Object.values(data.eggs).reduce((sum, count) => sum + count, 0) : 0;
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 px-4 py-6 md:px-6 gg-launcher-clear">
@@ -331,12 +414,12 @@ function Shop() {
               <Coin className="h-5 w-5" /> {number(data.ggCoin)}
             </span>
             <span className="flex items-center gap-1.5">
-              <img src={ITEM_ART.shard} alt="" className="h-6 w-6 object-contain" />
-              {t("{count} Mảnh Chìa Khóa", { count: data.keyShards })}
+              <img src={ITEM_ART.key} alt="" className="h-6 w-6 object-contain" />
+              {t("{count} Chìa khóa", { count: data.gameKeys })}
             </span>
             <span className="flex items-center gap-1.5">
-              <img src={ITEM_ART.egg} alt="" className="h-6 w-6 object-contain" />
-              {t("{count} Trứng Trợ Thủ", { count: data.companionEggs })}
+              <EggArt tier="common" className="h-6 w-6" />
+              {t("{count} Trứng Trợ Thủ", { count: eggTotal })}
             </span>
             <span className="flex items-center gap-1.5">
               <img src={ITEM_ART.incubator} alt="" className="h-6 w-6 object-contain" />
@@ -369,9 +452,7 @@ function Shop() {
       </div>
 
       <div role="tabpanel">
-        {tab === "ads" ? (
-          adsTab()
-        ) : data ? (
+        {data ? (
           panels[tab]()
         ) : error ? (
           <div className="gg-empty space-y-3 p-8 text-center">
@@ -387,9 +468,7 @@ function Shop() {
 
       {confirmPack ? (
         <StudyDialog title={t(VIP_NAMES[confirmPack.id])} onClose={() => setConfirmPack(null)}>
-          <p className="text-sm text-gg-muted">
-            {t("Mua gói này với {price} GGCoin?", { price: number(confirmPack.price) })}
-          </p>
+          <p className="text-sm text-gg-muted">{t("Mua gói này với {price} GGCoin?", { price: number(confirmPack.price) })}</p>
           <div className="mt-4 flex justify-end gap-2">
             <button type="button" onClick={() => setConfirmPack(null)} className="gg-btn px-4 py-2 text-sm">
               {t("Hủy")}

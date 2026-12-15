@@ -85,7 +85,7 @@ function RangeForm({ book, stages, onEquip, onUnequip, busy }) {
   );
 }
 
-/** Chọn một sách điện tử trong Thư viện Hogwarts và phạm vi trang cần học. */
+/** Chọn một sách trong Thư viện Hogwarts và phạm vi trang cần học. */
 function BookTab({ items, onEquip, onUnequip, busy }) {
   const [openId, setOpenId] = useState(null);
   const [query, setQuery] = useState("");
@@ -99,11 +99,11 @@ function BookTab({ items, onEquip, onUnequip, busy }) {
         type="search"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
-        placeholder={t("Tìm sách điện tử")}
-        aria-label={t("Tìm sách điện tử")}
+        placeholder={t("Tìm sách")}
+        aria-label={t("Tìm sách")}
         className="mb-3 w-full border border-gg-border bg-gg-input px-3 py-2 text-sm text-gg-text outline-none focus:border-gg-accent"
       />
-      <MaterialList loading={loading} empty={!books.length} emptyText={t("Chưa có sách điện tử nào.")}>
+      <MaterialList loading={loading} empty={!books.length} emptyText={t("Chưa có sách nào.")}>
         {books.map((book) => {
           const stages = items.filter((item) => item.itemType === "TEXTBOOK" && item.refId === book.id);
           const open = openId === book.id;

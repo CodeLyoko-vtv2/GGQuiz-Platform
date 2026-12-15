@@ -52,7 +52,7 @@ function Editor({ bookId }) {
         }
       />
     ) : (
-      <ThematicLoader label="Đang tải sách điện tử..." />
+      <ThematicLoader label="Đang tải sách..." />
     );
   }
 

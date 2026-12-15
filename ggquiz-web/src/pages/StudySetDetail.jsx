@@ -17,8 +17,6 @@ import api, {
   isTokenValid,
 } from "../api/client";
 import { targetLanguagesOf } from "../domain/cardLanguages";
-import DefinitionPicker from "../components/studyset/DefinitionPicker";
-import useDefinitionLimit from "../hooks/useDefinitionLimit";
 import { t } from "../i18n";
 import ThematicLoader from "../components/common/ThematicLoader";
 
@@ -31,8 +29,6 @@ function recordStudySetViewOnce(id) {
   recentViewPosts.set(key, Date.now());
   api.post(`/studysets/${id}/view`).catch(() => {});
 }
-
-const NO_CARDS = [];
 
 function StudySetDetail() {
   const [zoomImage, setZoomImage] = useState(null);
@@ -89,13 +85,6 @@ function StudySetDetail() {
       cancelled = true;
     };
   }, [id]);
-
-  // Hook phải chạy trước các nhánh trả về sớm
-  const practice = useDefinitionLimit(
-    studySet?.id,
-    studySet?.cards || NO_CARDS,
-    targetLanguagesOf(studySet)
-  );
 
   if (loading) {
     return (
@@ -165,21 +154,12 @@ function StudySetDetail() {
             <p className="py-10 text-center text-sm text-gg-muted">{t("Bộ thẻ này chưa có thẻ nào.")}</p>
           ) : (
             <>
-              {practice.limited ? (
-                <DefinitionPicker
-                  targets={targets}
-                  index={practice.index}
-                  onChoose={practice.choose}
-                  onUnlock={practice.unlock}
-                />
-              ) : null}
               <StudyTable
                 setId={studySet.id}
-                // Đổi định nghĩa thì bắt đầu lại phiên học với bộ lá mới
-                key={`${studySet.id}:${practice.limited ? practice.index : "all"}`}
-                cards={practice.cards}
+                key={studySet.id}
+                cards={cards}
                 sourceLanguage={sourceLanguage}
-                targets={practice.targets}
+                targets={targets}
                 menuOpen={menuOpen}
                 gameOpen={gameOpen || inCall}
                 zoomOpen={Boolean(zoomImage)}
@@ -192,9 +172,9 @@ function StudySetDetail() {
         <GameSection
           key={studySet.id}
           setId={studySet.id}
-          cards={practice.cards}
+          cards={cards}
           sourceLanguage={sourceLanguage}
-          targetLanguages={practice.targets}
+          targetLanguages={targets}
           isOwner={isOwner}
           autoGame={searchParams.get("game")}
           onOpenChange={setGameOpen}

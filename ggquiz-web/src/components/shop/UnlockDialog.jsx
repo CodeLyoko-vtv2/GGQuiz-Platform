@@ -1,12 +1,13 @@
-// Mở khóa một tính năng: bằng GGCoin hoặc bằng 10 Mảnh Chìa Khóa (phá khóa vĩnh viễn).
+// Mở khóa một trò chơi bằng Chìa khóa (1 chìa / trò, phá khóa vĩnh viễn) hoặc qua gói VIP. Cửa hàng không
+// bán đứt từng trò; thiếu chìa thì mua Chìa khóa bằng GGCoin.
 import { useEffect, useState, useSyncExternalStore } from "react";
 import toast from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
-import { X } from "lucide-react";
-import { unlockFeature } from "../../api/economyApi";
+import { Crown, X } from "lucide-react";
+import { buyItem, unlockFeature } from "../../api/economyApi";
 import { isTokenValid } from "../../api/client";
 import { featureErrorMessage } from "../../api/featureError";
-import { useUserSettings } from "../../context/UserSettingsContext";
+import useAccountActions from "../../hooks/useAccountActions";
 import { FEATURE_INFO, ITEM_ART } from "../../domain/shop";
 import useEconomy from "../../hooks/useEconomy";
 import { playFx } from "../../utils/fxSounds";
@@ -21,15 +22,15 @@ const BREAK_MS = 900;
 
 function Content({ feature }) {
   const navigate = useNavigate();
-  const { openModal } = useUserSettings();
   const { data, error, reload, apply } = useEconomy(isTokenValid());
+  const { openTopUp } = useAccountActions();
   const [busy, setBusy] = useState("");
   const [broken, setBroken] = useState(false);
   const info = FEATURE_INFO[feature];
   const number = (value) => value.toLocaleString(intlLocale());
-  const item = data?.shop.features.find((entry) => entry.id === feature);
-  const owned = broken || Boolean(item?.owned);
-  const needed = data?.shardsToUnlock ?? 10;
+  const owned = broken || Boolean(data?.unlockedFeatures.includes(feature));
+  const needed = data?.keysToUnlock ?? 1;
+  const keys = data?.gameKeys ?? 0;
 
   useEffect(() => {
     if (!broken) return undefined;
@@ -37,14 +38,10 @@ function Content({ feature }) {
     return () => window.clearTimeout(timer);
   }, [broken]);
 
-  const unlock = async (method) => {
-    setBusy(method);
+  const act = async (kind, work) => {
+    setBusy(kind);
     try {
-      const next = await unlockFeature(feature, method);
-      setBroken(true);
-      playFx("lockbreak");
-      apply(next);
-      toast.success(t("Đã mở khóa {name}", { name: t(info.name) }));
+      await work();
     } catch (failure) {
       toast.error(featureErrorMessage(failure));
       reload();
@@ -53,10 +50,29 @@ function Content({ feature }) {
     }
   };
 
-  const goShop = () => {
+  const unlock = () =>
+    act("unlock", async () => {
+      const next = await unlockFeature(feature);
+      setBroken(true);
+      playFx("lockbreak");
+      apply(next);
+      toast.success(t("Đã mở khóa {name}", { name: t(info.name) }));
+    });
+
+  const buyKey = () =>
+    act("buy", async () => {
+      apply(await buyItem({ item: "key", quantity: needed - keys }));
+      playFx("coin");
+      toast.success(t("Đã mua Chìa khóa"));
+    });
+
+  const go = (path) => {
     closeUnlock();
-    navigate("/shop?tab=unlock");
+    navigate(path);
   };
+
+  const keyPrice = data?.shop.keyPrice ?? 0;
+  const missing = Math.max(0, needed - keys);
 
   return (
     <>
@@ -75,10 +91,7 @@ function Content({ feature }) {
         {!isTokenValid() ? (
           <button
             type="button"
-            onClick={() => {
-              closeUnlock();
-              navigate(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
-            }}
+            onClick={() => go(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`)}
             className="gg-btn-primary w-full px-4 py-3 text-sm font-bold"
           >
             {t("Đăng nhập để mở khóa")}
@@ -100,39 +113,52 @@ function Content({ feature }) {
           </p>
         ) : (
           <div className="space-y-2">
-            {data.ggCoin >= item.price ? (
+            <p className="flex items-center justify-center gap-2 text-sm text-gg-muted">
+              <img src={ITEM_ART.key} alt="" className="h-7 w-7 object-contain" />
+              {t("Đang có {count} Chìa khóa", { count: keys })}
+            </p>
+            {missing === 0 ? (
               <button
                 type="button"
                 disabled={Boolean(busy)}
-                onClick={() => unlock("coin")}
+                onClick={unlock}
+                className="gg-btn-primary flex w-full items-center justify-center gap-2 px-4 py-3 text-sm font-bold disabled:opacity-60"
+              >
+                <img src={ITEM_ART.key} alt="" className="h-6 w-6 object-contain" />
+                {t("Dùng {count} Chìa khóa để mở", { count: needed })}
+              </button>
+            ) : data.ggCoin >= keyPrice * missing ? (
+              <button
+                type="button"
+                disabled={Boolean(busy)}
+                onClick={buyKey}
                 className="gg-btn-primary flex w-full items-center justify-center gap-2 px-4 py-3 text-sm font-bold disabled:opacity-60"
               >
                 <Coin className="h-5 w-5" />
-                {t("Mở khóa với {price} GGCoin", { price: number(item.price) })}
+                {t("Mua {count} Chìa khóa với {price} GGCoin", { count: missing, price: number(keyPrice * missing) })}
               </button>
             ) : (
               <button
                 type="button"
                 onClick={() => {
                   closeUnlock();
-                  openModal("topup");
+                  openTopUp();
                 }}
                 className="gg-btn-primary flex w-full items-center justify-center gap-2 px-4 py-3 text-sm font-bold"
               >
                 <Coin className="h-5 w-5" />
-                {t("Thiếu {amount} GGCoin, nạp thêm", { amount: number(item.price - data.ggCoin) })}
+                {t("Thiếu {amount} GGCoin, nạp thêm", { amount: number(keyPrice * missing - data.ggCoin) })}
               </button>
             )}
             <button
               type="button"
-              disabled={Boolean(busy) || data.keyShards < needed}
-              onClick={() => unlock("shards")}
-              className="gg-btn flex w-full items-center justify-center gap-2 px-4 py-3 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-60"
+              onClick={() => go("/shop?tab=vip")}
+              className="gg-btn flex w-full items-center justify-center gap-2 px-4 py-3 text-sm font-bold"
             >
-              <img src={ITEM_ART.shard} alt="" className="h-6 w-6 object-contain" />
-              {t("Dùng {needed} Mảnh Chìa Khóa (đang có {have})", { needed, have: data.keyShards })}
+              <Crown className="h-5 w-5" />
+              {t("Hoặc mở trọn bộ với Gói VIP")}
             </button>
-            <button type="button" onClick={goShop} className="w-full py-1 text-sm font-semibold text-gg-muted underline">
+            <button type="button" onClick={() => go("/shop?tab=keys")} className="w-full py-1 text-sm font-semibold text-gg-muted underline">
               {t("Xem trong Cửa hàng")}
             </button>
           </div>

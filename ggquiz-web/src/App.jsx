@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { Suspense, lazy, useEffect } from "react";
 import {
   BrowserRouter,
   Navigate,
@@ -13,49 +13,55 @@ import { Toaster } from "react-hot-toast";
 import toast from "react-hot-toast";
 import MainLayout from "./components/layout/MainLayout";
 import { clearAuthSession, isTokenValid, saveAuthSession } from "./api/client";
-import CreateSet from "./pages/CreateSet";
-import EditSet from "./pages/EditSet";
-import Home from "./pages/Home";
-import Landing from "./pages/Landing";
-import Login from "./pages/Login";
-import FolderDetail from "./pages/FolderDetail";
-import Inventory from "./pages/Inventory";
-import ProfilePage from "./pages/ProfilePage";
-import QuizMode from "./pages/QuizMode";
-import Register from "./pages/Register";
-import SearchResults from "./pages/SearchResults";
-import StudySetDetail from "./pages/StudySetDetail";
-import OwnProfileRedirect from "./pages/OwnProfileRedirect";
 import RewardHost from "./components/rewards/RewardHost";
 import AchievementHost from "./components/achievements/AchievementHost";
-import Achievements from "./pages/Achievements";
-import VerifyEmail from "./pages/VerifyEmail";
-import ExamList from "./pages/exams/ExamList";
-import CreateExam from "./pages/exams/CreateExam";
-import ExamDetail from "./pages/exams/ExamDetail";
-import EditExam from "./pages/exams/EditExam";
-import ExamTaking from "./pages/exams/ExamTaking";
-import LiveExamHost from "./pages/exams/LiveExamHost";
-import JoinRoom from "./pages/exams/JoinRoom";
-import LiveExamTaking from "./pages/exams/LiveExamTaking";
-import ExamGradingPage from "./pages/exams/ExamGradingPage";
-import ExamResultsPage from "./pages/exams/ExamResultsPage";
-import LegacyExamRedirect from "./pages/exams/LegacyExamRedirect";
-import GradingSheet from "./pages/grading/GradingSheet";
-import StudyPlanner from "./pages/StudyPlanner";
-import CalendarSettings from "./pages/CalendarSettings";
-import FlashcardDashboard from "./pages/FlashcardDashboard";
-import Shop from "./pages/Shop";
 import { startBgm } from "./utils/bgm";
 import { UserSettingsProvider } from "./context/UserSettingsContext";
 import ProfileHost from "./components/profile/ProfileHost";
-import CurriculumLibrary from "./pages/curriculum/CurriculumLibrary";
-import SavedLibrary from "./pages/curriculum/SavedLibrary";
-import BookshelfView from "./pages/curriculum/BookshelfView";
-import TextbookOverview from "./pages/curriculum/TextbookOverview";
-import BookWorkspace from "./pages/curriculum/BookWorkspace";
 import UiSoundEffects from "./components/common/UiSoundEffects";
 import { t, useLocale } from "./i18n";
+import AdHost from "./ads/AdHost";
+import AdConsentBanner from "./ads/AdConsentBanner";
+import ThematicLoader from "./components/common/ThematicLoader";
+
+// Mỗi trang là một gói tải riêng (React.lazy): lần đầu chỉ tải khung và trang đang mở
+const CreateSet = lazy(() => import("./pages/CreateSet"));
+const EditSet = lazy(() => import("./pages/EditSet"));
+const Home = lazy(() => import("./pages/Home"));
+const Landing = lazy(() => import("./pages/Landing"));
+const Login = lazy(() => import("./pages/Login"));
+const FolderDetail = lazy(() => import("./pages/FolderDetail"));
+const Inventory = lazy(() => import("./pages/Inventory"));
+const ProfilePage = lazy(() => import("./pages/ProfilePage"));
+const QuizMode = lazy(() => import("./pages/QuizMode"));
+const Register = lazy(() => import("./pages/Register"));
+const SearchResults = lazy(() => import("./pages/SearchResults"));
+const StudySetDetail = lazy(() => import("./pages/StudySetDetail"));
+const OwnProfileRedirect = lazy(() => import("./pages/OwnProfileRedirect"));
+const Achievements = lazy(() => import("./pages/Achievements"));
+const VerifyEmail = lazy(() => import("./pages/VerifyEmail"));
+const ExamList = lazy(() => import("./pages/exams/ExamList"));
+const CreateExam = lazy(() => import("./pages/exams/CreateExam"));
+const ExamDetail = lazy(() => import("./pages/exams/ExamDetail"));
+const EditExam = lazy(() => import("./pages/exams/EditExam"));
+const ExamTaking = lazy(() => import("./pages/exams/ExamTaking"));
+const LiveExamHost = lazy(() => import("./pages/exams/LiveExamHost"));
+const JoinRoom = lazy(() => import("./pages/exams/JoinRoom"));
+const LiveExamTaking = lazy(() => import("./pages/exams/LiveExamTaking"));
+const ExamGradingPage = lazy(() => import("./pages/exams/ExamGradingPage"));
+const ExamResultsPage = lazy(() => import("./pages/exams/ExamResultsPage"));
+const LegacyExamRedirect = lazy(() => import("./pages/exams/LegacyExamRedirect"));
+const GradingSheet = lazy(() => import("./pages/grading/GradingSheet"));
+const StudyPlanner = lazy(() => import("./pages/StudyPlanner"));
+const CalendarSettings = lazy(() => import("./pages/CalendarSettings"));
+const FlashcardDashboard = lazy(() => import("./pages/FlashcardDashboard"));
+const Shop = lazy(() => import("./pages/Shop"));
+const CurriculumLibrary = lazy(() => import("./pages/curriculum/CurriculumLibrary"));
+const BookshelfView = lazy(() => import("./pages/curriculum/BookshelfView"));
+const TextbookOverview = lazy(() => import("./pages/curriculum/TextbookOverview"));
+const BookWorkspace = lazy(() => import("./pages/curriculum/BookWorkspace"));
+const TopUpCheckout = lazy(() => import("./pages/payments/TopUpCheckout"));
+const TopUpResult = lazy(() => import("./pages/payments/TopUpResult"));
 
 function isAuthenticated() {
   const token = localStorage.getItem("token");
@@ -185,6 +191,9 @@ function App() {
       />
       <AuthTokenHandler />
       <UiSoundEffects />
+      <AdHost />
+      <AdConsentBanner />
+      <Suspense fallback={<ThematicLoader size="page" />}>
       <Routes>
         <Route path="/" element={<RootRoute />} />
         <Route
@@ -250,7 +259,7 @@ function App() {
         <Route element={<ProtectedRoute keepPath />}>
           <Route element={<MainLayout />}>
             <Route path="/curriculum" element={<CurriculumLibrary />} />
-            <Route path="/curriculum/saved" element={<SavedLibrary />} />
+            <Route path="/curriculum/saved" element={<Navigate to="/curriculum" replace state={{ show: "saved" }} />} />
             <Route path="/curriculum/shelves/:shelfId" element={<BookshelfView />} />
             <Route path="/curriculum/:id" element={<TextbookOverview />} />
           </Route>
@@ -272,6 +281,9 @@ function App() {
             <Route path="/search" element={<SearchResults />} />
             <Route path="/flashcards" element={<FlashcardDashboard />} />
             <Route path="/shop" element={<Shop />} />
+            {/* Nạp GGCoin: trang của cổng thử nghiệm và trang cổng đưa về sau khi thanh toán */}
+            <Route path="/checkout/:orderCode" element={<TopUpCheckout />} />
+            <Route path="/topup/result" element={<TopUpResult />} />
             <Route path="/practice-tests" element={<ExamList />} />
             <Route path="/exams" element={<Navigate to="/practice-tests" replace />} />
             <Route path="/exams/create" element={<CreateExam />} />
@@ -304,6 +316,7 @@ function App() {
         {/* Liên kết cũ hoặc gõ sai địa chỉ: về trang chủ thay vì màn hình trắng */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </Suspense>
       </UserSettingsProvider>
     </BrowserRouter>
   );

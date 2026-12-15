@@ -1,4 +1,6 @@
-import { useCallback, useState } from "react";
+import { useCallback, useState, useEffect } from "react";
+import { AD_PLACEMENTS } from "../../ads/adConfig";
+import { showInterstitial } from "../../ads/interstitial";
 import toast from "react-hot-toast";
 import { Link } from "react-router-dom";
 import { ChevronRight, FileText, Lightbulb, PanelLeftOpen } from "lucide-react";
@@ -54,6 +56,11 @@ function SolutionButtons({ lessons, onOpen }) {
 function BookWorkspace() {
   const reader = useBookReader();
   const { book, units, unit, lesson, mode } = reader;
+  // Mở chế độ xem sách PDF (từ mục lục hay từ nút đổi chế độ)
+  const pdfOpen = mode === "pdf" && Boolean(book?.pdfUrl);
+  useEffect(() => {
+    if (pdfOpen) showInterstitial(AD_PLACEMENTS.bookOpen);
+  }, [pdfOpen]);
   const [tocOpen, setTocOpen] = useState(() => window.matchMedia(WIDE_SCREEN).matches);
   const [lastPage, setLastPage] = useState(0);
   const { content, error, retry } = useLessonContent(book?.id, mode === "solution" ? lesson?.id : null);

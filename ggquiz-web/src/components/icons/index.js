@@ -25,6 +25,9 @@ export const CalendarPlus = styled(valorant.CalendarAddIcon, lucide.CalendarPlus
 export const ChevronsLeft = styled(valorant.ChevronsLeftIcon, lucide.ChevronsLeft);
 export const ChevronsRight = styled(valorant.ChevronsRightIcon, lucide.ChevronsRight);
 export const CircleHelp = styled(valorant.QuestionIcon, lucide.CircleHelp);
+// Chỉ số trên thẻ học liệu: lượt hoàn thành (cờ đích) và số chặng của hành trang
+export const Completed = styled(valorant.CompletedIcon, lucide.Flag);
+export const Stages = styled(valorant.StagesIcon, lucide.Route);
 export const Compass = styled(valorant.CompassIcon, lucide.Compass);
 export const ClipboardCheck = styled(valorant.PracticeIcon, lucide.ClipboardCheck);
 export const Clock = styled(valorant.ClockIcon, lucide.Clock);

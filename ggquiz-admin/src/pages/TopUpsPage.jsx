@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Button, Card, Input, Modal, Popconfirm, Select, Space, Table, Tag, Typography } from "antd";
+import { Alert, Button, Card, Input, Modal, Popconfirm, Select, Space, Table, Tabs, Tag, Typography } from "antd";
 import dayjs from "dayjs";
 import api, { getApiErrorMessage } from "../api/client";
+import PaymentOrdersPanel from "../components/PaymentOrdersPanel";
 import UserIdentityBadge from "../components/UserIdentityBadge";
 import { runAction } from "../utils/runAction";
 
@@ -12,7 +13,10 @@ const STATUS = {
 };
 const number = (value) => Number(value || 0).toLocaleString("vi-VN");
 
-/** Yêu cầu nạp GGCoin bằng chuyển khoản QR: đối chiếu rồi duyệt hoặc từ chối. */
+/**
+ * Nạp GGCoin: đơn qua cổng thanh toán (tự cộng khi webhook xác nhận) và, ở thẻ riêng, các yêu cầu chuyển khoản
+ * thủ công còn sót từ trước khi có cổng (đối chiếu rồi duyệt hoặc từ chối).
+ */
 export default function TopUpsPage() {
   const [rows, setRows] = useState([]);
   const [total, setTotal] = useState(0);
@@ -63,11 +67,21 @@ export default function TopUpsPage() {
         Nạp GGCoin
       </Typography.Title>
       <Typography.Paragraph type="secondary">
-        Đối chiếu số tiền và nội dung chuyển khoản trên ứng dụng ngân hàng, rồi duyệt để cộng GGCoin.
-        {pendingCount ? ` Đang có ${pendingCount} yêu cầu chờ xử lý.` : ""}
+        Người dùng thanh toán qua cổng; GGCoin được cộng tự động khi cổng gửi webhook có chữ ký hợp lệ.
       </Typography.Paragraph>
-      {error ? <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} /> : null}
       <Card className="page-card">
+        <Tabs
+          items={[
+            { key: "orders", label: "Đơn thanh toán", children: <PaymentOrdersPanel /> },
+            {
+              key: "legacy",
+              label: pendingCount ? `Chuyển khoản cũ (${pendingCount})` : "Chuyển khoản cũ",
+              children: (
+                <>
+        <Typography.Paragraph type="secondary">
+          Yêu cầu gửi trước khi có cổng thanh toán: đối chiếu số tiền và nội dung chuyển khoản rồi duyệt hoặc từ chối.
+        </Typography.Paragraph>
+        {error ? <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} /> : null}
         <Space wrap style={{ marginBottom: 16 }}>
           <Select
             allowClear
@@ -166,6 +180,11 @@ export default function TopUpsPage() {
                 ) : (
                   <Typography.Text type="secondary">Đã xử lý</Typography.Text>
                 ),
+            },
+          ]}
+        />
+                </>
+              ),
             },
           ]}
         />

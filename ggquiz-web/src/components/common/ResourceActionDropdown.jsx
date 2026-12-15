@@ -33,7 +33,7 @@ const DELETE_COPY = {
   bookshelf: {
     get title() { return t("Xóa kệ sách?"); },
     get warning() {
-      return t("Kệ sách sẽ bị xóa. Các sách điện tử bên trong không bị xóa, chỉ rời khỏi kệ.");
+      return t("Kệ sách sẽ bị xóa. Các sách bên trong không bị xóa, chỉ rời khỏi kệ.");
     },
   },
 };

@@ -1,8 +1,9 @@
-// Kệ sách của Thư viện Hogwarts: mỗi kệ gom nhiều Sách điện tử (Textbook)
+// Kệ sách của Thư viện Hogwarts: mỗi kệ gom nhiều Sách (Textbook)
 const prisma = require("./prisma");
 const { HttpError, parseId } = require("./httpError");
 const { clean, requireText } = require("./fields");
 const { withSaved } = require("./librarySaveService");
+const { recentViewIds } = require("./resourceEventService");
 const { READABLE_TEXTBOOK } = require("./visibility");
 
 const BY_ORDER = [{ order: "asc" }, { id: "asc" }];
@@ -45,13 +46,17 @@ async function listLibrary(viewerId) {
       orderBy: { createdAt: "desc" },
     }),
   ]);
+  // Sách trong kệ và sách lẻ cùng cần trạng thái đã lưu: hỏi một lần cho tất cả
+  const books = await withSaved(viewerId, "textbook", [...shelves.flatMap((shelf) => shelf.books), ...unshelved]);
+  const byId = new Map(books.map((book) => [book.id, book]));
+  const marked = (list) => list.map((book) => byId.get(book.id));
   return {
     shelves: await withSaved(
       viewerId,
       "bookshelf",
-      shelves.map((shelf) => ({ ...presentShelf(shelf), bookCount: shelf.books.length }))
+      shelves.map((shelf) => ({ ...presentShelf(shelf), books: marked(shelf.books), bookCount: shelf.books.length }))
     ),
-    unshelved,
+    unshelved: marked(unshelved),
   };
 }
 
@@ -80,6 +85,35 @@ async function listSaved(viewerId) {
     })),
     books: bookSaves.map(({ textbook }) => ({ ...textbook, isSaved: true })),
   };
+}
+
+/** Kệ và sách người xem đã mở, mở gần nhất đứng trước. Học liệu đã bị ẩn thì không hiện. */
+async function listRecent(viewerId) {
+  const [shelfIds, bookIds] = await Promise.all([
+    recentViewIds(viewerId, "bookshelf"),
+    recentViewIds(viewerId, "textbook"),
+  ]);
+  const [shelves, books] = await Promise.all([
+    prisma.bookshelf.findMany({
+      where: { id: { in: shelfIds }, isPublished: true },
+      include: { books: { where: { isPublished: true }, orderBy: { createdAt: "desc" } } },
+    }),
+    prisma.textbook.findMany({ where: { id: { in: bookIds }, ...READABLE_TEXTBOOK } }),
+  ]);
+  // findMany không giữ thứ tự của `in` nên xếp lại theo lần mở
+  const inViewOrder = (ids, rows) => {
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    return ids.map((id) => byId.get(id)).filter(Boolean);
+  };
+  const [savedShelves, savedBooks] = await Promise.all([
+    withSaved(
+      viewerId,
+      "bookshelf",
+      inViewOrder(shelfIds, shelves).map((shelf) => ({ ...presentShelf(shelf), bookCount: shelf.books.length }))
+    ),
+    withSaved(viewerId, "textbook", inViewOrder(bookIds, books)),
+  ]);
+  return { shelves: savedShelves, books: savedBooks };
 }
 
 /* ---------- Biên soạn ---------- */
@@ -125,4 +159,4 @@ async function remove(shelfId) {
   await prisma.bookshelf.delete({ where: { id: shelf.id } });
 }
 
-module.exports = { listLibrary, listSaved, listAll, create, update, move, remove, requireShelf };
+module.exports = { listLibrary, listSaved, listRecent, listAll, create, update, move, remove, requireShelf };

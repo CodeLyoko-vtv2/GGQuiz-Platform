@@ -84,6 +84,11 @@ function riffle(ctx, { from, to, volume, count = 5, step = 0.042 }) {
 
 const SOUNDS = {
   valorant: {
+    // Thông báo mới: hai nhịp radar ngắn
+    notify: (ctx) => {
+      tone(ctx, { from: 1320, duration: 0.07, type: "square", volume: 0.03 });
+      tone(ctx, { at: 0.1, from: 1760, duration: 0.09, type: "square", volume: 0.028 });
+    },
     hover: (ctx) => tone(ctx, { from: 2100, to: 1700, duration: 0.035, type: "square", volume: 0.024 }),
     click: (ctx) => {
       noise(ctx, { duration: 0.03, volume: 0.225, from: 3200, q: 2 });
@@ -148,6 +153,11 @@ const SOUNDS = {
     },
   },
   fantasy: {
+    // Thông báo mới: chuông pha lê hai tiếng
+    notify: (ctx) => {
+      tone(ctx, { from: 1568, duration: 0.5, volume: 0.03 });
+      tone(ctx, { at: 0.12, from: 2093, duration: 0.6, volume: 0.028 });
+    },
     hover: (ctx) => tone(ctx, { from: 1320, duration: 0.09, volume: 0.032 }),
     click: (ctx) => {
       noise(ctx, { duration: 0.05, volume: 0.3, type: "lowpass", from: 900 });
@@ -213,7 +223,7 @@ const SOUNDS = {
 
 /**
  * name: "hover" | "click" | "unlock" | "open" | "close" | "fan" | "fold" | "peek" | "slide" | "unroll" | "dive"
- *       | "known" | "learning" | "complete"
+ *       | "known" | "learning" | "complete" | "notify"
  */
 export function playUiSound(name) {
   try {

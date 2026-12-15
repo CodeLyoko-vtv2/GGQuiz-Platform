@@ -51,11 +51,15 @@ function useStageSize() {
   return [ref, size];
 }
 
-function PageJump({ page, numPages, onPageChange }) {
-  // null: không đang sửa, ô hiện trang hiện tại; "": người dùng vừa xóa hết để gõ số mới
+/**
+ * Ô số trang. Đang mở đôi thì ghi cả hai trang ("4 - 5"); gõ một số bất kỳ thì sách mở tới đúng cặp chứa nó.
+ */
+function PageJump({ page, open, numPages, onPageChange }) {
+  // null: không đang sửa, ô hiện (các) trang đang mở; "": người dùng vừa xóa hết để gõ số mới
   const [draft, setDraft] = useState(null);
+  const shown = draft ?? open.join(" - ");
   const commit = () => {
-    if (draft) onPageChange(Number(draft));
+    if (draft && Number(draft) !== page) onPageChange(Number(draft));
     setDraft(null);
   };
 
@@ -73,11 +77,16 @@ function PageJump({ page, numPages, onPageChange }) {
         id="book-page"
         name="page"
         inputMode="numeric"
-        value={draft ?? String(page)}
-        onFocus={(event) => event.target.select()}
+        value={shown}
+        onFocus={(event) => {
+          const input = event.target;
+          setDraft(String(page));
+          requestAnimationFrame(() => input.select());
+        }}
         onChange={(event) => setDraft(event.target.value.replace(/\D/g, ""))}
         onBlur={commit}
-        className="w-14 border border-gg-border px-1.5 py-1 text-center text-sm outline-none focus:border-gg-accent"
+        style={{ width: `${Math.max(4, shown.length + 2)}ch` }}
+        className="box-content border border-gg-border px-1.5 py-1 text-center text-sm outline-none focus:border-gg-accent"
       />
       <span className="text-gg-muted tabular-nums">/ {numPages || "…"}</span>
     </form>
@@ -180,7 +189,7 @@ function BookPdfViewer({ pdfUrl, page, numPages, zoom, onLoad, onPageChange, onZ
                 onPageChange={onPageChange}
               />
             ) : (
-              <ThematicLoader label={t("Đang tải sách điện tử...")} />
+              <ThematicLoader label={t("Đang tải sách...")} />
             )}
           </div>
         </div>
@@ -199,7 +208,7 @@ function BookPdfViewer({ pdfUrl, page, numPages, zoom, onLoad, onPageChange, onZ
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
-          <PageJump page={page} numPages={total} onPageChange={onPageChange} />
+          <PageJump page={current} open={open} numPages={total} onPageChange={onPageChange} />
           <button
             type="button"
             onClick={() => bookRef.current?.next()}

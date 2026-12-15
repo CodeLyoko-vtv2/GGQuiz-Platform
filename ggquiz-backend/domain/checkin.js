@@ -1,16 +1,24 @@
-// Điểm danh, chuỗi ngày liên tiếp và phần thưởng trong rương. Hàm thuần túy; `pick(n)` trả số
-// nguyên ngẫu nhiên từ 0 đến n-1 để có thể thử bằng số định sẵn.
+// Điểm danh, chuỗi ngày liên tiếp và phần thưởng trong rương. Hàm thuần túy (test/checkin.test.js);
+// `pick(n)` trả số nguyên ngẫu nhiên từ 0 đến n-1 để có thể thử bằng số định sẵn.
+//
+// Kinh tế "cày cuốc": điểm danh chỉ cho ít GGCoin, vật phẩm hiếm (Chìa khóa, trứng hiếm) rơi với tỉ lệ thấp.
+// Học chăm và có chút may mắn vẫn tích được, còn muốn nhanh thì nạp GGCoin hoặc mua gói VIP.
 
-const DAILY_COIN = 50;
+const DAILY_COIN = 15;
 // Chuỗi quay vòng: hết 21 ngày thì các mốc rương bắt đầu lại, chuỗi vẫn đếm tiếp
 const CYCLE_DAYS = 21;
 const MILESTONES = { 5: "day5", 12: "day12", 21: "day21" };
 const CHEST_KINDS = ["day5", "day12", "day21", "birthday"];
 const MULTIPLIERS = [1.5, 1.75, 2];
 
-// Nở trúng trợ thủ đã có (hoặc đã có đủ mọi trợ thủ) thì quy đổi
-const DUPLICATE_REWARD = { coin: 400, shards: 2 };
-const BIRTHDAY_REWARD = { coin: DAILY_COIN * 2, shards: 3 };
+// Tỉ lệ rơi tính trên 1000 lượt
+const DROP_RATES = {
+  day12: { key: 60 },
+  day21: { key: 120, rareEgg: 100 },
+  birthday: { key: 150 },
+};
+const BIRTHDAY_COIN = 100;
+const roll = (perMille, pick) => pick(1000) < perMille;
 
 /** Chuỗi mới khi điểm danh; `yesterday` là ngày lịch liền trước ngày đang điểm danh. */
 const nextStreak = (streak, lastDay, yesterday) => (lastDay && lastDay === yesterday ? streak + 1 : 1);
@@ -33,13 +41,22 @@ function isBirthday(dateOfBirth, day) {
   return day.slice(5) === (born === "02-29" && !leap ? "02-28" : born);
 }
 
-/** Phần thưởng của một rương (chưa gồm trợ thủ của Rương Sinh Nhật). */
+/**
+ * Phần thưởng của một rương: { coin, keys, eggs: { common?, rare? } }. Rương 21 ngày luôn có một quả
+ * trứng (thường; hiếm khi may mắn), Rương Sinh Nhật luôn có một quả trứng thường.
+ */
 function rollChest(kind, pick) {
-  if (kind === "birthday") return { ...BIRTHDAY_REWARD, eggs: 0 };
+  if (kind === "birthday") {
+    return { coin: BIRTHDAY_COIN, keys: roll(DROP_RATES.birthday.key, pick) ? 1 : 0, eggs: { common: 1 } };
+  }
+  const coin = Math.round(DAILY_COIN * MULTIPLIERS[pick(MULTIPLIERS.length)]);
+  if (kind === "day5") return { coin, keys: 0, eggs: {} };
+  if (kind === "day12") return { coin, keys: roll(DROP_RATES.day12.key, pick) ? 1 : 0, eggs: {} };
+  const rare = roll(DROP_RATES.day21.rareEgg, pick);
   return {
-    coin: Math.round(DAILY_COIN * MULTIPLIERS[pick(MULTIPLIERS.length)]),
-    shards: kind === "day5" ? 0 : 1 + pick(3),
-    eggs: kind === "day21" ? 1 : 0,
+    coin,
+    keys: roll(DROP_RATES.day21.key, pick) ? 1 : 0,
+    eggs: rare ? { rare: 1 } : { common: 1 },
   };
 }
 
@@ -47,7 +64,8 @@ module.exports = {
   DAILY_COIN,
   CYCLE_DAYS,
   CHEST_KINDS,
-  DUPLICATE_REWARD,
+  DROP_RATES,
+  BIRTHDAY_COIN,
   nextStreak,
   liveStreak,
   cycleDay,

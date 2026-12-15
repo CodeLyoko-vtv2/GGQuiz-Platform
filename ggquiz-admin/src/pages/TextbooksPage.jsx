@@ -10,7 +10,7 @@ import { GRADES } from "../domain/textbook";
 import useRemote from "../hooks/useRemote";
 import { runAction } from "../utils/runAction";
 
-/** Thẻ "Sách điện tử" của trang Thư viện Hogwarts. */
+/** Thẻ "Sách" của trang Thư viện Hogwarts. */
 export default function TextbooksPanel() {
   const navigate = useNavigate();
   const { isAdmin } = useAuth();
@@ -132,7 +132,7 @@ export default function TextbooksPanel() {
     <div>
       <Space style={{ width: "100%", justifyContent: "flex-end", marginBottom: 16 }} wrap>
         <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditing({ book: null })}>
-          Thêm sách điện tử
+          Thêm sách
         </Button>
       </Space>
 

@@ -6,13 +6,17 @@ export const ALL_GRADES = "Tất cả";
 export const GRADES = [...Array.from({ length: 12 }, (_, index) => `Lớp ${index + 1}`), "Khác"];
 export const GRADE_FILTERS = [ALL_GRADES, ...GRADES];
 
+// Loại sách lưu ở Textbook.subtitle
+export const ALL_TYPES = "Tất cả";
+export const BOOK_TYPE_FILTERS = [ALL_TYPES, "Sách học sinh", "Sách bài tập", "Tài liệu"];
+
 const gradeRank = (grade) => {
   const index = GRADES.indexOf(grade);
   return index < 0 ? GRADES.length : index;
 };
 
-/** Lọc theo khối lớp và tên (không phân biệt dấu), xếp theo khối rồi tên. */
-export function filterBooks(books, { grade = ALL_GRADES, query = "" } = {}) {
+/** Lọc theo khối lớp, loại sách và tên (không phân biệt dấu), xếp theo khối rồi tên. */
+export function filterBooks(books, { grade = ALL_GRADES, type = ALL_TYPES, query = "" } = {}) {
   const fold = (value) =>
     String(value || "")
       .normalize("NFD")
@@ -22,6 +26,7 @@ export function filterBooks(books, { grade = ALL_GRADES, query = "" } = {}) {
   const needle = fold(query).trim();
   return books
     .filter((book) => grade === ALL_GRADES || book.grade === grade)
+    .filter((book) => type === ALL_TYPES || book.subtitle === type)
     .filter((book) => !needle || fold(book.title).includes(needle))
     .sort((a, b) => gradeRank(a.grade) - gradeRank(b.grade) || a.title.localeCompare(b.title, "vi"));
 }

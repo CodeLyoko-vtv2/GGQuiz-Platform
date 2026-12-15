@@ -9,15 +9,15 @@ const CHESTS = [
   { name: "birthday", label: "Rương Sinh Nhật" },
 ];
 
-/** Tặng GGCoin, mảnh chìa khóa hoặc rương cho một người dùng; cộng ngay. */
+/** Tặng GGCoin, Chìa khóa hoặc rương cho một người dùng; cộng ngay. */
 export default function GiftModal({ user, onClose, onDone }) {
   const [form] = Form.useForm();
   const [saving, setSaving] = useState(false);
 
   const submit = async (values) => {
     const chests = Object.fromEntries(CHESTS.map(({ name }) => [name, values[name] || 0]));
-    const body = { coin: values.coin || 0, shards: values.shards || 0, chests, note: values.note || "" };
-    if (!body.coin && !body.shards && !Object.values(chests).some(Boolean)) {
+    const body = { coin: values.coin || 0, keys: values.keys || 0, chests, note: values.note || "" };
+    if (!body.coin && !body.keys && !Object.values(chests).some(Boolean)) {
       message.warning("Nhập ít nhất một phần quà");
       return;
     }
@@ -44,7 +44,7 @@ export default function GiftModal({ user, onClose, onDone }) {
       onOk={form.submit}
       onCancel={onClose}
     >
-      <Form form={form} layout="vertical" onFinish={submit} initialValues={{ coin: 0, shards: 0 }}>
+      <Form form={form} layout="vertical" onFinish={submit} initialValues={{ coin: 0, keys: 0 }}>
         <Row gutter={12}>
           <Col span={12}>
             <Form.Item name="coin" label="Số GGCoin">
@@ -52,8 +52,8 @@ export default function GiftModal({ user, onClose, onDone }) {
             </Form.Item>
           </Col>
           <Col span={12}>
-            <Form.Item name="shards" label="Mảnh Chìa Khóa">
-              <InputNumber min={0} max={1000} precision={0} style={{ width: "100%" }} />
+            <Form.Item name="keys" label="Chìa khóa (mở trò chơi)">
+              <InputNumber min={0} max={100} precision={0} style={{ width: "100%" }} />
             </Form.Item>
           </Col>
           {CHESTS.map(({ name, label }) => (

@@ -41,6 +41,8 @@ exports.addFolderItem = handle(async (req) => ({
 
 exports.getSavedFolders = handle(async (req) => ({ folders: await folders.listSaved(req.user.id) }));
 
+exports.getRecentFolders = handle(async (req) => ({ folders: await folders.listRecent(req.user.id) }));
+
 exports.toggleSaveFolder = handle(async (req) => folders.toggleSave(req.user.id, req.params.id));
 
 exports.removeFolderItem = handle(async (req) => {

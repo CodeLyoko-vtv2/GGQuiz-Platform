@@ -21,14 +21,14 @@ router.get("/stats", ...staff, admin.stats);
 
 router.post("/upload", ...staff, uploadSingleFile, uploadController.uploadFile);
 
-// Thư viện Hogwarts: kệ sách chứa các sách điện tử
+// Thư viện Hogwarts: kệ sách chứa các cuốn sách
 router.get("/bookshelves", ...staff, bookshelves.list);
 router.post("/bookshelves", ...staff, bookshelves.create);
 router.put("/bookshelves/:id", ...staff, bookshelves.update);
 router.post("/bookshelves/:id/move", ...staff, bookshelves.move);
 router.delete("/bookshelves/:id", ...admins, bookshelves.remove);
 
-// Sách điện tử: sách -> Unit -> tiểu mục -> bài tập
+// Sách: sách -> Unit -> tiểu mục -> bài tập
 router.get("/textbooks", ...staff, curriculum.listTextbooks);
 router.post("/textbooks", ...staff, curriculum.createTextbook);
 router.get("/textbooks/:id", ...staff, curriculum.getTextbook);
@@ -63,6 +63,7 @@ router.get("/evidence/:name", ...admins, support.getEvidence);
 
 // GGCoin: duyệt chuyển khoản nạp tiền và tặng quà
 router.get("/top-ups", ...admins, economy.listTopUps);
+router.get("/payments", ...admins, economy.listPayments);
 router.post("/top-ups/:id/approve", ...admins, economy.approveTopUp);
 router.post("/top-ups/:id/reject", ...admins, economy.rejectTopUp);
 router.post("/users/:id/gift", ...admins, economy.gift);

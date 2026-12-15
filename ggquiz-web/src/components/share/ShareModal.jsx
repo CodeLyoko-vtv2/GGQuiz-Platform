@@ -28,8 +28,8 @@ const SHARE_TYPES = {
     path: (id) => `/exams/${id}`,
   },
   textbook: {
-    get heading() { return t("Chia sẻ sách điện tử này"); },
-    get noun() { return t("sách điện tử"); },
+    get heading() { return t("Chia sẻ sách này"); },
+    get noun() { return t("sách"); },
     path: (id) => `/curriculum/${id}`,
   },
   bookshelf: {

@@ -29,7 +29,7 @@ const KINDS = {
     const to = range?.to ?? item.totalPages;
     return {
       icon: BookOpen,
-      label: range && to ? t("Sách điện tử: Tr. {from}–{to}", { from: range.from, to }) : t("Sách điện tử"),
+      label: range && to ? t("Sách: Tr. {from}–{to}", { from: range.from, to }) : t("Sách"),
       detail: range ? item.description : t("Cả cuốn sách"),
     };
   },

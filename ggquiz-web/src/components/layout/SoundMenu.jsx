@@ -25,7 +25,7 @@ function SoundMenu() {
         aria-label={label}
         aria-haspopup="true"
         aria-expanded={open}
-        className="rounded-lg flex h-10 w-10 items-center justify-center border border-gg-accent/30 text-gg-text transition hover:border-gg-accent"
+        className="gg-topbtn"
       >
         {silent ? <VolumeX className="h-5 w-5 text-gg-muted" /> : <Volume2 className="h-5 w-5" />}
       </button>

@@ -249,6 +249,23 @@
   transform: translateY(-4px);
 }
 
+.gg-packcard__hit[data-foot] { padding-bottom: 2.75rem; }
+
+/* Chân thẻ: người tạo bên trái, "Xem chi tiết" bên phải; chỉ tên người tạo bấm được */
+.gg-packcard__foot {
+  position: absolute;
+  right: 1rem;
+  bottom: 0.875rem;
+  left: 1rem;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+.gg-packcard__foot a { pointer-events: auto; }
+
 .gg-packcard__menu {
   position: absolute;
   top: 0.5rem;

@@ -45,9 +45,21 @@ model User {
   premiumUntil         DateTime?
   // Cửa hàng (domain/shop.js): tính năng đã mở khóa và gói VIP đã mua, vật phẩm đang có
   unlockedFeatures     String[]                 @default([])
+  // Mảnh chìa khóa đã bỏ: số mảnh còn lại được đổi sang gameKeys ở lần tải ví kế tiếp (domain/shop.js)
   keyShards            Int                      @default(0)
+  // Chìa khóa mở trò chơi, một chìa một trò
+  gameKeys             Int                      @default(0)
+  // Trứng trợ thủ theo bậc: companionEggs là trứng thường (domain/incubation.js)
   companionEggs        Int                      @default(0)
+  rareEggs             Int                      @default(0)
+  legendaryEggs        Int                      @default(0)
+  // Số máy ấp kiểu cũ (không có độ bền): đổi thành UserIncubator ở lần tải ví kế tiếp
   incubators           Int                      @default(0)
+  // Vật phẩm trang trí đã có (domain/cosmetics.js) và đồ đang mặc { frame, pedestal, accessory }
+  cosmetics            String[]                 @default([])
+  equippedCosmetics    Json?
+  // Đã yêu cầu xóa tài khoản: quá 7 ngày thì xóa hẳn, đăng nhập lại trước đó là khôi phục
+  deletionRequestedAt  DateTime?
   // Điểm danh (domain/checkin.js); ngày lịch "YYYY-MM-DD" theo giờ Việt Nam
   checkInStreak        Int                      @default(0)
   lastCheckInDate      String?
@@ -94,6 +106,9 @@ model User {
   roleplaySessions RoleplaySession[]
   bookshelfSaves   BookshelfSave[]
   textbookSaves    TextbookSave[]
+  incubatorRows    UserIncubator[]
+  incubations      Incubation[]
+  paymentOrders    PaymentOrder[]
 
   // Đúng thứ tự của bảng xếp hạng người học (services/playerRankService.js)
   @@index([xp(sort: Desc), displayName, id])
@@ -274,6 +289,73 @@ model CheckIn {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, day])
+}
+
+// Máy ấp trứng: mỗi lần đặt trứng trừ một lượt, hết lượt thì máy hỏng (domain/incubation.js)
+model UserIncubator {
+  id          Int          @id @default(autoincrement())
+  userId      Int
+  usesLeft    Int          @default(3)
+  createdAt   DateTime     @default(now())
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  incubations Incubation[]
+
+  @@index([userId])
+}
+
+// Một lượt ấp trứng. status: incubating | hatched | dead; "ngày" là ngày lịch giờ Việt Nam
+model Incubation {
+  id          Int            @id @default(autoincrement())
+  userId      Int
+  incubatorId Int?
+  // common | rare | legendary
+  tier        String
+  startDay    String
+  cared       Int            @default(0)
+  lastCareDay String?
+  status      String         @default("incubating")
+  result      Json?
+  createdAt   DateTime       @default(now())
+  finishedAt  DateTime?
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  incubator   UserIncubator? @relation(fields: [incubatorId], references: [id], onDelete: SetNull)
+
+  @@index([userId, status])
+  @@index([incubatorId, status])
+}
+
+// Đơn nạp GGCoin qua cổng thanh toán (services/payments). Chỉ đổi pending → paid một lần nên không cộng trùng.
+model PaymentOrder {
+  id          Int       @id @default(autoincrement())
+  // Mã đơn gửi sang cổng (chuỗi số, PayOS yêu cầu số nguyên)
+  orderCode   String    @unique
+  userId      Int
+  packId      String
+  amount      Int
+  // Tổng GGCoin sẽ cộng = coin gốc + bonus gói + bonus nạp đầu
+  coin        Int
+  bonus       Int       @default(0)
+  firstBonus  Int       @default(0)
+  provider    String
+  // pending | paid | cancelled | expired | failed
+  status      String    @default("pending")
+  checkoutUrl String?
+  providerRef String?
+  paidAt      DateTime?
+  expiresAt   DateTime
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@index([status, createdAt])
+}
+
+// Sự kiện webhook đã nhận (mã của cổng): nhận lại lần nữa thì bỏ qua
+model PaymentEvent {
+  id        String   @id
+  orderCode String
+  createdAt DateTime @default(now())
 }
 
 // Rương trong túi đồ. kind: day5 | day12 | day21 | birthday. openedAt null là chưa mở.

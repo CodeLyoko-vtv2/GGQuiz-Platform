@@ -18,6 +18,7 @@ import {
 import useNow from "../../hooks/useNow";
 import { clockLabel } from "../../utils/countdown";
 import { playFx } from "../../utils/fxSounds";
+import { equippedOf } from "../../domain/cosmetics";
 import { intlLocale, t } from "../../i18n";
 import ThematicLoader from "../common/ThematicLoader";
 import Coin from "../rewards/Coin";
@@ -25,6 +26,7 @@ import QuotaMeter from "./QuotaMeter";
 import CompanionArt from "./CompanionArt";
 import CompanionStage from "./CompanionStage";
 import FusionTab from "./FusionTab";
+import GattaiShow, { GATTAI_MS } from "./GattaiShow";
 import HatchTab from "./HatchTab";
 import Stars from "./Stars";
 
@@ -34,7 +36,6 @@ const TABS = [
   { id: "power", get label() { return t("Cường hóa"); } },
   { id: "fusion", get label() { return t("Dung hợp"); } },
 ];
-const FUSION_MS = 1900;
 const SECTIONS = [
   { id: "pets", get label() { return t("Trợ thủ"); } },
   { id: "hatch", get label() { return t("Ấp Trứng"); } },
@@ -48,25 +49,11 @@ function Price({ children }) {
   );
 }
 
-/** Nguyên liệu xoáy vào tâm, tụ thành quả cầu rồi nổ. */
-function FusionShow({ parts }) {
-  return (
-    <div className="gg-fusion" aria-hidden="true">
-      {parts.map((part, index) => (
-        <span key={part.id} className="gg-fusion__part" style={{ "--angle": `${(360 / parts.length) * index}deg` }}>
-          <CompanionArt art={companionArt(part)} className="h-20 w-32" />
-        </span>
-      ))}
-      <span className="gg-fusion__orb" />
-      <span className="gg-fusion__burst" />
-    </div>
-  );
-}
-
 /** Popup quản lý trợ thủ linh thú: chi tiết và nâng cấp bên trái, danh sách bên phải. */
 function CompanionHub({ onChat, onTalk }) {
   const { data, setData, reload, hubOpen, hubTab, closeHub } = useCompanions();
-  const { refreshUser } = useUserSettings();
+  const { user, refreshUser, applyUser } = useUserSettings();
+  const accessory = equippedOf(user).accessory;
   const [selectedId, setSelectedId] = useState(null);
   const [tab, setTab] = useState("level");
   const [section, setSection] = useState("pets");
@@ -94,7 +81,8 @@ function CompanionHub({ onChat, onTalk }) {
 
   const companions = data?.companions || [];
   const shop = data?.shop || [];
-  const ggCoin = data?.ggCoin ?? 0;
+  // Số dư của tài khoản: thẻ Ấp Trứng ghi qua kinh tế chung, không qua bản tổng quan trợ thủ
+  const ggCoin = user?.ggCoin ?? data?.ggCoin ?? 0;
   // Khóa chọn: số là trợ thủ đang sở hữu, chuỗi là mã loài trong cửa hàng
   const selected =
     companions.find((item) => item.id === selectedId) ||
@@ -111,6 +99,7 @@ function CompanionHub({ onChat, onTalk }) {
     try {
       const next = await request();
       setData(next);
+      if (typeof next?.ggCoin === "number") applyUser({ ggCoin: next.ggCoin });
       setEffect(fx.effect);
       playFx(fx.sound);
       refreshUser();
@@ -143,8 +132,8 @@ function CompanionHub({ onChat, onTalk }) {
     setBusy(true);
     try {
       const next = await fuseCompanions(ids);
+      if (typeof next?.ggCoin === "number") applyUser({ ggCoin: next.ggCoin });
       setFusing(parts);
-      playFx("fusion");
       window.setTimeout(() => {
         setData(next);
         setSelectedId(next.fusedId);
@@ -152,7 +141,7 @@ function CompanionHub({ onChat, onTalk }) {
         setEffect("summon");
         setTab("level");
         setBusy(false);
-      }, FUSION_MS);
+      }, GATTAI_MS);
       refreshUser();
     } catch (error) {
       toast.error(getApiErrorMessage(error));
@@ -315,6 +304,7 @@ function CompanionHub({ onChat, onTalk }) {
                     effect={effect}
                     onEffectEnd={() => setEffect("")}
                     charged={chargedLeft > 0}
+                    accessory={accessory}
                   />
                 ) : (
                   <div className="gg-fxstage" data-art={SPECIES[selected.species]?.art} data-locked="">
@@ -322,7 +312,7 @@ function CompanionHub({ onChat, onTalk }) {
                     <CompanionArt art={SPECIES[selected.species]?.art} className="gg-fxstage__body" />
                   </div>
                 )}
-                {fusing ? <FusionShow parts={fusing} /> : null}
+                {fusing ? <GattaiShow parts={fusing} /> : null}
               </div>
 
               <div>
@@ -431,7 +421,7 @@ function CompanionHub({ onChat, onTalk }) {
                       className="gg-pet"
                     >
                       {item.isActive ? <span className="gg-pet__badge">{t("CHỦ CHIẾN")}</span> : null}
-                      <CompanionArt art={companionArt(item)} className="h-20 w-full" />
+                      <CompanionArt art={companionArt(item)} companion={item} accessory={accessory} className="h-20 w-full" />
                       <span className="text-sm font-bold text-gg-text">{item.name}</span>
                       <span className="font-mono text-xs text-gg-muted">
                         LV {item.effectiveLevel} · {item.stars}/{MAX_STARS}★

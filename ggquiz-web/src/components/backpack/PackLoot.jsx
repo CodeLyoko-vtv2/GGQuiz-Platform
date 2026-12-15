@@ -1,4 +1,4 @@
-/** Học liệu nhô lên khỏi miệng balo: thẻ bài, cuộn bí kíp, sách điện tử. Dùng chung cho hai dáng balo. */
+/** Học liệu nhô lên khỏi miệng balo: thẻ bài, cuộn bí kíp, sách. Dùng chung cho hai dáng balo. */
 export default function PackLoot() {
   return (
     <g className="gg-pack__loot">
@@ -13,7 +13,7 @@ export default function PackLoot() {
         <rect className="gg-pack__roll" x="88" y="30" width="32" height="8" rx="4" />
         <path className="gg-pack__ink-line" d="M98 46h12M98 53h12M98 60h8" />
       </g>
-      {/* Sách điện tử */}
+      {/* Sách */}
       <g transform="rotate(18 139 62)">
         <rect className="gg-pack__ebook" x="124" y="42" width="30" height="40" rx="3" />
         <rect className="gg-pack__screen" x="128" y="46" width="22" height="30" rx="1" />

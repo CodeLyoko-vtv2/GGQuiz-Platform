@@ -1,6 +1,6 @@
 /**
  * Tủ sách 2.5D của một kệ (styles/bookshelf.css): Fantasy là tủ gỗ cổ, Valorant là holo-rack dữ liệu.
- * Tủ vẽ sẵn 55 gáy sách; số gáy đầu tiên (đọc từ trái sang, từ tầng trên xuống) bằng số sách điện tử
+ * Tủ vẽ sẵn 55 gáy sách; số gáy đầu tiên (đọc từ trái sang, từ tầng trên xuống) bằng số sách
  * trong kệ là "sách thật": rê chuột thì cùng nghiêng 27.5° ra phía người xem. Chỉ để trang trí.
  */
 

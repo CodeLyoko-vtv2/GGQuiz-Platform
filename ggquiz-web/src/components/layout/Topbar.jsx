@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
-import { Bell, Compass, Menu, Palette, Search, Shop } from "../icons";
-import { usePlannerNotifications } from "../../context/PlannerNotificationsContext";
+import { Compass, Menu, Palette, Search, Shop } from "../icons";
 import { useUserSettings } from "../../context/UserSettingsContext";
 import CoinChip from "../rewards/CoinChip";
+import TopUpButton from "../rewards/TopUpButton";
+import ThemeToggle from "../common/ThemeToggle";
+import NotificationBell from "./NotificationBell";
 import AvatarMark from "../profile/AvatarMark";
 import ProfileDropdown from "../profile/ProfileDropdown";
 import useUiStyle from "../../hooks/useUiStyle";
@@ -21,23 +23,15 @@ function Topbar({
   const navigate = useNavigate();
   const { user } = useUserSettings();
   const [profileOpen, setProfileOpen] = useState(false);
-  const [bellOpen, setBellOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const { uiStyle, toggleUiStyle } = useUiStyle();
   const nextStyleName = uiStyleLabel(otherUiStyle(uiStyle));
   const profileRef = useRef(null);
-  const bellRef = useRef(null);
-  const plannerNotes = usePlannerNotifications();
-  const unreadCount = plannerNotes?.unreadCount || 0;
-  const notifications = plannerNotes?.notifications || [];
 
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (profileRef.current && !profileRef.current.contains(event.target)) {
         setProfileOpen(false);
-      }
-      if (bellRef.current && !bellRef.current.contains(event.target)) {
-        setBellOpen(false);
       }
     };
 
@@ -85,7 +79,9 @@ function Topbar({
         </div>
       </div>
 
+      {/* Thứ tự: Nạp GGCoin → số dư → Cửa hàng → Hướng dẫn → Âm thanh → Sáng/Tối → Phong cách → Thông báo → Ảnh đại diện */}
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <TopUpButton compact={aiOpen} />
         {/* Khung trợ thủ chiếm bớt chiều ngang nên khi mở thì chỉ màn hình rộng mới đủ chỗ cho số dư */}
         <CoinChip compact={aiOpen} />
 
@@ -103,94 +99,40 @@ function Topbar({
         </NavLink>
 
         <div className="flex items-center gap-1.5 sm:gap-2" data-tour="appearance">
-          {/* Đổi nhanh Valorant ↔ Fantasy từ mọi trang */}
-          <button
-            type="button"
-            data-sfx="hover"
-            onClick={toggleUiStyle}
-            title={t("Chuyển sang phong cách {name}", { name: nextStyleName })}
-            aria-label={t("Chuyển sang phong cách {name}", { name: nextStyleName })}
-            // Điện thoại: đổi phong cách trong menu ảnh đại diện
-            className="rounded-lg flex h-10 w-10 items-center justify-center border border-gg-accent/30 text-gg-text transition hover:border-gg-accent max-sm:hidden"
-          >
-            <Palette className="h-5 w-5" />
-          </button>
-
-          <button
-            type="button"
-            data-sfx="hover"
-            onClick={() => startTour("global")}
-            title={t("Hướng dẫn sử dụng trang web")}
-            aria-label={t("Hướng dẫn sử dụng trang web")}
-            className="rounded-lg flex h-10 w-10 items-center justify-center border border-gg-accent/30 text-gg-text transition hover:border-gg-accent max-sm:hidden"
-          >
-            <Compass className="h-5 w-5" />
-          </button>
+          {/* Ẩn trên điện thoại bằng thẻ bọc: .gg-topbtn / .gg-daynight không thuộc layer nên thắng max-sm:hidden */}
+          <span className="flex max-sm:hidden">
+            <button
+              type="button"
+              data-sfx="hover"
+              onClick={() => startTour("global")}
+              title={t("Hướng dẫn sử dụng trang web")}
+              aria-label={t("Hướng dẫn sử dụng trang web")}
+              className="gg-topbtn"
+            >
+              <Compass className="h-5 w-5" />
+            </button>
+          </span>
 
           <SoundMenu />
+
+          {/* Điện thoại: đổi chế độ và phong cách trong Cài đặt → Giao diện */}
+          <span className="flex items-center gap-1.5 max-sm:hidden sm:gap-2">
+            <ThemeToggle />
+
+            <button
+              type="button"
+              data-sfx="hover"
+              onClick={toggleUiStyle}
+              title={t("Chuyển sang phong cách {name}", { name: nextStyleName })}
+              aria-label={t("Chuyển sang phong cách {name}", { name: nextStyleName })}
+              className="gg-topbtn"
+            >
+              <Palette className="h-5 w-5" />
+            </button>
+          </span>
         </div>
 
-        <div className="relative" ref={bellRef}>
-          <button
-            type="button"
-            aria-label={t("Thông báo")}
-            onClick={() => {
-              setBellOpen((open) => !open);
-              if (typeof Notification !== "undefined" && Notification.permission === "default") {
-                Notification.requestPermission().catch(() => {});
-              }
-            }}
-            className="rounded-lg relative flex h-10 w-10 items-center justify-center border border-gg-accent/30 text-gg-text hover:border-gg-accent"
-          >
-            <Bell className="h-5 w-5" />
-            {unreadCount > 0 ? (
-              <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-gg-accent px-1 text-[10px] font-bold text-gg-on-accent">
-                {unreadCount > 9 ? "9+" : unreadCount}
-              </span>
-            ) : null}
-          </button>
-          {bellOpen ? (
-            <div className="gg-menu absolute right-0 z-50 mt-2 w-80 overflow-hidden">
-              <div className="flex items-center justify-between border-b border-gg-accent/20 px-4 py-3">
-                <p className="font-display text-sm font-bold tracking-wide text-gg-text uppercase">{t("Thông báo")}</p>
-                {unreadCount > 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => plannerNotes?.markAllRead?.()}
-                    className="text-xs font-semibold text-blue-600 hover:underline"
-                  >
-                    {t("Đánh dấu đã đọc")}
-                  </button>
-                ) : null}
-              </div>
-              <div className="max-h-80 overflow-y-auto">
-                {notifications.length === 0 ? (
-                  <p className="px-4 py-8 text-center text-sm text-gray-400">
-                    {t("Chưa có thông báo")}
-                  </p>
-                ) : (
-                  notifications.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        plannerNotes?.markRead?.(item.id, item.source);
-                        setBellOpen(false);
-                        navigate(item.link || "/schedule");
-                      }}
-                      className={`block w-full border-b border-gray-50 px-4 py-3 text-left hover:bg-gray-50 ${
-                        item.read ? "opacity-70" : ""
-                      }`}
-                    >
-                      <p className="text-sm font-bold text-gray-900">{item.title}</p>
-                      <p className="mt-0.5 text-xs text-gray-500">{item.body}</p>
-                    </button>
-                  ))
-                )}
-              </div>
-            </div>
-          ) : null}
-        </div>
+        <NotificationBell />
 
         <div className="relative" ref={profileRef}>
           <button

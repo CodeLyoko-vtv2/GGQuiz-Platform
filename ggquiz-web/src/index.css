@@ -1,9 +1,11 @@
 @import "tailwindcss";
 @import "./styles/theme.css";
 @import "./styles/components.css";
+@import "./styles/boxes.css";
 @import "./styles/valorant.css";
 @import "./styles/fantasy.css";
 @import "./styles/bookshelf.css";
+@import "./styles/book3d.css";
 @import "./styles/deckStack.css";
 @import "./styles/examScroll.css";
 @import "./styles/hud.css";
@@ -16,6 +18,7 @@
 @import "./styles/assistantScroll.css";
 @import "./styles/breadSlice.css";
 @import "./styles/tour.css";
+@import "./styles/ads.css";
 @import "./styles/agents.css";
 @import "./styles/profileStage.css";
 @import "./styles/shop.css";
@@ -24,6 +27,7 @@
 @import "./styles/achievements.css";
 @import "./styles/leaderboard.css";
 @import "./styles/vipShowcase.css";
+@import "./styles/cosmetics.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 /* Theo chiều cao cửa sổ, cho thanh điều hướng bên trái */

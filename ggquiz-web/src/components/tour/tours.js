@@ -19,7 +19,7 @@ export const TOURS = {
     {
       target: '[data-tour="search"]',
       title: t("Thanh tìm kiếm"),
-      text: t("Gõ tên bộ thẻ, bí kíp hay sách điện tử rồi nhấn Enter để tìm trong toàn bộ kho của GGQuiz."),
+      text: t("Gõ tên bộ thẻ, bí kíp hay sách rồi nhấn Enter để tìm trong toàn bộ kho của GGQuiz."),
     },
     {
       target: '[data-tour="nav-knowledge"]',
@@ -30,7 +30,7 @@ export const TOURS = {
       items: [
         item(FEATURES.decks.label, t("Bộ thẻ từ vựng")),
         item(FEATURES.scrolls.label, t("Đề thi và bài luyện tập")),
-        item(FEATURES.library.label, t("Kho sách điện tử")),
+        item(FEATURES.library.label, t("Kho sách")),
         item(FEATURES.inventory.label, t("Lộ trình học tập")),
       ],
     },
@@ -41,8 +41,8 @@ export const TOURS = {
       title: t("Bảo bối & Tiện ích"),
       text: t("Ba trợ thủ luôn ở sát bên:"),
       items: [
-        item(FEATURES.assistant.label, t("Trợ lý học tập: hỏi bài, soạn bộ thẻ và bí kíp")),
-        item(FEATURES.translator.label, t("Từ điển, dịch chữ, ảnh, tài liệu và trang web")),
+        item(FEATURES.assistant.label, t("Ấp trứng, nuôi dưỡng và đồng hành cùng linh thú chinh phục tri thức.")),
+        item(FEATURES.translator.label, t("Dịch nhanh văn bản, hình ảnh, tài liệu và trang web.")),
         item(FEATURES.schedule.label, t("Lịch học và nhắc việc")),
       ],
     },
@@ -112,7 +112,7 @@ export const TOURS = {
     },
     {
       target: SHELF,
-      title: t("Đọc sách điện tử 3D"),
+      title: t("Đọc sách 3D"),
       text: t("Trong kệ, chọn một cuốn rồi mở đọc: trang sách lật như thật. Đến trang có lời giải, bấm Xem lời giải mục này để làm bài tương tác."),
     },
   ],
@@ -126,7 +126,7 @@ export const TOURS = {
     {
       target: PACK,
       title: t("Trang bị học liệu"),
-      text: t("Mở balo rồi bấm Trang bị để cho vào bộ thẻ, trò chơi, bí kíp hay sách điện tử. Mỗi món là một chặng."),
+      text: t("Mở balo rồi bấm Trang bị để cho vào bộ thẻ, trò chơi, bí kíp hay sách. Mỗi món là một chặng."),
     },
     {
       target: PACK,

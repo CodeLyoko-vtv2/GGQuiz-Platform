@@ -1,11 +1,16 @@
 import api, { isTokenValid } from "./client";
+import { refreshStats } from "../utils/resourceStats";
 
-export const getTopPlayers = () => api.get("/leaderboard/players").then((res) => res.data);
-export const getPlayerWindow = (from, limit) =>
-  api.get("/leaderboard/players/window", { params: { from, limit } }).then((res) => res.data);
-export const searchPlayer = (username) =>
-  api.get("/leaderboard/players/search", { params: { username } }).then((res) => res.data);
-export const getPopularResources = () => api.get("/leaderboard/resources").then((res) => res.data);
+// period: "all" (tổng XP) | "week" (XP từ thứ Hai tuần này)
+export const getTopPlayers = (period = "all") =>
+  api.get("/leaderboard/players", { params: { period } }).then((res) => res.data);
+export const getPlayerWindow = (from, limit, period = "all") =>
+  api.get("/leaderboard/players/window", { params: { from, limit, period } }).then((res) => res.data);
+export const searchPlayer = (username, period = "all") =>
+  api.get("/leaderboard/players/search", { params: { username, period } }).then((res) => res.data);
+// period: "all" | "7d" (thịnh hành 7 ngày)
+export const getPopularResources = (period = "all") =>
+  api.get("/leaderboard/resources", { params: { period } }).then((res) => res.data);
 export const searchAll = (q, signal) => api.get("/search", { params: { q }, signal }).then((res) => res.data);
 export const setIdsByTerm = (q, signal) => api.get("/studysets/term-matches", { params: { q }, signal }).then((res) => res.data.ids);
 
@@ -15,7 +20,10 @@ const TRACKED_SHARES = new Set(["studyset", "folder", "exam", "textbook", "books
 
 export function trackShare(type, id) {
   if (!TRACKED_SHARES.has(type) || !isTokenValid()) return;
-  api.post("/share/track", { type, id }, QUIET).catch(() => {});
+  api
+    .post("/share/track", { type, id }, QUIET)
+    .then(() => refreshStats(type, Number(id)))
+    .catch(() => {});
 }
 
 const VIEW_PATHS = { textbook: "/curriculum/textbooks", bookshelf: "/curriculum/bookshelves", folder: "/folders" };

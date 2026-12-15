@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { getApiErrorMessage, isTokenValid } from "../api/client";
 import { RESOURCES, deleteResource, toggleSaveResource } from "../api/resourceApi";
+import { refreshStats } from "../utils/resourceStats";
 import { t } from "../i18n";
 
 /**
@@ -25,18 +26,21 @@ export default function useResourceActions({ type, resource, onChange, onDeleted
   const toggleSave = async () => {
     if (savingRef.current || !requireLogin(t("lưu {noun}", { noun }))) return;
     savingRef.current = true;
+    // Dữ liệu không kèm lượt lưu (ví dụ thẻ sách) thì để số lấy từ máy chủ, không tự đoán
+    const counted = resource.saveCount != null;
     const previous = {
       isSaved: Boolean(resource.isSaved),
-      saveCount: resource.saveCount || 0,
+      ...(counted ? { saveCount: resource.saveCount } : {}),
     };
     // Đổi ngay trên giao diện, máy chủ báo lỗi thì trả lại như cũ
     onChange?.({
       isSaved: !previous.isSaved,
-      saveCount: Math.max(0, previous.saveCount + (previous.isSaved ? -1 : 1)),
+      ...(counted ? { saveCount: Math.max(0, previous.saveCount + (previous.isSaved ? -1 : 1)) } : {}),
     });
     try {
       const result = await toggleSaveResource(type, resource.id);
       onChange?.(result);
+      refreshStats(type, resource.id);
       toast.success(result.isSaved ? t("Đã lưu {noun}", { noun }) : t("Đã bỏ lưu {noun}", { noun }));
     } catch (error) {
       onChange?.(previous);

@@ -44,7 +44,7 @@ export default function BookshelvesPanel() {
       ),
     },
     {
-      title: "Sách điện tử",
+      title: "Sách",
       width: 110,
       render: (_, shelf) => <Link to={`/curriculum?tab=books&shelf=${shelf.id}`}>{shelf.bookCount} cuốn</Link>,
     },

@@ -2,8 +2,10 @@ import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion as Motion } from "framer-motion";
 import AdventureBackpack from "./AdventureBackpack";
-import AuthorLink from "../profile/AuthorLink";
+import { User } from "../icons";
+import { AuthorName } from "../profile/UserIdentityBadge";
 import VisibilityBadge from "../VisibilityBadge";
+import ResourceStats from "../resources/ResourceStats";
 import useZoomOpen from "../../hooks/useZoomOpen";
 import { playUiSound } from "../../utils/uiSound";
 import { t } from "../../i18n";
@@ -35,6 +37,7 @@ function BackpackCard({ folder, opening, onOpen, menu, showOwner }) {
       <Link
         to={`/folder/${folder.id}`}
         className="gg-packcard__hit"
+        data-foot={showOwner && folder.owner ? "" : undefined}
         onPointerEnter={(event) => event.pointerType === "mouse" && reveal()}
         onPointerLeave={() => setHover(false)}
         onFocus={(event) => event.target.matches(":focus-visible") && reveal()}
@@ -52,18 +55,32 @@ function BackpackCard({ folder, opening, onOpen, menu, showOwner }) {
           {folder.name}
         </span>
         <span className="mt-1 flex flex-wrap items-center justify-center gap-2 text-sm text-gg-muted">
-          {done === undefined
-            ? t("{count} chặng", { count: total })
-            : t("Đã vượt qua {done} / {total} chặng", { done, total })}
+          {done === undefined ? null : t("Đã vượt qua {done} / {total} chặng", { done, total })}
           <VisibilityBadge visibility={folder.visibility} />
         </span>
+        <ResourceStats
+          type="folder"
+          item={folder}
+          // Có tiến độ thì dòng chữ ở trên đã ghi số chặng
+          omit={done === undefined ? undefined : "stages"}
+          className="mt-2 justify-center text-xs text-gg-muted"
+        />
         {done === undefined ? null : (
           <span className="gg-xp mt-auto" aria-hidden="true">
             <span style={{ width: total ? `${(done / total) * 100}%` : 0 }} />
           </span>
         )}
       </Link>
-      {showOwner && folder.owner ? <AuthorLink author={folder.owner} className="mt-2 self-center" /> : null}
+      {/* Chân thẻ giống Bộ thẻ và Bí kíp; nằm ngoài liên kết của thẻ vì tên tác giả là một liên kết riêng */}
+      {showOwner && folder.owner ? (
+        <div className="gg-packcard__foot">
+          <p className="inline-flex min-w-0 items-center gap-1.5 text-xs text-gg-muted">
+            <User className="h-3.5 w-3.5 shrink-0" />
+            <AuthorName user={folder.owner} className="truncate" />
+          </p>
+          <span className="shrink-0 text-xs font-bold text-gg-accent-text">{t("Xem chi tiết ➔")}</span>
+        </div>
+      ) : null}
       {menu ? <div className="gg-packcard__menu">{menu}</div> : null}
     </article>
   );
@@ -71,7 +88,7 @@ function BackpackCard({ folder, opening, onOpen, menu, showOwner }) {
 
 /**
  * Lưới balo hành trang. Mỗi hành trang cần { id, name, backpack, visibility, itemCount, completedCount? };
- * `menuFor(folder)` trả về menu "..." của thẻ (chỉ ở trang của chủ); `showOwner` ghi tên chủ dưới balo.
+ * `menuFor(folder)` trả về menu "..." của thẻ (chỉ ở trang của chủ); `showOwner` ghi tên người tạo ở chân thẻ.
  */
 function BackpackGrid({ folders, menuFor, showOwner = false, badgeFor }) {
   const navigate = useNavigate();

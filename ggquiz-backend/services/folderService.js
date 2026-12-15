@@ -3,8 +3,7 @@ const prisma = require("./prisma");
 const { HttpError, parseId } = require("./httpError");
 const { IDENTITY_SELECT } = require("./users");
 const progress = require("./progressService");
-const { hasFeature, lockedError } = require("./entitlements");
-const { FREE_BACKPACK_STAGES } = require("../domain/shop");
+const { recentViewIds } = require("./resourceEventService");
 const {
   parseVisibility,
   canView,
@@ -243,7 +242,7 @@ async function checkContent(userId, stage, body) {
   const noRange = { pageFrom: null, pageTo: null };
   if (stage.itemType === "TEXTBOOK") {
     const book = await prisma.textbook.findFirst({ where: { id: stage.refId, ...READABLE_TEXTBOOK } });
-    if (!book) throw new HttpError(404, "Không tìm thấy sách điện tử");
+    if (!book) throw new HttpError(404, "Không tìm thấy sách");
     return readPageRange(body, book.totalPages);
   }
   if (stage.itemType === "EXAM") {
@@ -262,25 +261,11 @@ async function addItem(userId, rawFolderId, body) {
   const { id: folderId } = await requireOwnFolder(rawFolderId, userId);
   const range = await checkContent(userId, stage, body);
   const variant = variantOf({ ...stage, ...range });
-  const unlimited = await hasFeature(userId, "unlimited_backpack");
 
   const item = await prisma.$transaction(async (tx) => {
-    // Khóa dòng hành trang để trang bị song song không vượt giới hạn
+    // Khóa dòng hành trang để trang bị song song không trùng thứ tự chặng
     await tx.$queryRaw`SELECT id FROM "Folder" WHERE id = ${folderId} FOR UPDATE`;
     const items = await tx.folderItem.findMany({ where: { folderId } });
-    const equipped = items.some(
-      (entry) => entry.itemType === stage.itemType && entry.refId === stage.refId && entry.variant === variant
-    );
-    if (!unlimited && !equipped) {
-      // Chỉ đếm chặng còn hiện ra: chặng trỏ tới học liệu đã xóa không chiếm chỗ
-      const visible = await visibleFolderItems(tx, [{ id: folderId, userId, items }], userId);
-      if (visible.get(folderId).length >= FREE_BACKPACK_STAGES) {
-        throw lockedError(
-          "unlimited_backpack",
-          `Mỗi hành trang chỉ trang bị được ${FREE_BACKPACK_STAGES} chặng. Hãy mở khóa “Trang bị vô hạn” để thêm.`
-        );
-      }
-    }
     const position = items.reduce((max, entry) => Math.max(max, entry.position), 0) + 1;
     return tx.folderItem.upsert({
       where: {
@@ -402,7 +387,31 @@ async function listOwnExams(userId) {
   });
 }
 
+/** Hành trang người xem đã mở (của mình và của người khác), mở gần nhất đứng trước. */
+async function listRecent(userId) {
+  const ids = await recentViewIds(userId, "folder");
+  const rows = await prisma.folder.findMany({
+    where: { id: { in: ids } },
+    include: {
+      user: { select: IDENTITY_SELECT },
+      items: { select: { id: true, itemType: true, refId: true, variant: true } },
+    },
+  });
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  // Chủ đã chuyển sang riêng tư thì không còn thấy nữa
+  const folders = ids.map((id) => byId.get(id)).filter((folder) => folder && canView(folder, userId));
+  const [summary, saves] = await Promise.all([
+    summarize(folders, userId),
+    prisma.folderSave.findMany({ where: { userId, folderId: { in: folders.map((folder) => folder.id) } } }),
+  ]);
+  const saved = new Set(saves.map((row) => row.folderId));
+  return folders.map((folder) =>
+    formatFolder(folder, { ...summary.get(folder.id), owner: folder.user, isSaved: saved.has(folder.id) })
+  );
+}
+
 module.exports = {
+  listRecent,
   formatFolder,
   summarize,
   listMine,

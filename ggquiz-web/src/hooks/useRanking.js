@@ -16,25 +16,27 @@ function mergeRows(rows, players) {
 /**
  * Bảng xếp hạng tải từng đoạn: `rows` là Map<thứ hạng, người chơi>, `total` là tổng số người chơi.
  * `ensure(position)` tải đoạn chứa thứ hạng đó, `add(players, total)` gộp kết quả tìm kiếm.
+ * `period`: "all" | "week"; đổi giai đoạn thì tải lại từ đầu.
  */
-export default function useRanking() {
-  const [state, setState] = useState({ rows: null, total: 0, me: null, error: "" });
+export default function useRanking(period = "all") {
+  const [state, setState] = useState({ rows: null, total: 0, me: null, error: "", period });
   const pendingRef = useRef(new Set());
 
   useEffect(() => {
     let cancelled = false;
-    getTopPlayers()
+    pendingRef.current = new Set();
+    getTopPlayers(period)
       .then(({ players, me, total }) => {
         if (cancelled) return;
-        setState({ rows: mergeRows(new Map(), players), total: total ?? players.length, me, error: "" });
+        setState({ rows: mergeRows(new Map(), players), total: total ?? players.length, me, error: "", period });
       })
       .catch((err) => {
-        if (!cancelled) setState((current) => ({ ...current, error: getApiErrorMessage(err) }));
+        if (!cancelled) setState({ rows: null, total: 0, me: null, error: getApiErrorMessage(err), period });
       });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [period]);
 
   const add = useCallback((players, total) => {
     setState((current) => ({
@@ -49,13 +51,17 @@ export default function useRanking() {
       const from = Math.floor((position - 1) / PAGE) * PAGE + 1;
       if (pendingRef.current.has(from)) return;
       pendingRef.current.add(from);
-      getPlayerWindow(from, PAGE)
-        .then(({ players, total }) => add(players, total))
+      const pending = pendingRef.current;
+      getPlayerWindow(from, PAGE, period)
+        // Đã đổi giai đoạn trong lúc chờ thì bỏ kết quả cũ
+        .then(({ players, total }) => pending === pendingRef.current && add(players, total))
         .catch((err) => toast.error(getApiErrorMessage(err), { id: "ranking-window" }))
-        .finally(() => pendingRef.current.delete(from));
+        .finally(() => pending.delete(from));
     },
-    [add]
+    [add, period]
   );
 
-  return { ...state, add, ensure };
+  // Đang chờ bảng của giai đoạn mới thì không hiện bảng cũ
+  const current = state.period === period ? state : { rows: null, total: 0, me: null, error: "" };
+  return { ...current, add, ensure };
 }

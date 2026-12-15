@@ -8,7 +8,7 @@ import { t } from "../../i18n";
 const PICKS = [
   { code: "01", icon: ScrollText, get name() { return t("Bí kíp"); }, get note() { return t("Trắc nghiệm"); } },
   { code: "02", icon: Decks, active: true, get name() { return t("Bộ thẻ"); }, get note() { return t("Thẻ bài 3D"); } },
-  { code: "03", icon: BookOpen, get name() { return t("Sách điện tử"); }, get note() { return "PDF"; } },
+  { code: "03", icon: BookOpen, get name() { return t("Sách"); }, get note() { return "PDF"; } },
 ];
 
 function PickCard({ pick }) {

@@ -1,12 +1,12 @@
-// Nạp GGCoin bằng chuyển khoản QR và quà quản trị viên tặng.
+// Yêu cầu nạp bằng chuyển khoản thủ công (luồng cũ: web không còn tạo yêu cầu mới, nạp mới đi qua
+// cổng thanh toán ở services/paymentService.js) và quà quản trị viên tặng.
 const prisma = require("./prisma");
 const { HttpError, parseId } = require("./httpError");
 const { IDENTITY_SELECT } = require("./users");
-const { findTopUpPack, MAX_PENDING_TOP_UPS } = require("../domain/shop");
 const { CHEST_KINDS } = require("../domain/checkin");
 
 const STATUSES = ["pending", "approved", "rejected"];
-const GIFT_LIMITS = { coin: 1_000_000, shards: 1000, chests: 20 };
+const GIFT_LIMITS = { coin: 1_000_000, keys: 100, chests: 20 };
 
 const present = (row) => ({
   id: row.id,
@@ -28,25 +28,6 @@ const number = (value) => value.toLocaleString("vi-VN");
 async function listMine(userId) {
   const rows = await prisma.topUpRequest.findMany({ where: { userId }, orderBy: { id: "desc" }, take: 20 });
   return { requests: rows.map(present) };
-}
-
-async function create(userId, body = {}) {
-  const pack = findTopUpPack(body.amount);
-  if (!pack) throw new HttpError(400, "Gói nạp không hợp lệ");
-  const row = await prisma.$transaction(async (tx) => {
-    // Khóa dòng người dùng để gửi dồn dập không vượt giới hạn yêu cầu đang chờ
-    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
-    const user = await tx.user.findUnique({ where: { id: userId }, select: { username: true } });
-    if (!user) throw new HttpError(404, "Không tìm thấy người dùng");
-    const pending = await tx.topUpRequest.count({ where: { userId, status: "pending" } });
-    if (pending >= MAX_PENDING_TOP_UPS) {
-      throw new HttpError(429, "Bạn đang có nhiều yêu cầu chờ duyệt. Hãy đợi quản trị viên xử lý.");
-    }
-    return tx.topUpRequest.create({
-      data: { userId, amount: pack.amount, coin: pack.coin, transferContent: `GGQUIZ @${user.username}` },
-    });
-  });
-  return { request: present(row) };
 }
 
 /* ---------- Quản trị ---------- */
@@ -108,7 +89,8 @@ function readAmount(raw, max, label) {
 async function gift(adminId, rawUserId, body = {}) {
   const userId = parseId(rawUserId, "Mã người dùng");
   const coin = readAmount(body.coin, GIFT_LIMITS.coin, "Số GGCoin");
-  const shards = readAmount(body.shards, GIFT_LIMITS.shards, "Số Mảnh Chìa Khóa");
+  // "shards" là tên cũ của trường này (bản quản trị trước khi đổi sang Chìa khóa)
+  const keys = readAmount(body.keys ?? body.shards, GIFT_LIMITS.keys, "Số Chìa khóa");
   const chests = Object.fromEntries(
     CHEST_KINDS.map((kind) => [kind, readAmount(body.chests?.[kind], GIFT_LIMITS.chests, "Số rương")]).filter(
       ([, count]) => count
@@ -117,12 +99,12 @@ async function gift(adminId, rawUserId, body = {}) {
   const chestRows = Object.entries(chests).flatMap(([kind, count]) =>
     Array.from({ length: count }, () => ({ userId, kind, source: "admin" }))
   );
-  if (!coin && !shards && !chestRows.length) throw new HttpError(400, "Hãy nhập ít nhất một món quà");
+  if (!coin && !keys && !chestRows.length) throw new HttpError(400, "Hãy nhập ít nhất một món quà");
   const note = String(body.note || "").trim().slice(0, 500);
 
   const items = [
     coin && `${number(coin)} GGCoin`,
-    shards && `${shards} Mảnh Chìa Khóa`,
+    keys && `${keys} Chìa khóa`,
     chestRows.length && `${chestRows.length} rương`,
   ].filter(Boolean);
 
@@ -132,11 +114,12 @@ async function gift(adminId, rawUserId, body = {}) {
     }
     const updated = await tx.user.update({
       where: { id: userId },
-      data: { ggCoin: { increment: coin }, keyShards: { increment: shards } },
-      select: { ggCoin: true, keyShards: true },
+      data: { ggCoin: { increment: coin }, gameKeys: { increment: keys } },
+      select: { ggCoin: true, gameKeys: true },
     });
     if (chestRows.length) await tx.userChest.createMany({ data: chestRows });
-    await tx.adminGift.create({ data: { userId, adminId, coin, shards, chests, note } });
+    // Cột "shards" của sổ quà nay ghi số Chìa khóa
+    await tx.adminGift.create({ data: { userId, adminId, coin, shards: keys, chests, note } });
     await notify(
       tx,
       userId,
@@ -149,4 +132,4 @@ async function gift(adminId, rawUserId, body = {}) {
   return { user };
 }
 
-module.exports = { listMine, create, list, review, gift };
+module.exports = { listMine, list, review, gift };

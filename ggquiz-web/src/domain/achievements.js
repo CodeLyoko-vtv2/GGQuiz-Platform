@@ -26,9 +26,21 @@ export const BADGES = [
   badge("dragon-knight", "bronze", 1, msg("Kỵ Sĩ Luyện Rồng"), msg("Luyện bí kíp lần đầu tiên")),
   badge("sharpshooter", "gold", 1, msg("Chiến Binh Bách Phát Bách Trúng"), msg("Đạt điểm tuyệt đối trong một lượt làm bí kíp")),
   badge("pioneer", "bronze", 1, msg("Nhà Thám Hiểm Tiên Phong"), msg("Hoàn thành chặng hành trang đầu tiên")),
-  badge("scholar", "silver", 1, msg("Học Giả Hogwarts"), msg("Đọc xong cuốn sách điện tử đầu tiên")),
-  badge("night-owl", "silver", 1, msg("Cú Đêm Tu Luyện"), msg("Có một buổi học hoặc thi trong khung 23:00 – 03:00")),
-  badge("early-bird", "silver", 1, msg("Bình Minh Khởi Hành"), msg("Có một buổi học trong khung 05:00 – 07:30")),
+  badge("scholar", "silver", 1, msg("Học Giả Hogwarts"), msg("Đọc xong cuốn sách đầu tiên")),
+  badge(
+    "dawn-warrior",
+    "silver",
+    1,
+    msg("Chiến Binh Bình Minh"),
+    msg("Hoàn thành một buổi học hoặc luyện thi trong khung giờ vàng 05:00 – 07:00 sáng")
+  ),
+  badge(
+    "dawn-keeper",
+    "gold",
+    7,
+    msg("Khởi Đầu Rạng Đông"),
+    msg("Học hoặc luyện thi trong khung giờ vàng 05:00 – 07:00 vào 7 buổi sáng khác nhau")
+  ),
   badge("torchbearer", "gold", 1, msg("Người Truyền Lửa Cộng Đồng"), msg("Học liệu của bạn được người khác lưu hoặc chia sẻ")),
   badge("collector", "diamond", 3, msg("Nhà Sưu Tầm Linh Thú"), msg("Sở hữu từ 3 linh thú (trợ thủ hợp thể cũng tính là một)")),
 ];
@@ -53,7 +65,7 @@ export const MILESTONE_GROUPS = [
   milestones("exams", "exams", msg("Lượt luyện bí kíp"), msg("Làm bí kíp {count} lượt"), msg("{count} lượt"), [
     [1, "bronze"], [5, "silver"], [15, "silver"], [30, "gold"], [50, "diamond"], [100, "legend"],
   ]),
-  milestones("books", "books", msg("Sách đã đọc xong"), msg("Đọc xong {count} cuốn sách điện tử"), msg("{count} cuốn"), [
+  milestones("books", "books", msg("Sách đã đọc xong"), msg("Đọc xong {count} cuốn sách"), msg("{count} cuốn"), [
     [1, "bronze"], [3, "silver"], [10, "gold"], [25, "diamond"], [50, "legend"],
   ]),
   milestones("roleplay", "roleplay", msg("Buổi luyện hội thoại"), msg("Hoàn thành {count} buổi luyện hội thoại"), msg("{count} buổi"), [

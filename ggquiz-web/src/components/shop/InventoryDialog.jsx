@@ -1,15 +1,16 @@
-// Túi đồ: mảnh chìa khóa, trứng, máy ấp và các rương chưa mở.
+// Túi đồ: Chìa khóa, trứng theo bậc, máy ấp và các rương chưa mở.
 import { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { openChest } from "../../api/economyApi";
 import { featureErrorMessage } from "../../api/featureError";
 import { companionArt } from "../../domain/companions";
-import { CHEST_INFO, ITEM_ART } from "../../domain/shop";
+import { CHEST_INFO, EGG_INFO, EGG_ORDER, ITEM_ART, eggCount } from "../../domain/shop";
 import useEconomy from "../../hooks/useEconomy";
 import { playFx } from "../../utils/fxSounds";
 import { intlLocale, t } from "../../i18n";
 import ThematicLoader from "../common/ThematicLoader";
 import CompanionArt from "../companion/CompanionArt";
+import EggArt from "./EggArt";
 import Coin from "../rewards/Coin";
 import StudyDialog from "../studyset/StudyDialog";
 
@@ -17,43 +18,48 @@ const SHAKE_MS = 950;
 const number = (value) => value.toLocaleString(intlLocale());
 const wait = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
 
+/** Phần thưởng của rương (coin, keys, eggs) hoặc kết quả nở trứng (species, kind, ...). */
 export function RewardList({ reward }) {
+  const hatched = reward.species ? { species: reward.species } : null;
+  const eggs = reward.eggs && typeof reward.eggs === "object" ? reward.eggs : {};
+  const rows = [
+    { key: "coin", value: reward.coin || 0, icon: <Coin className="h-7 w-7" />, name: "GGCoin" },
+    {
+      key: "keys",
+      value: reward.keys || 0,
+      icon: <img src={ITEM_ART.key} alt="" className="h-9 w-9 object-contain" />,
+      name: t("Chìa khóa"),
+    },
+    ...EGG_ORDER.map((tier) => ({
+      key: `egg-${tier}`,
+      value: eggs[tier] || 0,
+      icon: <EggArt tier={tier} className="h-9 w-9" />,
+      name: t(EGG_INFO[tier].name),
+    })),
+  ].filter((row) => row.value > 0);
+
   return (
     <ul className="gg-loot mt-3 space-y-2">
-      {reward.companion ? (
+      {hatched ? (
         <li className="flex items-center justify-center gap-3">
-          <CompanionArt art={companionArt(reward.companion)} className="h-24 w-32" />
+          <CompanionArt art={companionArt(hatched)} className="h-24 w-32" />
           <span className="text-left">
-            <span className="block text-sm font-bold text-gg-text">{reward.companion.name}</span>
+            <span className="block text-sm font-bold text-gg-text">{reward.name}</span>
             <span className="block text-xs text-gg-muted">
-              {reward.companion.duplicate
-                ? t("Bạn đã có trợ thủ này nên nhận bù.")
-                : t("Trợ thủ mới đã được mở khóa!")}
+              {reward.kind === "new"
+                ? t("Trợ thủ mới: cấp {level}, {stars} sao!", { level: reward.level, stars: reward.stars })
+                : reward.kind === "stars"
+                  ? t("Đã có trợ thủ này nên được cộng {count} sao.", { count: reward.addStars })
+                  : t("Trợ thủ này đã đủ sao nên được quy đổi thành GGCoin.")}
             </span>
           </span>
         </li>
       ) : null}
-      {[
-        { key: "coin", value: (reward.coin || 0) + (reward.compensation?.coin || 0), icon: <Coin className="h-7 w-7" />, name: "GGCoin" },
-        {
-          key: "shards",
-          value: (reward.shards || 0) + (reward.compensation?.shards || 0),
-          icon: <img src={ITEM_ART.shard} alt="" className="h-9 w-9 object-contain" />,
-          name: t("Mảnh Chìa Khóa"),
-        },
-        {
-          key: "eggs",
-          value: reward.eggs || 0,
-          icon: <img src={ITEM_ART.egg} alt="" className="h-9 w-9 object-contain" />,
-          name: t("Trứng Trợ Thủ"),
-        },
-      ]
-        .filter((row) => row.value > 0)
-        .map((row) => (
-          <li key={row.key} className="flex items-center justify-center gap-2 text-base font-bold text-gg-text">
-            {row.icon} +{number(row.value)} {row.name}
-          </li>
-        ))}
+      {rows.map((row) => (
+        <li key={row.key} className="flex items-center justify-center gap-2 text-base font-bold text-gg-text">
+          {row.icon} +{number(row.value)} {row.name}
+        </li>
+      ))}
     </ul>
   );
 }
@@ -109,9 +115,14 @@ function InventoryDialog({ initialChest = null, onClose, onHatch }) {
 
   const items = data
     ? [
-        { id: "shard", art: ITEM_ART.shard, name: t("Mảnh Chìa Khóa"), count: data.keyShards },
-        { id: "egg", art: ITEM_ART.egg, name: t("Trứng Trợ Thủ"), count: data.companionEggs },
-        { id: "incubator", art: ITEM_ART.incubator, name: t("Máy Ấp Trứng"), count: data.incubators },
+        { id: "key", art: <img src={ITEM_ART.key} alt="" className="mx-auto h-14 w-14 object-contain" />, name: t("Chìa khóa"), count: data.gameKeys },
+        ...EGG_ORDER.map((tier) => ({
+          id: tier,
+          art: <EggArt tier={tier} className="mx-auto h-14 w-14" />,
+          name: t(EGG_INFO[tier].name),
+          count: data.eggs[tier],
+        })),
+        { id: "incubator", art: <img src={ITEM_ART.incubator} alt="" className="mx-auto h-14 w-14 object-contain" />, name: t("Máy Ấp Trứng"), count: data.incubators },
       ]
     : [];
 
@@ -135,13 +146,13 @@ function InventoryDialog({ initialChest = null, onClose, onHatch }) {
           <ul className="grid grid-cols-3 gap-2">
             {items.map((item) => (
               <li key={item.id} className="border border-gg-border p-2 text-center">
-                <img src={item.art} alt="" className="mx-auto h-14 w-14 object-contain" />
+                {item.art}
                 <p className="mt-1 text-xs text-gg-muted">{item.name}</p>
                 <p className="font-mono text-base font-black text-gg-text">×{number(item.count)}</p>
               </li>
             ))}
           </ul>
-          {data.companionEggs > 0 && data.incubators > 0 && onHatch ? (
+          {(eggCount(data.eggs) > 0 || data.hatchery.incubations.length > 0) && onHatch ? (
             <button type="button" onClick={onHatch} className="gg-btn-primary w-full px-4 py-2.5 text-sm font-bold">
               {t("Đến lò ấp trứng")}
             </button>

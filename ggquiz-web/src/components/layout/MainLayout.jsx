@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { Outlet, useNavigate } from "react-router-dom";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
+import ThematicLoader from "../common/ThematicLoader";
 import TranslateModal from "../TranslateModal";
 import CreateFolderModal from "../CreateFolderModal";
 import { isTokenValid } from "../../api/client";
@@ -92,7 +93,8 @@ function Shell({ children }) {
         }`}
         style={{ "--gg-ai-width": `${AI_SIDEBAR_WIDTH}px` }}
       >
-        {children || <Outlet />}
+        {/* Trang tải lười: khung (thanh bên, thanh đầu) vẫn đứng yên trong lúc chờ */}
+        <Suspense fallback={<ThematicLoader size="page" />}>{children || <Outlet />}</Suspense>
       </main>
 
       <TranslateModal open={translateOpen} onClose={() => setTranslateOpen(false)} />

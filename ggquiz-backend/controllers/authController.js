@@ -5,8 +5,9 @@ const { PrismaClient } = require("@prisma/client");
 const { isMailConfigured, sendVerificationEmail, sendResetCode } = require("../services/mailer");
 const { findUserByEmail } = require("../services/users");
 const { isPendingVerification, createPendingUser } = require("../services/authService");
-const { sendError } = require("../services/httpError");
+const { sendError, HttpError } = require("../services/httpError");
 const { formatUser } = require("../domain/userProfile");
+const accountDeletion = require("../services/accountDeletionService");
 
 const prisma = new PrismaClient();
 
@@ -246,10 +247,20 @@ exports.login = async (req, res) => {
       });
     }
 
+    // Đăng nhập lại trong 7 ngày sau khi yêu cầu xóa là khôi phục tài khoản
+    let restored = false;
+    try {
+      restored = await accountDeletion.restoreOnLogin(user);
+    } catch (error) {
+      if (error instanceof HttpError) return sendError(res, error, "", "Login restore");
+      throw error;
+    }
+
     return res.status(200).json({
-      message: "Đăng nhập thành công",
+      message: restored ? "Đăng nhập thành công. Tài khoản của bạn đã được khôi phục." : "Đăng nhập thành công",
       token: signAuthToken(user),
       user: formatUser(user),
+      restored,
     });
   } catch (error) {
     return handleError(res, error, "Login error");

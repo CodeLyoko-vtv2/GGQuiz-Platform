@@ -7,12 +7,18 @@ const SPARKS = Array.from({ length: 12 }, (_, index) => ({ "--i": index }));
  * Sân khấu của trợ thủ đang chọn. `effect` chạy một hiệu ứng ngắn:
  * "summon" | "levelup" | "starup" | "power"; `charged` giữ hào quang quá tải.
  */
-function CompanionStage({ companion, effect, onEffectEnd, charged }) {
+function CompanionStage({ companion, effect, onEffectEnd, charged, accessory }) {
   const art = companionArt(companion);
   return (
     <div className="gg-fxstage" data-art={art} data-charged={charged || undefined}>
       <span className="gg-fxstage__floor" />
-      <CompanionArt art={art} open={charged || effect === "power"} className="gg-fxstage__body" />
+      <CompanionArt
+        art={art}
+        companion={companion}
+        accessory={accessory}
+        open={charged || effect === "power"}
+        className="gg-fxstage__body"
+      />
       {charged ? <span className="gg-fxstage__charge" /> : null}
       {effect ? (
         <span

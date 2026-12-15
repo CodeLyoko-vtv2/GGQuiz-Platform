@@ -5,7 +5,7 @@ const prisma = require("./prisma");
 const { HttpError, parseId } = require("./httpError");
 const { canView, visibleFolderItems, READABLE_TEXTBOOK } = require("./visibility");
 const { RANKS, RANK_UP_COIN, rankIndex, rankOfXp } = require("../domain/ranks");
-const { REWARDS, reachedMilestones, nextMilestone } = require("../domain/rewards");
+const { REWARDS, coinOfXp, reachedMilestones, nextMilestone } = require("../domain/rewards");
 const { dayKey, DEFAULT_TIME_ZONE } = require("../domain/time");
 const { findPlayer } = require("./playerRankService");
 
@@ -53,7 +53,8 @@ async function promote(userId, { xp, rankTier }) {
  * `perDay` giới hạn số khoản cùng loại trong ngày `day`.
  */
 async function grant(userId, { kind, refKey, xp, sourceId, perDay, day }) {
-  const event = { kind, refKey: String(refKey), sourceId, xp, coin: xp };
+  const coin = coinOfXp(xp);
+  const event = { kind, refKey: String(refKey), sourceId, xp, coin };
   const slots = perDay
     ? Array.from({ length: perDay }, (_, i) => `${day || today()}#${i + 1}`)
     : [null];
@@ -63,7 +64,7 @@ async function grant(userId, { kind, refKey, xp, sourceId, perDay, day }) {
   for (const slot of slots) {
     try {
       const user = await record(userId, { ...event, slot });
-      return { xp, coin: xp + (await promote(userId, user)) };
+      return { xp, coin: coin + (await promote(userId, user)) };
     } catch (error) {
       if (isSlotTaken(error)) continue;
       if (isDuplicate(error)) return null;
@@ -201,7 +202,7 @@ const onStageProgress = (userId, folderId) =>
     return grant(userId, { kind: "BACKPACK_COMPLETE", refKey: folder.id, xp: rule.xp, perDay: rule.perDay });
   });
 
-/* ---------- Sách điện tử ---------- */
+/* ---------- Sách ---------- */
 
 const PAGE_INTERVAL_MS = 2000;
 const PAGES_PER_REPORT = 2;
@@ -218,7 +219,7 @@ async function recordBookPages(userId, rawBookId, body = {}) {
     where: { id: textbookId, ...READABLE_TEXTBOOK },
     select: { totalPages: true },
   });
-  if (!book) throw new HttpError(404, "Không tìm thấy sách điện tử");
+  if (!book) throw new HttpError(404, "Không tìm thấy sách");
   const total = book.totalPages || Number(body.numPages) || 0;
   const pages = [...new Set((Array.isArray(body.pages) ? body.pages : []).map(Number))]
     .filter((page) => Number.isInteger(page) && page >= 1 && page <= total)

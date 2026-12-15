@@ -58,7 +58,12 @@ function ProfileHero({ person, isOwner, position }) {
         </div>
       </div>
 
-      <AgentStage agentId={person.selectedAgent} rankTier={rank.id} position={position} />
+      <AgentStage
+        agentId={person.selectedAgent}
+        rankTier={rank.id}
+        position={position}
+        pedestal={person.equippedCosmetics?.pedestal}
+      />
 
       <div className="gg-profilehero__rank">
         <img src={rankMedal(rank.id)} alt="" className="gg-profilehero__medal" />

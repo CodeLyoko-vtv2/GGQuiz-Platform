@@ -17,8 +17,14 @@ import TourButton from "../../components/tour/TourButton";
 import useAutoTour from "../../components/tour/useAutoTour";
 import LocalSearch from "../../components/common/LocalSearch";
 import NoMatch from "../../components/common/NoMatch";
+import ListToolbar from "../../components/common/ListToolbar";
+import SortDropdown from "../../components/common/SortDropdown";
+import { activeSort, examSortOptions, sortItems } from "../../domain/listSort";
 import { authorFields, matcher } from "../../domain/textSearch";
+import useRememberedChoice from "../../hooks/useRememberedChoice";
 import { gradeLabel } from "../../domain/dataLabels";
+import useRecentRank from "../../hooks/useRecentRank";
+import PageHeader from "../../components/common/PageHeader";
 
 // Hai bộ lọc cuối chỉ có ở trang Đề thi, các thư viện khác không dùng
 const EXAM_FILTERS = [
@@ -26,6 +32,8 @@ const EXAM_FILTERS = [
   { key: "taken", get label() { return t("Đã thi thật"); } },
   { key: "hosted", get label() { return t("Đã tổ chức thi"); } },
 ];
+
+const FILTER_KEYS = EXAM_FILTERS.map((option) => option.key);
 
 // [tiêu đề, gợi ý] khi bộ lọc không có đề nào
 const EMPTY_TEXT = {
@@ -41,10 +49,6 @@ const EMPTY_TEXT = {
     return [t("Bạn chưa lưu bí kíp nào"),
     t("Duyệt mục Tất cả và lưu hoặc mở bí kíp bạn quan tâm.")];
   },
-  get recent() {
-    return [t("Chưa có lịch sử xem gần đây"),
-    t("Duyệt mục Tất cả và lưu hoặc mở bí kíp bạn quan tâm.")];
-  },
   get taken() {
     return [t("Bạn chưa dự thi thật bí kíp nào"),
     t("Bấm Vào phòng thi rồi nhập mã phòng giám thị đưa.")];
@@ -55,12 +59,16 @@ const EMPTY_TEXT = {
   },
 };
 
+const loadRecentExams = () =>
+  api.get("/exams", { params: { filter: "recent" } }).then(({ data }) => data.exams || []);
+
 function ExamList() {
-  const [filter, setFilter] = useState("all");
+  const [filter, setFilter] = useRememberedChoice("exams.filter", { fallback: "all", allowed: FILTER_KEYS });
   const [exams, setExams] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
+  const [sort, setSort] = useRememberedChoice("exams.sort");
   const myId = getStoredUser()?.id;
   const navigate = useNavigate();
   const { opening, open: zoomOpen } = useZoomOpen({ duration: 440, maxScale: 1.8 });
@@ -105,45 +113,50 @@ function ExamList() {
   // Ở bộ lọc "Đã lưu", thẻ vừa bỏ lưu được ẩn đi; lưu lỗi thì tự hiện lại
   const filtered = filter === "saved" ? exams.filter((item) => item.isSaved) : exams;
   const matches = matcher(query);
-  const visibleExams = filtered.filter((exam) =>
-    matches(exam.title, exam.description, exam.grade, gradeLabel(exam.grade), ...authorFields(exam.user))
+  const sortOptions = examSortOptions(filter);
+  const sortKey = activeSort(sortOptions, sort);
+  const rank = useRecentRank(loadRecentExams, sortKey === "recent");
+  // Chưa biết thứ tự đã mở thì chưa vẽ lưới, tránh cuộn giấy nhảy chỗ ngay sau đó
+  const ordering = loading || (sortKey === "recent" && !rank);
+  const visibleExams = sortItems(
+    filtered.filter((exam) =>
+      matches(exam.title, exam.description, exam.grade, gradeLabel(exam.grade), ...authorFields(exam.user))
+    ),
+    sortKey,
+    { rank }
   );
 
   return (
     <div className="min-h-[calc(100vh-4rem)] overflow-x-clip bg-gg-bg px-4 py-8 text-gg-text sm:px-8">
       <div className="mx-auto max-w-6xl">
-        <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0">
-            <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-              {FEATURES.scrolls.label}
-            </h1>
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base">
-              {t("Thử sức với đủ loại bí kíp, tự đánh giá năng lực và chuẩn bị kỹ lưỡng — sẵn sàng chinh phục mọi kỳ thi phía trước.")}
-            </p>
+        <PageHeader
+          title={FEATURES.scrolls.label}
+          description={t("Mở những cuộn bí kíp từ cộng đồng hoặc tự tay biên soạn thử thách của riêng bạn, để mỗi lần luyện là thêm một bước tới đỉnh cao làm chủ loài rồng.")}
+        >
+          <TourButton id="scrolls" />
+          <div className="flex" data-tour="scroll-join">
+            <JoinExamButton className="px-4" />
           </div>
-          <div className="flex shrink-0 flex-wrap items-stretch gap-2">
-            <TourButton id="scrolls" />
-            <div className="flex" data-tour="scroll-join">
-              <JoinExamButton className="px-4" />
-            </div>
-            <div className="flex" data-tour="scroll-create">
-              <QuickCreateMenu
-                tool="exam"
-                className="flex flex-col"
-                buttonClassName="gg-btn-primary h-full px-5 py-3 text-sm"
-              />
-            </div>
+          <div className="flex" data-tour="scroll-create">
+            <QuickCreateMenu
+              tool="exam"
+              className="flex flex-col"
+              buttonClassName="gg-btn-primary h-full px-5 py-3 text-sm"
+            />
           </div>
-        </header>
+        </PageHeader>
 
         <HudDivider className="mt-6" />
-        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <ListToolbar
+          className="mt-4"
+          search={<LocalSearch onSearch={setQuery} placeholder={t("Tìm theo tên, khối lớp, mô tả, tác giả...")} />}
+        >
           <LibraryFilterDropdown value={filter} onChange={setFilter} options={EXAM_FILTERS} />
-          <LocalSearch onSearch={setQuery} placeholder={t("Tìm theo tên, khối lớp, mô tả, tác giả...")} />
-        </div>
+          <SortDropdown value={sortKey} onChange={setSort} options={sortOptions} />
+        </ListToolbar>
 
         <div className="mt-6" data-tour="scroll-list">
-          {loading ? (
+          {ordering && !error ? (
             <ThematicLoader label={t("Đang tải bí kíp...")} />
           ) : error ? (
             <p className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-700">

@@ -1,38 +1,44 @@
 import BatMascot from "../ai/BatMascot";
-
-const BEETLE = "/companions/thanh-giap-trung";
-
-/** Giáp trùng: ảnh, lõi đỏ nhấp nháy trên lưng và tia plasma chạy dọc sừng. */
-function Beetle({ open }) {
-  return (
-    <span className="gg-beetle" data-open={open || undefined}>
-      <img className="gg-beetle__body" src={`${BEETLE}/${open ? "cast-off" : "idle"}.png`} alt="" draggable={false} />
-      <span className="gg-beetle__core" />
-      <svg className="gg-beetle__bolt" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M58 52 66 62 62 66 74 74 70 79 86 90" />
-        <path d="M66 50 70 58 79 60 77 68 92 86" />
-      </svg>
-    </span>
-  );
-}
+import BeetleRig from "./BeetleRig";
+import CompanionAccessory from "./CompanionAccessory";
+import { lookOf } from "../../domain/companionLook";
 
 /**
  * Hình một trợ thủ. `art`: "bat" | "beetle" | "beast" (hợp thể: giáp trùng mang cánh dơi).
  * `state` là tư thế của dơi (xem BatMascot); `open` bật giáp (Cast Off).
+ * `companion` (tùy chọn) quyết định dáng vẻ: cấp càng cao càng to, sao đổi bảng màu, Cường hóa tỏa hào quang.
+ * `accessory`: mã phụ kiện trang trí đang đeo (domain/cosmetics.js).
  */
-function CompanionArt({ art = "bat", state = "idle", carrying = false, open = false, className = "" }) {
+function CompanionArt({ art = "bat", state = "idle", carrying = false, open = false, companion, accessory, className = "" }) {
+  const look = lookOf(companion);
+  const armorOpen = open || state === "fly" || look.charged;
   return (
-    <span className={`gg-companion gg-companion--${art} ${className}`} data-state={state} aria-hidden="true">
-      {art === "bat" ? <BatMascot state={state} carrying={carrying} className="h-full w-full" /> : null}
-      {art === "beetle" ? <Beetle open={open || state === "fly"} /> : null}
-      {art === "beast" ? (
-        <>
-          <span className="gg-companion__wings">
-            <BatMascot state={state} className="h-full w-full" />
+    <span
+      className={`gg-companion gg-companion--${art} ${className}`}
+      data-state={state}
+      data-tier={look.tier}
+      data-charged={look.charged || undefined}
+      style={look.scale ? { "--pet-scale": look.scale } : undefined}
+      aria-hidden="true"
+    >
+      {look.charged ? <span className="gg-companion__aura" /> : null}
+      <span className="gg-companion__body">
+        {art === "bat" ? <BatMascot state={state} carrying={carrying} className="h-full w-full" /> : null}
+        {art === "beetle" ? <BeetleRig open={armorOpen} className="h-full w-full" /> : null}
+        {art === "beast" ? (
+          <>
+            <span className="gg-companion__wings">
+              <BatMascot state={state} className="h-full w-full" />
+            </span>
+            <BeetleRig open={armorOpen} className="gg-companion__core h-full w-full" />
+          </>
+        ) : null}
+        {accessory ? (
+          <span className="gg-acc-slot" data-acc={accessory}>
+            <CompanionAccessory id={accessory} />
           </span>
-          <Beetle open={open || state === "fly"} />
-        </>
-      ) : null}
+        ) : null}
+      </span>
     </span>
   );
 }

@@ -8,7 +8,12 @@ import ShelfActions from "../../components/library/ShelfActions";
 import { trackView } from "../../api/discoveryApi";
 import { UNSHELVED_ID } from "../../domain/bookshelf";
 import useLibrary from "../../hooks/useLibrary";
-import { ALL_GRADES, GRADE_FILTERS, filterBooks } from "../../domain/textbook";
+import useRememberedChoice from "../../hooks/useRememberedChoice";
+import { ALL_GRADES, ALL_TYPES, BOOK_TYPE_FILTERS, GRADE_FILTERS, filterBooks } from "../../domain/textbook";
+import LibraryFilterDropdown from "../../components/LibraryFilterDropdown";
+import ListToolbar from "../../components/common/ListToolbar";
+import SortDropdown from "../../components/common/SortDropdown";
+import { BOOK_SORT_OPTIONS, activeSort, sortItems } from "../../domain/listSort";
 import { gradeLabel } from "../../domain/dataLabels";
 import { FEATURES } from "../../domain/features";
 import { playUiSound } from "../../utils/uiSound";
@@ -17,10 +22,17 @@ import ThematicLoader from "../../components/common/ThematicLoader";
 
 const LEAVE_MS = 280;
 
-/** Lưới sách của một kệ, lọc theo khối lớp và tên. Bộ lọc nằm trên đường dẫn. */
-function ShelfBooks({ books }) {
+/** Lưới sách của một kệ: lọc theo khối lớp và tên (nằm trên đường dẫn), loại sách và cách xếp (nhớ lại). */
+function ShelfBooks({ shelfId, books }) {
   const [params, setParams] = useSearchParams();
   const grade = GRADE_FILTERS.includes(params.get("grade")) ? params.get("grade") : ALL_GRADES;
+  // Loại sách nhớ riêng từng kệ: kệ khác có thể không có loại đó
+  const [type, setType] = useRememberedChoice(`shelf.${shelfId}.type`, {
+    fallback: ALL_TYPES,
+    allowed: BOOK_TYPE_FILTERS,
+  });
+  const [chosenSort, setSort] = useRememberedChoice("books.sort");
+  const sort = activeSort(BOOK_SORT_OPTIONS, chosenSort);
   const query = params.get("q") || "";
   const searchRef = useRef(null);
 
@@ -38,42 +50,55 @@ function ShelfBooks({ books }) {
     setParams(next, { replace: true });
   };
 
-  const visible = filterBooks(books, { grade, query });
+  const visible = sortItems(filterBooks(books, { grade, type, query }), sort);
+  const typeOptions = BOOK_TYPE_FILTERS.map((key) => ({ key, label: t(key) }));
 
   return (
     <>
-      <div className="mt-5 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-        <div role="group" aria-label={t("Lọc theo khối lớp")} className="flex flex-wrap gap-1.5">
-          {GRADE_FILTERS.map((item) => (
-            <button
-              key={item}
-              type="button"
-              data-sfx
-              onClick={() => update("grade", item)}
-              aria-pressed={grade === item}
-              className={`border px-3 py-1.5 text-sm font-semibold transition ${
-                grade === item
-                  ? "border-gg-accent bg-gg-accent text-gg-on-accent"
-                  : "border-gg-border text-gg-muted hover:border-gg-accent hover:text-gg-text"
-              }`}
-            >
-              {gradeLabel(item)}
-            </button>
-          ))}
-        </div>
-        <label className="relative block w-full shrink-0 lg:w-64">
-          <span className="sr-only">{t("Tìm theo tên sách")}</span>
-          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gg-muted" />
-          <input
-            ref={searchRef}
-            type="search"
-            defaultValue={query}
-            onChange={(event) => update("q", event.target.value)}
-            placeholder={t("Tìm theo tên sách...")}
-            className="w-full border border-gg-border py-2.5 pr-3 pl-10 text-sm outline-none focus:border-gg-accent"
-          />
-        </label>
+      <div role="group" aria-label={t("Lọc theo khối lớp")} className="mt-5 flex flex-wrap gap-1.5">
+        {GRADE_FILTERS.map((item) => (
+          <button
+            key={item}
+            type="button"
+            data-sfx
+            onClick={() => update("grade", item)}
+            aria-pressed={grade === item}
+            className={`border px-3 py-1.5 text-sm font-semibold transition ${
+              grade === item
+                ? "border-gg-accent bg-gg-accent text-gg-on-accent"
+                : "border-gg-border text-gg-muted hover:border-gg-accent hover:text-gg-text"
+            }`}
+          >
+            {gradeLabel(item)}
+          </button>
+        ))}
       </div>
+
+      <ListToolbar
+        className="mt-3"
+        search={
+          <label className="relative block w-full sm:w-[28rem] sm:max-w-full">
+            <span className="sr-only">{t("Tìm theo tên sách")}</span>
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gg-muted" />
+            <input
+              ref={searchRef}
+              type="search"
+              defaultValue={query}
+              onChange={(event) => update("q", event.target.value)}
+              placeholder={t("Tìm theo tên sách...")}
+              className="w-full border border-gg-border py-2.5 pr-3 pl-10 text-sm outline-none focus:border-gg-accent"
+            />
+          </label>
+        }
+      >
+        <LibraryFilterDropdown
+          value={type}
+          onChange={setType}
+          options={typeOptions}
+          prefix={t("Loại sách:")}
+        />
+        <SortDropdown value={sort} onChange={setSort} options={BOOK_SORT_OPTIONS} />
+      </ListToolbar>
 
       {visible.length ? (
         <ul className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
@@ -86,9 +111,9 @@ function ShelfBooks({ books }) {
       ) : (
         <div className="gg-empty mt-8 px-6 py-14 text-center">
           <BookOpen className="mx-auto h-8 w-8 text-gg-muted" />
-          <p className="mt-3 font-bold">{books.length ? t("Không tìm thấy sách phù hợp") : t("Kệ này chưa có sách điện tử")}</p>
+          <p className="mt-3 font-bold">{books.length ? t("Không tìm thấy sách phù hợp") : t("Kệ này chưa có sách")}</p>
           <p className="mt-1 text-sm text-gg-muted">
-            {books.length ? t("Thử chọn khối lớp khác hoặc đổi từ khóa.") : t("Sách sẽ hiện ở đây sau khi được công bố.")}
+            {books.length ? t("Thử đổi khối lớp, loại sách hoặc từ khóa.") : t("Sách sẽ hiện ở đây sau khi được công bố.")}
           </p>
         </div>
       )}
@@ -99,7 +124,7 @@ function ShelfBooks({ books }) {
 /** /curriculum/shelves/:shelfId: bên trong một kệ sách. */
 function Shelf({ shelfId }) {
   const navigate = useNavigate();
-  const { state } = useLocation();
+  const fromLibrary = useLocation().state?.fromLibrary;
   const reducedMotion = useReducedMotion();
   const { shelves, error, retry, patchShelf, removeShelf } = useLibrary();
   const [leaving, setLeaving] = useState(false);
@@ -117,7 +142,7 @@ function Shelf({ shelfId }) {
   const back = () => {
     if (leaving) return;
     playUiSound("close");
-    const go = () => navigate(state?.returnTo || FEATURES.library.path, { state: { fromShelf: shelfId } });
+    const go = () => navigate(FEATURES.library.path, { state: { fromShelf: shelfId } });
     if (reducedMotion) {
       go();
       return;
@@ -133,7 +158,7 @@ function Shelf({ shelfId }) {
     <div className="min-h-[calc(100vh-4rem)] overflow-x-clip bg-gg-bg px-4 py-8 text-gg-text sm:px-8">
       <Motion.div
         className="mx-auto max-w-6xl"
-        initial={state?.fromLibrary && !reducedMotion ? { opacity: 0, scale: 1.06 } : false}
+        initial={fromLibrary && !reducedMotion ? { opacity: 0, scale: 1.06 } : false}
         animate={leaving ? { opacity: 0, scale: 0.86 } : { opacity: 1, scale: 1 }}
         transition={{ duration: LEAVE_MS / 1000, ease: "easeOut" }}
       >
@@ -171,7 +196,7 @@ function Shelf({ shelfId }) {
                 />
               )}
             </header>
-            <ShelfBooks books={shelf.books} />
+            <ShelfBooks shelfId={shelfId} books={shelf.books} />
           </>
         ) : null}
       </Motion.div>

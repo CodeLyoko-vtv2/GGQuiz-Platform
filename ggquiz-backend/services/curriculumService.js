@@ -1,4 +1,4 @@
-// Sách điện tử: sách PDF, mục lục (Unit -> tiểu mục) và bài tập kèm lời giải
+// Sách: sách PDF, mục lục (Unit -> tiểu mục) và bài tập kèm lời giải
 const prisma = require("./prisma");
 const { HttpError, parseId } = require("./httpError");
 const { EXERCISE_TYPES, sanitizeItems } = require("../domain/lessonExercise");

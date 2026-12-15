@@ -12,6 +12,7 @@ const router = express.Router();
 
 router.get("/bookshelves", optionalAuthMiddleware, bookshelves.listLibrary);
 router.get("/saved", authMiddleware, bookshelves.listSaved);
+router.get("/recent", authMiddleware, bookshelves.listRecent);
 router.post("/bookshelves/:id/save", authMiddleware, toggleLibrarySave("bookshelf"));
 router.post("/bookshelves/:id/view", authMiddleware, trackView("bookshelf"));
 router.get("/textbooks", pub.listTextbooks);

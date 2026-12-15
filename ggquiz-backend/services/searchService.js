@@ -82,7 +82,7 @@ const SEARCHES = {
       AND: [READABLE_TEXTBOOK, { OR: [{ title: contains(q) }, { subject: contains(q) }, { grade: contains(q) }] }],
     };
     const { total, ids } = await match("textbook", where, recent);
-    return { total, items: await cards.textbooks(ids) };
+    return { total, items: await cards.textbooks(ids, viewerId) };
   },
   async backpacks(q, viewerId) {
     const visible = viewerId ? { OR: [{ visibility: "public" }, { userId: viewerId }] } : { visibility: "public" };

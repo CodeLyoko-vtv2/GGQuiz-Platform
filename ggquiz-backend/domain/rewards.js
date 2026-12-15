@@ -1,4 +1,5 @@
-// Bảng thưởng XP. GGCoin nhận kèm bằng đúng số XP (cộng thêm thưởng lên hạng ở domain/ranks.js).
+// Bảng thưởng XP. GGCoin nhận kèm bằng COIN_PER_XP lần số XP, làm tròn (cộng thêm thưởng lên hạng ở
+// domain/ranks.js): XP để leo hạng vẫn đủ nhanh, còn GGCoin từ việc học hằng ngày thì dè xẻn.
 // `perDay` là giới hạn số lần được thưởng mỗi ngày (giờ Việt Nam) để chặn cày ảo.
 
 const REWARDS = {
@@ -12,6 +13,9 @@ const REWARDS = {
   // Một buổi luyện hội thoại đủ số câu (domain/roleplay)
   ROLEPLAY: { xp: 25, perDay: 3 },
 };
+
+const COIN_PER_XP = 0.4;
+const coinOfXp = (xp) => Math.round(Math.max(0, xp) * COIN_PER_XP);
 
 const SAVE_THRESHOLDS = [5, 15, 30, 50, 100];
 const SAVE_MILESTONES = {
@@ -40,4 +44,4 @@ function nextMilestone(category, total) {
   return { threshold: (Math.floor(total / 100) + 1) * 100, xp: rule.every100 };
 }
 
-module.exports = { REWARDS, reachedMilestones, nextMilestone };
+module.exports = { REWARDS, COIN_PER_XP, coinOfXp, reachedMilestones, nextMilestone };

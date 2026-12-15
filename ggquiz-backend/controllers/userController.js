@@ -4,6 +4,7 @@ const { countVisibleItems } = require("../services/visibility");
 const userService = require("../services/userService");
 const { sendError } = require("../services/httpError");
 const { formatUser } = require("../domain/userProfile");
+const accountDeletion = require("../services/accountDeletionService");
 
 const prisma = new PrismaClient();
 
@@ -65,17 +66,12 @@ exports.changePassword = async (req, res) => {
   }
 };
 
+/** Yêu cầu xóa tài khoản (mật khẩu + từ khóa); xóa hẳn sau 7 ngày nếu không đăng nhập lại. */
 exports.deleteMe = async (req, res) => {
   try {
-    const confirm = String(req.body.confirm || "").trim().toUpperCase();
-    if (confirm !== "XOA" && confirm !== "XÓA") {
-      return res.status(400).json({ message: "Gõ XÓA để xác nhận xóa tài khoản" });
-    }
-    await prisma.user.delete({ where: { id: req.user.id } });
-    return res.json({ message: "Tài khoản đã được xóa" });
+    return res.json(await accountDeletion.requestDeletion(req.user.id, req.body));
   } catch (error) {
-    console.error("Delete me error:", error);
-    return res.status(500).json({ message: "Không thể xóa tài khoản" });
+    return sendError(res, error, "Không thể xóa tài khoản", "Delete me error");
   }
 };
 

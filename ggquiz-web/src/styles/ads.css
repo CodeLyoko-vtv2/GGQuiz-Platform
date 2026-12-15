@@ -1,0 +1,104 @@
+.gg-ad-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgb(6 10 20 / 0.78);
+  backdrop-filter: blur(4px);
+}
+
+/* Trong khung bài: chỉ phủ vùng trải thẻ, thanh điều khiển bên dưới vẫn thấy */
+.gg-ad-inline {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  overflow: auto;
+  padding: 0.5rem;
+  background: color-mix(in srgb, var(--gg-bg) 92%, transparent);
+}
+
+.gg-ad {
+  display: flex;
+  width: min(100%, 30rem);
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: auto;
+  padding: 1rem;
+  border: 1px solid var(--gg-accent);
+  border-radius: var(--gg-radius);
+  background: var(--gg-panel);
+  color: var(--gg-text);
+}
+
+.gg-ad__label {
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  color: var(--gg-muted);
+  text-transform: uppercase;
+}
+
+.gg-ad__creative {
+  --tone: var(--gg-accent);
+  display: flex;
+  min-height: 9rem;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 1rem;
+  border-radius: var(--gg-radius);
+  background:
+    radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--tone) 55%, transparent), transparent 70%),
+    linear-gradient(135deg, #101a36, #070b17);
+  color: #eef3ff;
+}
+.gg-ad__creative[data-tone="companion"] { --tone: #8b5cf6; }
+.gg-ad__creative[data-tone="planner"] { --tone: #d89b2b; }
+
+.gg-ad__emblem {
+  flex: none;
+  font-size: 2.75rem;
+  line-height: 1;
+}
+
+.gg-ad__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.gg-ad__foot button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.gg-ad__vip {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--gg-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.gg-ad__vip:hover { color: var(--gg-accent-text); }
+
+[data-style="valorant"] .gg-ad {
+  border-width: 1px 1px 1px 4px;
+}
+
+/* Bước đồng ý cookie và quảng cáo (ads/AdConsentBanner.jsx): góc dưới bên trái, trên mọi trang */
+.gg-consent {
+  position: fixed;
+  left: 1rem;
+  bottom: 1rem;
+  z-index: 70;
+  width: min(24rem, calc(100vw - 2rem));
+  padding: 0.875rem 1rem;
+  animation: gg-consent-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+}
+@keyframes gg-consent-in { from { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: reduce) { .gg-consent { animation: none; } }

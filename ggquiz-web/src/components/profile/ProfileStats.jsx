@@ -62,7 +62,7 @@ function ProfileStats({ stats }) {
         <Stat label={t("Lượt người khác lưu")} value={folder.saves.total} next={folder.saves.next} />
         <Stat label={t("Hoàn thành 100%")} value={folder.completed} />
       </Group>
-      <Group icon={BookOpenCheck} title={t("Sách điện tử")}>
+      <Group icon={BookOpenCheck} title={t("Sách")}>
         <Stat label={t("Đã đọc hết")} value={book.completed} />
       </Group>
     </div>

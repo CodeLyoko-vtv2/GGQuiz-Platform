@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Bookmark, Decks, Eye, User } from "../icons";
+import { Decks, User } from "../icons";
 import CardArt from "../common/CardArt";
-import StatBadge from "../common/StatBadge";
+import ResourceStats from "../resources/ResourceStats";
 import { AuthorName } from "../profile/UserIdentityBadge";
 import { isPlainClick, zoomProps } from "../../hooks/useZoomOpen";
 import { playHoverSound } from "../../utils/uiSound";
@@ -50,10 +50,8 @@ function DeckStack({ set, index, opening, onOpen, renderMenu, tourId, tag }) {
           <p className="mt-1.5 text-sm text-gg-muted italic">{t("Chưa có mô tả")}</p>
         )}
 
-        <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-4 text-xs text-gg-muted">
-          <StatBadge icon={Decks} value={set.cardCount} label={t("thuật ngữ")} />
-          <StatBadge icon={Eye} value={set.viewCount} label={t("lượt xem")} />
-          <StatBadge icon={Bookmark} value={set.saveCount} label={t("lượt lưu")} active={set.isSaved} />
+        <div className="mt-auto pt-4 text-xs text-gg-muted">
+          <ResourceStats type="studyset" item={set} hitSelector=".gg-deck__hit" />
         </div>
         <div className="mt-3 flex items-end justify-between gap-2">
           <p className="inline-flex min-w-0 items-center gap-1.5 text-xs text-gg-muted">

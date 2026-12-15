@@ -4,8 +4,6 @@ const { IDENTITY_SELECT } = require("./users");
 const { HttpError, parseId } = require("./httpError");
 const { scoreSubmission } = require("../domain/participantScoring");
 const { PART_MAX_POINTS } = require("../domain/examScoringEngine");
-const { hasFeature, lockedError } = require("./entitlements");
-const { FREE_LIVE_SESSIONS } = require("../domain/shop");
 const { normalizeAnswers, hasRecording, keepRecordedSpeech } = require("../domain/examAnswers");
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -264,18 +262,6 @@ function requireHost(session, userId, message = "Chỉ giám thị mới thực 
   if (session.hostId !== userId) throw new HttpError(403, message);
 }
 
-/** Chưa mở khóa thì mỗi bí kíp chỉ được thi thật một lần; phòng đóng khi chưa bắt đầu không tính. */
-async function assertCanHold(examId, hostId) {
-  if (await hasFeature(hostId, "unlimited_live")) return;
-  const held = await prisma.liveExamSession.count({ where: { examId, hostId, startedAt: { not: null } } });
-  if (held >= FREE_LIVE_SESSIONS) {
-    throw lockedError(
-      "unlimited_live",
-      "Mỗi bí kíp chỉ tổ chức thi được 1 lần. Hãy mở khóa “Tổ chức thi vô hạn” để tổ chức thêm."
-    );
-  }
-}
-
 async function createOrReuse(examId, hostId) {
   const exam = await prisma.exam.findUnique({
     where: { id: examId },
@@ -301,8 +287,6 @@ async function createOrReuse(examId, hostId) {
   if (exam.hidden) {
     throw new HttpError(403, "Bí kíp này đã bị quản trị viên ẩn nên không mở được phòng thi mới");
   }
-
-  await assertCanHold(examId, hostId);
 
   const row = await prisma.liveExamSession.create({
     data: {
@@ -347,8 +331,6 @@ async function start(sessionId, userId) {
   requireHost(session, userId, "Chỉ giám thị mới bắt đầu được kỳ thi");
   if (session.status === "ended") throw new HttpError(400, "Kỳ thi đã kết thúc");
   if (session.status === "lobby") {
-    // Hai phòng chờ lỡ mở song song cũng chỉ bắt đầu được một
-    await assertCanHold(session.examId, session.hostId);
     await prisma.liveExamSession.update({
       where: { id: session.id },
       data: { status: "live", startedAt: new Date() },

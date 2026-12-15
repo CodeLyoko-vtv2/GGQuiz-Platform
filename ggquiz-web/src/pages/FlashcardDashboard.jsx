@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Decks } from "../components/icons";
 import api, { getApiErrorMessage, getStoredUser } from "../api/client";
 import DeckStack from "../components/flashcards/DeckStack";
-import LibraryFilterDropdown from "../components/LibraryFilterDropdown";
+import LibraryFilterDropdown, { LIBRARY_FILTERS } from "../components/LibraryFilterDropdown";
 import QuickCreateMenu from "../components/common/QuickCreateMenu";
 import ResourceActionDropdown from "../components/common/ResourceActionDropdown";
 import HudDivider from "../components/common/HudDivider";
@@ -16,15 +16,27 @@ import TourButton from "../components/tour/TourButton";
 import useAutoTour from "../components/tour/useAutoTour";
 import LocalSearch from "../components/common/LocalSearch";
 import NoMatch from "../components/common/NoMatch";
+import ListToolbar from "../components/common/ListToolbar";
+import SortDropdown from "../components/common/SortDropdown";
+import { activeSort, deckSortOptions, sortItems } from "../domain/listSort";
 import useTermMatches from "../hooks/useTermMatches";
+import useRememberedChoice from "../hooks/useRememberedChoice";
+import useRecentRank from "../hooks/useRecentRank";
+import PageHeader from "../components/common/PageHeader";
 import { authorFields, matcher } from "../domain/textSearch";
 
+const FILTER_KEYS = LIBRARY_FILTERS.map((option) => option.key);
+
+const loadRecentDecks = () =>
+  api.get("/studysets/dashboard", { params: { filter: "recent" } }).then(({ data }) => data.studySets || []);
+
 function FlashcardDashboard() {
-  const [filter, setFilter] = useState("all");
+  const [filter, setFilter] = useRememberedChoice("decks.filter", { fallback: "all", allowed: FILTER_KEYS });
   const [studySets, setStudySets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
+  const [sort, setSort] = useRememberedChoice("decks.sort");
   const termMatches = useTermMatches(query);
   const myId = getStoredUser()?.id;
   const navigate = useNavigate();
@@ -74,23 +86,23 @@ function FlashcardDashboard() {
   // Ở bộ lọc "Đã lưu", thẻ vừa bỏ lưu được ẩn đi; lưu lỗi thì tự hiện lại
   const filtered = filter === "saved" ? studySets.filter((item) => item.isSaved) : studySets;
   const matches = matcher(query);
-  const visibleSets = query
+  const found = query
     ? filtered.filter((set) => matches(set.title, set.description, ...authorFields(set.user)) || termMatches.ids.has(set.id))
     : filtered;
+  const sortOptions = deckSortOptions(filter);
+  const sortKey = activeSort(sortOptions, sort);
+  const rank = useRecentRank(loadRecentDecks, sortKey === "recent");
+  // Chưa biết thứ tự đã mở thì chưa vẽ lưới, tránh thẻ nhảy chỗ ngay sau đó
+  const ordering = loading || (sortKey === "recent" && !rank);
+  const visibleSets = sortItems(found, sortKey, { rank });
 
   return (
     <div className="min-h-[calc(100vh-4rem)] overflow-x-clip bg-gg-bg px-4 py-8 text-gg-text sm:px-8">
-      {/* Header */}
-      <header className="mx-auto flex max-w-6xl flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-            {FEATURES.decks.label}
-          </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base">
-            {t("Khám phá bộ thẻ từ cộng đồng, lưu lại những bộ hữu ích, ôn lại những gì bạn vừa xem và tự do sáng tạo bộ thẻ của riêng mình — học nhanh hơn mỗi ngày.")}
-          </p>
-        </div>
-        <div className="flex shrink-0 flex-wrap items-stretch gap-2">
+      <div className="mx-auto max-w-6xl">
+        <PageHeader
+          title={FEATURES.decks.label}
+          description={t("Lật mở những bộ thẻ từ cộng đồng hoặc tự tay chế tác bộ bài của riêng bạn, để mỗi lá bài lật lên là thêm một phép thuật ghi nhớ.")}
+        >
           <TourButton id="decks" />
           <div className="flex flex-col" data-tour="deck-create">
             <QuickCreateMenu
@@ -99,19 +111,22 @@ function FlashcardDashboard() {
               buttonClassName="gg-btn-primary px-5 py-3 text-sm"
             />
           </div>
-        </div>
-      </header>
+        </PageHeader>
+      </div>
 
       {/* Filter */}
       <HudDivider className="mx-auto mt-6 max-w-6xl" />
-      <div className="mx-auto mt-4 flex max-w-6xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <ListToolbar
+        className="mx-auto mt-4 max-w-6xl"
+        search={<LocalSearch onSearch={setQuery} placeholder={t("Tìm theo tên, mô tả, thuật ngữ, tác giả...")} />}
+      >
         <LibraryFilterDropdown value={filter} onChange={setFilter} />
-        <LocalSearch onSearch={setQuery} placeholder={t("Tìm theo tên, mô tả, thuật ngữ, tác giả...")} />
-      </div>
+        <SortDropdown value={sortKey} onChange={setSort} options={sortOptions} />
+      </ListToolbar>
 
       {/* Grid */}
       <div className="mx-auto mt-6 max-w-6xl" data-tour="deck-list">
-        {loading && (
+        {ordering && (
           <ThematicLoader label={t("Đang tải bộ thẻ...")} />
         )}
 
@@ -129,7 +144,6 @@ function FlashcardDashboard() {
             <Decks className="mx-auto h-10 w-10 text-slate-300" />
             <p className="mt-3 text-base font-semibold text-slate-800">
               {filter === "saved" && t("Bạn chưa lưu bộ thẻ nào")}
-              {filter === "recent" && t("Chưa có lịch sử xem gần đây")}
               {filter === "created" && t("Bạn chưa tạo bộ thẻ nào")}
               {filter === "all" && t("Chưa có bộ thẻ nào trong hệ thống")}
             </p>
@@ -148,7 +162,7 @@ function FlashcardDashboard() {
           </div>
         )}
 
-        {!loading && !error && visibleSets.length > 0 && (
+        {!ordering && !error && visibleSets.length > 0 && (
           <ul className="grid grid-cols-1 gap-x-7 gap-y-8 px-1 pt-3 sm:grid-cols-2 lg:grid-cols-3">
             {visibleSets.map((set, index) => (
               <DeckStack

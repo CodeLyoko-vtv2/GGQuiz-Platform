@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useCompanions } from "../../context/CompanionContext";
+import { useUserSettings } from "../../context/UserSettingsContext";
+import { equippedOf } from "../../domain/cosmetics";
 import { companionArt, SPECIES } from "../../domain/companions";
 import { playBatSound } from "../../utils/batSound";
 import { playFx } from "../../utils/fxSounds";
@@ -13,6 +15,8 @@ function BatPerch({ phase, mood }) {
   const [tapped, setTapped] = useState(false);
   const timerRef = useRef(null);
   const { active } = useCompanions();
+  const { user } = useUserSettings();
+  const accessory = equippedOf(user).accessory;
   const art = active ? companionArt(active) : "bat";
   const label = t("Chạm vào {name}", { name: active?.name || SPECIES["huyet-doi"].name });
 
@@ -49,7 +53,15 @@ function BatPerch({ phase, mood }) {
           aria-label={label}
           title={label}
         >
-          <CompanionArt art={art} state={state} carrying={travelling} open={tapped} className="h-full w-full" />
+          <CompanionArt
+            art={art}
+            companion={active}
+            accessory={accessory}
+            state={state}
+            carrying={travelling}
+            open={tapped}
+            className="h-full w-full"
+          />
         </button>
       </div>
     </div>

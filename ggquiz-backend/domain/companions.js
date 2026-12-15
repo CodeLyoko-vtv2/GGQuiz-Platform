@@ -15,24 +15,24 @@ const DOMAINS = {
 };
 
 const SPECIES = {
-  "huyet-doi": { name: "Huyết Dơi Hầu Cận", price: 950, domains: ["language"] },
-  "thanh-giap": { name: "Thánh Giáp Trùng", price: 950, domains: ["it"] },
+  "huyet-doi": { name: "Huyết Dơi Hầu Cận", price: 1800, domains: ["language"] },
+  "thanh-giap": { name: "Thánh Giáp Trùng", price: 1800, domains: ["it"] },
 };
 const FUSION_NAME = "Huyết Giáp Thần Thú";
 const STARTER_SPECIES = "huyet-doi";
 
 const MAX_LEVEL = 60;
 const MAX_STARS = 10;
-const FUSION = { price: 1000, min: 2, max: 5 };
+const FUSION = { price: 1600, min: 2, max: 5 };
 const OVERCHARGE = {
-  day: { hours: 24, price: 300 },
-  week: { hours: 168, price: 1500 },
+  day: { hours: 24, price: 500 },
+  week: { hours: 168, price: 2500 },
 };
 
 /** Giá lên từ cấp `level` sang cấp kế tiếp. */
-const levelUpCost = (level) => 20 + level * 5;
+const levelUpCost = (level) => 30 + level * 8;
 /** Giá lên từ `stars` sao sang bậc kế tiếp. */
-const starUpCost = (stars) => 150 * stars;
+const starUpCost = (stars) => 250 * stars;
 
 const dailyLimitOfStars = (stars) => 20 + 10 * (stars - 1);
 const dailyLimit = (companion) => dailyLimitOfStars(companion.stars) + companion.bonusDaily;

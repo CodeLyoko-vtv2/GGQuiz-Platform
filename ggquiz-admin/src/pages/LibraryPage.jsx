@@ -5,10 +5,10 @@ import TextbooksPanel from "./TextbooksPage";
 
 const TABS = [
   { key: "shelves", label: "Kệ sách", children: <BookshelvesPanel /> },
-  { key: "books", label: "Sách điện tử", children: <TextbooksPanel /> },
+  { key: "books", label: "Sách", children: <TextbooksPanel /> },
 ];
 
-/** Thư viện Hogwarts & Sách điện tử: hai thẻ, thẻ đang mở nằm trên đường dẫn (?tab=). */
+/** Thư viện Hogwarts & Sách: hai thẻ, thẻ đang mở nằm trên đường dẫn (?tab=). */
 export default function LibraryPage() {
   const [params, setParams] = useSearchParams();
   const active = params.get("tab") === "books" ? "books" : "shelves";
@@ -16,7 +16,7 @@ export default function LibraryPage() {
   return (
     <div>
       <Typography.Title level={3} style={{ marginTop: 0 }}>
-        Thư viện Hogwarts & Sách điện tử
+        Thư viện Hogwarts & Sách
       </Typography.Title>
       <Tabs
         activeKey={active}

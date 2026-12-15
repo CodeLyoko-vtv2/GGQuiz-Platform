@@ -19,15 +19,17 @@ export const DOMAINS = {
   },
 };
 
-export const MAX_LEVEL = 60;
+import { MAX_LEVEL } from "./companionLook.js";
+
+export { MAX_LEVEL };
 export const MAX_STARS = 10;
-export const FUSION = { price: 1000, min: 2, max: 5 };
+export const FUSION = { price: 1600, min: 2, max: 5 };
 export const OVERCHARGE = [
-  { id: "day", price: 300, label: msg("Gói 24 giờ") },
-  { id: "week", price: 1500, label: msg("Gói 7 ngày") },
+  { id: "day", price: 500, label: msg("Gói 24 giờ") },
+  { id: "week", price: 2500, label: msg("Gói 7 ngày") },
 ];
 
-const levelUpCost = (level) => 20 + level * 5;
+const levelUpCost = (level) => 30 + level * 8;
 
 /** Giá tăng `times` cấp liên tiếp từ cấp `level` (dừng ở cấp tối đa). */
 export function levelsCost(level, times) {
@@ -42,3 +44,7 @@ export const companionName = (companion) =>
 /** Hình đại diện: "bat", "beetle" hoặc "beast" (hợp thể). */
 export const companionArt = (companion) =>
   companion?.species === "fusion" ? "beast" : SPECIES[companion?.species]?.art || "bat";
+
+
+// Dáng vẻ (cỡ theo cấp, màu theo sao, Cường hóa) ở domain/companionLook.js, tệp thuần để kiểm thử bằng Node
+export { isCharged, lookOf, starTier } from "./companionLook.js";

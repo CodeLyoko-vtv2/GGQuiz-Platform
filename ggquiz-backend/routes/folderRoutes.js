@@ -11,6 +11,7 @@ const {
   reorderFolderItems,
   setItemProgress,
   getSavedFolders,
+  getRecentFolders,
   toggleSaveFolder,
 } = require("../controllers/folderController");
 const authMiddleware = require("../middleware/authMiddleware");
@@ -25,6 +26,7 @@ const router = express.Router();
 router.get("/me", authMiddleware, getMyFolders);
 router.get("/exams/me", authMiddleware, getMyExams);
 router.get("/saved", authMiddleware, getSavedFolders);
+router.get("/recent", authMiddleware, getRecentFolders);
 // Không bắt buộc đăng nhập: controller tự chặn thư mục riêng tư với người không phải chủ
 router.get("/:id", optionalAuthMiddleware, getFolderById);
 router.post("/", authMiddleware, createFolder);

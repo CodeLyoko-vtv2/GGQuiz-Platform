@@ -93,7 +93,7 @@ return t("Bí kíp");
 return t("Kệ sách");
 } },
   { param: "book", path: "/curriculum", get prefix() { return t("Đọc sách: "); }, get fallback() {
-return t("Sách điện tử");
+return t("Sách");
 } },
   { param: "backpack", path: "/folder", get prefix() { return t("Chinh phục: "); }, get fallback() {
 return t("Hành trang");

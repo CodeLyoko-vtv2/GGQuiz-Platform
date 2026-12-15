@@ -29,8 +29,10 @@ export default function useEconomy(active = true) {
       publish({ userId, data });
       applyUser({
         ggCoin: data.ggCoin,
-        keyShards: data.keyShards,
+        gameKeys: data.gameKeys,
+        equippedCosmetics: data.cosmetics?.equipped,
         unlockedFeatures: data.unlockedFeatures,
+        adFree: data.adFree,
       });
     },
     // applyUser đổi theo hồ sơ; ghi theo userId là đủ

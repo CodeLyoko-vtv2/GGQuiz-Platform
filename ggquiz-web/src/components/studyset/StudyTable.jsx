@@ -1,5 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
+import AdFrame from "../../ads/AdFrame";
+import { AD_CONFIG, AD_PLACEMENTS } from "../../ads/adConfig";
+import useInlineAd from "../../ads/useInlineAd";
 import CardHand from "./hand/CardHand";
 import StudyControls from "./StudyControls";
 import StudyModeDialog from "./StudyModeDialog";
@@ -33,6 +36,12 @@ export default function StudyTable({ setId, cards, sourceLanguage, targets, menu
   const counts = sortingCounts(session);
   const sorting = mode === "classify";
   useStudyCompletion(setId, cards, done);
+  // Đến giữa bộ thẻ: quảng cáo hiện trong khung trải thẻ, thanh điều khiển vẫn thấy nhưng tạm khóa
+  const { ad, close: closeAd } = useInlineAd(
+    AD_PLACEMENTS.flashcardHalf,
+    !done && !gameOpen && deck.length >= AD_CONFIG.minCards && index >= Math.ceil(deck.length / 2)
+  );
+  const adOpen = Boolean(ad) && !done;
 
   const [dialog, setDialog] = useState(""); // "" | "modes" | "options"
   const [frontFace, setFrontFace] = useState("term");
@@ -80,7 +89,7 @@ export default function StudyTable({ setId, cards, sourceLanguage, targets, menu
     const number = /^[1-5]$/.test(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey ? Number(event.key) : 0;
     if (!arrow && !isSpace && !number) return;
     // Menu "..." hoặc hộp thoại đang mở: phím thuộc về chúng
-    if (menuOpen || dialog) return;
+    if (menuOpen || dialog || adOpen) return;
     // Phím cách trên nút ảnh / nút loa / nút xòe dùng cho chính nút đó
     if (isSpace && event.target?.closest?.("[data-zoom-image], [data-card-control]")) return;
     event.preventDefault();
@@ -115,7 +124,7 @@ export default function StudyTable({ setId, cards, sourceLanguage, targets, menu
     if (gameOpen) stopSpeaking();
   }, [gameOpen]);
 
-  const covered = Boolean(dialog) || menuOpen || zoomOpen;
+  const covered = Boolean(dialog) || menuOpen || zoomOpen || adOpen;
   useEffect(() => {
     if (!autoplay || covered || busy) return undefined;
     const timer = window.setTimeout(() => browse(1), AUTOPLAY_MS);
@@ -125,13 +134,13 @@ export default function StudyTable({ setId, cards, sourceLanguage, targets, menu
   // Chuỗi để làm phụ thuộc của effect (mảng đổi tham chiếu sau mỗi lần vẽ)
   const targetKey = targets.join(",");
   useEffect(() => {
-    if (!autoSpeak || !card || done || busy || dialog === "options" || gameOpen) return undefined;
+    if (!autoSpeak || !card || done || busy || dialog === "options" || gameOpen || adOpen) return undefined;
     // Đọc lá trên cùng; khi xòe thì đọc các lá vừa lộ ra
     const inHand = handOf(card, { sourceLanguage, targets: targetKey.split(","), frontFace });
     const visible = spread ? inHand.slice(1) : inHand.slice(0, 1);
     speakSequence(visible.map((item) => ({ text: item.text, lang: speechLang(item.code) })));
     return () => stopSpeaking();
-  }, [autoSpeak, card, spread, frontFace, done, busy, dialog, gameOpen, sourceLanguage, targetKey]);
+  }, [autoSpeak, card, spread, frontFace, done, busy, dialog, gameOpen, adOpen, sourceLanguage, targetKey]);
 
   const fold = () => setFannedKey("");
 
@@ -184,6 +193,12 @@ export default function StudyTable({ setId, cards, sourceLanguage, targets, menu
       ) : (
         <>
           {sorting ? <SortingProgress {...counts} /> : null}
+          <div className="relative flex min-h-0 flex-1 flex-col">
+            {adOpen ? (
+              <div className="gg-ad-inline">
+                <AdFrame ad={ad} onSkip={closeAd} />
+              </div>
+            ) : null}
           <CardHand
             cards={hand}
             handKey={handKey}
@@ -200,11 +215,12 @@ export default function StudyTable({ setId, cards, sourceLanguage, targets, menu
               ) : null
             }
           />
+          </div>
           <StudyControls
             mode={mode}
             index={index}
             total={deck.length}
-            busy={busy}
+            busy={busy || adOpen}
             shuffled={session.shuffled}
             autoplay={autoplay}
             canUndo={session.history.length > 0}

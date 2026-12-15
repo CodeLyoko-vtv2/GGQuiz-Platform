@@ -28,7 +28,7 @@ export const RESOURCES = {
   },
   textbook: {
     apiPath: "/curriculum/textbooks",
-    get noun() { return t("sách điện tử"); },
+    get noun() { return t("sách"); },
     plannerParam: "book",
   },
 };

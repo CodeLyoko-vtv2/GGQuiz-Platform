@@ -1,0 +1,150 @@
+/*
+ * Vật phẩm trang trí (domain/cosmetics.js): khung viền quanh chân dung (AvatarMark), hiệu ứng bục đứng
+ * quanh vầng hào quang (components/cosmetics/PedestalFx.jsx) và ảnh xem trước trên thẻ cửa hàng.
+ * Màu là màu của chính vật phẩm, giữ nguyên ở mọi phong cách.
+ */
+
+/* —— Khung viền: vòng ôm khít chân dung, nằm trên khung hạng —— */
+.gg-cosframe {
+  position: absolute;
+  z-index: 2;
+  top: calc(var(--gg-center) - var(--gg-face) / 2 - var(--gg-size) * 0.06);
+  left: calc(50% - var(--gg-face) / 2 - var(--gg-size) * 0.06);
+  width: calc(var(--gg-face) + var(--gg-size) * 0.12);
+  height: calc(var(--gg-face) + var(--gg-size) * 0.12);
+  --gg-face: calc(var(--gg-size) * var(--gg-fit));
+  --gg-center: calc(50% - var(--gg-face) * (var(--gg-frame-h) / 2 - var(--gg-frame-cy)));
+  border-radius: 9999px;
+  padding: max(2px, calc(var(--gg-size) * 0.05));
+  background: var(--cos-ring);
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  filter: drop-shadow(0 0 calc(var(--gg-size) * 0.06) var(--cos-glow));
+  pointer-events: none;
+}
+[data-cosframe="frame_ember"] .gg-cosframe {
+  --cos-ring: conic-gradient(#7f1d1d, #f97316, #fde047, #f97316, #b91c1c, #f97316, #fde047, #7f1d1d);
+  --cos-glow: #f97316;
+  animation: gg-cos-flicker 1.4s ease-in-out infinite;
+}
+[data-cosframe="frame_frost"] .gg-cosframe {
+  --cos-ring: conic-gradient(#e0f2fe, #38bdf8, #ffffff, #7dd3fc, #0ea5e9, #ffffff, #e0f2fe);
+  --cos-glow: #7dd3fc;
+}
+[data-cosframe="frame_aurora"] .gg-cosframe {
+  --cos-ring: conic-gradient(from var(--cos-turn, 0deg), #22d3ee, #a78bfa, #f472b6, #facc15, #34d399, #22d3ee);
+  --cos-glow: #a78bfa;
+  animation: gg-cos-hue 4s linear infinite;
+}
+[data-cosframe="frame_vip"] .gg-cosframe {
+  --cos-ring: conic-gradient(#78350f, #fbbf24, #fff7cc, #f59e0b, #78350f, #fbbf24, #fff7cc, #78350f);
+  --cos-glow: #fbbf24;
+}
+[data-cosframe="frame_vip"]::after {
+  content: "";
+  position: absolute;
+  z-index: 3;
+  top: calc(var(--gg-size) * -0.16);
+  left: 50%;
+  width: calc(var(--gg-size) * 0.42);
+  height: calc(var(--gg-size) * 0.26);
+  transform: translateX(-50%);
+  background: linear-gradient(#fde68a, #f59e0b);
+  clip-path: polygon(0 100%, 6% 25%, 28% 62%, 50% 0, 72% 62%, 94% 25%, 100% 100%);
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.5));
+  pointer-events: none;
+}
+
+/* —— Hiệu ứng bục đứng: phủ quanh mặt bệ của CharacterPedestalAura —— */
+.gg-pedfx {
+  position: absolute;
+  z-index: 2;
+  bottom: calc(var(--aura-base, 4rem) - 0.75rem);
+  left: 8%;
+  width: 84%;
+  height: 46%;
+  pointer-events: none;
+}
+.gg-pedfx[data-pedestal="pedestal_flame"] i {
+  position: absolute;
+  bottom: 0;
+  left: calc(6% + var(--i) * 10.5%);
+  width: 12%;
+  height: 70%;
+  border-radius: 50% 50% 20% 20% / 70% 70% 30% 30%;
+  background: linear-gradient(to top, #b91c1c, #f97316 45%, #fde047 80%, transparent);
+  filter: blur(1px);
+  mix-blend-mode: screen;
+  transform-origin: 50% 100%;
+  animation: gg-ped-flame calc(0.7s + var(--i) * 0.07s) ease-in-out infinite alternate;
+  animation-delay: calc(var(--i) * -0.13s);
+}
+.gg-pedfx[data-pedestal="pedestal_storm"] svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: #a5f3fc;
+  stroke-width: 1.6;
+  filter: drop-shadow(0 0 4px #22d3ee);
+}
+.gg-pedfx[data-pedestal="pedestal_storm"] path {
+  stroke-dasharray: 18 90;
+  animation: gg-ped-bolt 0.8s linear infinite;
+}
+.gg-pedfx[data-pedestal="pedestal_storm"] path + path { animation-delay: -0.4s; stroke: #e0e7ff; }
+.gg-pedfx__spiral {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent, rgb(167 139 250 / 0.7), transparent 30%, rgb(56 189 248 / 0.7), transparent 60%, rgb(244 114 182 / 0.7), transparent 90%);
+  transform: translateY(50%) scaleY(0.28);
+  transform-origin: 50% 50%;
+  animation: gg-ped-galaxy 6s linear infinite;
+}
+.gg-pedfx[data-pedestal="pedestal_galaxy"] b {
+  position: absolute;
+  bottom: calc(10% + var(--i) * 7%);
+  left: calc(6% + var(--i) * 10%);
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 6px #c4b5fd;
+  animation: gg-ped-twinkle calc(1.2s + var(--i) * 0.15s) ease-in-out infinite alternate;
+}
+
+/* Thẻ cửa hàng: khung đủ cao cho nhân vật */
+.gg-cospreview__figure {
+  --aura-base: 1.25rem;
+  display: block;
+  width: 7rem;
+  height: 8rem;
+  margin-inline: auto;
+}
+.gg-cospreview__figure .gg-figure__agent {
+  bottom: 0.75rem;
+  left: 10%;
+  width: 80%;
+  height: 100%;
+}
+
+@keyframes gg-cos-flicker { 50% { filter: drop-shadow(0 0 calc(var(--gg-size) * 0.12) #fb923c); } }
+@keyframes gg-cos-hue { to { filter: hue-rotate(360deg) drop-shadow(0 0 calc(var(--gg-size) * 0.06) #a78bfa); } }
+@keyframes gg-ped-flame { to { transform: scaleY(1.25) scaleX(0.85); opacity: 0.75; } }
+@keyframes gg-ped-bolt { from { stroke-dashoffset: 108; } to { stroke-dashoffset: 0; } }
+@keyframes gg-ped-galaxy { to { transform: translateY(50%) scaleY(0.28) rotate(360deg); } }
+@keyframes gg-ped-twinkle { from { opacity: 0.2; } to { opacity: 1; transform: translateY(-6px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .gg-cosframe,
+  .gg-pedfx i,
+  .gg-pedfx path,
+  .gg-pedfx__spiral,
+  .gg-pedfx b {
+    animation: none;
+  }
+}

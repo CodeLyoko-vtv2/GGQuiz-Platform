@@ -14,6 +14,8 @@ exports.listLibrary = handle((req) => bookshelves.listLibrary(req.user?.id), "Kh
 
 exports.listSaved = handle((req) => bookshelves.listSaved(req.user.id), "Không thể tải kệ và sách đã lưu");
 
+exports.listRecent = handle((req) => bookshelves.listRecent(req.user.id), "Không thể tải kệ và sách xem gần đây");
+
 exports.list = handle(async () => ({ bookshelves: await bookshelves.listAll() }), "Không thể tải danh sách kệ sách");
 exports.create = handle(
   async (req) => ({ bookshelf: await bookshelves.create(req.body) }),

@@ -39,3 +39,9 @@ export async function listMyExams() {
   const { data } = await api.get("/folders/exams/me");
   return data.exams || [];
 }
+
+/** Hành trang người xem đã mở, mở gần nhất đứng trước. */
+export async function listRecentBackpacks() {
+  const { data } = await api.get("/folders/recent");
+  return data.folders || [];
+}

@@ -19,7 +19,7 @@ export default function LoginPage() {
         <Typography.Text className="login-code">// GGQUIZ CONTROL CENTER</Typography.Text>
         <h1>Hệ thống quản trị nội dung chính quy</h1>
         <p>
-          Điều khiển Thư viện Hogwarts sách điện tử, người dùng và báo cáo vi phạm trên toàn bộ
+          Điều khiển Thư viện Hogwarts sách, người dùng và báo cáo vi phạm trên toàn bộ
           hệ sinh thái GGQuiz.
         </p>
       </section>

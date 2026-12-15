@@ -77,8 +77,8 @@ const SHARE_RESOURCES = {
     },
   },
   textbook: {
-    kind: "sách điện tử",
-    notFound: "Không tìm thấy sách điện tử",
+    kind: "sách",
+    notFound: "Không tìm thấy sách",
     async load(id) {
       const book = await prisma.textbook.findFirst({ where: { id, isPublished: true } });
       if (!book) return null;
@@ -94,7 +94,7 @@ const SHARE_RESOURCES = {
         include: { _count: { select: { books: { where: { isPublished: true } } } } },
       });
       if (!shelf) return null;
-      return published(shelf.title, shelf.description, `${shelf._count.books} sách điện tử`, `curriculum/shelves/${id}`);
+      return published(shelf.title, shelf.description, `${shelf._count.books} cuốn sách`, `curriculum/shelves/${id}`);
     },
   },
   // Phòng thi: chỉ giám thị mời được, và chỉ khi đợt thi chưa kết thúc

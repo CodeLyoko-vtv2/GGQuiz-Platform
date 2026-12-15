@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Bookmark, BookOpen, CircleHelp, ClipboardCheck, Clock, Download, User } from "../../icons";
-import StatBadge from "../../common/StatBadge";
+import { BookOpen, CircleHelp, Clock, User } from "../../icons";
+import ResourceStats from "../../resources/ResourceStats";
 import { AuthorName } from "../../profile/UserIdentityBadge";
 import useInView from "../../../hooks/useInView";
 import { isPlainClick, zoomProps } from "../../../hooks/useZoomOpen";
@@ -98,10 +98,8 @@ function DragonScroll({ exam, index, resultsOnly, opening, onOpen, renderMenu, t
                   {exam.questionCount || 0}{" "}{t("câu")}
                 </span>
               </p>
-              <div className="mt-2.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-gg-muted">
-                <StatBadge icon={ClipboardCheck} value={exam.myPracticeCount} label={t("lượt thi thử của bạn")} />
-                <StatBadge icon={Download} value={exam.downloadCount} label={t("lượt tải")} />
-                <StatBadge icon={Bookmark} value={exam.saveCount} label={t("lượt lưu")} active={exam.isSaved} />
+              <div className="mt-2.5 text-xs text-gg-muted">
+                <ResourceStats type="exam" item={exam} hitSelector=".gg-qscroll__hit" className="justify-center" />
               </div>
               <div className="mt-3 flex items-end justify-between gap-2">
                 <p className="inline-flex min-w-0 items-center gap-1.5 text-xs text-gg-muted">

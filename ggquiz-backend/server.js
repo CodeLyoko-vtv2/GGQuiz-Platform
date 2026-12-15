@@ -19,6 +19,7 @@ const imageRoutes = require("./routes/imageRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const curriculumRoutes = require("./routes/curriculumRoutes");
 const economyRoutes = require("./routes/economyRoutes");
+const paymentRoutes = require("./routes/paymentRoutes");
 const shareRoutes = require("./routes/shareRoutes");
 const supportRoutes = require("./routes/supportRoutes");
 const companionRoutes = require("./routes/companionRoutes");
@@ -31,7 +32,8 @@ const app = express();
 
 // Middleware
 app.use(cors());
-app.use(express.json({ limit: "40mb" }));
+// Giữ nguyên bytes của thân yêu cầu: webhook thanh toán ký trên đúng chuỗi cổng gửi tới
+app.use(express.json({ limit: "40mb", verify: (req, _res, buf) => { req.rawBody = buf; } }));
 app.use(timeZoneMiddleware);
 // Ảnh thẻ ghi nhớ. nosniff: trình duyệt không được tự đoán một tệp ảnh thành trang web
 app.use(
@@ -67,6 +69,7 @@ app.use("/api/users", userRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/curriculum", curriculumRoutes);
 app.use("/api/economy", economyRoutes);
+app.use("/api/payments", paymentRoutes);
 app.use("/api/share", shareRoutes);
 app.use("/api/support", supportRoutes);
 app.use("/api/companions", companionRoutes);
@@ -79,6 +82,8 @@ app.use("/api/search", searchRoutes);
 const PORT = process.env.PORT || 5000;
 
 // Khởi tạo server và gắn cơ chế giám sát sự kiện
+require("./services/accountDeletionService").schedulePurge();
+
 const server = app.listen(PORT, () => {
   console.log(`🚀 GGQuiz server is securely running and listening on port ${PORT}`);
 });

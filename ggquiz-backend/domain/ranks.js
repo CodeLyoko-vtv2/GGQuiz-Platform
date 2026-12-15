@@ -14,7 +14,7 @@ const RANKS = [
 ];
 
 /** GGCoin thưởng thêm khi lên tới một bậc: bậc càng cao thưởng càng nhiều. */
-const RANK_UP_COIN = 100;
+const RANK_UP_COIN = 50;
 
 const rankIndex = (id) => Math.max(0, RANKS.findIndex((rank) => rank.id === id));
 

@@ -54,7 +54,7 @@ const TYPES = [
   { key: "sets", get label() { return FEATURES.decks.label; }, render: (items) => <DeckGrid sets={items} /> },
   { key: "exams", get label() { return FEATURES.scrolls.label; }, render: (items) => <ScrollGrid exams={items} /> },
   { key: "shelves", get label() { return t("Kệ sách"); }, render: (items) => <ShelfGrid shelves={items} /> },
-  { key: "books", get label() { return t("Sách điện tử"); }, render: (items) => <BookGrid books={items} /> },
+  { key: "books", get label() { return t("Sách"); }, render: (items) => <BookGrid books={items} /> },
   { key: "backpacks", get label() { return FEATURES.inventory.label; }, render: (items) => <BackpackGrid folders={items} showOwner /> },
 ];
 

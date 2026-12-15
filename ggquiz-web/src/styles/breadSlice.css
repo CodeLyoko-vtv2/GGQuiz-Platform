@@ -364,3 +364,106 @@
 .gg-bm__node {
   fill: var(--gg-accent);
 }
+
+/* —— Tab Hình ảnh, Tài liệu, Trang web (components/translate/BreadStage.jsx) —— */
+.gg-loaf-title {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 0.4rem;
+  font-family: var(--gg-font-display);
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--gg-accent-text);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* Vùng thả tệp: phần "nhân bánh" */
+.gg-loaf-drop {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 1.5rem 1rem;
+  border: 2px dashed color-mix(in srgb, var(--gg-accent) 55%, transparent);
+  border-radius: var(--gg-radius);
+  background: color-mix(in srgb, var(--gg-accent) 4%, transparent);
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.gg-loaf-drop[data-dragging],
+.gg-loaf-drop:hover {
+  border-color: var(--gg-accent);
+  background: color-mix(in srgb, var(--gg-accent) 11%, transparent);
+}
+
+.gg-loaf-drop__icon {
+  display: flex;
+  width: 5rem;
+  height: 5rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid color-mix(in srgb, var(--gg-accent) 45%, transparent);
+  border-radius: 50%;
+  background: var(--gg-panel);
+  color: var(--gg-accent-text);
+}
+
+[data-style="valorant"] .gg-loaf-drop__icon {
+  border-radius: 0;
+  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+}
+
+/* Thanh tiến trình khi đang "nướng" bản dịch (không biết trước còn bao lâu) */
+.gg-loaf-progress {
+  width: min(100%, 22rem);
+  height: 10px;
+  overflow: hidden;
+  border: 1px solid var(--gg-border);
+  border-radius: var(--gg-radius);
+  background: var(--gg-input);
+}
+
+.gg-loaf-progress > span {
+  display: block;
+  width: 45%;
+  height: 100%;
+  background: repeating-linear-gradient(
+    135deg,
+    var(--gg-accent) 0 8px,
+    color-mix(in srgb, var(--gg-accent) 65%, #fff) 8px 16px
+  );
+  animation: gg-loaf-bake 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes gg-loaf-bake {
+  from { transform: translateX(-15%); }
+  to { transform: translateX(137%); }
+}
+
+/* Khay đựng ảnh đã dịch: viền như vỏ bánh (dùng chung biến màu với .gg-bread) */
+.gg-loaf-tray {
+  background: var(--bread-crumb);
+  padding: 1rem;
+}
+
+[data-style="fantasy"] .gg-loaf-tray {
+  border: 7px solid var(--bread-body);
+  border-radius: 34px 34px 14px 14px;
+  box-shadow: inset 0 0 0 5px var(--bread-inner);
+}
+
+[data-style="valorant"] .gg-loaf-tray {
+  border: 2px solid var(--bread-steel);
+  border-top: 6px solid var(--gg-accent);
+  clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%, 0 16px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gg-loaf-progress > span {
+    animation: none;
+    width: 100%;
+  }
+}

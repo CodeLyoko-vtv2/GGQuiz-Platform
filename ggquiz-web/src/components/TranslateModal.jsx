@@ -31,6 +31,7 @@ import LanguageSlots from "./translate/LanguageSlots";
 import useTranslatedPdf from "./translate/useTranslatedPdf";
 import { FEATURES } from "../domain/features";
 import TranslatorBadge from "./brand/TranslatorBadge";
+import BreadStage from "./translate/BreadStage";
 import BreadSlice from "./translate/BreadSlice";
 import { msg, t } from "../i18n";
 import ThematicLoader from "./common/ThematicLoader";
@@ -154,7 +155,7 @@ function useTranslateRequest(request) {
   };
 }
 
-function TranslateDropzone({ accept, formats, onFile, onPasteClick, leftLabel = t("Kéo và thả") }) {
+function TranslateDropzone({ accept, formats, onFile, onPasteClick, icon, title }) {
   const inputRef = useRef(null);
   const [dragging, setDragging] = useState(false);
   const dragCount = useRef(0);
@@ -166,10 +167,10 @@ function TranslateDropzone({ accept, formats, onFile, onPasteClick, leftLabel = 
   };
 
   return (
-    <div className="grid min-h-0 flex-1 gap-0 overflow-y-auto md:min-h-[320px] md:grid-cols-2">
-      <button
-        type="button"
-        onClick={() => inputRef.current?.click()}
+    <BreadStage icon={icon} title={title}>
+      <div
+        className="gg-loaf-drop"
+        data-dragging={dragging || undefined}
         onDragEnter={(event) => {
           event.preventDefault();
           dragCount.current += 1;
@@ -187,37 +188,28 @@ function TranslateDropzone({ accept, formats, onFile, onPasteClick, leftLabel = 
           setDragging(false);
           handleFiles(event.dataTransfer?.files);
         }}
-        className={`flex min-h-[200px] flex-col items-center justify-center gap-4 border-b border-gray-100 px-6 py-6 text-center transition md:min-h-[280px] md:border-r md:border-b-0 md:py-10 ${
-          dragging ? "bg-blue-50" : "bg-white hover:bg-slate-50"
-        }`}
       >
-        <span className="flex h-28 w-28 items-center justify-center rounded-full bg-blue-50 text-blue-400">
-          <CloudUpload className="h-16 w-16" strokeWidth={1.25} />
+        <span className="gg-loaf-drop__icon">
+          <CloudUpload className="h-10 w-10" strokeWidth={1.4} />
         </span>
-        <p className="text-lg font-medium text-slate-500">{leftLabel}</p>
-      </button>
-
-      <div className="flex min-h-[200px] flex-col items-center justify-center gap-4 px-6 py-6 text-center md:min-h-[280px] md:py-10">
-        <p className="text-lg font-medium text-slate-600">{t("Hoặc chọn một tệp")}</p>
-        <button
-          type="button"
-          onClick={() => inputRef.current?.click()}
-          className="inline-flex items-center rounded-md bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
-        >
-          {t("Duyệt qua các tệp")}
-        </button>
-        {onPasteClick ? (
-          <button
-            type="button"
-            onClick={onPasteClick}
-            className="inline-flex items-center gap-2 rounded-md border border-blue-200 px-5 py-2.5 text-sm font-semibold text-blue-700 transition hover:bg-blue-50"
-            title={t("Dán ảnh đã sao chép hoặc vừa chụp màn hình (Ctrl + V)")}
-          >
-            <ClipboardPaste className="h-4 w-4" />
-            {t("Dán tệp từ bảng nhớ tạm")}
+        <p className="text-base font-bold text-gg-text">{t("Kéo và thả tệp vào đây")}</p>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <button type="button" onClick={() => inputRef.current?.click()} className="gg-btn-primary px-5 py-2.5 text-sm">
+            {t("Duyệt qua các tệp")}
           </button>
-        ) : null}
-        {formats ? <p className="max-w-xs text-center text-xs leading-relaxed text-slate-400">{formats}</p> : null}
+          {onPasteClick ? (
+            <button
+              type="button"
+              onClick={onPasteClick}
+              className="gg-btn px-5 py-2.5 text-sm"
+              title={t("Dán ảnh đã sao chép hoặc vừa chụp màn hình (Ctrl + V)")}
+            >
+              <ClipboardPaste className="h-4 w-4" />
+              {t("Dán tệp từ bảng nhớ tạm")}
+            </button>
+          ) : null}
+        </div>
+        {formats ? <p className="max-w-sm text-xs leading-relaxed text-gg-muted">{formats}</p> : null}
       </div>
 
       <input
@@ -230,7 +222,7 @@ function TranslateDropzone({ accept, formats, onFile, onPasteClick, leftLabel = 
           event.target.value = "";
         }}
       />
-    </div>
+    </BreadStage>
   );
 }
 
@@ -1032,6 +1024,8 @@ function TranslateModal({ open, onClose }) {
             />
           ) : (
             <TranslateDropzone
+              icon={ImageIcon}
+              title={t("Lát bánh hình ảnh")}
               accept={IMAGE_ACCEPT}
               formats={t("Các loại tệp được hỗ trợ: .jpg, .jpeg, .png, .webp.")}
               onFile={handleImageFile}
@@ -1058,6 +1052,8 @@ function TranslateModal({ open, onClose }) {
             />
           ) : (
             <TranslateDropzone
+              icon={FileText}
+              title={t("Lát bánh tài liệu")}
               accept={DOC_ACCEPT}
               formats={t("Các loại tệp được hỗ trợ: .docx, .pdf, .pptx, .xlsx.")}
               onFile={handleDocumentFile}
@@ -1066,7 +1062,7 @@ function TranslateModal({ open, onClose }) {
         ) : null}
 
         {tab === "web" ? (
-          <div className="flex min-h-[320px] flex-1 flex-col items-center justify-center px-4 py-10">
+          <BreadStage icon={Globe} title={t("Lát bánh trang web")}>
             <form
               className="flex w-full max-w-xl items-center gap-2"
               noValidate
@@ -1079,23 +1075,23 @@ function TranslateModal({ open, onClose }) {
                 type="url"
                 value={webUrl}
                 onChange={(e) => setWebUrl(e.target.value)}
-                placeholder="Trang web"
+                placeholder="https://example.com"
                 aria-label={t("Địa chỉ trang web")}
-                className="h-12 min-w-0 flex-1 rounded-full border border-blue-200 px-5 text-base text-slate-800 outline-none ring-blue-100 placeholder:text-slate-400 focus:border-blue-500 focus:ring-4"
+                className="h-12 min-w-0 flex-1 border border-gg-border bg-gg-input px-4 text-base text-gg-text outline-none focus:border-gg-accent"
               />
               <button
                 type="submit"
-                className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue-600 text-white shadow-sm transition hover:bg-blue-700"
+                className="gg-btn-primary h-12 w-12 shrink-0 justify-center !p-0"
                 aria-label={t("Dịch trang web")}
                 title={t("Mở trang đã dịch trong tab mới")}
               >
                 <ArrowRight className="h-5 w-5" />
               </button>
             </form>
-            <p className="mt-3 text-center text-xs text-slate-400">
+            <p className="max-w-md text-xs text-gg-muted">
               {t("Nhập hoặc dán địa chỉ trang web (URL) bạn muốn dịch (ví dụ: https://example.com)")}
             </p>
-          </div>
+          </BreadStage>
         ) : null}
       </div>
     </div>

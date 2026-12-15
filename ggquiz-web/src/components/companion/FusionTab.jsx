@@ -36,7 +36,7 @@ function FusionTab({ companions, ggCoin, busy, onFuse }) {
             onClick={() => toggle(item.id)}
             className="gg-fuse-pick"
           >
-            <CompanionArt art={companionArt(item)} className="h-12 w-20" />
+            <CompanionArt art={companionArt(item)} companion={item} className="h-12 w-20" />
             <span className="text-xs font-bold">{item.name}</span>
             {selected.includes(item.id) ? <Check className="gg-fuse-pick__check h-4 w-4" /> : null}
           </button>

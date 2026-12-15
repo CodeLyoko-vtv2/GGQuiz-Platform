@@ -20,9 +20,9 @@ const FEATURES = [
     icon: Bot,
   },
   {
-    get title() { return t("Sách điện tử tương tác"); },
+    get title() { return t("Sách tương tác"); },
     get description() {
-      return t("Đọc sách điện tử theo mục lục, bấm vào từng bài để nghe, xem bản dịch và đáp án kèm giải thích.");
+      return t("Đọc sách theo mục lục, bấm vào từng bài để nghe, xem bản dịch và đáp án kèm giải thích.");
     },
     icon: BookOpen,
   },

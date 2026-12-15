@@ -8,8 +8,10 @@ import "./games.css";
 import ThematicLoader from "../common/ThematicLoader";
 import { t } from "../../i18n";
 import useHoldBgm from "../../hooks/useHoldBgm";
-import useFeatureLock from "../../hooks/useFeatureLock";
+import { isFeatureLocked } from "../../hooks/useFeatureLock";
+import { useUserSettings } from "../../context/UserSettingsContext";
 import { openUnlock } from "../shop/unlockStore";
+import { checkGameAccess } from "../../api/economyApi";
 
 // Màn chơi của từng trò trong gameCatalog: chỉ tải mã khi người chơi mở
 const SCREENS = {
@@ -23,11 +25,11 @@ const SCREENS = {
 function GameSection({ setId, cards, sourceLanguage, targetLanguages, isOwner, autoGame, onOpenChange }) {
   // `autoGame`: mở thẳng một trò khi đến từ một chặng trên lộ trình hành trang
   const [chosenId, setActiveId] = useState(() => (cards.length && findGame(autoGame) ? autoGame : null));
-  const locks = {
-    game_bang_bang: useFeatureLock("game_bang_bang").locked,
-    game_wind_blade: useFeatureLock("game_wind_blade").locked,
+  const unlocked = useUserSettings().user?.unlockedFeatures;
+  const isLocked = (id) => {
+    const lock = findGame(id)?.lock;
+    return Boolean(lock) && isFeatureLocked(lock, unlocked);
   };
-  const isLocked = (id) => Boolean(locks[findGame(id)?.lock]);
   // Trò đang khóa thì không mở, kể cả khi đến thẳng từ một chặng hành trang (?game=)
   const activeId = chosenId && !isLocked(chosenId) ? chosenId : null;
   const [records, setRecords] = useState(() => loadRecords(setId));
@@ -56,10 +58,10 @@ function GameSection({ setId, cards, sourceLanguage, targetLanguages, isOwner, a
   }, [activeId, onOpenChange]);
 
   // Đến từ chặng hành trang mà trò còn khóa: hỏi mở khóa ngay
+  const autoLock = autoGame && isLocked(autoGame) ? findGame(autoGame).lock : null;
   useEffect(() => {
-    if (autoGame && isLocked(autoGame)) openUnlock(findGame(autoGame).lock);
-    // Chỉ hỏi một lần khi vào trang
-  }, [autoGame]);
+    if (autoLock) openUnlock(autoLock);
+  }, [autoLock]);
 
   // Rời học phần khi đang chơi (nút Back của trình duyệt) thì báo trang là đã đóng trò chơi
   useEffect(() => () => onOpenChange?.(false), [onOpenChange]);
@@ -70,8 +72,24 @@ function GameSection({ setId, cards, sourceLanguage, targetLanguages, isOwner, a
     track.scrollBy({ left: direction * step, behavior: "smooth" });
   }
 
-  function open(id) {
+  /**
+   * Mở một trò. Trò có khóa thì hỏi máy chủ trước (quyền thật nằm ở ví trên máy chủ, không ở trình duyệt):
+   * máy chủ từ chối thì mở hộp mở khóa; mất mạng thì theo trạng thái đã biết để người học không bị kẹt.
+   */
+  async function open(id) {
+    // Mở âm thanh ngay trong cú bấm, trước mọi lời gọi mạng (trình duyệt chỉ cho mở trong thao tác người dùng)
     unlockAudio();
+    const lock = findGame(id)?.lock;
+    if (lock) {
+      try {
+        await checkGameAccess(lock);
+      } catch (error) {
+        if (error?.response?.status === 403 || error?.response?.status === 401) {
+          openUnlock(lock);
+          return;
+        }
+      }
+    }
     setActiveId(id);
   }
 

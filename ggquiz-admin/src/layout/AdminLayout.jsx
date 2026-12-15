@@ -19,7 +19,7 @@ const { Header, Sider, Content } = Layout;
 
 const ITEMS = [
   { key: "/", icon: <DashboardOutlined />, label: "Tổng quan" },
-  { key: "/curriculum", icon: <BookOutlined />, label: "Thư viện Hogwarts & Sách điện tử" },
+  { key: "/curriculum", icon: <BookOutlined />, label: "Thư viện Hogwarts & Sách" },
   { key: "/users", icon: <TeamOutlined />, label: "Người dùng" },
   { key: "/top-ups", icon: <WalletOutlined />, label: "Nạp GGCoin" },
   { key: "/reports", icon: <AlertOutlined />, label: "Báo cáo" },
@@ -27,7 +27,7 @@ const ITEMS = [
 
 const TITLES = {
   "/": "Tổng quan",
-  "/curriculum": "Thư viện Hogwarts & Sách điện tử",
+  "/curriculum": "Thư viện Hogwarts & Sách",
   "/users": "Quản lý người dùng",
   "/top-ups": "Nạp GGCoin",
   "/reports": "Báo cáo & phản hồi",

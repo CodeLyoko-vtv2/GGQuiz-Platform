@@ -143,9 +143,11 @@ async function findProfile(where, viewerId) {
       xp: true,
       dateOfBirth: true,
       isDobPublic: true,
+      deletionRequestedAt: true,
     },
   });
-  if (!owner || owner.status === "banned") throw new HttpError(404, "Không tìm thấy người dùng");
+  // Tài khoản đang chờ xóa (7 ngày khôi phục) cũng ẩn như tài khoản không tồn tại
+  if (!owner || owner.status === "banned" || owner.deletionRequestedAt) throw new HttpError(404, "Không tìm thấy người dùng");
 
   const isOwner = Number(viewerId) === owner.id;
   return {
@@ -157,6 +159,7 @@ async function findProfile(where, viewerId) {
       username: owner.username,
       selectedAgent: owner.selectedAgent,
       rankTier: owner.rankTier,
+      equippedCosmetics: owner.equippedCosmetics || {},
       xp: owner.xp,
       // Ngày sinh riêng tư chỉ chính chủ nhận được, không trả về cho người khác
       ...(isOwner || owner.isDobPublic

@@ -6,13 +6,10 @@ export const LIBRARY_FILTERS = [
   { key: "all", get label() { return t("Tất cả"); } },
   { key: "created", get label() { return t("Đã tạo"); } },
   { key: "saved", get label() { return t("Đã lưu"); } },
-  { key: "recent", get label() { return t("Gần đây"); } },
 ];
 
-export const FOLDER_SORT_OPTIONS = [
-  { key: "recent", get label() { return t("Gần đây"); } },
-  { key: "name", get label() { return t("Theo tên (A-Z)"); } },
-];
+/** Lịch sử đã mở: là một lựa chọn "Hiển thị" ở kệ sách và hành trang (bộ thẻ, bí kíp xếp ở ô "Sắp xếp"). */
+export const RECENT_FILTER = { key: "recent", get label() { return t("Gần đây"); } };
 
 /**
  * Dropdown đồng bộ UI với trang Thẻ ghi nhớ (bo góc, shadow, danh sách).

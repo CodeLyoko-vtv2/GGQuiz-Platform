@@ -4,11 +4,11 @@ import toast from "react-hot-toast";
 import { ClipboardPen, Play, Radio, ShieldCheck, Trophy } from "lucide-react";
 import { getApiErrorMessage } from "../../api/client";
 import { createLiveSession } from "../../api/liveExamApi";
+import { AD_PLACEMENTS } from "../../ads/adConfig";
+import { showInterstitial } from "../../ads/interstitial";
+import { isPlainClick } from "../../hooks/useZoomOpen";
 import { t } from "../../i18n";
 import ThematicLoader from "../common/ThematicLoader";
-import Padlock from "../shop/Padlock";
-import { openIfLocked } from "../shop/unlockStore";
-import useFeatureLock from "../../hooks/useFeatureLock";
 
 const primaryClass =
   "gg-btn-primary px-6 py-2.5 text-sm whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-60";
@@ -34,7 +34,6 @@ function ActionCard({ eyebrow, icon: Icon, description, children }) {
 function ExamActionCards({ examId, isOwner }) {
   const navigate = useNavigate();
   const [hosting, setHosting] = useState(false);
-  const unlimited = useFeatureLock("unlimited_live");
 
   const host = async () => {
     if (hosting) return;
@@ -44,9 +43,16 @@ function ExamActionCards({ examId, isOwner }) {
       navigate(`/live/${session.id}`);
     } catch (error) {
       toast.error(getApiErrorMessage(error));
-      openIfLocked(error);
       setHosting(false);
     }
+  };
+
+  const practicePath = `/exams/${examId}/take`;
+  const practice = async (event) => {
+    // Bấm kèm phím để mở thẻ mới thì giữ nguyên hành vi của liên kết
+    if (!isPlainClick(event)) return;
+    event.preventDefault();
+    if (await showInterstitial(AD_PLACEMENTS.examPractice)) navigate(practicePath);
   };
 
   return (
@@ -56,7 +62,7 @@ function ExamActionCards({ examId, isOwner }) {
         icon={Play}
         description={t("Luyện bí kíp online, chấm ngay khi nộp. Điểm không tính vào kỳ thi thật.")}
       >
-        <Link to={`/exams/${examId}/take`} className={primaryClass}>
+        <Link to={practicePath} onClick={practice} className={primaryClass}>
           <Play className="h-4 w-4" />
           {t("Thi thử")}
         </Link>
@@ -73,16 +79,6 @@ function ExamActionCards({ examId, isOwner }) {
               {hosting ? <ThematicLoader size="inline" /> : <ShieldCheck className="h-4 w-4" />}
               {hosting ? t("Đang mở phòng...") : t("Tổ chức thi")}
             </button>
-            {unlimited.locked ? (
-              <button
-                type="button"
-                onClick={unlimited.open}
-                className="mt-2 flex w-full items-center justify-center gap-1.5 text-xs font-semibold text-gg-muted hover:text-gg-text"
-              >
-                <Padlock className="gg-padlock--mini h-4 w-4" />
-                {t("Mỗi bí kíp tổ chức 1 lần. Mở khóa vô hạn")}
-              </button>
-            ) : null}
           </ActionCard>
           <ActionCard
             eyebrow={t("Quản lý đánh giá")}

@@ -1,5 +1,6 @@
 // Dạng dữ liệu của hồ sơ người dùng: làm sạch cài đặt và dựng phản hồi cho chính chủ.
 
+const { ownedFeatures, hasAdFree } = require("./shop");
 const { parseCalendarDate } = require("./time");
 const { lockedUntil } = require("./nameCooldown");
 
@@ -39,8 +40,10 @@ function formatUser(user) {
     ggCoin: user.ggCoin,
     theme: user.theme === "dark" ? "dark" : "light",
     language: SUPPORTED_LANGUAGES.includes(user.language) ? user.language : "vi",
-    unlockedFeatures: user.unlockedFeatures || [],
-    keyShards: user.keyShards,
+    unlockedFeatures: ownedFeatures(user.unlockedFeatures || []),
+    adFree: hasAdFree(user.unlockedFeatures || []),
+    gameKeys: user.gameKeys ?? 0,
+    equippedCosmetics: user.equippedCosmetics || {},
     createdAt: user.createdAt,
   };
 }

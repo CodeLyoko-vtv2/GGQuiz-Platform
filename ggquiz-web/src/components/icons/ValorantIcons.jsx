@@ -37,6 +37,7 @@ const Solid = ({ d }) => <path d={d} fill="currentColor" stroke="none" />;
 export const HomeIcon = icon("home", <><path d="M3 11 12 3l9 8M5.5 10v10h13V10" /><Solid d="m12 11 3 3-3 3-3-3Z" /></>);
 export const DecksIcon = icon("decks", <><path d="M8 7h10l2 2v12H8Z" /><path d="M5 17V3h11" /><Solid d="m14 11 2.6 3-2.6 3-2.6-3Z" /></>);
 export const LibraryIcon = icon("library", <><path d="M4 4h4v16H4zM10 4h4v16h-4z" /><path d="m16 5 3.5-1L22 19l-3.5 1Z" /><Solid d="M5 15h2v3H5zM11 6h2v3h-2z" /></>);
+export const VipIcon = icon("vip", <><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5Z" /><Solid d="m12 12 2 2.5-2 2.5-2-2.5Z" /></>);
 export const BackpackIcon = icon("backpack", <><path d="M5 9l3-3h8l3 3v12H5Z" /><path d="M9 6V3h6v3M9 21v-7h6v7" /><Solid d="M10 10h4v1.8h-4z" /></>);
 export const ScheduleIcon = icon("schedule", <><path d="M20 10V5H4v15h7" /><path d="M8 3v4M16 3v4M4 9.5h16" /><path d="m17 12 5 5-5 5-5-5Z" /><path d="M17 15v2h1.5" /></>);
 
@@ -67,6 +68,8 @@ export const BookIcon = icon("book", <><path d="M12 6 3 4v14l9 2 9-2V4Z" /><path
 export const QuestionIcon = icon("question", <><path d="M8 3h8l5 5v8l-5 5H8l-5-5V8Z" /><path d="M9.5 9.5 11 8h2l1.500 1.5v1.500L12 13v1" /><Solid d="M11 16h2v2h-2z" /></>);
 export const ClockIcon = icon("clock", <><path d="M8 3h8l5 5v8l-5 5H8l-5-5V8Z" /><path d="M12 7.5V12h4" /></>);
 export const PracticeIcon = icon("practice", <><path d="M12 4a8 8 0 1 1 0 16 8 8 0 0 1 0-16Z" /><path d="M12 1.5v5M12 17.500v5M1.500 12h5M17.500 12h5" /><Solid d="m12 9.5 2.5 2.5-2.5 2.5L9.5 12Z" /></>);
+export const CompletedIcon = icon("completed", <><path d="M5 21V3h13l-3 4.5 3 4.5H5" /><Solid d="m9 5.5 2 2-2 2-2-2Z" /></>);
+export const StagesIcon = icon("stages", <><path d="M6 18h9L9 12h7" /><Solid d="m4.500 15 3 3-3 3-3-3ZM18.500 6l3 3-3 3-3-3Z" /></>);
 export const DownloadIcon = icon("download", <><path d="M12 3v12M7 11l5 5 5-5" /><path d="M4 17v4h16v-4" /></>);
 export const MoreIcon = icon("more", <Solid d="M5 9.800 7.200 12 5 14.200 2.800 12ZM12 9.800l2.200 2.200-2.200 2.200L9.800 12ZM19 9.800l2.200 2.200-2.200 2.200-2.200-2.200Z" />);
 export const ShareIcon = icon("share", <><path d="M10 6H4v14h14v-6" /><path d="M13 3h8v8M21 3l-9.5 9.5" /></>);

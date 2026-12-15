@@ -1,9 +1,22 @@
 /* Đại sảnh huyền thoại: bục vinh quang, danh sách từ hạng 4, ô tra thứ hạng; nhãn hạng trên thẻ. */
 .gg-hall {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
   padding-block: 1rem;
+}
+
+/* Bục bên trái, danh sách bên phải khi đủ rộng; hẹp hơn thì xếp chồng */
+.gg-hall__stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+.gg-hall__column {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
 }
 
 /* ---------- Ô tra thứ hạng ---------- */
@@ -54,15 +67,24 @@
 .gg-arena {
   position: relative;
   isolation: isolate;
-  overflow: hidden;
   padding: 1.5rem 0.75rem 0;
-  border: 1px solid color-mix(in srgb, var(--gg-accent) 45%, transparent);
-  border-radius: var(--gg-radius);
-  background: radial-gradient(ellipse at 50% 100%, #1b2a55 0%, #0d1530 45%, #070b17 100%);
   color: #eef3ff;
   scroll-margin-top: 5rem;
 }
-[data-style="fantasy"] .gg-arena {
+
+/* Nền tối, viền và đèn; tan dần ở mép dưới (và mép phải khi đứng cạnh danh sách) */
+.gg-arena__backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--gg-accent) 45%, transparent);
+  border-radius: var(--gg-radius);
+  background: radial-gradient(ellipse at 50% 100%, #1b2a55 0%, #0d1530 45%, #070b17 100%);
+  pointer-events: none;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 2.5rem), transparent);
+}
+[data-style="fantasy"] .gg-arena__backdrop {
   background: radial-gradient(ellipse at 50% 100%, #3b2a4f 0%, #1e1730 45%, #0f0b18 100%);
 }
 
@@ -194,9 +216,15 @@
   flex-direction: column;
   align-items: center;
   gap: 0.125rem;
-  padding: 0.875rem 0.375rem 0.75rem;
+  padding: 0.875rem 0.375rem 1.75rem;
   border: 1px solid color-mix(in srgb, var(--gg-metal) 55%, transparent);
   border-bottom: 0;
+  /* Chân bục tan vào nền; khung che rộng hơn khối để không cắt mặt bục và quầng sáng */
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 2.25rem), transparent);
+  mask-size: calc(100% + 60px) calc(100% + 30px);
+  mask-position: center bottom;
+  mask-repeat: no-repeat;
+  mask-clip: no-clip;
   background: linear-gradient(
     to bottom,
     color-mix(in srgb, var(--gg-metal) 30%, #101a36),
@@ -285,25 +313,103 @@
   .gg-podium__crown { width: 2rem; height: 2rem; }
 }
 
-/* ---------- Danh sách từ hạng 4 ---------- */
+/* ---------- Chọn bảng: mọi thời đại / tuần này (và bộ lọc của các bảng học liệu) ---------- */
+.gg-period {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--gg-border);
+  border-radius: var(--gg-radius);
+  background: var(--gg-panel);
+}
+.gg-hall header .gg-period { margin-top: 0.625rem; }
+.gg-period__tab {
+  padding: 0.3125rem 0.875rem;
+  border-radius: calc(var(--gg-radius) - 1px);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--gg-muted);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.gg-period__tab:hover { color: var(--gg-text); }
+.gg-period__tab[aria-checked="true"] { background: var(--gg-accent); color: var(--gg-on-accent); }
+.gg-period__tab:focus-visible { outline: 2px solid var(--gg-accent-2); outline-offset: 1px; }
+[data-style="valorant"] .gg-period__tab { font-family: var(--gg-font-display); letter-spacing: 0.06em; text-transform: uppercase; }
+
+/* ---------- Danh sách từ hạng 4: thẳng hàng dọc dưới bục ---------- */
+/* Không hiện thanh cuộn; hai đầu mờ dần theo phần còn cuộn được (VirtualRanking đặt --fade-*) */
 .gg-ranklist {
+  --row: 96px;
   position: relative;
+  height: calc(var(--rows, 6) * var(--row));
   overflow-y: auto;
   overflow-x: hidden;
+  scrollbar-width: none;
   scroll-margin-block: 5rem;
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 var(--fade-top, 0px),
+    #000 calc(100% - var(--fade-bottom, 0px)),
+    transparent
+  );
 }
+.gg-ranklist::-webkit-scrollbar { display: none; }
+.gg-ranklist:focus-visible { outline: 2px solid var(--gg-accent-2); outline-offset: -2px; }
 .gg-ranklist > ol { position: relative; }
 .gg-ranklist li {
   position: absolute;
-  right: 0.5rem;
-  left: 0.5rem;
-  height: 84px;
+  right: 0;
+  left: 0;
+  height: var(--row);
   padding-block: 4px;
 }
 /* Đang lướt nhanh: nhòe nhẹ theo chiều cuộn */
 .gg-ranklist[data-flying] li { filter: blur(1.2px); }
-.gg-hall__me { padding-inline: 0.5rem; }
-.gg-hall__me .gg-banner { height: 76px; }
+.gg-hall__me .gg-banner { height: 88px; }
+
+/* Nhân vật trên hào quang (components/common/AgentFigure.jsx); khung cha đặt kích thước */
+.gg-figure { position: relative; display: block; }
+.gg-figure__agent {
+  position: absolute;
+  z-index: 3;
+  object-fit: contain;
+  object-position: bottom;
+  pointer-events: none;
+}
+.gg-figure[data-fx="wind"] { --fx: #7dd3fc; }
+.gg-figure[data-fx="fire"] { --fx: #fb923c; }
+.gg-figure[data-fx="crystal"] { --fx: #34d399; }
+.gg-figure[data-fx="scan"] { --fx: #38bdf8; }
+.gg-figure[data-fx="soul"] { --fx: #c084fc; }
+.gg-figure[data-fx="tech"] { --fx: #facc15; }
+.gg-figure[data-fx="blast"] { --fx: #f97316; }
+.gg-figure[data-fx="shadow"] { --fx: #818cf8; }
+.gg-figure[data-fx] .gg-aura[data-tier="standard"] { --aura: var(--fx); }
+
+/* Ở dòng xếp hạng: đứng ở mép phải, chân chạm đáy dòng, đầu nhô nhẹ lên trên */
+.gg-banner__figure {
+  align-self: stretch;
+  width: 5.5rem;
+  flex: none;
+  margin-block: -0.25rem 0;
+  margin-left: auto;
+  --aura-base: 0.75rem;
+  --aura-rise: 3rem;
+}
+.gg-banner__figure .gg-figure__agent {
+  bottom: 0.5rem;
+  left: 10%;
+  width: 80%;
+  height: calc(100% + 0.25rem);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--fx) 55%, transparent));
+  transition: transform 0.2s ease;
+  transform-origin: 50% 100%;
+}
+.gg-banner__figure .gg-aura__disc { border-width: 2px; box-shadow: 0 0 14px color-mix(in srgb, var(--aura) 60%, transparent); }
+a.gg-banner:is(:hover, :focus-visible) .gg-banner__figure .gg-figure__agent { transform: scale(1.06); }
+a.gg-banner:is(:hover, :focus-visible) .gg-banner__figure .gg-aura__glow { opacity: 1; transform: scale(1.15); }
+
+.gg-banner { height: 76px; }
 
 .gg-banner {
   display: flex;
@@ -314,13 +420,18 @@
   border: 1px solid var(--gg-border);
   border-radius: var(--gg-radius);
   background: var(--gg-panel);
+  overflow: hidden;
   transition: border-color 0.15s ease, transform 0.15s ease;
 }
-.gg-banner:not(.gg-banner--ghost):hover { border-color: var(--gg-accent); transform: translateX(3px); }
+[data-style="fantasy"] .gg-banner { border-radius: 14px; }
+a.gg-banner:hover { border-color: var(--gg-accent); transform: translateX(3px); }
+a.gg-banner:focus-visible { outline: 2px solid var(--gg-accent-2); outline-offset: -3px; }
+.gg-ranklist .gg-banner[data-mine],
 .gg-banner[data-mine] {
   border-color: var(--gg-accent);
   box-shadow: inset 3px 0 0 var(--gg-accent);
 }
+.gg-ranklist .gg-banner[data-found],
 .gg-banner[data-found] {
   border-color: var(--gg-accent);
   background: color-mix(in srgb, var(--gg-accent) 14%, var(--gg-panel));
@@ -385,25 +496,8 @@
   white-space: nowrap;
 }
 .gg-banner__title { border-color: var(--gg-rar-2); color: var(--gg-text); }
-.gg-banner__actions {
-  display: flex;
-  flex: none;
-  gap: 0.375rem;
-}
-.gg-banner__pill {
-  padding: 0.25rem 0.75rem;
-  border: 1px solid var(--gg-border);
-  border-radius: 999px;
-  font-size: 0.75rem;
-  font-weight: 700;
-  text-align: center;
-  color: var(--gg-text);
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.gg-banner__pill[data-main] { border-color: var(--gg-accent); color: var(--gg-accent-text); }
-.gg-banner__pill:hover { border-color: var(--gg-text); }
 @media (max-width: 639px) {
+  .gg-banner__figure { width: 3.75rem; }
   .gg-banner { gap: 0.375rem; padding-inline: 0.375rem; }
   .gg-banner__place { min-width: 1.5rem; font-size: 1rem; }
   .gg-banner__avatar { margin-inline: 0; }
@@ -413,8 +507,6 @@
   /* Màn hẹp: tên và @username mỗi thứ một dòng để không bị cắt cụt */
   .gg-banner__names { flex-direction: column; align-items: stretch; gap: 0; line-height: 1.25; }
   .gg-banner__info > span:last-child img { display: none; }
-  .gg-banner__actions { flex-direction: column; gap: 0.25rem; }
-  .gg-banner__pill { padding: 0.125rem 0.375rem; font-size: 0.625rem; }
 }
 
 @keyframes gg-sweep {
@@ -470,8 +562,22 @@
   font-size: 0.875rem;
   color: var(--gg-accent-text);
 }
-.gg-boardtag > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+
+/* —— Bố cục Đại sảnh: cột chính + cột phải hẹp (~20%) neo khi cuộn cho Gói VIP —— */
+.gg-home { display: block; }
+.gg-home__aside { display: none; }
+@media (min-width: 80rem) {
+  .gg-home {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(15rem, 20%, 22rem);
+    gap: 2rem;
+    align-items: start;
+  }
+  .gg-home__aside { display: block; height: 100%; padding-top: 2rem; }
+  .gg-home__sticky {
+    position: sticky;
+    top: 5rem;
+    height: min(46rem, calc(100vh - 6rem));
+  }
+  .gg-home__inline-vip { display: none; }
 }

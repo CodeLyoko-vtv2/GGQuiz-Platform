@@ -1,5 +1,5 @@
-// Lượt chia sẻ và lượt xem sách điện tử, dùng cho bảng xếp hạng. Mỗi người, mỗi học liệu, mỗi ngày
-// chỉ tính một lần để bấm liên tục không đẩy được thứ hạng.
+// Lượt chia sẻ và lượt xem, dùng cho bảng xếp hạng và mục "Gần đây". Mỗi người, mỗi học liệu, mỗi ngày
+// chỉ tính một lần để bấm liên tục không đẩy được thứ hạng; xem lại trong ngày chỉ đẩy giờ xem lên.
 const prisma = require("./prisma");
 const { HttpError, parseId } = require("./httpError");
 const { canView, READABLE_TEXTBOOK } = require("./visibility");
@@ -25,10 +25,27 @@ async function record(userId, kind, type, rawId) {
   const refId = parseId(rawId, "Mã học liệu");
   const content = await TARGETS[type](refId);
   if (!content || !canView(content, userId)) throw new HttpError(404, "Không tìm thấy học liệu");
-  await prisma.resourceEvent.createMany({
-    data: [{ kind, type, refId, userId, day: dayKey(new Date(), DEFAULT_TIME_ZONE) }],
-    skipDuplicates: true,
+  const row = { kind, type, refId, userId, day: dayKey(new Date(), DEFAULT_TIME_ZONE) };
+  if (kind !== "view") {
+    await prisma.resourceEvent.createMany({ data: [row], skipDuplicates: true });
+    return;
+  }
+  await prisma.resourceEvent.upsert({
+    where: { kind_type_refId_userId_day: row },
+    create: row,
+    update: { createdAt: new Date() },
   });
+}
+
+/** Mã các học liệu một người đã mở, mở gần nhất đứng trước. */
+async function recentViewIds(userId, type) {
+  const rows = await prisma.resourceEvent.groupBy({
+    by: ["refId"],
+    where: { kind: "view", type, userId },
+    _max: { createdAt: true },
+    orderBy: { _max: { createdAt: "desc" } },
+  });
+  return rows.map((row) => row.refId);
 }
 
 /** Số lượt của từng học liệu: Map<refId, số lượt>. */
@@ -39,4 +56,4 @@ async function countBy(kind, type, ids) {
   return new Map(rows.map((row) => [row.refId, row._count]));
 }
 
-module.exports = { record, countBy };
+module.exports = { record, countBy, recentViewIds };

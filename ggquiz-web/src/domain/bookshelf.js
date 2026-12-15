@@ -13,7 +13,7 @@ export function libraryShelves({ shelves = [], unshelved = [] } = {}) {
     list.push({
       id: UNSHELVED_ID,
       title: t("Sách chưa xếp kệ"),
-      description: t("Những cuốn sách điện tử đang chờ được xếp lên kệ."),
+      description: t("Những cuốn sách đang chờ được xếp lên kệ."),
       books: unshelved,
       bookCount: unshelved.length,
     });

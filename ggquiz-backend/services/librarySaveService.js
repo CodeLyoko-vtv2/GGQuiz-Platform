@@ -1,4 +1,4 @@
-// Lưu kệ sách và sách điện tử.
+// Lưu kệ sách và sách.
 const prisma = require("./prisma");
 const { HttpError, parseId } = require("./httpError");
 const { READABLE_TEXTBOOK } = require("./visibility");
@@ -16,7 +16,7 @@ const TYPES = {
     key: "textbookId",
     exists: (id) => prisma.textbook.findFirst({ where: { id, ...READABLE_TEXTBOOK }, select: { id: true } }),
     label: "Mã sách",
-    notFound: "Không tìm thấy sách điện tử",
+    notFound: "Không tìm thấy sách",
   },
 };
 

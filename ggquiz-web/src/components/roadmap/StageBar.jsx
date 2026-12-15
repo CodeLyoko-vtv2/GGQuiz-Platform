@@ -6,6 +6,7 @@ import { getStoredUser } from "../../api/client";
 import { getBackpack, setStageDone } from "../../api/folderApi";
 import { featureErrorMessage } from "../../api/featureError";
 import { stageMeta } from "./stageMeta";
+import { adAtBackpackHalf } from "../../ads/backpackAd";
 import { stageNumber } from "../../domain/roadmap";
 import { t } from "../../i18n";
 
@@ -67,6 +68,7 @@ function Stage({ folderId, stageId, lastPage, totalPages, className }) {
         items: current.items.map((entry) => (entry.id === item.id ? { ...entry, completed } : entry)),
       }));
       if (completed) toast.success(t("Đã chinh phục chặng này!"));
+      adAtBackpackHalf(folderId, folder.items, item.id, completed);
     } catch (error) {
       toast.error(featureErrorMessage(error));
     } finally {

@@ -27,7 +27,7 @@ function LocalSearch({ onSearch, placeholder, className = "" }) {
   };
 
   return (
-    <div className={`relative w-full sm:w-72 ${className}`}>
+    <div className={`relative w-full sm:w-[28rem] sm:max-w-full ${className}`}>
       <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gg-muted" />
       <input
         ref={inputRef}

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, NavLink } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import { Backpack, ChevronsLeft, ChevronsRight, X } from "../icons";
 import SideTooltip from "./SideTooltip";
 import GGQuizLogo from "../brand/GGQuizLogo";
@@ -7,7 +7,7 @@ import useUiStyle from "../../hooks/useUiStyle";
 import QuickCreateMenu from "../common/QuickCreateMenu";
 import CreateGlyph from "../common/CreateGlyph";
 import { FEATURES } from "../../domain/features";
-import { HOME_ITEM, NAV_GROUPS } from "./navigation";
+import { HOME_ITEM, NAV_GROUPS, VIP_ITEM } from "./navigation";
 import { t } from "../../i18n";
 
 const itemClass = (isCollapsed, size = "py-2 short:py-1.5") =>
@@ -23,6 +23,7 @@ function NavIcon({ icon: Icon, fantasyIcon: FantasyIcon, className = "h-5 w-5 sh
 }
 
 function NavItem({ item, onClose, isCollapsed, onOpenTranslate, onToggleAi, aiOpen, size }) {
+  const location = useLocation();
   const content = (
     <>
       <NavIcon icon={item.icon} fantasyIcon={item.fantasyIcon} />
@@ -39,6 +40,7 @@ function NavItem({ item, onClose, isCollapsed, onOpenTranslate, onToggleAi, aiOp
           data-sfx
           data-active={isAi && aiOpen}
           data-featured={item.featured}
+          title={isCollapsed ? undefined : item.hint}
           onClick={() => {
             if (isAi) onToggleAi?.();
             else onOpenTranslate?.();
@@ -50,6 +52,19 @@ function NavItem({ item, onClose, isCollapsed, onOpenTranslate, onToggleAi, aiOp
         >
           {content}
         </button>
+      ) : item.isActive ? (
+        // Mục có điều kiện riêng (Gói VIP: đúng thẻ của Cửa hàng) tự quyết trạng thái đang mở
+        <Link
+          to={item.to}
+          data-sfx
+          data-vip={item.vip || undefined}
+          aria-current={item.isActive(location) ? "page" : undefined}
+          onClick={onClose}
+          aria-label={isCollapsed ? item.label : undefined}
+          className={itemClass(isCollapsed, size)}
+        >
+          {content}
+        </Link>
       ) : (
         <NavLink
           to={item.to}
@@ -192,6 +207,10 @@ function SidebarNav({
             />
           </div>
         </div>
+
+        {/* Gói VIP tách riêng bằng một vạch mảnh */}
+        <div className="gg-nav-vip-divider" aria-hidden="true" />
+        <NavItem item={VIP_ITEM} {...itemProps} />
       </nav>
 
       {showToggle ? (

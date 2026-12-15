@@ -25,4 +25,28 @@ function rankResources(type, items, limit = 10) {
   return [...items].sort(compare).slice(0, limit);
 }
 
-module.exports = { PRIORITY, rankResources };
+// Bảng "Thịnh hành 7 ngày": chỉ những chỉ số có mốc thời gian, đếm trong 7 ngày gần nhất
+const TRENDING_DAYS = 7;
+const TRENDING_PRIORITY = {
+  studyset: ["completions", "views", "saves", "shares"],
+  exam: ["attempts", "views", "saves", "shares"],
+  bookshelf: ["views", "saves", "shares"],
+  textbook: ["finished", "views", "saves", "shares"],
+  folder: ["completions", "views", "saves", "shares"],
+};
+
+/** Như rankResources nhưng theo TRENDING_PRIORITY; mục không có hoạt động nào trong 7 ngày thì bỏ. */
+function rankTrending(type, items, limit = 10) {
+  const keys = TRENDING_PRIORITY[type];
+  const active = items.filter((item) => keys.some((key) => item.metrics[key] > 0));
+  const compare = (a, b) => {
+    for (const key of keys) {
+      const difference = b.metrics[key] - a.metrics[key];
+      if (difference) return difference;
+    }
+    return collator.compare(a.title, b.title) || a.id - b.id;
+  };
+  return active.sort(compare).slice(0, limit);
+}
+
+module.exports = { PRIORITY, TRENDING_PRIORITY, TRENDING_DAYS, rankResources, rankTrending };

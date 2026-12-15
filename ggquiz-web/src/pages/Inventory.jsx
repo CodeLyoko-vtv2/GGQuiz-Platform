@@ -1,17 +1,19 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import { Backpack } from "../components/icons";
 import CreateGlyph from "../components/common/CreateGlyph";
-import api, { getApiErrorMessage } from "../api/client";
-import { listSavedBackpacks } from "../api/folderApi";
+import api, { getApiErrorMessage, getStoredUser } from "../api/client";
+import { listRecentBackpacks, listSavedBackpacks } from "../api/folderApi";
 import ResourceActionDropdown from "../components/common/ResourceActionDropdown";
 import CreateFolderModal from "../components/CreateFolderModal";
 import BackpackGrid from "../components/backpack/BackpackGrid";
 import HudDivider from "../components/common/HudDivider";
-import LibraryFilterDropdown, {
-  FOLDER_SORT_OPTIONS,
-} from "../components/LibraryFilterDropdown";
+import LibraryFilterDropdown, { LIBRARY_FILTERS, RECENT_FILTER } from "../components/LibraryFilterDropdown";
+import PageHeader from "../components/common/PageHeader";
+import ListToolbar from "../components/common/ListToolbar";
+import SortDropdown from "../components/common/SortDropdown";
+import { activeSort, backpackSortOptions, sortItems } from "../domain/listSort";
 import { FEATURES } from "../domain/features";
 import { t } from "../i18n";
 import ThematicLoader from "../components/common/ThematicLoader";
@@ -20,28 +22,10 @@ import useAutoTour from "../components/tour/useAutoTour";
 import LocalSearch from "../components/common/LocalSearch";
 import NoMatch from "../components/common/NoMatch";
 import { authorFields, matcher } from "../domain/textSearch";
+import useRememberedChoice from "../hooks/useRememberedChoice";
 
-function folderActivityTime(folder) {
-  const candidates = [folder.lastAccessedAt, folder.updatedAt, folder.createdAt]
-    .filter(Boolean)
-    .map((v) => new Date(v).getTime())
-    .filter((n) => !Number.isNaN(n));
-  return candidates.length ? Math.max(...candidates) : 0;
-}
-
-function sortFolders(folders, sortKey) {
-  const list = [...folders];
-  if (sortKey === "name") {
-    return list.sort((a, b) =>
-      String(a.name || "").localeCompare(String(b.name || ""), "vi", {
-        sensitivity: "base",
-        numeric: true,
-      })
-    );
-  }
-  // Gần đây (mặc định): mới tạo / vừa thao tác lên đầu
-  return list.sort((a, b) => folderActivityTime(b) - folderActivityTime(a));
-}
+const SHOW_OPTIONS = [...LIBRARY_FILTERS, RECENT_FILTER];
+const FILTER_KEYS = SHOW_OPTIONS.map((option) => option.key);
 
 function Inventory() {
   const navigate = useNavigate();
@@ -52,8 +36,12 @@ function Inventory() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [savedFolders, setSavedFolders] = useState([]);
+  // null: đang tải (chỉ tải khi chọn "Gần đây")
+  const [recent, setRecent] = useState(null);
+  const myId = Number(getStoredUser()?.id) || null;
   const [createOpen, setCreateOpen] = useState(createFolder);
-  const [sort, setSort] = useState("recent");
+  const [filter, setFilter] = useRememberedChoice("backpacks.filter", { fallback: "all", allowed: FILTER_KEYS });
+  const [sort, setSort] = useRememberedChoice("backpacks.sort");
   const [query, setQuery] = useState("");
 
   useAutoTour("inventory", !loading && !createOpen);
@@ -91,18 +79,38 @@ function Inventory() {
     };
   }, []);
 
-  const sortedFolders = useMemo(
-    () => sortFolders(folders, sort),
-    [folders, sort]
-  );
+  useEffect(() => {
+    if (filter !== "recent") return undefined;
+    let cancelled = false;
+    listRecentBackpacks()
+      .then((list) => {
+        if (!cancelled) setRecent({ folders: list });
+      })
+      .catch((err) => {
+        if (!cancelled) setRecent({ folders: [], error: getApiErrorMessage(err) });
+      });
+    return () => {
+      cancelled = true;
+      setRecent(null);
+    };
+  }, [filter]);
+
+  const sortOptions = backpackSortOptions(filter);
+  const sortKey = activeSort(sortOptions, sort);
+  const showRecent = filter === "recent";
+  const showMine = filter === "all" || filter === "created";
+  const showSaved = filter === "all" || filter === "saved";
 
   const matches = matcher(query);
-  const shownFolders = sortedFolders.filter((folder) => matches(folder.name));
+  const shownFolders = showMine ? sortItems(folders.filter((folder) => matches(folder.name)), sortKey) : [];
   // Bỏ lưu từ menu thì rời danh sách; máy chủ báo lỗi thì menu trả isSaved về và thẻ hiện lại
-  const shownSaved = savedFolders.filter(
-    (folder) => folder.isSaved !== false && matches(folder.name, ...authorFields(folder.owner))
-  );
-  const nothingFound = Boolean(query) && !shownFolders.length && !shownSaved.length;
+  const saved = savedFolders.filter((folder) => folder.isSaved !== false);
+  const matchesShared = (folder) => matches(folder.name, ...authorFields(folder.owner));
+  const shownSaved = showSaved ? sortItems(saved.filter(matchesShared), sortKey) : [];
+  const shownRecent = showRecent ? sortItems((recent?.folders || []).filter(matchesShared), sortKey) : [];
+  // Đang tải "Gần đây" thì chưa kết luận là không tìm thấy
+  const nothingFound =
+    Boolean(query) && !(showRecent && !recent) && !shownFolders.length && !shownSaved.length && !shownRecent.length;
 
   const closeFolderModal = () => {
     setCreateOpen(false);
@@ -122,46 +130,44 @@ function Inventory() {
     setFolders((prev) => prev.map((item) => (item.id === folderId ? { ...item, ...patch } : item)));
   const patchSaved = (folderId, patch) =>
     setSavedFolders((prev) => prev.map((item) => (item.id === folderId ? { ...item, ...patch } : item)));
-  const removeFolder = (folderId) =>
+  const removeFolder = (folderId) => {
     setFolders((prev) => prev.filter((item) => item.id !== folderId));
+    setRecent((prev) => prev && { ...prev, folders: prev.folders.filter((item) => item.id !== folderId) });
+  };
+  const patchRecent = (folderId, patch) =>
+    setRecent((prev) => ({
+      ...prev,
+      folders: prev.folders.map((item) => (item.id === folderId ? { ...item, ...patch } : item)),
+    }));
 
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-gg-bg px-4 py-8 text-gg-text sm:px-8">
       <div className="mx-auto max-w-5xl">
-        <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0">
-            <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-              {FEATURES.inventory.label}
-            </h1>
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base">
-              {t("Cất bộ thẻ, bí kíp vào hành trang — mọi thứ gọn gàng để bạn học tập tập trung hơn mỗi ngày.")}
-            </p>
-          </div>
-          <div className="flex shrink-0 flex-wrap items-stretch gap-2">
-            <TourButton id="inventory" />
-            <button
-              type="button"
-              data-tour="backpack-create"
-              onClick={() => setCreateOpen(true)}
-              className="gg-btn-primary px-5 py-3 text-sm"
-            >
-              <CreateGlyph icon={Backpack} />
-              <span className="ml-1">{t("Tạo hành trang")}</span>
-            </button>
-          </div>
-        </header>
-        <HudDivider className="mb-4" />
+        <PageHeader
+          title={FEATURES.inventory.label}
+          description={t("Gom bộ thẻ, bí kíp và sách vào chiếc balo thám hiểm của riêng bạn, để mỗi chặng vượt qua là thêm một dấu mốc trên hành trình chinh phục.")}
+        >
+          <TourButton id="inventory" />
+          <button
+            type="button"
+            data-tour="backpack-create"
+            onClick={() => setCreateOpen(true)}
+            className="gg-btn-primary px-5 py-3 text-sm"
+          >
+            <CreateGlyph icon={Backpack} />
+            <span className="ml-1">{t("Tạo hành trang")}</span>
+          </button>
+        </PageHeader>
+        <HudDivider className="mt-6 mb-4" />
 
-        {!loading && !error && (folders.length > 0 || savedFolders.length > 0) ? (
-          <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <LibraryFilterDropdown
-              value={sort}
-              onChange={setSort}
-              options={FOLDER_SORT_OPTIONS}
-              prefix={t("Sắp xếp:")}
-            />
-            <LocalSearch onSearch={setQuery} placeholder={t("Tìm theo tên hành trang, tác giả...")} />
-          </div>
+        {!loading && !error && (folders.length > 0 || savedFolders.length > 0 || filter !== "all") ? (
+          <ListToolbar
+            className="mb-6"
+            search={<LocalSearch onSearch={setQuery} placeholder={t("Tìm theo tên hành trang, tác giả...")} />}
+          >
+            <LibraryFilterDropdown value={filter} onChange={setFilter} options={SHOW_OPTIONS} />
+            <SortDropdown value={sortKey} onChange={setSort} options={sortOptions} />
+          </ListToolbar>
         ) : null}
 
         {nothingFound ? <NoMatch query={query} /> : null}
@@ -173,6 +179,41 @@ function Inventory() {
             <p className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-700">
               {error}
             </p>
+          ) : showRecent ? (
+            !recent ? (
+              <ThematicLoader label={t("Đang tải hành trang...")} />
+            ) : recent.error ? (
+              <p className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-700">
+                {recent.error}
+              </p>
+            ) : recent.folders.length ? (
+              <BackpackGrid
+                folders={shownRecent}
+                showOwner
+                menuFor={(item) => (
+                  <ResourceActionDropdown
+                    type="folder"
+                    variant="page"
+                    resource={item}
+                    isOwner={item.userId === myId}
+                    onChange={(patch) => patchRecent(item.id, patch)}
+                    onDeleted={() => removeFolder(item.id)}
+                  />
+                )}
+              />
+            ) : (
+              <div className="gg-empty px-6 py-16 text-center">
+                <Backpack className="mx-auto h-10 w-10 text-slate-300" />
+                <p className="mt-3 text-base font-semibold text-slate-800">{t("Chưa có lịch sử xem gần đây")}</p>
+              </div>
+            )
+          ) : !showMine ? (
+            saved.length ? null : (
+              <div className="gg-empty px-6 py-16 text-center">
+                <Backpack className="mx-auto h-10 w-10 text-slate-300" />
+                <p className="mt-3 text-base font-semibold text-slate-800">{t("Bạn chưa lưu hành trang nào")}</p>
+              </div>
+            )
           ) : folders.length === 0 ? (
             <div className="gg-empty px-6 py-16 text-center">
               <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-purple-50 text-purple-600">
@@ -209,7 +250,7 @@ function Inventory() {
         </div>
 
         {shownSaved.length ? (
-          <section className="mt-10" aria-labelledby="gg-saved-backpacks">
+          <section className={showMine ? "mt-10" : ""} aria-labelledby="gg-saved-backpacks">
             <h2 id="gg-saved-backpacks" className="mb-4 text-xl font-bold text-gg-text">
               {t("Hành trang đã lưu")}
             </h2>

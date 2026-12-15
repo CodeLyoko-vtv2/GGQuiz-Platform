@@ -14,6 +14,7 @@ export const GAMES = [
   },
   {
     id: "valorant-listen",
+    lock: "game_javalorant",
     name: "Javalorant",
     get skill() { return t("Kỹ năng nghe"); },
     icon: Crosshair,
@@ -29,6 +30,7 @@ export const GAMES = [
   },
   {
     id: "magic-duel",
+    lock: "game_magic_duel",
     name: "Đấu Trường Bài Ma Thuật",
     get skill() { return t("Kỹ năng đọc"); },
     icon: Decks,

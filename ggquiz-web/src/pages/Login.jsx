@@ -64,7 +64,9 @@ function Login() {
       saveAuthSession({ token: data.token, user: data.user });
       const { theme, language, ...account } = data.user;
       applyUser(account);
-      toast.success(t("Đăng nhập thành công!"));
+      // Đăng nhập trong 7 ngày sau khi yêu cầu xóa tài khoản thì máy chủ hủy yêu cầu đó
+      if (data.restored) toast.success(t("Đăng nhập thành công. Tài khoản của bạn đã được khôi phục."), { duration: 6000 });
+      else toast.success(t("Đăng nhập thành công!"));
       navigate(safeNextPath(searchParams.get("next")), { replace: true });
     } catch (err) {
       setError(authError(err));

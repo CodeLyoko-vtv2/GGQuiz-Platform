@@ -54,9 +54,10 @@ async function bookshelves(ids, viewerId) {
   return withSaved(viewerId, "bookshelf", shelves);
 }
 
-async function textbooks(ids) {
+async function textbooks(ids, viewerId) {
   if (!ids.length) return [];
-  return inOrder(ids, await prisma.textbook.findMany({ where: { id: { in: ids } } }));
+  const rows = await prisma.textbook.findMany({ where: { id: { in: ids } } });
+  return withSaved(viewerId, "textbook", inOrder(ids, rows));
 }
 
 async function folders(ids, viewerId) {

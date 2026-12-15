@@ -22,10 +22,6 @@ const SOUNDS = {
     tone(ctx, { from: 98, to: 131, duration: 0.6, type: "triangle", volume: 0.14 });
     noise(ctx, { at: 0.42, duration: 0.8, volume: 0.05, from: 2000, to: 9000, q: 3 });
   },
-  // Rê lên bục vinh quang: chuông kim loại, hạng càng cao càng sáng
-  "podium-gold": (ctx) => chord(ctx, [1047, 1319, 1568, 2093], { step: 0.045, duration: 0.5, volume: 0.022 }),
-  "podium-silver": (ctx) => chord(ctx, [880, 1175, 1568], { step: 0.05, duration: 0.4, volume: 0.02 }),
-  "podium-bronze": (ctx) => chord(ctx, [587, 784, 988], { step: 0.055, duration: 0.35, volume: 0.022 }),
   // Tìm thấy người trên bảng xếp hạng
   found: (ctx) => {
     noise(ctx, { duration: 0.18, volume: 0.07, from: 900, to: 5200, q: 4 });
@@ -125,16 +121,6 @@ const SOUNDS = {
     tone(ctx, { at: 0.1, from: 1900, to: 2600, duration: 0.09, type: "triangle", volume: 0.02 });
   },
 };
-
-let lastHoverFx = 0;
-
-/** Tiếng rê chuột: lướt nhanh qua lại không dồn thành một tràng. */
-export function playHoverFx(name) {
-  const now = performance.now();
-  if (now - lastHoverFx < 220) return;
-  lastHoverFx = now;
-  playFx(name);
-}
 
 export function playFx(name) {
   try {

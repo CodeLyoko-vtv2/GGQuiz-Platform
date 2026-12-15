@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useCompanions } from "../../context/CompanionContext";
+import { useUserSettings } from "../../context/UserSettingsContext";
+import { equippedOf } from "../../domain/cosmetics";
 import { companionArt, SPECIES } from "../../domain/companions";
 import { playFx } from "../../utils/fxSounds";
 import { t } from "../../i18n";
@@ -15,6 +17,8 @@ const TAKEOFF_MS = 620;
  */
 function AiLauncher({ hidden, onOpen }) {
   const { active } = useCompanions();
+  const { user } = useUserSettings();
+  const accessory = equippedOf(user).accessory;
   const [leaving, setLeaving] = useState(false);
   const timerRef = useRef(null);
   const art = active ? companionArt(active) : "bat";
@@ -55,7 +59,7 @@ function AiLauncher({ hidden, onOpen }) {
       className="gg-launcher"
     >
       <span className="gg-launcher__pet">
-        <CompanionArt art={art} state={leaving ? "fly" : "idle"} />
+        <CompanionArt art={art} companion={active} accessory={accessory} state={leaving ? "fly" : "idle"} />
       </span>
       {art !== "bat" ? (
         <svg className="gg-launcher__arc" viewBox="0 0 34 30" aria-hidden="true">

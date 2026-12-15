@@ -4,13 +4,16 @@ import { openUnlock } from "../components/shop/unlockStore";
 import { useUserSettings } from "../context/UserSettingsContext";
 
 /**
- * { locked, open }. Khách xem như chưa mở khóa. Người đã đăng nhập mà hồ sơ chưa có danh sách
- * mở khóa (máy chủ bản cũ, không mua được) thì không chặn.
+ * Khách xem như chưa mở khóa. Người đã đăng nhập mà hồ sơ chưa có danh sách mở khóa (máy chủ bản cũ,
+ * không mua được) thì không chặn.
  */
+export const isFeatureLocked = (feature, unlocked) =>
+  !isTokenValid() || (Array.isArray(unlocked) && !unlocked.includes(feature));
+
+/** { locked, open } của một tính năng. */
 export default function useFeatureLock(feature) {
   const { user } = useUserSettings();
-  const list = user?.unlockedFeatures;
-  const locked = !isTokenValid() || (Array.isArray(list) && !list.includes(feature));
+  const locked = isFeatureLocked(feature, user?.unlockedFeatures);
   const open = useCallback(() => openUnlock(feature), [feature]);
   return { locked, open };
 }

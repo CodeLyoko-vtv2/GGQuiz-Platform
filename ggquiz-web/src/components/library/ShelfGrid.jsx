@@ -15,10 +15,9 @@ const REST = { x: 0, y: 0, scale: 1, opacity: 1, zIndex: 0 };
 
 /**
  * Lưới kệ sách, mỗi kệ có menu "...". `returnFrom` là kệ vừa rời đi: nó thu lùi về chỗ cũ.
- * `returnTo`: trang mà nút "Quay lại" trong kệ trở về (mặc định là Thư viện Hogwarts).
  * `onChange(id, patch)` / `onDeleted(id)`: để nơi giữ dữ liệu cập nhật theo.
  */
-function ShelfGrid({ shelves, returnFrom, returnTo, badgeFor, onChange, onDeleted }) {
+function ShelfGrid({ shelves, returnFrom, badgeFor, onChange, onDeleted }) {
   const editable = useEditableList(shelves);
   const navigate = useNavigate();
   const { opening, open: zoomOpen, reducedMotion } = useZoomOpen({ duration: OPEN_MS, maxScale: 2.8 });
@@ -26,7 +25,7 @@ function ShelfGrid({ shelves, returnFrom, returnTo, badgeFor, onChange, onDelete
   const open = (shelf, element) => {
     if (opening) return;
     playUiSound("open");
-    zoomOpen(shelf.id, element, () => navigate(shelfPath(shelf.id), { state: { fromLibrary: true, returnTo } }));
+    zoomOpen(shelf.id, element, () => navigate(shelfPath(shelf.id), { state: { fromLibrary: true } }));
   };
 
   const animationFor = (shelf) => {
