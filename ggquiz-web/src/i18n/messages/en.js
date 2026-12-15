@@ -2551,4 +2551,5 @@ export default {
   "Mô phỏng thanh toán nhưng mất webhook": "Simulate a payment with a lost webhook",
   "Giữ tối đa {max} lá. Đang có: {count}.": "Hold up to {max}. You have: {count}.",
   "Đã giữ tối đa": "Holding the maximum",
+  "Trứng hỏng chờ dọn": "Spoiled egg to clear",
 };

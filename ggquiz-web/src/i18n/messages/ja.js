@@ -2551,4 +2551,5 @@ export default {
   "Mô phỏng thanh toán nhưng mất webhook": "支払い済みで webhook が失われた状況をシミュレート",
   "Giữ tối đa {max} lá. Đang có: {count}.": "最大 {max} 枚まで所持できます。所持数：{count}。",
   "Đã giữ tối đa": "所持上限です",
+  "Trứng hỏng chờ dọn": "片付け待ちのだめになった卵",
 };

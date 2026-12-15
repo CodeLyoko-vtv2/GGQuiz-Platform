@@ -2551,4 +2551,5 @@ export default {
   "Mô phỏng thanh toán nhưng mất webhook": "결제는 되었지만 webhook이 사라진 상황 시뮬레이션",
   "Giữ tối đa {max} lá. Đang có: {count}.": "최대 {max}장 보유 가능. 보유: {count}.",
   "Đã giữ tối đa": "최대 보유 중",
+  "Trứng hỏng chờ dọn": "치워야 할 상한 알",
 };

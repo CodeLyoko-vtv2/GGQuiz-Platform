@@ -2551,4 +2551,5 @@ export default {
   "Mô phỏng thanh toán nhưng mất webhook": "模拟付款但 webhook 丢失",
   "Giữ tối đa {max} lá. Đang có: {count}.": "最多持有 {max} 张。当前拥有：{count}。",
   "Đã giữ tối đa": "已达持有上限",
+  "Trứng hỏng chờ dọn": "待清理的坏蛋",
 };

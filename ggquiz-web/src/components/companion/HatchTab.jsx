@@ -70,7 +70,10 @@ function Progress({ cared, required }) {
   );
 }
 
-/** Một máy ấp: đang trống (chọn trứng để đặt) hoặc đang ấp (chăm sóc / nở / dọn trứng hỏng). */
+/**
+ * Một máy ấp: đang trống (chọn trứng để đặt) hoặc đang ấp (chăm sóc / nở). `machine` null là một quả trứng
+ * hỏng chờ dọn: máy của nó đã trống và hiện riêng, nên thẻ này không mang số máy hay độ bền.
+ */
 function Machine({ machine, egg, eggs, today, now, total, busy, frozen, onStart, onCare, onHatch, onDiscard }) {
   const [tier, setTier] = useState(() => EGG_ORDER.find((id) => eggs[id] > 0) || "common");
   const number = (value) => value.toLocaleString(intlLocale());
@@ -82,8 +85,14 @@ function Machine({ machine, egg, eggs, today, now, total, busy, frozen, onStart,
       data-frozen={(frozen && egg?.status === "incubating") || undefined}
     >
       <div className="flex items-center justify-between gap-2 text-xs text-gg-muted">
-        <span className="font-bold text-gg-text">{t("Máy ấp #{id}", { id: machine.id })}</span>
-        <Durability usesLeft={machine.usesLeft} total={total} />
+        {machine ? (
+          <>
+            <span className="font-bold text-gg-text">{t("Máy ấp #{id}", { id: machine.id })}</span>
+            <Durability usesLeft={machine.usesLeft} total={total} />
+          </>
+        ) : (
+          <span className="font-bold text-(--gg-danger-text)">{t("Trứng hỏng chờ dọn")}</span>
+        )}
       </div>
       <div className="gg-incubator__glass">
         <img src={ITEM_ART.incubator} alt="" className="gg-incubator__machine" />
@@ -343,7 +352,7 @@ function HatchTab({ onHatched, onLeave }) {
           {lost.map((egg) => (
             <Machine
               key={`lost-${egg.id}`}
-              machine={{ id: egg.incubatorId || egg.id, usesLeft: 0 }}
+              machine={null}
               egg={egg}
               eggs={data.eggs}
               today={today}
