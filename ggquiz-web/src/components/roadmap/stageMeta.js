@@ -1,5 +1,5 @@
 /** Cách một chặng tự giới thiệu: biểu tượng, nhãn loại và dòng tóm tắt. */
-import { BookOpen, Decks, ScrollText } from "../icons";
+import { BookOpen, Decks, Library, ScrollText } from "../icons";
 import { findSetGame } from "../games/setGames";
 import { pageRangeOf } from "../../domain/roadmap";
 import { t } from "../../i18n";
@@ -23,6 +23,11 @@ const KINDS = {
       count: item.questionCount || 0,
       durationMinutes: item.durationMinutes || 0,
     }),
+  }),
+  BOOKSHELF: (item) => ({
+    icon: Library,
+    label: t("Kệ sách"),
+    detail: t("{count} sách", { count: item.bookCount || 0 }),
   }),
   TEXTBOOK: (item) => {
     const range = pageRangeOf(item);

@@ -5,7 +5,7 @@ const { Prisma } = require("@prisma/client");
 const prisma = require("./prisma");
 const { HttpError, parseId } = require("./httpError");
 const companions = require("./companionService");
-const { SPECIES, MAX_STARS } = require("../domain/companions");
+const { SPECIES, MAX_STARS, hatchPool } = require("../domain/companions");
 const shop = require("../domain/shop");
 const rules = require("../domain/checkin");
 const incubation = require("../domain/incubation");
@@ -261,6 +261,7 @@ async function overview(userId) {
         species,
         name: info.name,
         price: info.price,
+        domains: info.domains,
         owned: have.has(species),
       })),
       cosmetics: Object.entries(cosmetics.COSMETICS).map(([id, item]) => ({
@@ -514,7 +515,7 @@ async function care(userId, rawId) {
   return overview(userId);
 }
 
-/** Nở trứng đã chăm đủ: trợ thủ mới, thêm sao cho loài đã có, hoặc quy đổi GGCoin. */
+/** Nở trứng đã chăm đủ: Siêu thú mới, thêm sao cho loài đã có, hoặc quy đổi GGCoin. */
 async function hatch(userId, rawId) {
   const row = await requireIncubation(userId, rawId);
   if (incubation.incubationState(row, today()).status !== "ready") {
@@ -527,12 +528,12 @@ async function hatch(userId, rawId) {
       data: { status: "hatched", finishedAt: new Date() },
     });
     if (!claimed.count) throw new HttpError(409, "Quả trứng này đã nở");
-    // Khóa dòng người dùng để hai lần nở cùng lúc không cùng cộng sao cho một trợ thủ
+    // Khóa dòng người dùng để hai lần nở cùng lúc không cùng cộng sao cho một Siêu thú
     await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
     const singles = await tx.userCompanion.findMany({ where: { userId, NOT: { species: "fusion" } }, orderBy: { stars: "desc" } });
     const owned = new Map();
     for (const item of singles) if (!owned.has(item.species)) owned.set(item.species, item);
-    const outcome = incubation.rollHatch(row.tier, Object.keys(SPECIES), owned, MAX_STARS, pick);
+    const outcome = incubation.rollHatch(row.tier, hatchPool(row.tier), owned, MAX_STARS, pick);
 
     if (outcome.kind === "new") {
       await tx.userCompanion.create({

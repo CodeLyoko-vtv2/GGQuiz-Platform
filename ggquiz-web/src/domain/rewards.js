@@ -8,6 +8,7 @@ export const EARN_RULES = [
   { xp: 35, title: msg("Tạo bí kíp mới từ 5 câu hỏi"), limit: msg("Tối đa 5 bí kíp mỗi ngày") },
   { xp: 25, title: msg("Làm đề đúng từ 50% số câu (thi thử hoặc thi thật)"), limit: msg("Tối đa 5 lượt mỗi ngày") },
   { xp: 30, title: msg("Tạo hành trang và trang bị học liệu"), limit: msg("Tối đa 3 hành trang mỗi ngày") },
+  { xp: 15, title: msg("Vượt qua một chặng hành trang"), limit: msg("Một lần mỗi học liệu, tối đa 10 chặng mỗi ngày") },
   { xp: 80, title: msg("Hoàn thành 100% một hành trang"), limit: msg("Tối đa 3 hành trang mỗi ngày") },
   { xp: 50, title: msg("Đọc hết một sách"), limit: msg("Một lần mỗi cuốn") },
   { xp: 25, title: msg("Hoàn thành một buổi luyện hội thoại (từ 4 câu)"), limit: msg("Tối đa 3 buổi mỗi ngày") },

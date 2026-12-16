@@ -1,5 +1,6 @@
 // Thành tựu: tính chỉ số từ lịch sử học, mở khóa, thưởng XP và lịch chuyên cần.
 const prisma = require("./prisma");
+const { isHiddenProfile } = require("../domain/roles");
 const { HttpError } = require("./httpError");
 const progress = require("./progressService");
 const { canView } = require("./visibility");
@@ -75,7 +76,7 @@ async function backfillActivities(userId) {
   return data.length;
 }
 
-/** Số linh thú đã sưu tầm: mỗi loài một, trợ thủ hợp thể tính thêm là một linh thú riêng. */
+/** Số linh thú đã sưu tầm: mỗi loài một, Siêu thú hợp thể tính thêm là một linh thú riêng. */
 function companionCount(rows) {
   const species = new Set(rows.flatMap((row) => (row.species === "fusion" ? row.fusedFrom : [row.species])));
   return species.size + (rows.some((row) => row.species === "fusion") ? 1 : 0);
@@ -203,15 +204,17 @@ async function runSync(userId) {
   return { metrics, reward: progress.combine(rewards) };
 }
 
-/** Xét lại toàn bộ thành tựu của một người. Các lời gọi trùng lúc dùng chung một lượt. */
+/**
+ * Xét lại toàn bộ thành tựu của một người. Các lời gọi trùng lúc dùng chung một lượt, nhưng khoản thưởng
+ * chỉ báo cho lời gọi đã khởi động lượt đó: lời gọi nhập vào cũng báo thì người dùng thấy "+XP" hai lần
+ * cho một khoản chỉ cộng một lần.
+ */
 function sync(userId) {
-  if (!running.has(userId)) {
-    running.set(
-      userId,
-      runSync(userId).finally(() => running.delete(userId))
-    );
-  }
-  return running.get(userId);
+  const joined = running.get(userId);
+  if (joined) return joined.then((result) => ({ ...result, reward: null }));
+  const started = runSync(userId).finally(() => running.delete(userId));
+  running.set(userId, started);
+  return started;
 }
 
 const presentUnlocked = (row) => ({
@@ -242,19 +245,19 @@ async function markSeen(userId, keys) {
   return { ok: true };
 }
 
-async function requireUser(username) {
+async function requireUser(username, viewerId) {
   const user = await prisma.user.findUnique({
     where: { username: String(username || "").toLowerCase() },
-    select: { id: true, displayName: true, username: true, selectedAgent: true, rankTier: true, status: true },
+    select: { id: true, displayName: true, username: true, selectedAgent: true, rankTier: true, status: true, role: true },
   });
-  if (!user || user.status === "banned") throw new HttpError(404, "Không tìm thấy người dùng");
-  const { status: _hidden, ...identity } = user;
+  if (!user || user.status === "banned" || isHiddenProfile(user, viewerId)) throw new HttpError(404, "Không tìm thấy người dùng");
+  const { status: _hidden, role: _role, ...identity } = user;
   return identity;
 }
 
 /** Bảng thành tựu công khai của một người. */
 async function getByUsername(username, viewerId) {
-  const user = await requireUser(username);
+  const user = await requireUser(username, viewerId);
   const { metrics, reward } = await sync(user.id);
   const rows = await prisma.userAchievement.findMany({
     where: { userId: user.id },
@@ -321,7 +324,7 @@ async function titlesFor(rows, userId) {
  */
 async function calendar(username, viewerId, rawMonth, timeZone) {
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(rawMonth)) ? String(rawMonth) : today().slice(0, 7);
-  const user = await requireUser(username);
+  const user = await requireUser(username, viewerId);
   const isOwner = user.id === viewerId;
   const first = `${month}-01`;
   const next = `${addDays(first, 31).slice(0, 7)}-01`;

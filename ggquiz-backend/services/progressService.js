@@ -1,6 +1,7 @@
 // XP, GGCoin, hạng và thống kê học tập. Mọi khoản thưởng đi qua grant(): ghi sổ XpEvent cùng lúc
 // với cộng điểm, ràng buộc duy nhất của sổ chặn cộng hai lần và giữ giới hạn mỗi ngày.
 const crypto = require("crypto");
+const { isHiddenProfile } = require("../domain/roles");
 const prisma = require("./prisma");
 const { HttpError, parseId } = require("./httpError");
 const { canView, visibleFolderItems, READABLE_TEXTBOOK } = require("./visibility");
@@ -8,6 +9,17 @@ const { RANKS, RANK_UP_COIN, rankIndex, rankOfXp } = require("../domain/ranks");
 const { REWARDS, coinOfXp, reachedMilestones, nextMilestone } = require("../domain/rewards");
 const { dayKey, DEFAULT_TIME_ZONE } = require("../domain/time");
 const { findPlayer } = require("./playerRankService");
+const { stageRewardKey } = require("../domain/stageCompletion");
+const { isGattai, resonate } = require("../domain/gattai");
+
+/** Siêu thú chủ chiến đang ở dạng Gattai thì thưởng học tập được cộng hưởng (domain/gattai.js: RESONANCE). */
+async function resonanceActive(userId) {
+  const active = await prisma.userCompanion.findFirst({
+    where: { userId, isActive: true, fusedIntoId: null, species: "fusion" },
+    select: { species: true, gattaiSlots: true },
+  });
+  return isGattai(active);
+}
 
 // Giới hạn mỗi ngày tính theo một múi giờ cố định: múi giờ của trình duyệt do người dùng gửi lên
 const today = (instant = new Date()) => dayKey(instant, DEFAULT_TIME_ZONE);
@@ -52,8 +64,10 @@ async function promote(userId, { xp, rankTier }) {
  * Thưởng một khoản. Trả về { xp, coin } hoặc null nếu khoản này đã thưởng hay đã hết lượt trong ngày.
  * `perDay` giới hạn số khoản cùng loại trong ngày `day`.
  */
-async function grant(userId, { kind, refKey, xp, sourceId, perDay, day }) {
-  const coin = coinOfXp(xp);
+async function grant(userId, { kind, refKey, xp: baseXp, sourceId, perDay, day }) {
+  // Chỉ thưởng của việc học (bảng REWARDS) được cộng hưởng; thành tựu, lên hạng thì không
+  const resonance = Object.hasOwn(REWARDS, kind) && (await resonanceActive(userId).catch(() => false));
+  const { xp, coin } = resonance ? resonate({ xp: baseXp, coin: coinOfXp(baseXp) }) : { xp: baseXp, coin: coinOfXp(baseXp) };
   const event = { kind, refKey: String(refKey), sourceId, xp, coin };
   const slots = perDay
     ? Array.from({ length: perDay }, (_, i) => `${day || today()}#${i + 1}`)
@@ -64,7 +78,7 @@ async function grant(userId, { kind, refKey, xp, sourceId, perDay, day }) {
   for (const slot of slots) {
     try {
       const user = await record(userId, { ...event, slot });
-      return { xp, coin: coin + (await promote(userId, user)) };
+      return { xp, coin: coin + (await promote(userId, user)), ...(resonance ? { resonance: true } : {}) };
     } catch (error) {
       if (isSlotTaken(error)) continue;
       if (isDuplicate(error)) return null;
@@ -81,6 +95,7 @@ function combine(rewards) {
   return {
     xp: earned.reduce((sum, item) => sum + item.xp, 0),
     coin: earned.reduce((sum, item) => sum + item.coin, 0),
+    ...(earned.some((item) => item.resonance) ? { resonance: true } : {}),
   };
 }
 
@@ -200,6 +215,23 @@ const onStageProgress = (userId, folderId) =>
     await markCompleted(userId, "FOLDER", folder.id);
     const rule = REWARDS.BACKPACK_COMPLETE;
     return grant(userId, { kind: "BACKPACK_COMPLETE", refKey: folder.id, xp: rule.xp, perDay: rule.perDay });
+  });
+
+/**
+ * Một chặng vừa được xác thực hoàn thành (services/stageCompletionService.js): thưởng chặng (một lần cho mỗi
+ * học liệu, dù trang bị ở nhiều balo), rồi xét hoàn thành cả hành trang.
+ */
+const onStageComplete = (userId, folderId, item) =>
+  safely(async () => {
+    const rule = REWARDS.STAGE_COMPLETE;
+    const stage = await grant(userId, {
+      kind: "STAGE_COMPLETE",
+      refKey: stageRewardKey(item),
+      sourceId: folderId,
+      xp: rule.xp,
+      perDay: rule.perDay,
+    });
+    return combine([stage, await onStageProgress(userId, folderId)]);
   });
 
 /* ---------- Sách ---------- */
@@ -352,9 +384,9 @@ async function scoreHistory(userId) {
 async function getProfileProgress(username, viewerId) {
   const owner = await prisma.user.findUnique({
     where: { username: String(username || "").toLowerCase() },
-    select: { id: true, status: true },
+    select: { id: true, status: true, role: true },
   });
-  if (!owner || owner.status === "banned") throw new HttpError(404, "Không tìm thấy người dùng");
+  if (!owner || owner.status === "banned" || isHiddenProfile(owner, viewerId)) throw new HttpError(404, "Không tìm thấy người dùng");
   const isOwner = owner.id === viewerId;
   // Mốc đã đạt trước khi có hệ thưởng (hoặc bị lỡ do lỗi) được cộng bù khi chủ xem hồ sơ
   if (isOwner) {
@@ -389,6 +421,7 @@ module.exports = {
   onLiveResult,
   onBackpackEquipped,
   onStageProgress,
+  onStageComplete,
   recordBookPages,
   onSaveCount,
   getProfileProgress,

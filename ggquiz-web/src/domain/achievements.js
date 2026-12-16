@@ -42,7 +42,7 @@ export const BADGES = [
     msg("Học hoặc luyện thi trong khung giờ vàng 05:00 – 07:00 vào 7 buổi sáng khác nhau")
   ),
   badge("torchbearer", "gold", 1, msg("Người Truyền Lửa Cộng Đồng"), msg("Học liệu của bạn được người khác lưu hoặc chia sẻ")),
-  badge("collector", "diamond", 3, msg("Nhà Sưu Tầm Linh Thú"), msg("Sở hữu từ 3 linh thú (trợ thủ hợp thể cũng tính là một)")),
+  badge("collector", "diamond", 3, msg("Nhà Sưu Tầm Linh Thú"), msg("Sở hữu từ 3 linh thú (Siêu thú hợp thể cũng tính là một)")),
 ];
 
 const milestones = (group, art, title, description, unit, steps) => ({

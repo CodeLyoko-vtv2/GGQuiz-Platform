@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { BookOpen, Bot, Decks, ScrollText } from "../icons";
 import GGQuizLogo from "../brand/GGQuizLogo";
 import { FEATURES } from "../../domain/features";
+import { isSignedIn } from "./session";
 import { t } from "../../i18n";
 
 // Ba "thẻ đặc vụ" của sảnh chờ; thẻ giữa đang được chọn
@@ -43,14 +44,14 @@ function HeroMockup() {
         ))}
       </div>
 
-      <Link to="/register" className="gg-lobby__start mt-4">
-        {t("Bắt đầu học")}
+      <Link to={isSignedIn() ? "/" : "/register"} className="gg-lobby__start mt-4">
+        {isSignedIn() ? t("Vào khu vực học tập") : t("Bắt đầu học")}
       </Link>
 
       <div className="mt-4 flex items-start gap-3 border-l-2 border-gg-accent-2 bg-gg-bg px-3 py-2.5">
         <Bot className="mt-0.5 h-5 w-5 shrink-0 text-gg-accent-2" />
         <div className="min-w-0">
-          <p className="font-display text-sm font-bold tracking-wide text-white uppercase">{FEATURES.assistant.label}</p>
+          <p className="font-display text-sm font-bold tracking-wide text-gg-text uppercase">{FEATURES.assistant.label}</p>
           <p className="text-xs leading-relaxed text-gg-muted">
             {t("“Mình đã soạn xong 20 câu trắc nghiệm Unit 3 kèm lời giải. Bạn xem trước nhé!”")}
           </p>

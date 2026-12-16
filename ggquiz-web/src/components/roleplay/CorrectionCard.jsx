@@ -4,7 +4,7 @@ import { t } from "../../i18n";
 /** Phân tích nằm ngay dưới câu người học: lời khen, hoặc chỗ cần sửa và câu chuẩn. */
 function CorrectionCard({ analysis, technical, playing, onSpeak }) {
   if (analysis.verdict === "unclear") {
-    return <p className="gg-rp-note text-gg-muted">{t("Trợ thủ chưa nghe rõ câu này, hãy nói lại nhé.")}</p>;
+    return <p className="gg-rp-note text-gg-muted">{t("Siêu thú chưa nghe rõ câu này, hãy nói lại nhé.")}</p>;
   }
   if (analysis.verdict === "great") {
     return (

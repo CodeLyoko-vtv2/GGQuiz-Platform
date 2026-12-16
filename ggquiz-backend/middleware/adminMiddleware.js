@@ -1,8 +1,10 @@
 const { PrismaClient } = require("@prisma/client");
 
+const { STAFF_ROLES } = require("../domain/roles");
+
 const prisma = new PrismaClient();
 
-function adminMiddleware(roles = ["ADMIN", "TEACHER"]) {
+function adminMiddleware(roles = STAFF_ROLES) {
   return async (req, res, next) => {
     try {
       if (!req.user?.id) {

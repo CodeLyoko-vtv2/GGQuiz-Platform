@@ -19,23 +19,20 @@ import PartScoreTable from "../../components/exams/PartScoreTable";
 import GradingBadge from "../../components/grading/GradingBadge";
 import UserIdentityBadge from "../../components/profile/UserIdentityBadge";
 import QuestionPaper from "../../components/grading/QuestionPaper";
-import ScorePanel, { ReviewRequestNote } from "../../components/grading/ScorePanel";
+import ScorePanel from "../../components/grading/ScorePanel";
+import AppealSummary from "../../components/grading/AppealSummary";
 import { formatDateTime } from "../../utils/dateFormat";
 import { formatPoints } from "../../utils/scoreFormat";
 import { t } from "../../i18n";
 import ThematicLoader from "../../components/common/ThematicLoader";
 
 function chipTone(info, hasRequest, active) {
-  const ring = hasRequest ? "ring-2 ring-rose-500 " : "";
+  const ring = hasRequest ? "gg-tone-ring " : "";
   if (active) return `${ring}bg-indigo-600 text-white`;
-  if (info.pending) return `${ring}bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200`;
-  if (!info.answered) return `${ring}bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-gg-muted`;
-  if (info.isManual || info.overridden) {
-    return `${ring}bg-indigo-50 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-200`;
-  }
-  return info.isCorrect
-    ? `${ring}bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200`
-    : `${ring}bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-200`;
+  if (info.pending) return `${ring}gg-tone gg-tone--warn gg-tone--chip`;
+  if (!info.answered) return `${ring}gg-tone gg-tone--muted gg-tone--chip`;
+  if (info.isManual || info.overridden) return `${ring}gg-tone gg-tone--accent gg-tone--chip`;
+  return `${ring}gg-tone gg-tone--chip ${info.isCorrect ? "gg-tone--ok" : "gg-tone--danger"}`;
 }
 
 // Câu nên mở trước: câu đang được phúc khảo, rồi câu tự luận chưa chấm
@@ -139,7 +136,6 @@ function Sheet({ examId, sessionId, participantId }) {
   const readOnly = participant.locked || busy === "save";
   const appeal = published && !participant.locked;
   const pendingRequests = reviewRequests.filter((item) => item.status === "pending");
-  const wholeRequests = pendingRequests.filter((item) => !item.questionId);
   const resolvedRequests = reviewRequests.filter((item) => item.status !== "pending");
 
   const current = questions.find((item) => item.id === currentId) || questions[0];
@@ -186,7 +182,7 @@ function Sheet({ examId, sessionId, participantId }) {
     setBusy("suggest");
     try {
       setSuggested(await suggestGrades(examId, sessionId, participantId));
-      toast.success(t("Trợ thủ linh thú đã gợi ý điểm. Hãy xem lại trước khi lưu."));
+      toast.success(t("Siêu thú hộ mệnh đã gợi ý điểm. Hãy xem lại trước khi lưu."));
     } catch (err) {
       toast.error(featureErrorMessage(err));
     } finally {
@@ -257,7 +253,7 @@ function Sheet({ examId, sessionId, participantId }) {
               className="gg-btn px-3 py-2 text-sm disabled:opacity-50"
             >
               <Sparkles className="h-4 w-4" />
-              {busy === "suggest" ? t("Đang chấm thử...") : t("Trợ thủ linh thú gợi ý điểm")}
+              {busy === "suggest" ? t("Đang chấm thử...") : t("Siêu thú hộ mệnh gợi ý điểm")}
             </button>
           ) : null}
           {participant.locked ? null : (
@@ -276,21 +272,24 @@ function Sheet({ examId, sessionId, participantId }) {
       </header>
 
       {participant.locked ? (
-        <p className="shrink-0 border-b border-gg-border bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-800 sm:px-6 dark:bg-emerald-500/10 dark:text-emerald-200">
+        <p className="gg-tone gg-tone--ok shrink-0 border-x-0 border-t-0 px-4 py-2 text-sm font-semibold sm:px-6">
           {t("Kết quả đã công bố và được khóa. Chỉ chấm lại được khi thí sinh gửi yêu cầu phúc khảo.")}
         </p>
       ) : null}
       {legacyLocked || (participant.legacy && appeal) ? (
-        <p className="shrink-0 border-b border-gg-border bg-amber-50 px-4 py-2 text-sm text-amber-800 sm:px-6 dark:bg-amber-500/10 dark:text-amber-200">
+        <p className="gg-tone gg-tone--warn shrink-0 border-x-0 border-t-0 px-4 py-2 text-sm sm:px-6">
           {t("Bài này được công bố theo cách tính cũ ({score}/{maxScore}).", { score: participant.score, maxScore: participant.maxScore })}
           {appeal ? t(" Khi lưu, điểm sẽ được tính lại theo thang 10.") : ""}
         </p>
       ) : null}
-      {wholeRequests.length ? (
-        <div className="shrink-0 space-y-2 px-4 pt-3 sm:px-6">
-          {wholeRequests.map((request) => (
-            <ReviewRequestNote key={request.id} request={request} target={t("toàn bài")} />
-          ))}
+      {pendingRequests.length ? (
+        <div className="shrink-0 px-4 pt-3 sm:px-6">
+          <AppealSummary
+            requests={pendingRequests}
+            questions={questions}
+            currentId={current.id}
+            onOpen={setCurrentId}
+          />
         </div>
       ) : null}
 
@@ -383,7 +382,7 @@ function Sheet({ examId, sessionId, participantId }) {
                 className="gg-btn mt-2 px-3 py-1.5 text-xs"
               >
                 <Sparkles className="h-3.5 w-3.5" />
-                {t("Dùng nhận xét chung của Trợ thủ linh thú")}
+                {t("Dùng nhận xét chung của Siêu thú hộ mệnh")}
               </button>
             ) : null}
           </div>

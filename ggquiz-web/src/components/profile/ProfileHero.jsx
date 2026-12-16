@@ -1,4 +1,6 @@
+import { Suspense, lazy, useState } from "react";
 import { Link } from "react-router-dom";
+import { DialogFallback } from "../common/LazyMount";
 import { Cake, Lock, Trophy } from "lucide-react";
 import ShareButton from "../share/ShareButton";
 import ReportUserButton from "../support/ReportUserButton";
@@ -11,6 +13,8 @@ import AgentStage from "./AgentStage";
 import AvatarMark from "./AvatarMark";
 import UserIdentityBadge from "./UserIdentityBadge";
 
+const RankGuideModal = lazy(() => import("../rewards/RankGuideModal"));
+
 /** Ngày sinh là ngày lịch (0 giờ UTC) nên hiển thị theo UTC, không quy đổi múi giờ. */
 const birthText = (value) =>
   new Date(`${value}T00:00:00Z`).toLocaleDateString(intlLocale(), { timeZone: "UTC" });
@@ -18,6 +22,7 @@ const birthText = (value) =>
 /** Đầu trang hồ sơ: danh tính bên trái, agent trên bệ đá ở giữa, hạng và XP bên phải. */
 function ProfileHero({ person, isOwner, position }) {
   const { openModal } = useUserSettings();
+  const [showRanks, setShowRanks] = useState(false);
   const xp = person.xp || 0;
   const { rank, next, ratio, remaining } = rankProgress(xp);
   const number = (value) => value.toLocaleString(intlLocale());
@@ -66,24 +71,41 @@ function ProfileHero({ person, isOwner, position }) {
       />
 
       <div className="gg-profilehero__rank">
-        <img src={rankMedal(rank.id)} alt="" className="gg-profilehero__medal" />
-        <p className="font-display text-3xl font-bold text-gg-text uppercase">{t(rank.name)}</p>
-        <p className="font-mono text-sm font-bold text-gg-muted">{number(xp)} XP</p>
-        <div
-          className="gg-xpbar mt-3 w-full"
-          role="progressbar"
-          aria-label={t("Tiến độ lên hạng")}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(ratio * 100)}
+        {/* Bấm vào khối hạng để xem lộ trình Rank & XP */}
+        <button
+          type="button"
+          data-sfx
+          onClick={() => setShowRanks(true)}
+          title={t("Xem lộ trình Rank & XP")}
+          className="gg-rankrow flex w-full cursor-pointer flex-col items-center text-center"
         >
-          <span style={{ width: `${Math.max(2, ratio * 100)}%` }} />
-        </div>
-        <p className="mt-2 text-xs font-medium text-gg-muted">
-          {next
-            ? t("Còn {amount} XP nữa lên {rank}", { amount: number(remaining), rank: t(next.name) })
-            : t("Bạn đang ở hạng cao nhất")}
-        </p>
+          <img src={rankMedal(rank.id)} alt="" className="gg-profilehero__medal" />
+          <span className="font-display text-3xl font-bold text-gg-text uppercase">{t(rank.name)}</span>
+          <span className="font-mono text-sm font-bold text-gg-muted">{number(xp)} XP</span>
+          <span
+            className="gg-xpbar mt-3 block w-full"
+            role="progressbar"
+            aria-label={t("Tiến độ lên hạng")}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(ratio * 100)}
+          >
+            <span style={{ width: `${Math.max(2, ratio * 100)}%` }} />
+          </span>
+          <span className="mt-2 text-xs font-medium text-gg-muted">
+            {next
+              ? t("Còn {amount} XP nữa lên {rank}", { amount: number(remaining), rank: t(next.name) })
+              : t("Bạn đang ở hạng cao nhất")}
+          </span>
+          <span className="mt-1 text-[11px] font-bold tracking-wide text-(--gg-accent-text) uppercase">
+            {t("Xem lộ trình Rank & XP")}
+          </span>
+        </button>
+        {showRanks ? (
+          <Suspense fallback={<DialogFallback />}>
+            <RankGuideModal person={person} own={isOwner} onClose={() => setShowRanks(false)} />
+          </Suspense>
+        ) : null}
         {position ? (
           <Link to="/" data-sfx className="gg-standing" data-tier={tier}>
             {tier === "standard" ? (

@@ -32,7 +32,7 @@ const EMPTY = {
   },
 };
 
-/** Thư viện Hogwarts, "Hiển thị: Đã lưu" hoặc "Gần đây": kệ sách và sách của riêng người xem. */
+/** Hầm ngục cổ ngữ, "Hiển thị: Đã lưu" hoặc "Gần đây": kệ sách và sách của riêng người xem. */
 function PersonalShelves({ source, query, sort, returnFrom }) {
   const { data, error, retry, patch, remove } = usePersonalLibrary(source);
   const sortKey = activeSort(shelfSortOptions(source), sort);

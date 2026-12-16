@@ -354,7 +354,7 @@
   padding: 0;
   container: gg-event / size;
 }
-/* Cột hẹp (đang mở Trợ thủ linh thú, màn hình nhỏ) thì nút chỉ còn hình tam giác phát */
+/* Cột hẹp (đang mở Siêu thú hộ mệnh, màn hình nhỏ) thì nút chỉ còn hình tam giác phát */
 @container gg-event (max-width: 100px) {
   .gg-planner-calendar .fc-gg-event__start > span {
     display: none;

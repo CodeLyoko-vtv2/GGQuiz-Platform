@@ -1,17 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
-import { Compass, Menu, Palette, Search, Shop } from "../icons";
+import { Compass, Menu, Search, Shop } from "../icons";
 import { useUserSettings } from "../../context/UserSettingsContext";
 import CoinChip from "../rewards/CoinChip";
 import TopUpButton from "../rewards/TopUpButton";
-import ThemeToggle from "../common/ThemeToggle";
 import NotificationBell from "./NotificationBell";
 import AvatarMark from "../profile/AvatarMark";
 import ProfileDropdown from "../profile/ProfileDropdown";
-import useUiStyle from "../../hooks/useUiStyle";
-import SoundMenu from "./SoundMenu";
-import { otherUiStyle, uiStyleLabel } from "../../domain/uiStyle";
-import { startTour } from "../tour/tourStore";
+import QuickControls from "../common/QuickControls";
 import { t } from "../../i18n";
 
 function Topbar({
@@ -21,11 +17,9 @@ function Topbar({
   aiSidebarWidth = 360,
 }) {
   const navigate = useNavigate();
-  const { user } = useUserSettings();
+  const { user, openModal } = useUserSettings();
   const [profileOpen, setProfileOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const { uiStyle, toggleUiStyle } = useUiStyle();
-  const nextStyleName = uiStyleLabel(otherUiStyle(uiStyle));
   const profileRef = useRef(null);
 
   useEffect(() => {
@@ -82,7 +76,7 @@ function Topbar({
       {/* Thứ tự: Nạp GGCoin → số dư → Cửa hàng → Hướng dẫn → Âm thanh → Sáng/Tối → Phong cách → Thông báo → Ảnh đại diện */}
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
         <TopUpButton compact={aiOpen} />
-        {/* Khung trợ thủ chiếm bớt chiều ngang nên khi mở thì chỉ màn hình rộng mới đủ chỗ cho số dư */}
+        {/* Khung Siêu thú chiếm bớt chiều ngang nên khi mở thì chỉ màn hình rộng mới đủ chỗ cho số dư */}
         <CoinChip compact={aiOpen} />
 
         <NavLink
@@ -98,39 +92,22 @@ function Topbar({
           <span className="gg-shoplink__label">{t("Cửa hàng")}</span>
         </NavLink>
 
-        <div className="flex items-center gap-1.5 sm:gap-2" data-tour="appearance">
-          {/* Ẩn trên điện thoại bằng thẻ bọc: .gg-topbtn / .gg-daynight không thuộc layer nên thắng max-sm:hidden */}
-          <span className="flex max-sm:hidden">
-            <button
-              type="button"
-              data-sfx="hover"
-              onClick={() => startTour("global")}
-              title={t("Hướng dẫn sử dụng trang web")}
-              aria-label={t("Hướng dẫn sử dụng trang web")}
-              className="gg-topbtn"
-            >
-              <Compass className="h-5 w-5" />
-            </button>
-          </span>
+        {/* Ẩn trên điện thoại bằng thẻ bọc: .gg-topbtn không thuộc layer nên thắng max-sm:hidden */}
+        <span className="flex max-sm:hidden">
+          <button
+            type="button"
+            data-sfx="hover"
+            onClick={() => openModal("guide")}
+            title={t("Hướng dẫn sử dụng")}
+            aria-label={t("Hướng dẫn sử dụng")}
+            className="gg-topbtn"
+          >
+            <Compass className="h-5 w-5" />
+          </button>
+        </span>
 
-          <SoundMenu />
-
-          {/* Điện thoại: đổi chế độ và phong cách trong Cài đặt → Giao diện */}
-          <span className="flex items-center gap-1.5 max-sm:hidden sm:gap-2">
-            <ThemeToggle />
-
-            <button
-              type="button"
-              data-sfx="hover"
-              onClick={toggleUiStyle}
-              title={t("Chuyển sang phong cách {name}", { name: nextStyleName })}
-              aria-label={t("Chuyển sang phong cách {name}", { name: nextStyleName })}
-              className="gg-topbtn"
-            >
-              <Palette className="h-5 w-5" />
-            </button>
-          </span>
-        </div>
+        {/* Âm thanh, Sáng / Tối, Phong cách (xoay vòng); điện thoại chỉnh trong menu ảnh đại diện */}
+        <QuickControls compact />
 
         <NotificationBell />
 

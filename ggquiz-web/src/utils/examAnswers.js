@@ -87,7 +87,7 @@ export function buildSampleAnswerPrompt({ question, number, exam, instruction })
   return [
     t("{title} cho câu {number}: {prompt}", { title, number, prompt }),
     "",
-    t("Bí kíp: {title} ({grade})", { title: exam.title, grade: gradeLabel(exam.grade) }),
+    gradeLabel(exam.grade) ? t("Bí kíp: {title} ({grade})", { title: exam.title, grade: gradeLabel(exam.grade) }) : t("Bí kíp: {title}", { title: exam.title }),
     t("Dạng bài: {shortLabel}", { shortLabel: format.shortLabel }),
     instruction ? t("Hướng dẫn chung: {instruction}", { instruction }) : "",
     question.passage && question.passage !== instruction ? t("Đoạn văn:\n{passage}", { passage: question.passage }) : "",

@@ -233,7 +233,7 @@ function StudyPlanner() {
 
   const getApi = () => calendarRef.current?.getApi?.();
 
-  // FullCalendar chỉ đo lại khi cửa sổ đổi cỡ; mở/đóng Trợ thủ linh thú hay thu gọn menu chỉ đổi
+  // FullCalendar chỉ đo lại khi cửa sổ đổi cỡ; mở/đóng Siêu thú hộ mệnh hay thu gọn menu chỉ đổi
   // bề ngang vùng chứa nên phải tự báo cho lịch tính lại các cột.
   useEffect(() => {
     const el = layoutRef.current;

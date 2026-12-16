@@ -1,47 +1,45 @@
-import { useState } from "react";
-import { listMyExams } from "../../api/folderApi";
-import LibraryFilterDropdown from "../LibraryFilterDropdown";
+import CatalogPanel from "./CatalogPanel";
+import { StageRow } from "./MaterialList";
+import { listExams } from "../../api/listApi";
 import { ScrollText } from "../icons";
-import { EquipToggle, MaterialList, MaterialRow } from "./MaterialList";
-import useMaterials from "./useMaterials";
+import { EXAM_FILTERS } from "../../domain/listFilters";
+import { examSortOptions } from "../../domain/listSort";
+import { gradeLabel } from "../../domain/dataLabels";
+import { authorFields } from "../../domain/textSearch";
 import { t } from "../../i18n";
 
-function filterExams(exams, filter) {
-  if (filter === "saved") return exams.filter((exam) => exam.isSaved);
-  if (filter !== "recent") return exams;
-  return exams
-    .filter((exam) => exam.lastAccessedAt)
-    .sort((a, b) => new Date(b.lastAccessedAt) - new Date(a.lastAccessedAt));
-}
+const loadRecent = () => listExams("recent");
+const searchValues = (exam) => [exam.title, exam.description, exam.grade, gradeLabel(exam.grade), ...authorFields(exam.user)];
+// Đề đã dự thi nhưng chủ đề không cho xem nữa thì không trang bị được
+const openable = (exams) => exams.filter((exam) => exam.canView !== false);
 
-/** Trang bị một bí kíp của mình. */
+/** Trang bị một bí kíp; cùng bộ lọc, cách xếp và tìm kiếm với trang Bí kíp luyện rồng. */
 function ExamTab({ findEquipped, onToggle, busy }) {
-  const [filter, setFilter] = useState("all");
-  const { materials, loading } = useMaterials(listMyExams);
-  const exams = filterExams(materials, filter);
-
   return (
-    <>
-      <div className="mb-3">
-        <LibraryFilterDropdown value={filter} onChange={setFilter} />
-      </div>
-      <MaterialList loading={loading} empty={!exams.length}>
-        {exams.map((exam) => {
-          const stage = { itemType: "EXAM", refId: exam.id };
-          const equipped = findEquipped(stage);
-          return (
-            <MaterialRow
-              key={exam.id}
-              icon={ScrollText}
-              title={exam.title}
-              subtitle={t("{durationMinutes} phút", { durationMinutes: exam.durationMinutes })}
-            >
-              <EquipToggle equipped={Boolean(equipped)} disabled={busy} onClick={() => onToggle(stage, equipped)} />
-            </MaterialRow>
-          );
-        })}
-      </MaterialList>
-    </>
+    <CatalogPanel
+      id="exams"
+      filters={EXAM_FILTERS}
+      sortOptions={examSortOptions}
+      load={listExams}
+      loadRecent={loadRecent}
+      refine={openable}
+      searchValues={searchValues}
+      searchPlaceholder={t("Tìm theo tên, khối lớp, mô tả, tác giả...")}
+      emptyText={t("Chưa có bí kíp nào trong mục này.")}
+    >
+      {(exam) => (
+        <StageRow
+          key={exam.id}
+          icon={ScrollText}
+          title={exam.title}
+          subtitle={t("{durationMinutes} phút", { durationMinutes: exam.durationMinutes })}
+          stage={{ itemType: "EXAM", refId: exam.id }}
+          findEquipped={findEquipped}
+          onToggle={onToggle}
+          busy={busy}
+        />
+      )}
+    </CatalogPanel>
   );
 }
 

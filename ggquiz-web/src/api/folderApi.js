@@ -20,8 +20,13 @@ export async function reorderStages(folderId, itemIds) {
   await api.put(`/folders/${folderId}/items/order`, { itemIds });
 }
 
-export async function setStageDone(folderId, itemId, completed) {
-  await api.put(`/folders/${folderId}/items/${itemId}/progress`, { completed });
+/**
+ * Nhờ máy chủ xác thực một chặng bằng dữ liệu thật (điểm thi thử, trang đã đọc, bộ thẻ đã học hết...).
+ * `claim.game` chỉ dành cho chặng trò chơi. Trả { completed, requirement, nextItemId, reward }.
+ */
+export async function verifyStage(folderId, itemId, claim = {}) {
+  const { data } = await api.post(`/folders/${folderId}/items/${itemId}/verify`, claim, { skipAuthHandler: true });
+  return data;
 }
 
 /** Lưu hoặc bỏ lưu hành trang của người khác; trả về { isSaved, saveCount }. */

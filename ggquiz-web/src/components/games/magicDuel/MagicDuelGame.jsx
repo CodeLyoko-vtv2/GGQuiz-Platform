@@ -17,6 +17,7 @@ import { saveRecord } from "../../../utils/gameRecords";
 import { stopSpeaking } from "../../../utils/speech";
 import { t } from "../../../i18n";
 import "./magicDuel.css";
+import { reportGameResult } from "../gameEvidence";
 
 const GAME_ID = "magic-duel";
 
@@ -86,6 +87,8 @@ export default function MagicDuelGame({ setId, cards, sourceLanguage, targetLang
     });
     if (!record.saved) toast.error(t("Trình duyệt không cho lưu nên kỷ lục trận này không được giữ lại."));
     stopSpeaking();
+    // Mở từ chặng hành trang: thắng trận thì máy chủ xét hoàn thành chặng
+    reportGameResult(setId, GAME_ID, summary);
     setRun(null);
     setResult({ ...summary, record });
   }

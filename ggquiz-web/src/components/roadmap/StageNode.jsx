@@ -1,11 +1,13 @@
 import { Link } from "react-router-dom";
-import { Check, Flag, Play, RotateCcw, Star } from "lucide-react";
+import { Check, Flag, Lock, Play, RotateCcw, Star } from "lucide-react";
+import StageLock from "./StageLock";
+import { stageRequirement } from "../../domain/stageRules";
 import { Explorer } from "./MapArt";
 import { stageMeta } from "./stageMeta";
 import { stageNumber } from "../../domain/roadmap";
 import { t } from "../../i18n";
 
-function StageCard({ item, meta, number, href, canTrack, onToggleDone, placement }) {
+function StageCard({ item, meta, number, href, placement }) {
   return (
     <div className="gg-stage-card" data-x={placement.x} data-y={placement.y}>
       <div className="gg-menu p-3 text-left">
@@ -15,17 +17,23 @@ function StageCard({ item, meta, number, href, canTrack, onToggleDone, placement
           {meta.label}
         </p>
         <p className="mt-1 line-clamp-2 text-xs text-gg-muted">{meta.detail}</p>
+        {!item.completed && stageRequirement(item) ? (
+          <p className="mt-1 text-xs font-semibold text-gg-text">
+            {t("Điều kiện: {requirement}", { requirement: stageRequirement(item) })}
+          </p>
+        ) : null}
         <div className="mt-2 flex flex-wrap gap-1.5">
-          <Link to={href} className="gg-btn-primary px-3 py-1.5 text-xs">
-            {item.completed ? <RotateCcw className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-            {item.completed ? t("Luyện lại") : t("Chinh phục ngay")}
-          </Link>
-          {canTrack ? (
-            <button type="button" className="gg-btn px-3 py-1.5 text-xs" onClick={() => onToggleDone(item)}>
-              <Check className="h-3.5 w-3.5" />
-              {item.completed ? t("Bỏ đánh dấu") : t("Đánh dấu hoàn thành")}
-            </button>
-          ) : null}
+          {item.locked ? (
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-gg-muted">
+              <Lock className="h-3.5 w-3.5" />
+              {t("Hoàn thành chặng trước để mở khóa")}
+            </span>
+          ) : (
+            <Link to={href} className="gg-btn-primary px-3 py-1.5 text-xs">
+              {item.completed ? <RotateCcw className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+              {item.completed ? t("Luyện lại") : t("Chinh phục ngay")}
+            </Link>
+          )}
         </div>
       </div>
     </div>
@@ -33,11 +41,11 @@ function StageCard({ item, meta, number, href, canTrack, onToggleDone, placement
 }
 
 /** Một trạm trên bản đồ: huy hiệu loại học liệu, số chặng, trạng thái và thẻ thông tin. */
-function StageNode({ node, uiStyle, current, open, href, canTrack, onHover, onPin, onToggleDone }) {
+function StageNode({ node, uiStyle, current, open, href, onHover, onPin }) {
   const { item, number, x, y } = node;
   const meta = stageMeta(item);
   const Icon = meta.icon;
-  const state = item.completed ? "done" : current ? "current" : "todo";
+  const state = item.completed ? "done" : item.locked ? "locked" : current ? "current" : "todo";
   // Thẻ thông tin mở về phía giữa bản đồ để không tràn ra ngoài
   const placement = { x: x > 55 ? "left" : "right", y: y > 50 ? "up" : "down" };
 
@@ -60,6 +68,7 @@ function StageNode({ node, uiStyle, current, open, href, canTrack, onHover, onPi
         onClick={() => onPin(item.id)}
       >
         <Icon className="gg-node__icon" />
+        {item.locked ? <StageLock compact /> : null}
       </button>
       {item.completed ? (
         <span className="gg-node__badge" aria-hidden="true">
@@ -87,8 +96,6 @@ function StageNode({ node, uiStyle, current, open, href, canTrack, onHover, onPi
           meta={meta}
           number={number}
           href={href}
-          canTrack={canTrack}
-          onToggleDone={onToggleDone}
           placement={placement}
         />
       ) : null}

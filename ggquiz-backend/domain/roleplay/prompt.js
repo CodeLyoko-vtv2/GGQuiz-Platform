@@ -59,7 +59,7 @@ const TURN_SHAPE = (reply, explain) => `"reply": lời thoại của bạn bằn
 "keyPhrases": 0–3 từ hoặc cụm đáng nhớ trong "reply", mỗi mục {"term": bằng ${reply}, "meaning": bằng ${explain}}.
 "done": true khi tình huống đã kết thúc trọn vẹn, ngược lại false.`;
 
-/** Lịch sử theo đúng thứ tự người → trợ thủ mà Gemini yêu cầu. */
+/** Lịch sử theo đúng thứ tự người → Siêu thú mà Gemini yêu cầu. */
 function historyOf(turns) {
   const contents = [{ role: "user", parts: [{ text: "(Bắt đầu cuộc gọi, mời bạn mở lời.)" }] }];
   turns

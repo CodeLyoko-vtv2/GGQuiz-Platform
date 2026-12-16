@@ -1,4 +1,4 @@
-// Phụ kiện trang trí đội / quàng cho trợ thủ (vật phẩm cửa hàng). Vẽ bằng SVG để hợp mọi loài và mọi cỡ.
+// Phụ kiện trang trí đội / quàng cho Siêu thú (vật phẩm cửa hàng). Vẽ bằng SVG để hợp mọi loài và mọi cỡ.
 function CompanionAccessory({ id }) {
   if (id === "acc_crown") {
     return (

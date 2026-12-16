@@ -1,5 +1,5 @@
 // Dữ liệu cửa hàng / túi đồ / điểm danh dùng chung: cửa hàng, hộp mở khóa, Đồng hồ thời không và
-// bảng trợ thủ cùng đọc một bản. Mỗi phản hồi mới cũng cập nhật số dư trên thanh đầu trang.
+// bảng Siêu thú cùng đọc một bản. Mỗi phản hồi mới cũng cập nhật số dư trên thanh đầu trang.
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { getEconomy } from "../api/economyApi";
 import { isTokenValid } from "../api/client";

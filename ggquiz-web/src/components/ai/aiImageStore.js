@@ -1,6 +1,6 @@
 import { t } from "../../i18n";
 
-// Kho ảnh gốc của các tin nhắn Trợ thủ linh thú, nằm ngay trong trình duyệt (IndexedDB).
+// Kho ảnh gốc của các tin nhắn Siêu thú hộ mệnh, nằm ngay trong trình duyệt (IndexedDB).
 //
 // Lịch sử trò chuyện lưu ở localStorage (khoảng 5MB) nên chỉ giữ được chữ và ảnh thu nhỏ.
 // Ảnh đủ nét được cất ở đây, gắn với tin nhắn qua `imageKey`, để sau khi tải lại trang vẫn

@@ -5,9 +5,9 @@ const { EXERCISE_TYPES, sanitizeItems } = require("../domain/lessonExercise");
 const { clean, requireText, mediaField } = require("./fields");
 const { requireShelf } = require("./bookshelfService");
 const { withSaved } = require("./librarySaveService");
+const { readGrade, isPresetGrade } = require("../domain/bookGrades");
+const { readBookType } = require("../domain/bookTypes");
 
-const BOOK_TYPES = ["Sách học sinh", "Sách bài tập", "Tài liệu"];
-const GRADES = [...Array.from({ length: 12 }, (_, index) => `Lớp ${index + 1}`), "Khác"];
 const MAX_PAGE = 5000;
 const MAX_BATCH = 50;
 
@@ -37,14 +37,9 @@ function bookData(body = {}, { partial = false } = {}) {
   const data = {};
   const has = (key) => body[key] !== undefined;
   if (!partial || has("title")) data.title = requireText(body.title, 200, "Vui lòng nhập tên sách");
-  if (has("subtitle")) {
-    if (!BOOK_TYPES.includes(body.subtitle)) throw new HttpError(400, "Loại sách không hợp lệ");
-    data.subtitle = body.subtitle;
-  }
-  if (has("grade")) {
-    if (!GRADES.includes(body.grade)) throw new HttpError(400, "Khối lớp không hợp lệ");
-    data.grade = body.grade;
-  }
+  if (has("subtitle")) data.subtitle = readBookType(body.subtitle);
+  // Mục có sẵn hoặc tên khối lớp quản trị viên tự gõ (Thạc sĩ, Ôn thi THPTQG...), lưu nguyên văn làm `grade`
+  if (has("grade")) data.grade = readGrade(body.grade);
   if (has("subject")) data.subject = requireText(body.subject, 80, "Vui lòng nhập môn học");
   if (has("coverUrl")) data.coverUrl = mediaField(body.coverUrl, "Ảnh bìa");
   if (has("pdfUrl")) data.pdfUrl = mediaField(body.pdfUrl, "Tệp PDF");
@@ -56,10 +51,11 @@ function bookData(body = {}, { partial = false } = {}) {
     data.totalPages = total;
   }
   if (has("isPublished")) data.isPublished = Boolean(body.isPublished);
-  // null hoặc rỗng nghĩa là gỡ sách khỏi kệ
-  if (has("bookshelfId")) {
-    const empty = body.bookshelfId === null || body.bookshelfId === "";
-    data.bookshelfId = empty ? null : parseId(body.bookshelfId, "Mã kệ sách");
+  // Sách luôn thuộc một kệ: bắt buộc khi thêm, và không được gỡ khỏi kệ khi sửa
+  if (!partial || has("bookshelfId")) {
+    const empty = body.bookshelfId === null || body.bookshelfId === undefined || body.bookshelfId === "";
+    if (empty) throw new HttpError(400, "Chọn kệ sách");
+    data.bookshelfId = parseId(body.bookshelfId, "Mã kệ sách");
   }
   return data;
 }
@@ -167,7 +163,7 @@ async function move(model, parentKey, row, direction) {
 
 async function listPublished() {
   const books = await prisma.textbook.findMany({
-    // Sách trên kệ đang ẩn thì ẩn theo kệ, như ở Thư viện Hogwarts
+    // Sách trên kệ đang ẩn thì ẩn theo kệ, như ở Hầm ngục cổ ngữ
     where: { isPublished: true, OR: [{ bookshelfId: null }, { bookshelf: { isPublished: true } }] },
     orderBy: { createdAt: "desc" },
     include: { _count: { select: { units: true } } },
@@ -199,11 +195,11 @@ async function getPublishedLesson(bookId, lessonId) {
 
 /* ---------- Biên soạn ---------- */
 
-async function listAll({ grade, q, published, bookshelfId } = {}) {
+// Khối lớp được lọc ở admin trên danh sách đã tải, để bộ lọc có cả các tên tự nhập
+async function listAll({ q, published, bookshelfId } = {}) {
   const where = {};
   if (bookshelfId === "none") where.bookshelfId = null;
   else if (/^\d+$/.test(String(bookshelfId || ""))) where.bookshelfId = Number(bookshelfId);
-  if (GRADES.includes(grade)) where.grade = grade;
   const keyword = clean(q, 100);
   if (keyword) where.title = { contains: keyword, mode: "insensitive" };
   if (published === "true" || published === "false") where.isPublished = published === "true";
@@ -230,13 +226,28 @@ async function checkShelf(data) {
   return data;
 }
 
+// Tên tự nhập chỉ khác hoa / thường với một khối lớp đã có ("thạc sĩ" và "Thạc sĩ") thì dùng lại tên đã có,
+// để bộ lọc không hiện hai nút cho cùng một khối lớp
+async function reuseGradeName(data) {
+  if (!data.grade || isPresetGrade(data.grade)) return data;
+  const same = await prisma.textbook.findFirst({
+    where: { grade: { equals: data.grade, mode: "insensitive" } },
+    select: { grade: true },
+    orderBy: { id: "asc" },
+  });
+  if (same) data.grade = same.grade;
+  return data;
+}
+
+const prepareBook = async (data) => reuseGradeName(await checkShelf(data));
+
 async function createBook(body) {
-  return prisma.textbook.create({ data: await checkShelf(bookData(body)) });
+  return prisma.textbook.create({ data: await prepareBook(bookData(body)) });
 }
 
 async function updateBook(bookId, body) {
   const book = await requireRow(prisma.textbook, bookId, "Không tìm thấy sách");
-  const data = await checkShelf(bookData(body, { partial: true }));
+  const data = await prepareBook(bookData(body, { partial: true }));
   return prisma.textbook.update({ where: { id: book.id }, data });
 }
 

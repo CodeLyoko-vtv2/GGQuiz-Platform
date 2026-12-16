@@ -39,11 +39,16 @@ export function AuthProvider({ children }) {
       user,
       loading,
       isAdmin: user?.role === "ADMIN",
-      async login(email, password) {
-        const { data } = await api.post("/admin/login", { email, password });
-        saveAuthSession({ token: data.token, user: data.user });
+      async login(email, password, remember = true) {
+        const { data } = await api.post("/admin/login", { email, password, remember });
+        saveAuthSession({ token: data.token, user: data.user, remember });
         setUser(data.user);
         return data.user;
+      },
+      /** Cập nhật thông tin hiển thị sau khi sửa hồ sơ. */
+      updateUser(next) {
+        setUser(next);
+        saveAuthSession({ user: next });
       },
       logout() {
         clearAuthSession();

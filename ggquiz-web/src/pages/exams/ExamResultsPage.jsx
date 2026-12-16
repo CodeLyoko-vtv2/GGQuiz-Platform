@@ -73,8 +73,8 @@ function ResultsOfExam({ examId, sessionId }) {
   const backTo = data?.exam.canView ? `/exams/${examId}` : "/practice-tests";
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 text-gg-text sm:px-8">
-      <BackButton to={backTo} />
+    <div className="gg-launcher-clear mx-auto max-w-4xl px-4 py-8 text-gg-text sm:px-8">
+      <BackButton to={backTo} label={t("Rời phòng thi")} />
 
       <p className="mt-3 text-xs font-bold tracking-[0.16em] text-indigo-600 uppercase">{t("Kết quả thi")}</p>
       <h1 className="mt-1 text-3xl font-extrabold [overflow-wrap:anywhere]">{data?.exam.title || t("Bí kíp")}</h1>

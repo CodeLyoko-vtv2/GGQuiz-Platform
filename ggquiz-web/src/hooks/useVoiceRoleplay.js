@@ -1,5 +1,5 @@
-// Điều khiển một cuộc hội thoại với trợ thủ: chọn tình huống, gọi máy chủ, nghe người học nói,
-// đọc lời trợ thủ và tổng kết. Giao diện ở components/roleplay.
+// Điều khiển một cuộc hội thoại với Siêu thú: chọn tình huống, gọi máy chủ, nghe người học nói,
+// đọc lời Siêu thú và tổng kết. Giao diện ở components/roleplay.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getApiErrorMessage } from "../api/client";
 import * as roleplayApi from "../api/roleplayApi";
@@ -29,7 +29,7 @@ const store = (key, value) => {
   }
 };
 
-/** Giọng trợ thủ bật sẵn khi âm hiệu ứng đang bật, trừ khi người học đã chọn khác trong phòng này. */
+/** Giọng Siêu thú bật sẵn khi âm hiệu ứng đang bật, trừ khi người học đã chọn khác trong phòng này. */
 const initialVoice = () => {
   const saved = stored(STORAGE.voice);
   return saved ? saved === "on" : soundSettings().sfxOn;
@@ -53,7 +53,7 @@ export function speechParts(turn, session) {
 export default function useVoiceRoleplay({ companionId: requestedId, studySetId }) {
   const { data, setData } = useCompanions();
   const [companionId, setCompanionId] = useState(requestedId || null);
-  // Danh mục tải về cho từng cặp trợ thủ + bộ thẻ; đổi cặp thì coi như chưa có cho đến khi tải xong
+  // Danh mục tải về cho từng cặp Siêu thú + bộ thẻ; đổi cặp thì coi như chưa có cho đến khi tải xong
   const setupKey = `${companionId || ""}:${studySetId || ""}`;
   const [loaded, setLoaded] = useState({ key: "", setup: null, error: "" });
   const setup = loaded.key === setupKey ? loaded.setup : null;
@@ -80,7 +80,7 @@ export default function useVoiceRoleplay({ companionId: requestedId, studySetId 
   const micError = useRef(null);
   const silences = useRef(0);
   const hintUsed = useRef(false);
-  // Thời gian phản xạ: từ lúc trợ thủ nói xong đến khi người học bắt đầu nói hoặc gõ
+  // Thời gian phản xạ: từ lúc Siêu thú nói xong đến khi người học bắt đầu nói hoặc gõ
   const readyAt = useRef(0);
   const waited = useRef(0);
 
@@ -116,14 +116,14 @@ export default function useVoiceRoleplay({ companionId: requestedId, studySetId 
     if (!waited.current && readyAt.current) waited.current = Date.now() - readyAt.current;
   };
 
-  /** Lượt hỏi còn lại do máy chủ trả về, cập nhật ngay cho mọi nơi đang hiện trợ thủ. */
+  /** Năng lượng còn lại do máy chủ trả về, cập nhật ngay cho mọi nơi đang hiện Siêu thú. */
   const applyQuota = (quota) =>
     setData((previous) =>
       previous && {
         ...previous,
         companions: previous.companions.map((item) =>
           item.id === quota.companionId
-            ? { ...item, usage: quota.usage, limits: quota.limits, unlimited: quota.unlimited }
+            ? { ...item, usage: quota.usage, energy: quota.energy ?? item.energy, limits: quota.limits, unlimited: quota.unlimited }
             : item
         ),
       }

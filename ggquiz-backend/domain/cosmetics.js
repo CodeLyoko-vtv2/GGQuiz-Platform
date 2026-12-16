@@ -1,5 +1,5 @@
 // Vật phẩm trang trí (chỉ để nhìn, không mạnh hơn): khung viền xếp hạng, hiệu ứng bục đứng và phụ kiện
-// cho trợ thủ. Hàm thuần túy. Web giữ tên và cách vẽ (ggquiz-web/src/domain/cosmetics.js).
+// cho Siêu thú. Hàm thuần túy. Web giữ tên và cách vẽ (ggquiz-web/src/domain/cosmetics.js).
 
 const SLOTS = ["frame", "pedestal", "accessory"];
 

@@ -48,10 +48,10 @@ export function RewardList({ reward }) {
             <span className="block text-sm font-bold text-gg-text">{reward.name}</span>
             <span className="block text-xs text-gg-muted">
               {reward.kind === "new"
-                ? t("Trợ thủ mới: cấp {level}, {stars} sao!", { level: reward.level, stars: reward.stars })
+                ? t("Siêu thú mới: cấp {level}, {stars} sao!", { level: reward.level, stars: reward.stars })
                 : reward.kind === "stars"
-                  ? t("Đã có trợ thủ này nên được cộng {count} sao.", { count: reward.addStars })
-                  : t("Trợ thủ này đã đủ sao nên được quy đổi thành GGCoin.")}
+                  ? t("Đã có Siêu thú này nên được cộng {count} sao.", { count: reward.addStars })
+                  : t("Siêu thú này đã đủ sao nên được quy đổi thành GGCoin.")}
             </span>
           </span>
         </li>

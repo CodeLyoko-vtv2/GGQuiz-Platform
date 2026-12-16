@@ -1,4 +1,4 @@
-// Đọc và kiểm tra trường nhập của phần biên soạn Thư viện Hogwarts (kệ sách, sách)
+// Đọc và kiểm tra trường nhập của phần biên soạn Hầm ngục cổ ngữ (kệ sách, sách)
 const { HttpError } = require("./httpError");
 const { mediaPath } = require("../domain/lessonExercise");
 

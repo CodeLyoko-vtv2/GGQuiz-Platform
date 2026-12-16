@@ -173,11 +173,6 @@ function SessionOverview({ examId, sessionId, onChange }) {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {ended ? null : (
-            <Link to={`/live/${session.id}`} className="gg-btn px-4 py-2 text-sm">
-              {t("Quản lý phòng")}
-            </Link>
-          )}
           <button
             type="button"
             onClick={() => setConfirmOpen(true)}
@@ -195,7 +190,7 @@ function SessionOverview({ examId, sessionId, onChange }) {
           {t("Phòng thi chưa kết thúc. Bạn có thể chấm bài đã nộp, và công bố sau khi kết thúc đợt thi.")}
         </p>
       ) : ungraded ? (
-        <p className="mt-4 border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
+        <p className="gg-tone gg-tone--warn mt-4 px-4 py-2.5 text-sm">
           {t("Còn {ungraded} bài chưa chấm xong phần tự luận. Cần chấm đủ trước khi công bố.", { ungraded })}
         </p>
       ) : null}

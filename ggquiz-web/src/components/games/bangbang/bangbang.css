@@ -93,6 +93,28 @@
   padding: 0.5rem 0.65rem;
 }
 
+/* Lời khen / động viên ngay dưới câu vừa nghe */
+.gg-bang-hint {
+  animation: gg-bang-hint 0.32s ease-out;
+}
+.gg-bang-hint[data-tone="hit"] {
+  color: var(--gg-accent-text);
+}
+.gg-bang-hint[data-tone="near"] {
+  color: var(--gg-muted);
+}
+@keyframes gg-bang-hint {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gg-bang-hint {
+    animation: none;
+  }
+}
+
 .gg-bang-items {
   grid-area: items;
   display: grid;

@@ -19,6 +19,7 @@ import { saveRecord } from "../../../utils/gameRecords";
 import { prefetchSpeech, stopSpeaking } from "../../../utils/speech";
 import { t } from "../../../i18n";
 import "./listen.css";
+import { reportGameResult } from "../gameEvidence";
 
 export const GAME_ID = "valorant-listen";
 
@@ -114,6 +115,8 @@ export default function ValorantListenGame({ setId, cards, sourceLanguage, targe
     });
     if (!record.saved) toast.error(t("Trình duyệt không cho lưu nên kỷ lục trận này không được giữ lại."));
     stopSpeaking();
+    // Mở từ chặng hành trang: thắng trận thì máy chủ xét hoàn thành chặng
+    reportGameResult(setId, GAME_ID, summary);
     setRun(null);
     setResult({ ...summary, record });
   }

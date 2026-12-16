@@ -19,7 +19,7 @@ const styled = (Valorant, Fallback) =>
 export const Bell = styled(valorant.BellIcon, lucide.Bell);
 export const Bookmark = styled(valorant.BookmarkIcon, lucide.Bookmark);
 export const BookOpen = styled(valorant.BookIcon, lucide.BookOpen);
-// Trợ thủ linh thú dùng đầu dơi ở cả hai phong cách
+// Siêu thú hộ mệnh dùng đầu dơi ở cả hai phong cách
 export const Bot = BatHeadIcon;
 export const CalendarPlus = styled(valorant.CalendarAddIcon, lucide.CalendarPlus);
 export const ChevronsLeft = styled(valorant.ChevronsLeftIcon, lucide.ChevronsLeft);

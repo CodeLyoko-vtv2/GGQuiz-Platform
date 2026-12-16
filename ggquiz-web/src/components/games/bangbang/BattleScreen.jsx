@@ -10,15 +10,20 @@ import useBattle from "./useBattle";
 import VoiceRadar from "./VoiceRadar";
 import { speechLocale } from "../../../data/languages";
 import { ITEM_IDS, ITEM_KEYS } from "../../../domain/bangbang/config";
-import { findTarget, scanSegment } from "../../../domain/bangbang/speechMatch";
+import { findTarget, nearMiss, scanSegment, tailAfter } from "../../../domain/bangbang/speechMatch";
 import { stripTags } from "../../../utils/gameCards";
 import { formatScore } from "../../../utils/gameRecords";
 import { speakText, stopSpeaking } from "../../../utils/speech";
-import { t } from "../../../i18n";
+import { msg, t } from "../../../i18n";
 
 const MIC_BROKEN = ["denied", "unsupported", "error"];
 const DIGITS = ["Digit1", "Digit2", "Digit3", "Digit4"];
 const keyCode = (letter) => `Key${letter.toUpperCase()}`;
+
+// Lời khen khi bắn trúng, đổi luân phiên theo số từ đã dùng để không lặp một câu
+const PRAISES = [msg("Chuẩn rồi!"), msg("Phát âm tốt lắm!"), msg("Trúng đích!"), msg("Quá đỉnh!"), msg("Nghe rõ từng chữ!")];
+const praise = (seed) => t(PRAISES[seed % PRAISES.length]);
+const encouragement = (heard) => t("Suýt trúng rồi! Mình nghe “{heard}”, nói chậm và rõ hơn chút nhé", { heard });
 
 function HudItem({ label, children }) {
   return (
@@ -54,6 +59,7 @@ export default function BattleScreen({ config, targets, mode, sprites, onFinish,
   const [heard, setHeard] = useState("");
   const [speaking, setSpeaking] = useState(false);
   const [chosenLang, setChosenLang] = useState("");
+  const [hint, setHint] = useState(null);
   const canvasRef = useRef(null);
   const consumed = useRef(new Map());
   const speech = useRef(0);
@@ -95,13 +101,25 @@ export default function BattleScreen({ config, targets, mode, sprites, onFinish,
     return Boolean(target) && battle.answer(target.id);
   }
 
+  /** Câu cuối không trúng ai nhưng gần đúng một đáp án: động viên nói lại thay vì im lặng. */
+  function encourage(alternatives, used) {
+    const rest = alternatives.map((text) => tailAfter(text, used)).filter(Boolean);
+    if (!rest.length) return;
+    const candidates = battle.targets().map((item) => ({ id: item.id, texts: battle.answersOf(item).map((answer) => answer.text) }));
+    const near = nearMiss(rest, candidates);
+    setHint(near ? { tone: "near", text: encouragement(rest[0]) } : null);
+  }
+
   function onHeard({ segments }) {
     if (!running.current) return;
-    for (const { key, alternatives } of segments) {
+    for (const { key, final, alternatives } of segments) {
       if (!alternatives.length) continue;
       setHeard(alternatives[0]);
       const used = consumed.current.get(key) || 0;
-      consumed.current.set(key, scanSegment(alternatives, used, attack));
+      const next = scanSegment(alternatives, used, attack);
+      consumed.current.set(key, next);
+      if (next > used) setHint({ tone: "hit", text: praise(next) });
+      else if (final) encourage(alternatives, next);
     }
     publish();
   }
@@ -281,6 +299,7 @@ export default function BattleScreen({ config, targets, mode, sprites, onFinish,
           onMicLang={setChosenLang}
           speaking={speaking}
           heard={heard}
+          hint={hint}
           target={
             enemy
               ? { prompt: battle.entryOf(enemy).prompt.text, answerNames: answers.map((answer) => answerName(answer, targets)).join(" / ") }

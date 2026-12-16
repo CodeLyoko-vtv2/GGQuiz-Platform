@@ -1,5 +1,6 @@
 // Nghiệp vụ tài khoản: tên người dùng, cập nhật hồ sơ và hồ sơ công khai.
 const prisma = require("./prisma");
+const { isHiddenProfile } = require("../domain/roles");
 const { HttpError } = require("./httpError");
 const { IDENTITY_SELECT } = require("./users");
 const {
@@ -146,10 +147,11 @@ async function findProfile(where, viewerId) {
       dateOfBirth: true,
       isDobPublic: true,
       deletionRequestedAt: true,
+      role: true,
     },
   });
   // Tài khoản đang chờ xóa (7 ngày khôi phục) cũng ẩn như tài khoản không tồn tại
-  if (!owner || owner.status === "banned" || owner.deletionRequestedAt) throw new HttpError(404, "Không tìm thấy người dùng");
+  if (!owner || owner.status === "banned" || owner.deletionRequestedAt || isHiddenProfile(owner, viewerId)) throw new HttpError(404, "Không tìm thấy người dùng");
 
   const isOwner = Number(viewerId) === owner.id;
   return {

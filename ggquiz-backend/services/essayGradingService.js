@@ -1,4 +1,4 @@
-// Trợ thủ AI chấm câu tự luận (viết câu, viết luận, nói) theo thang 10 và viết nhận xét
+// Siêu thú AI chấm câu tự luận (viết câu, viết luận, nói) theo thang 10 và viết nhận xét
 const {
   GEMINI_MODELS,
   getGenAI,
@@ -231,7 +231,7 @@ async function gradeEssays({ examTitle, items }) {
     overall = overall || output.overall;
   }
   if (!Object.keys(grades).length) {
-    throw new HttpError(502, "Trợ thủ linh thú chưa chấm được phần tự luận lúc này. Vui lòng thử lại sau.");
+    throw new HttpError(502, "Siêu thú hộ mệnh chưa chấm được phần tự luận lúc này. Vui lòng thử lại sau.");
   }
   return { grades, overall };
 }

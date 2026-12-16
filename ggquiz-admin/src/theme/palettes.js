@@ -1,8 +1,11 @@
 /**
  * Bảng màu của trang quản trị, cùng giá trị với ggquiz-web/src/styles/theme.css.
  * Đây là nguồn duy nhất: CSS variables (prefs.js) và theme của antd (antdTheme.js) đều lấy từ đây.
- * Thêm phong cách mới: thêm một mục có đủ `light` và `dark`.
+ * Danh sách, thứ tự, tên và favicon của phong cách lấy từ shared/uiStyles.js (dùng chung với ggquiz-web);
+ * thêm phong cách mới: thêm mục ở đó rồi thêm một bảng màu có đủ `light` và `dark` vào COLORS.
  */
+import { DEFAULT_THEME_STYLE, THEME_STYLES } from "../../../shared/uiStyles.js";
+
 const valorantFonts = {
   fontDisplay: '"Barlow Condensed", "Be Vietnam Pro", system-ui, sans-serif',
   fontBody: '"Be Vietnam Pro", system-ui, sans-serif',
@@ -15,10 +18,8 @@ const fantasyFonts = {
   radius: 5,
 };
 
-export const PALETTES = {
+const COLORS = {
   valorant: {
-    name: "Valorant",
-    favicon: "/favicon.svg",
     light: {
       ...valorantFonts,
       bg: "#ece8e1",
@@ -51,8 +52,6 @@ export const PALETTES = {
     },
   },
   fantasy: {
-    name: "Fantasy",
-    favicon: "/favicon-fantasy.svg",
     light: {
       ...fantasyFonts,
       bg: "#f7f3e8",
@@ -86,7 +85,12 @@ export const PALETTES = {
   },
 };
 
-export const DEFAULT_STYLE = "valorant";
+/** { [id]: { name, favicon, light, dark } } theo thứ tự xoay vòng; phong cách chưa có bảng màu tạm mượn màu mặc định. */
+export const PALETTES = Object.fromEntries(
+  THEME_STYLES.map((style) => [style.id, { name: style.name, favicon: style.favicon, ...(COLORS[style.id] || COLORS[DEFAULT_THEME_STYLE]) }])
+);
+
+export const DEFAULT_STYLE = DEFAULT_THEME_STYLE;
 export const DEFAULT_MODE = "dark";
 
 export const paletteOf = (style, mode) => (PALETTES[style] || PALETTES[DEFAULT_STYLE])[mode === "light" ? "light" : "dark"];

@@ -1,4 +1,4 @@
-// Quả trứng trợ thủ theo bậc: cùng một hình, khác màu và ánh sáng (styles/shop.css, .gg-egg).
+// Quả trứng Siêu thú theo bậc: cùng một hình, khác màu và ánh sáng (styles/shop.css, .gg-egg).
 import { ITEM_ART } from "../../domain/shop";
 
 function EggArt({ tier = "common", className = "", glow = false }) {

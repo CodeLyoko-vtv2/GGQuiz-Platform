@@ -1,21 +1,31 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from "react";
-import { Outlet, useNavigate } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import AppFooter from "./AppFooter";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import LazyMount from "../common/LazyMount";
 import ThematicLoader from "../common/ThematicLoader";
+import AppErrorBoundary from "../common/AppErrorBoundary";
+import ScrollToTop from "../common/ScrollToTop";
 import CreateFolderModal from "../CreateFolderModal";
 import { isTokenValid } from "../../api/client";
 import AiAssistantShell, { AI_SIDEBAR_WIDTH } from "../ai/AiAssistantShell";
 import AiErrorBoundary from "../ai/AiErrorBoundary";
-import AiLauncher from "../ai/AiLauncher";
+import CompanionDock from "../companion/presence/CompanionDock";
 import RoleplayHost from "../roleplay/RoleplayHost";
 import { closeRoleplay, openRoleplay } from "../roleplay/roleplayStore";
 import TourHost from "../tour/TourHost";
 import { FEATURES } from "../../domain/features";
 import { PlannerNotificationsProvider } from "../../context/PlannerNotificationsContext";
 import { CompanionProvider, useCompanions } from "../../context/CompanionContext";
+
+// Trang dài không phân trang (Đại sảnh, Hầm ngục cổ ngữ): nút lên đầu trang đứng trên Siêu thú nổi
+const LONG_PAGES = [/^\/$/, /^\/curriculum(\/shelves\/[^/]+)?\/?$/];
+
+function LongPageScrollTop() {
+  const { pathname } = useLocation();
+  return LONG_PAGES.some((pattern) => pattern.test(pathname)) ? <ScrollToTop raised /> : null;
+}
 
 // Hộp thoại nặng: chỉ tải mã khi được mở lần đầu
 const TranslateModal = lazy(() => import("../TranslateModal"));
@@ -27,6 +37,8 @@ function Shell({ children }) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [translateOpen, setTranslateOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
+  // Ô trò chuyện nhanh ngay cạnh Siêu thú ở góc màn hình
+  const [talkOpen, setTalkOpen] = useState(false);
   const [folderOpen, setFolderOpen] = useState(false);
   const navigate = useNavigate();
   const closeFolder = useCallback(() => setFolderOpen(false), []);
@@ -40,23 +52,31 @@ function Shell({ children }) {
   // Hướng dẫn bắt đầu thì dẹp các khung đang che trang
   const closeOverlays = useCallback(() => {
     setAiOpen(false);
+    setTalkOpen(false);
     setTranslateOpen(false);
     setFolderOpen(false);
     closeHub();
     closeRoleplay();
   }, [closeHub]);
 
-  // Khách chưa có trợ thủ để quản lý
+  // Khách chưa có Siêu thú để quản lý
   const openCompanions = () => {
     if (isTokenValid()) openHub();
     else navigate("/login?next=/");
   };
 
+  // "Trò chuyện" trong bảng Siêu thú: nói chuyện ngay tại chỗ, không mở khung riêng
   const chatFromHub = () => {
     closeHub();
     closeRoleplay();
-    setAiOpen(true);
+    setAiOpen(false);
+    setTalkOpen(true);
   };
+
+  const expandChat = useCallback(() => {
+    setTalkOpen(false);
+    setAiOpen(true);
+  }, []);
 
   const talkFromHub = (companionId) => {
     closeHub();
@@ -66,9 +86,17 @@ function Shell({ children }) {
 
   useEffect(() => {
     const openAi = () => setAiOpen(true);
+    // Nhắc nhở của Siêu thú mở thẳng một thẻ của bảng quản lý (vd. Ấp Trứng)
+    const openCompanionTab = (event) => {
+      if (isTokenValid()) openHub(event.detail?.tab || "");
+    };
     window.addEventListener("ggquiz:open-ai", openAi);
-    return () => window.removeEventListener("ggquiz:open-ai", openAi);
-  }, []);
+    window.addEventListener("ggquiz:open-companions", openCompanionTab);
+    return () => {
+      window.removeEventListener("ggquiz:open-ai", openAi);
+      window.removeEventListener("ggquiz:open-companions", openCompanionTab);
+    };
+  }, [openHub]);
 
   return (
     <PlannerNotificationsProvider>
@@ -98,8 +126,11 @@ function Shell({ children }) {
         style={{ "--gg-ai-width": `${AI_SIDEBAR_WIDTH}px` }}
       >
         {/* Trang tải lười: khung (thanh bên, thanh đầu) vẫn đứng yên trong lúc chờ */}
-        <Suspense fallback={<ThematicLoader size="page" />}>{children || <Outlet />}</Suspense>
+        <AppErrorBoundary>
+          <Suspense fallback={<ThematicLoader size="page" />}>{children || <Outlet />}</Suspense>
+        </AppErrorBoundary>
         <AppFooter />
+        <LongPageScrollTop />
       </main>
 
       <LazyMount active={translateOpen}>
@@ -118,7 +149,7 @@ function Shell({ children }) {
       <LazyMount active={hubOpen}>
         <CompanionHub onChat={chatFromHub} onTalk={talkFromHub} />
       </LazyMount>
-      <AiLauncher hidden={aiOpen} onOpen={() => setAiOpen(true)} />
+      <CompanionDock hidden={aiOpen} talkOpen={talkOpen} onTalkOpen={setTalkOpen} onExpand={expandChat} />
       <AiErrorBoundary>
         <AiAssistantShell open={aiOpen} onClose={() => setAiOpen(false)} />
       </AiErrorBoundary>

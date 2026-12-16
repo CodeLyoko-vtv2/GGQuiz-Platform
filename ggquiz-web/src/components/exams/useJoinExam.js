@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import api, { getApiErrorMessage } from "../../api/client";
 import { t } from "../../i18n";
+import { blockedByActiveRoom, handleActiveRoomError } from "./activeRoom/activeRoomStore";
 
 /** Vào phòng thi bằng mã: dùng chung cho hộp thoại và thẻ nhanh trên thanh điều hướng. */
 export default function useJoinExam(onJoined) {
@@ -16,6 +17,12 @@ export default function useJoinExam(onJoined) {
       return;
     }
     setLoading(true);
+    // Nhập lại mã của chính phòng đang thi thì vẫn vào lại được
+    if (await blockedByActiveRoom((active) => active.code === code)) {
+      setLoading(false);
+      onJoined?.();
+      return;
+    }
     try {
       const { data } = await api.post("/live-exams/join", { code });
       const { session } = data;
@@ -28,7 +35,8 @@ export default function useJoinExam(onJoined) {
       toast.success(t("Đã vào phòng thi."));
       navigate(`/live/${session.id}/take`);
     } catch (err) {
-      toast.error(getApiErrorMessage(err));
+      if (handleActiveRoomError(err)) onJoined?.();
+      else toast.error(getApiErrorMessage(err));
     } finally {
       setLoading(false);
     }

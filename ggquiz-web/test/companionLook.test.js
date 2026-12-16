@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { MAX_LEVEL, isCharged, lookOf, starTier } from "../src/domain/companionLook.js";
 
-test("Cấp càng cao trợ thủ càng to: 0.78 ở cấp 1, 1 ở cấp tối đa", () => {
+test("Cấp càng cao Siêu thú càng to: 0.78 ở cấp 1, 1 ở cấp tối đa", () => {
   assert.equal(lookOf({ level: 1, stars: 1 }).scale, 0.78);
   assert.equal(lookOf({ level: MAX_LEVEL, stars: 1 }).scale, 1);
   assert.ok(lookOf({ level: 30, stars: 1 }).scale > 0.78 && lookOf({ level: 30, stars: 1 }).scale < 1);
@@ -21,7 +21,7 @@ test("Bậc màu theo sao", () => {
   assert.deepEqual([1, 3, 4, 6, 7, 9, 10].map(starTier), ["base", "base", "argent", "argent", "royal", "royal", "mythic"]);
 });
 
-test("Ảnh cửa hàng (không có trợ thủ) giữ cỡ và màu gốc", () => {
+test("Ảnh cửa hàng (không có Siêu thú) giữ cỡ và màu gốc", () => {
   assert.deepEqual(lookOf(null), { scale: null, tier: "base", charged: false });
   assert.deepEqual(lookOf({ species: "thanh-giap" }), { scale: null, tier: "base", charged: false });
 });

@@ -7,7 +7,7 @@ import Book3D from "../../components/library/Book3D";
 import { getTextbook } from "../../api/curriculumApi";
 import { trackView } from "../../api/discoveryApi";
 import { featureErrorMessage } from "../../api/featureError";
-import { isReviewUnit } from "../../domain/textbook";
+import { bookTypeOf, isReviewUnit } from "../../domain/textbook";
 import { shelfPath } from "../../domain/bookshelf";
 import { FEATURES } from "../../domain/features";
 import { t } from "../../i18n";
@@ -137,7 +137,7 @@ function Overview({ bookId }) {
               <div className="min-w-0 flex-1">
                 <h1 className="text-2xl font-extrabold [overflow-wrap:anywhere]">{book.title}</h1>
                 <p className="mt-1 text-sm text-gg-muted">
-                  {t(book.subtitle)} · {gradeLabel(book.grade)} · {t(book.subject)}
+                  {t(bookTypeOf(book))} · {gradeLabel(book.grade)} · {t(book.subject)}
                 </p>
                 <div className="mt-4 flex flex-wrap items-center gap-3">
                   {book.pdfUrl ? (

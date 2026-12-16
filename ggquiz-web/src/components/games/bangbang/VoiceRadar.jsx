@@ -20,7 +20,7 @@ function Radar({ listening, getLevel }) {
  * Thanh dưới sân: trạng thái micro, câu đang nghe và mục tiêu đang ngắm.
  * `target`: { prompt, answerNames } hoặc null.
  */
-export default function VoiceRadar({ status, getLevel, micLang, micLangs, onMicLang, speaking, heard, target, onNext, onListen }) {
+export default function VoiceRadar({ status, getLevel, micLang, micLangs, onMicLang, speaking, heard, hint, target, onNext, onListen }) {
   const listening = status === "listening";
   const micName = micLang ? findVoiceLanguage(micLang).name : "";
 
@@ -39,6 +39,11 @@ export default function VoiceRadar({ status, getLevel, micLang, micLangs, onMicL
           <p className="truncate text-base font-bold" aria-live="polite">
             {heard || <span className="font-normal text-gg-muted">{t("Hãy nói đáp án của một kẻ địch")}</span>}
           </p>
+          {hint && (
+            <p key={hint.text} className="gg-bang-hint truncate text-xs font-bold" data-tone={hint.tone} role="status">
+              {hint.text}
+            </p>
+          )}
         </div>
       </div>
 

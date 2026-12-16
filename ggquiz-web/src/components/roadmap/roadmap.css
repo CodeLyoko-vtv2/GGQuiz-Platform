@@ -313,3 +313,44 @@
     animation: none !important;
   }
 }
+
+/* ---------- Chặng đang khóa (StageLock.jsx): cùng lớp khóa với Trò chơi, không bắt chuột ---------- */
+.gg-stagelock {
+  pointer-events: none;
+  z-index: 3;
+}
+.gg-stagelock--compact {
+  border-radius: inherit;
+  background: rgb(9 13 22 / 0.55);
+}
+.gg-stagelock--compact .gg-lock__chain { height: 12px; background-size: 21px 12px; }
+.gg-node[data-state="locked"] .gg-node__medal {
+  position: relative;
+  overflow: hidden;
+  filter: saturate(0.35) brightness(0.85);
+  cursor: not-allowed;
+}
+.gg-node[data-state="locked"] .gg-node__tag { opacity: 0.7; }
+.gg-stage-row[data-locked="true"] {
+  position: relative;
+  overflow: hidden;
+}
+.gg-stage-row[data-locked="true"] .gg-stagelock .gg-lock__seal {
+  flex-direction: row;
+  gap: 0.5rem;
+}
+.gg-stage-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--gg-accent-text);
+}
+.gg-stage-need {
+  font-size: 0.7rem;
+  color: var(--gg-muted);
+}
+.gg-stage-row[data-locked="true"] .gg-stage-row__tools { position: relative; z-index: 4; }

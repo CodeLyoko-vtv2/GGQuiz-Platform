@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { AutoComplete, Button, Col, Form, Input, InputNumber, Modal, Row, Select, Space, Switch, Typography, Upload, message } from "antd";
-import { FilePdfOutlined, PictureOutlined, UploadOutlined } from "@ant-design/icons";
+import { Button, Col, Form, Input, Modal, Row, Select, Space, Switch, Typography, Upload, message } from "antd";
+import { FileTextOutlined, FilePdfOutlined, PictureOutlined, UploadOutlined, WarningOutlined } from "@ant-design/icons";
 import { getApiErrorMessage, mediaUrl, uploadAdminFile } from "../../api/client";
-import { createTextbook, listBookshelves, updateTextbook } from "../../api/curriculumApi";
-import { BOOK_TYPES, GRADES, SUBJECTS } from "../../domain/textbook";
+import { createTextbook, listBookshelves, listTextbooks, updateTextbook } from "../../api/curriculumApi";
+import { BOOK_TYPES, SUBJECTS, bookTypeOf } from "../../domain/textbook";
+import { MAX_CUSTOM_GRADE, gradeChoices } from "../../domain/bookGrades";
+import Combobox from "../common/Combobox";
 import { countPdfPages } from "../../utils/pdfPages";
 import useRemote from "../../hooks/useRemote";
 import ThematicLoader from "../loader/ThematicLoader";
-
-const asOptions = (list) => list.map((value) => ({ value, label: value }));
 
 /** Ảnh trong khay nhớ tạm (chép từ PDF, chụp màn hình) hoặc đang kéo thả, dưới dạng File. */
 function imageFrom(dataTransfer) {
@@ -29,7 +29,12 @@ export default function TextbookFormModal({ book, onClose, onSaved }) {
   const [coverUrl, setCoverUrl] = useState(book?.coverUrl || "");
   const [pdfUrl, setPdfUrl] = useState(book?.pdfUrl || "");
   const [totalPages, setTotalPages] = useState(book?.totalPages || 0);
+  // Số trang luôn đọc từ tệp PDF; "failed" khi không đọc được tệp vừa tải
+  const [pageCount, setPageCount] = useState("idle");
   const shelves = useRemote(listBookshelves);
+  // Gợi ý khối lớp: danh sách cố định rồi các tên đã tự nhập ở sách khác, để gõ lại đúng tên cũ
+  const knownBooks = useRemote(listTextbooks);
+  const gradeOptions = gradeChoices([...(knownBooks.data || []).map((item) => item.grade), book?.grade]);
   // Ảnh đang tải lên hiện ngay bằng địa chỉ tạm trong trình duyệt
   const [preview, setPreview] = useState("");
   const [dragging, setDragging] = useState(false);
@@ -40,9 +45,11 @@ export default function TextbookFormModal({ book, onClose, onSaved }) {
       const { url } = await uploadAdminFile(kind, file);
       (kind === "pdf" ? setPdfUrl : setCoverUrl)(url);
       if (kind === "pdf") {
-        // Không đếm được thì người biên soạn tự nhập số trang
+        // Số trang lấy từ chính tệp PDF, quản trị viên không sửa tay
+        setPageCount("counting");
         const pages = await countPdfPages(file).catch(() => 0);
-        if (pages) setTotalPages(pages);
+        setTotalPages(pages);
+        setPageCount(pages ? "idle" : "failed");
       }
       message.success(kind === "pdf" ? "Đã tải tệp PDF" : "Đã tải ảnh bìa");
     } catch (error) {
@@ -101,7 +108,17 @@ export default function TextbookFormModal({ book, onClose, onSaved }) {
   const submit = async (values) => {
     setSaving(true);
     try {
-      const payload = { ...values, bookshelfId: values.bookshelfId ?? null, coverUrl, pdfUrl, totalPages };
+      const trim = (value) => String(value || "").trim().replace(/\s+/g, " ");
+      const payload = {
+        ...values,
+        title: trim(values.title),
+        subtitle: trim(values.subtitle),
+        grade: trim(values.grade),
+        subject: trim(values.subject),
+        coverUrl,
+        pdfUrl,
+        totalPages,
+      };
       const saved = book ? (await updateTextbook(book.id, payload)).textbook : await createTextbook(payload);
       message.success("Đã lưu sách");
       onSaved(saved);
@@ -131,7 +148,7 @@ export default function TextbookFormModal({ book, onClose, onSaved }) {
         onFinish={submit}
         initialValues={{
           title: book?.title || "",
-          subtitle: book?.subtitle || BOOK_TYPES[0],
+          subtitle: bookTypeOf(book?.subtitle),
           grade: book?.grade || "Lớp 10",
           subject: book?.subject || SUBJECTS[0],
           isPublished: Boolean(book?.isPublished),
@@ -143,30 +160,31 @@ export default function TextbookFormModal({ book, onClose, onSaved }) {
         </Form.Item>
         <Row gutter={12}>
           <Col xs={24} sm={8}>
-            <Form.Item name="subtitle" label="Loại sách">
-              <Select options={asOptions(BOOK_TYPES)} />
+            <Form.Item name="subtitle" label="Loại sách" rules={[{ required: true, whitespace: true, message: "Chọn loại sách" }]}>
+              <Combobox options={BOOK_TYPES} placeholder="Chọn hoặc gõ loại sách" maxLength={60} />
             </Form.Item>
           </Col>
           <Col xs={24} sm={8}>
-            <Form.Item name="grade" label="Khối lớp">
-              <Select options={asOptions(GRADES)} />
+            <Form.Item name="grade" label="Khối lớp" rules={[{ required: true, whitespace: true, message: "Chọn khối lớp" }]}>
+              <Combobox options={gradeOptions} placeholder="Chọn hoặc gõ tên khối lớp" maxLength={MAX_CUSTOM_GRADE} />
             </Form.Item>
           </Col>
           <Col xs={24} sm={8}>
-            <Form.Item name="subject" label="Môn học" rules={[{ required: true, whitespace: true, message: "Nhập môn học" }]}>
-              <AutoComplete options={asOptions(SUBJECTS)} />
+            <Form.Item name="subject" label="Môn học" rules={[{ required: true, whitespace: true, message: "Chọn môn học" }]}>
+              <Combobox options={SUBJECTS} placeholder="Chọn hoặc gõ môn học" maxLength={80} />
             </Form.Item>
           </Col>
         </Row>
 
+        {/* Bắt buộc: để trống khi lưu thì ô viền đỏ và báo "Chọn kệ sách" ngay bên dưới */}
         <Form.Item
           name="bookshelfId"
-          label="Thuộc Kệ sách"
-          extra={shelves.error ? shelves.error : "Để trống thì sách nằm ở mục “Sách chưa xếp kệ”."}
-          validateStatus={shelves.error ? "error" : undefined}
+          label="Thuộc kệ sách"
+          required
+          rules={[{ required: true, message: "Chọn kệ sách" }]}
+          extra={shelves.error || undefined}
         >
           <Select
-            allowClear
             showSearch
             optionFilterProp="label"
             suffixIcon={shelves.loading ? <ThematicLoader size="inline" /> : undefined}
@@ -232,6 +250,7 @@ export default function TextbookFormModal({ book, onClose, onSaved }) {
                   onClick={() => {
                     setPdfUrl("");
                     setTotalPages(0);
+                    setPageCount("idle");
                   }}
                 >
                   Gỡ PDF
@@ -242,8 +261,20 @@ export default function TextbookFormModal({ book, onClose, onSaved }) {
         </Form.Item>
 
         <Space size={32} wrap>
-          <Form.Item label="Số trang PDF" htmlFor="totalPages">
-            <InputNumber id="totalPages" min={0} max={5000} precision={0} value={totalPages} onChange={(value) => setTotalPages(value ?? 0)} />
+          {/* Chỉ đọc: tự điền từ tệp PDF vừa tải, không sửa tay */}
+          <Form.Item label="Số trang PDF" tooltip="Tự đọc từ tệp PDF tải lên, không sửa tay được">
+            <div className="pdf-pages" data-state={uploading === "pdf" ? "counting" : pageCount} aria-live="polite">
+              {pageCount === "failed" ? <WarningOutlined /> : <FileTextOutlined />}
+              {uploading === "pdf" || pageCount === "counting"
+                ? "Đang đọc số trang..."
+                : pageCount === "failed"
+                  ? "Không đọc được số trang của tệp này"
+                  : totalPages
+                    ? `${totalPages.toLocaleString("vi-VN")} trang`
+                    : pdfUrl
+                      ? "Chưa rõ số trang, hãy tải lại tệp PDF"
+                      : "Chưa có tệp PDF"}
+            </div>
           </Form.Item>
           <Form.Item name="isPublished" label="Công bố cho học viên" valuePropName="checked">
             <Switch checkedChildren="Công bố" unCheckedChildren="Bản nháp" />

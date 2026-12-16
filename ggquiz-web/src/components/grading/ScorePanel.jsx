@@ -8,11 +8,11 @@ import { t } from "../../i18n";
 /** Khung nhắc yêu cầu phúc khảo đang chờ xử lý. */
 export function ReviewRequestNote({ request, target }) {
   return (
-    <div className="border border-rose-300 bg-rose-50 px-4 py-3 dark:border-rose-500/40 dark:bg-rose-500/10">
-      <p className="text-xs font-bold tracking-wide text-rose-700 uppercase dark:text-rose-300">
+    <div className="gg-tone gg-tone--warn px-4 py-3">
+      <p className="gg-tone__label text-xs font-bold tracking-wide uppercase">
         {t("Cần phúc khảo {target} · {formatDateTime}", { target, formatDateTime: formatDateTime(request.createdAt) })}
       </p>
-      <p className="mt-1 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{request.reason}</p>
+      <p className="gg-tone__body mt-1 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{request.reason}</p>
     </div>
   );
 }
@@ -66,7 +66,7 @@ function ScorePanel({
               <>{t("Chấm lại {formatTen}/10", { formatTen: formatTen(info.score10) })}</>
             ) : (
               <>
-                {t("Chấm tự động:")}{" "}<span className="font-bold">{info.isCorrect ? t("Đúng") : info.answered ? "Sai" : t("Bỏ trống")}</span>
+                {t("Chấm tự động:")}{" "}<span className="font-bold">{info.isCorrect ? t("Đúng") : info.answered ? t("Sai") : t("Bỏ trống")}</span>
               </>
             )}{" "}{t("· {formatPoints} / {formatPoints2} điểm", { formatPoints: formatPoints(info.earned), formatPoints2: formatPoints(info.maxScore) })}
           </p>
@@ -89,13 +89,13 @@ function ScorePanel({
       )}
 
       {suggestion ? (
-        <div className="border border-indigo-200 bg-indigo-50 px-4 py-3 dark:border-indigo-500/30 dark:bg-indigo-500/10">
-          <p className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wide text-indigo-700 uppercase dark:text-indigo-300">
+        <div className="gg-tone gg-tone--accent px-4 py-3">
+          <p className="gg-tone__label inline-flex items-center gap-1.5 text-xs font-bold tracking-wide uppercase">
             <Sparkles className="h-3.5 w-3.5" />
-            {t("Trợ thủ linh thú gợi ý: {formatTen}/10", { formatTen: formatTen(suggestion.score) })}
+            {t("Siêu thú hộ mệnh gợi ý: {formatTen}/10", { formatTen: formatTen(suggestion.score) })}
           </p>
           {suggestion.comment ? (
-            <p className="mt-1 text-sm whitespace-pre-wrap">{suggestion.comment}</p>
+            <p className="gg-tone__body mt-1 text-sm whitespace-pre-wrap">{suggestion.comment}</p>
           ) : null}
           {readOnly ? null : (
             <button type="button" onClick={onApplySuggestion} className="gg-btn mt-2 px-3 py-1.5 text-xs">

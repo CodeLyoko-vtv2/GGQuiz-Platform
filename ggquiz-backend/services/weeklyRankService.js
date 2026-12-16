@@ -1,12 +1,13 @@
 // Bảng xếp hạng tuần: XP kiếm được từ 0 giờ thứ Hai (giờ Việt Nam). Cả bảng được dựng một lần rồi giữ
 // trong bộ nhớ một lúc ngắn, vì cửa sổ cuộn, tìm kiếm và dòng "của bạn" đều đọc cùng một thứ tự.
 const prisma = require("./prisma");
+const { LEARNER_WHERE } = require("../domain/roles");
 const { IDENTITY_SELECT } = require("./users");
 const { rankWeekly, weekStart } = require("../domain/leaderboard");
 
 const CACHE_MS = 30 * 1000;
 // Tài khoản đang chờ xóa (7 ngày khôi phục) không có mặt trên bảng
-const PLAYER_WHERE = { status: "active", verificationToken: null, deletionRequestedAt: null };
+const PLAYER_WHERE = { status: "active", verificationToken: null, deletionRequestedAt: null, ...LEARNER_WHERE };
 
 let cache = { at: 0, since: 0, rows: null, pending: null };
 

@@ -1,5 +1,6 @@
 // Báo cáo vi phạm, phản hồi & góp ý: người dùng gửi, quản trị viên xử lý.
 const prisma = require("./prisma");
+const { LEARNER_WHERE } = require("../domain/roles");
 const { HttpError, parseId } = require("./httpError");
 const { IDENTITY_SELECT } = require("./users");
 const { saveEvidence, removeEvidence, removeTempFiles } = require("./evidenceStore");
@@ -39,7 +40,7 @@ async function suggestUsers(viewerId, query) {
   const prefix = normalizeUsername(query);
   if (prefix.length < 2) return [];
   return prisma.user.findMany({
-    where: { username: { startsWith: prefix }, id: { not: viewerId }, status: { not: "banned" } },
+    where: { username: { startsWith: prefix }, id: { not: viewerId }, status: { not: "banned" }, ...LEARNER_WHERE },
     select: IDENTITY_SELECT,
     orderBy: { username: "asc" },
     take: 6,

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import { motion as Motion } from "framer-motion";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -135,8 +135,6 @@ function FolderDetail() {
     items,
     currentId: items[current]?.id,
     hrefOf,
-    canTrack: loggedIn,
-    onToggleDone: backpack.toggleDone,
   };
   const equipButton = (className) => (
     <button type="button" onClick={() => setEquipOpen(true)} className={`gg-btn-primary px-5 py-2.5 text-sm ${className}`}>
@@ -153,7 +151,7 @@ function FolderDetail() {
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
       >
-        <BackButton to={isOwner ? "/inventory" : `/user/${folder.userId}`} className="mb-3" />
+        <BackButton to="/inventory" className="mb-3" />
 
         <header className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
@@ -162,6 +160,9 @@ function FolderDetail() {
               <h1 className="min-w-0 text-2xl font-extrabold [overflow-wrap:anywhere] sm:text-3xl">{folder.name}</h1>
               {isOwner ? <VisibilityBadge visibility={folder.visibility} /> : null}
             </div>
+            {folder.description ? (
+              <p className="mt-1.5 max-w-3xl text-sm text-gg-muted [overflow-wrap:anywhere]">{folder.description}</p>
+            ) : null}
           </div>
           <div className="flex flex-wrap items-center gap-3">
             {/* Người tạo ở góc phải, ngay bên trái nút "..." (chủ balo cũng thấy tên mình) */}

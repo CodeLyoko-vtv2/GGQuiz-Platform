@@ -19,6 +19,7 @@ import { saveRecord } from "../../../utils/gameRecords";
 import { stopSpeaking } from "../../../utils/speech";
 import { t } from "../../../i18n";
 import "./bangbang.css";
+import { reportGameResult } from "../gameEvidence";
 
 /** "Chiến Cơ Huyền Thoại": thiết lập, trận đấu và tổng kết trong một lớp phủ toàn màn hình. */
 export default function BangBangGame({ setId, cards, sourceLanguage, targetLanguages = [""], isOwner, onExit }) {
@@ -99,6 +100,8 @@ export default function BangBangGame({ setId, cards, sourceLanguage, targetLangu
     });
     if (!record.saved) toast.error(t("Trình duyệt không cho lưu nên kỷ lục trận này không được giữ lại."));
     stopSpeaking();
+    // Mở từ chặng hành trang: thắng trận thì máy chủ xét hoàn thành chặng
+    reportGameResult(setId, "bang-bang", summary);
     setRun(null);
     setResult({ ...summary, record });
   }

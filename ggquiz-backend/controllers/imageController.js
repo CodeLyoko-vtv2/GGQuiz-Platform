@@ -1,5 +1,14 @@
 const { saveCardImages } = require("../services/cardImageService");
 const { sendError } = require("../services/httpError");
+const { resolveImageLink } = require("../services/imageLinkService");
+
+exports.resolveImageLink = async (req, res) => {
+  try {
+    return res.json(await resolveImageLink(req.query.url));
+  } catch (error) {
+    return sendError(res, error, "Không đọc được ảnh từ đường link này", "Resolve image link error");
+  }
+};
 
 const PIXABAY_API_KEY = process.env.PIXABAY_API_KEY;
 const PEXELS_API_KEY = process.env.PEXELS_API_KEY;

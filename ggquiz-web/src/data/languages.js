@@ -71,7 +71,7 @@ export const ALL_LANGUAGES = [
 export const sortByName = (list) =>
   [...list].sort((a, b) => a.name.localeCompare(b.name, intlLocale()));
 
-/** Tên tiếng Việt, dùng cho nội dung gửi cho Trợ thủ linh thú (không đổi theo giao diện). */
+/** Tên tiếng Việt, dùng cho nội dung gửi cho Siêu thú hộ mệnh (không đổi theo giao diện). */
 export const vietnameseLanguageName = (code) =>
   ALL_LANGUAGES.find((item) => item.code === code)?.vietnameseName || code;
 

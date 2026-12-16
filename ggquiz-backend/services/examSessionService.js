@@ -5,6 +5,10 @@ const { HttpError, parseId } = require("./httpError");
 const { scoreSubmission } = require("../domain/participantScoring");
 const { PART_MAX_POINTS } = require("../domain/examScoringEngine");
 const { normalizeAnswers, hasRecording, keepRecordedSpeech } = require("../domain/examAnswers");
+const { liveExamBlocks, blockMessage, shouldAutoEnd } = require("../domain/liveExamGuards");
+const { pickActiveRoom, activeRoomMessage } = require("../domain/activeRoom");
+const { readProctorReason, readLockReason } = require("../domain/proctor");
+const presence = require("./proctorPresence");
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const DISCONNECT_MS = 20_000;
@@ -102,7 +106,12 @@ function formatParticipant(participant, session, { forHost = false } = {}) {
     score: showScore ? participant.score : null,
     maxScore: showScore ? participant.maxScore : null,
     ...(forHost
-      ? { correctCount: grading.autoScore ?? 0, autoCount: grading.autoMaxScore ?? 0 }
+      ? {
+          correctCount: grading.autoScore ?? 0,
+          autoCount: grading.autoMaxScore ?? 0,
+          // Đang bị khóa đề (thanh bên AI...) và cảnh báo gần nhất, cho màn hình "Giám sát trực tiếp"
+          proctor: isFinished(participant) ? null : presence.presenceOf(participant.id),
+        }
       : {}),
     submittedAt: participant.submittedAt,
     lastSeenAt: participant.lastSeenAt,
@@ -236,6 +245,21 @@ async function expireIfNeeded(session) {
   return endSession(session);
 }
 
+/**
+ * Mọi thí sinh đã nộp thì kết thúc phòng ngay. Điều kiện trạng thái nằm trong câu lệnh cập nhật nên hai người
+ * nộp cùng lúc chỉ kết thúc một lần. Lúc này không còn bài dở nên không cần nộp hộ ai.
+ */
+async function endIfAllSubmitted(session) {
+  const participants = session.participants || [];
+  const state = { status: session.status, total: participants.length, finished: participants.filter(isFinished).length };
+  if (!shouldAutoEnd(state)) return session;
+  const { count } = await prisma.liveExamSession.updateMany({
+    where: { id: session.id, status: "live" },
+    data: { status: "ended", endedAt: new Date() },
+  });
+  return count ? loadSession(session.id) : session;
+}
+
 /** Phòng thi đã áp hết giờ; ném 404 nếu không có. */
 async function requireSession(id) {
   const session = await expireIfNeeded(await loadSession(id));
@@ -260,6 +284,66 @@ function requireParticipant(session, userId) {
 
 function requireHost(session, userId, message = "Chỉ giám thị mới thực hiện được thao tác này") {
   if (session.hostId !== userId) throw new HttpError(403, message);
+}
+
+const OPEN_STATUSES = ["lobby", "live"];
+const ROOM_SELECT = {
+  id: true,
+  code: true,
+  status: true,
+  examId: true,
+  startedAt: true,
+  durationMinutes: true,
+  exam: { select: { title: true } },
+};
+
+/** Phòng (dữ liệu theo ROOM_SELECT) sau khi áp hết giờ: phòng quá giờ được kết thúc trước khi xét. */
+async function settledRoom(room) {
+  if (room.status !== "live" || remainingSeconds(room) > 0) return room;
+  const session = await expireIfNeeded(await loadSession(room.id));
+  return { ...room, status: session?.status || "ended" };
+}
+
+const roomInfo = (room) => ({
+  id: room.id,
+  status: room.status,
+  examId: room.examId,
+  examTitle: room.exam?.title || "",
+  code: room.code,
+});
+
+/**
+ * Phòng thi đang giữ chân tài khoản (đang tổ chức, hoặc có lượt thi chưa nộp), hoặc null.
+ * `exceptSessionId`: bỏ qua chính phòng đang thao tác.
+ */
+async function findActiveRoom(userId, { exceptSessionId = null } = {}) {
+  const [hostedRows, attemptRows] = await Promise.all([
+    prisma.liveExamSession.findMany({
+      where: { hostId: userId, status: { in: OPEN_STATUSES } },
+      select: ROOM_SELECT,
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.liveExamParticipant.findMany({
+      where: { userId, status: { in: ["waiting", "in_progress"] }, session: { status: { in: OPEN_STATUSES } } },
+      select: { status: true, session: { select: ROOM_SELECT } },
+      orderBy: { createdAt: "desc" },
+    }),
+  ]);
+  const hosted = [];
+  for (const row of hostedRows) hosted.push(roomInfo(await settledRoom(row)));
+  const attempts = [];
+  for (const row of attemptRows) {
+    const room = await settledRoom(row.session);
+    // Phòng vừa hết giờ thì bài đã được thu: lượt thi không còn dở nữa
+    attempts.push({ status: room.status === "ended" ? "submitted" : row.status, session: roomInfo(room) });
+  }
+  return pickActiveRoom({ hosted, attempts }, { exceptSessionId });
+}
+
+/** Ném 409 `code: "ACTIVE_ROOM"` (kèm phòng đang giữ chân) nếu tài khoản đang ở một phòng thi khác. */
+async function assertNoOtherRoom(userId, action, exceptSessionId = null) {
+  const active = await findActiveRoom(userId, { exceptSessionId });
+  if (active) throw new HttpError(409, activeRoomMessage(active, action), { code: "ACTIVE_ROOM", active });
 }
 
 async function createOrReuse(examId, hostId) {
@@ -287,6 +371,7 @@ async function createOrReuse(examId, hostId) {
   if (exam.hidden) {
     throw new HttpError(403, "Bí kíp này đã bị quản trị viên ẩn nên không mở được phòng thi mới");
   }
+  await assertNoOtherRoom(hostId, "host");
 
   const row = await prisma.liveExamSession.create({
     data: {
@@ -312,6 +397,10 @@ async function join(rawCode, userId) {
   if (session.status === "ended" && !joined) throw new HttpError(400, "Kỳ thi này đã kết thúc");
 
   if (!joined) {
+    if (session.hostId === userId) {
+      throw new HttpError(400, "Bạn là giám thị của phòng thi này nên không vào thi bằng mã phòng được.");
+    }
+    await assertNoOtherRoom(userId, "join", session.id);
     await prisma.liveExamParticipant.create({
       data: { sessionId: session.id, userId, lastSeenAt: new Date() },
     });
@@ -326,10 +415,23 @@ async function getForUser(sessionId, userId) {
   return formatSession(session, { userId });
 }
 
+/** Lý do chặn bắt đầu / kết thúc / hủy của phòng thi đã tải (xem domain/liveExamGuards.js). */
+function blocksOf(session) {
+  const participants = session.participants || [];
+  return liveExamBlocks({
+    status: session.status,
+    remainingSeconds: remainingSeconds(session),
+    total: participants.length,
+    finished: participants.filter((item) => FINISHED.has(displayStatus(item, session))).length,
+  });
+}
+
 async function start(sessionId, userId) {
   let session = await requireSession(sessionId);
   requireHost(session, userId, "Chỉ giám thị mới bắt đầu được kỳ thi");
   if (session.status === "ended") throw new HttpError(400, "Kỳ thi đã kết thúc");
+  const blocked = blocksOf(session).start;
+  if (session.status === "lobby" && blocked) throw new HttpError(409, blockMessage("start", blocked));
   if (session.status === "lobby") {
     await prisma.liveExamSession.update({
       where: { id: session.id },
@@ -344,8 +446,40 @@ async function end(sessionId, userId) {
   let session = await loadSession(sessionId);
   if (!session) throw new HttpError(404, "Không tìm thấy phòng thi");
   requireHost(session, userId, "Chỉ giám thị mới kết thúc được kỳ thi");
-  if (session.status !== "ended") session = await endSession(session);
+  session = await expireIfNeeded(session);
+  if (session.status !== "ended") {
+    const blocked = blocksOf(session).end;
+    if (blocked) throw new HttpError(409, blockMessage("end", blocked));
+    session = await endSession(session);
+  }
   return formatSession(session, { userId });
+}
+
+/** Hủy phòng thi chưa bắt đầu tính giờ: xóa phòng cùng danh sách thí sinh đang chờ (chưa ai làm bài). */
+async function cancel(sessionId, userId) {
+  const session = await requireSession(sessionId);
+  requireHost(session, userId, "Chỉ giám thị mới hủy được phòng thi");
+  const blocked = blocksOf(session).cancel;
+  if (blocked) throw new HttpError(409, blockMessage("cancel", blocked));
+  // Điều kiện trạng thái nằm trong câu lệnh xóa: phòng vừa được bắt đầu ở tab khác thì không bị xóa
+  const { count } = await prisma.liveExamSession.deleteMany({ where: { id: session.id, status: "lobby" } });
+  if (!count) throw new HttpError(409, blockMessage("cancel", "RUNNING"));
+  return { examId: session.examId };
+}
+
+/**
+ * Thí sinh rời phòng chờ khi giám thị chưa bắt đầu tính giờ, để được vào phòng khác.
+ * Điều kiện nằm trong câu lệnh xóa: phòng vừa được bắt đầu ở nơi khác thì không rời được nữa.
+ */
+async function leave(sessionId, userId) {
+  const session = await requireSession(sessionId);
+  const participant = requireParticipant(session, userId);
+  const { count } = await prisma.liveExamParticipant.deleteMany({
+    where: { id: participant.id, status: "waiting", session: { status: "lobby" } },
+  });
+  if (!count) throw new HttpError(409, "Kỳ thi đã bắt đầu nên không rời phòng chờ được nữa.");
+  presence.clear(participant.id);
+  return { examId: session.examId };
 }
 
 /** Đề thi cho phòng thi. Đáp án và lời giải chỉ gửi cho giám thị, hoặc sau khi kết quả được công bố. */
@@ -374,12 +508,15 @@ async function getPaper(sessionId, userId) {
   };
 }
 
-async function heartbeat(sessionId, userId, answers) {
+async function heartbeat(sessionId, userId, answers, { lock } = {}) {
   let session = await requireSession(sessionId);
   const participant = requireParticipant(session, userId);
   if (isFinished(participant) || session.status === "ended") {
+    presence.clear(participant.id);
     return formatSession(session, { userId });
   }
+  // Ứng dụng cũ không gửi trạng thái khóa: giữ nguyên điều đã biết
+  if (lock !== undefined) presence.reportLock(participant.id, readLockReason(lock));
 
   const nextAnswers =
     answers != null
@@ -398,7 +535,8 @@ async function heartbeat(sessionId, userId, answers) {
   return formatSession(session, { userId });
 }
 
-async function reportViolation(sessionId, userId) {
+/** Một lần cảnh báo gian lận; `reason` xem domain/proctor.js. Lý do khóa đề thì giám thị thấy ngay đề đang khóa. */
+async function reportViolation(sessionId, userId, { reason } = {}) {
   const session = await requireSession(sessionId);
   const participant = requireParticipant(session, userId);
   if (session.status !== "live" || isFinished(participant)) {
@@ -411,6 +549,8 @@ async function reportViolation(sessionId, userId) {
     where: { id: participant.id },
     data: { violationCount: { increment: 1 }, lastSeenAt: new Date() },
   });
+  const kind = readProctorReason(reason);
+  presence.recordViolation(participant.id, kind, { lock: readLockReason(kind) });
   return {
     violationCount: updated.violationCount,
     session: formatSession(await loadSession(session.id), { userId }),
@@ -423,6 +563,7 @@ async function submit(sessionId, userId, { answers, quit = false } = {}) {
   if (isFinished(participant)) {
     return { alreadySubmitted: true, session: formatSession(session, { userId }) };
   }
+  presence.clear(participant.id);
   await prisma.liveExamParticipant.update({
     where: { id: participant.id },
     data: {
@@ -436,7 +577,7 @@ async function submit(sessionId, userId, { answers, quit = false } = {}) {
       data: { attemptCount: { increment: 1 } },
     });
   }
-  session = await loadSession(session.id);
+  session = await endIfAllSubmitted(await loadSession(session.id));
   return { alreadySubmitted: false, session: formatSession(session, { userId }) };
 }
 
@@ -451,10 +592,13 @@ module.exports = {
   requireSession,
   requireSessionOfExam,
   createOrReuse,
+  findActiveRoom,
   join,
+  leave,
   getForUser,
   start,
   end,
+  cancel,
   getPaper,
   heartbeat,
   reportViolation,

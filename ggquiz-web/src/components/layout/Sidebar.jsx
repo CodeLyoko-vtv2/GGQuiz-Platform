@@ -1,11 +1,9 @@
-import { useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { Backpack, ChevronsLeft, ChevronsRight, X } from "../icons";
+import { ChevronsLeft, ChevronsRight, X } from "../icons";
 import SideTooltip from "./SideTooltip";
 import GGQuizLogo from "../brand/GGQuizLogo";
 import useUiStyle from "../../hooks/useUiStyle";
 import QuickCreateMenu from "../common/QuickCreateMenu";
-import CreateGlyph from "../common/CreateGlyph";
 import { FEATURES } from "../../domain/features";
 import { HOME_ITEM, NAV_GROUPS, VIP_ITEM } from "./navigation";
 import { t } from "../../i18n";
@@ -95,29 +93,6 @@ function Divider({ isCollapsed }) {
 }
 
 /** "Tạo hành trang": dấu cộng xoay một vòng khi bấm, giống Tạo bộ thẻ và Tạo bí kíp. */
-function CreateBackpackButton({ isCollapsed, onClick }) {
-  const [spin, setSpin] = useState(0);
-  const label = FEATURES.createBackpack.label;
-
-  return (
-    <SideTooltip label={label} enabled={isCollapsed} className="flex justify-center">
-      <button
-        type="button"
-        data-sfx
-        onClick={() => {
-          setSpin((value) => value + 1);
-          onClick();
-        }}
-        aria-label={isCollapsed ? label : undefined}
-        className={itemClass(isCollapsed)}
-      >
-        <CreateGlyph icon={Backpack} spin={spin} />
-        {isCollapsed ? null : <span className="gg-nav__label truncate">{label}</span>}
-      </button>
-    </SideTooltip>
-  );
-}
-
 function SidebarNav({
   isCollapsed,
   onClose,
@@ -198,12 +173,13 @@ function SidebarNav({
                 onSelect={onClose}
               />
             ))}
-            <CreateBackpackButton
-              isCollapsed={isCollapsed}
-              onClick={() => {
-                onClose?.();
-                onCreateFolder?.();
-              }}
+            <QuickCreateMenu
+              tool="folder"
+              variant="sidebar"
+              collapsed={isCollapsed}
+              buttonClassName={itemClass(isCollapsed)}
+              onSelect={onClose}
+              onManual={onCreateFolder}
             />
           </div>
         </div>

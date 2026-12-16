@@ -1,6 +1,5 @@
 import { BookOpenCheck } from "lucide-react";
 import { Backpack, Decks, ScrollText } from "../icons";
-import { FEATURES } from "../../domain/features";
 import { intlLocale, t } from "../../i18n";
 
 /** Một ô số; ô lượt lưu có thêm thanh tiến tới mốc thưởng kế tiếp. */
@@ -57,7 +56,7 @@ function ProfileStats({ stats }) {
         <Stat label={t("Lượt người khác lưu")} value={exam.saves.total} next={exam.saves.next} />
         <Stat label={t("Đã luyện thi")} value={exam.practiced} />
       </Group>
-      <Group icon={Backpack} title={FEATURES.inventory.label}>
+      <Group icon={Backpack} title={t("Hành trang")}>
         <Stat label={t("Đã tạo")} value={folder.created} />
         <Stat label={t("Lượt người khác lưu")} value={folder.saves.total} next={folder.saves.next} />
         <Stat label={t("Hoàn thành 100%")} value={folder.completed} />

@@ -1,11 +1,18 @@
-import { useState } from "react";
-import { X } from "lucide-react";
-import { listTextbooks } from "../../api/curriculumApi";
-import { BattleGear, BookOpen } from "../icons";
-import { MaterialList, MaterialRow } from "./MaterialList";
-import useMaterials from "./useMaterials";
-import { gradeLabel } from "../../domain/dataLabels";
+import { useCallback, useState } from "react";
+import { ArrowLeft, X } from "lucide-react";
+import { getLibrary, getRecentLibrary, getSavedLibrary, listTextbooks } from "../../api/curriculumApi";
+import LibraryFilterDropdown from "../LibraryFilterDropdown";
+import { BattleGear, BookOpen, Library } from "../icons";
+import CatalogPanel from "./CatalogPanel";
+import { MaterialRow } from "./MaterialList";
+import { ALL_GRADES, activeGrade, gradeChoices, matchesGrade } from "../../domain/bookGrades";
+import { gradeFilterOptions, gradeLabel } from "../../domain/dataLabels";
+import { UNSHELVED_ID, libraryShelves } from "../../domain/bookshelf";
+import { BOOK_FILTERS, SHELF_FILTERS } from "../../domain/listFilters";
+import { bookSortOptions, shelfSortOptions } from "../../domain/listSort";
 import { readPageRange } from "../../domain/pageRange";
+import { bookSearchValues } from "../../domain/textbook";
+import useRememberedChoice from "../../hooks/useRememberedChoice";
 import { t } from "../../i18n";
 
 const inputClass =
@@ -85,59 +92,149 @@ function RangeForm({ book, stages, onEquip, onUnequip, busy }) {
   );
 }
 
-/** Chọn một sách trong Thư viện Hogwarts và phạm vi trang cần học. */
-function BookTab({ items, onEquip, onUnequip, busy }) {
+const shelfIdOf = (book) => String(book.bookshelfId ?? UNSHELVED_ID);
+
+// Bước 1: kệ đã công bố, đã lưu hoặc mới mở (cùng nguồn với Hầm ngục cổ ngữ); sách cũ chưa có kệ nằm ở kệ ảo
+const SHELF_SOURCES = {
+  all: async () => libraryShelves(await getLibrary()),
+  saved: async () => (await getSavedLibrary()).shelves.map((shelf) => ({ ...shelf, id: String(shelf.id) })),
+  recent: async () => (await getRecentLibrary()).shelves.map((shelf) => ({ ...shelf, id: String(shelf.id) })),
+};
+const loadShelves = (filter) => SHELF_SOURCES[filter]();
+const shelfSearchValues = (shelf) => [shelf.title, shelf.description];
+
+// Bước 2: sách của kệ đã chọn theo ô "Hiển thị"
+const BOOK_SOURCES = {
+  all: listTextbooks,
+  saved: async () => (await getSavedLibrary()).books,
+  recent: async () => (await getRecentLibrary()).books,
+};
+
+function StepHeading({ children }) {
+  return <p className="mb-2 text-sm font-bold [overflow-wrap:anywhere] text-gg-text">{children}</p>;
+}
+
+/** Bước 1: chọn một kệ sách. */
+function ShelfStep({ items, onPick }) {
+  return (
+    <CatalogPanel
+      id="books.shelves"
+      filters={SHELF_FILTERS}
+      sortOptions={shelfSortOptions}
+      load={loadShelves}
+      searchValues={shelfSearchValues}
+      searchPlaceholder={t("Tìm theo tên kệ sách...")}
+      emptyText={t("Chưa có kệ sách nào trong mục này.")}
+      heading={<StepHeading>{t("Bước 1: chọn kệ sách")}</StepHeading>}
+    >
+      {(shelf) => {
+        const books = new Set((shelf.books || []).map((book) => book.id));
+        const equipped = items.filter((item) => item.itemType === "TEXTBOOK" && books.has(item.refId)).length;
+        return (
+          <MaterialRow
+            key={shelf.id}
+            icon={Library}
+            title={shelf.title}
+            subtitle={t("{count} sách", { count: shelf.bookCount || 0 })}
+            equipped={equipped > 0}
+            badge={equipped ? t("Đã trang bị {count}", { count: equipped }) : undefined}
+          >
+            <button type="button" className="gg-btn px-3 py-1.5 text-xs" onClick={() => onPick(shelf)}>
+              {t("Chọn")}
+            </button>
+          </MaterialRow>
+        );
+      }}
+    </CatalogPanel>
+  );
+}
+
+/** Bước 2: chọn sách trong kệ và phạm vi trang cần học; cùng bộ lọc, cách xếp, tìm kiếm và khối lớp với thư viện. */
+function BookStep({ shelf, items, onBack, onEquip, onUnequip, busy }) {
   const [openId, setOpenId] = useState(null);
-  const [query, setQuery] = useState("");
-  const { materials, loading } = useMaterials(listTextbooks);
-  const needle = query.trim().toLocaleLowerCase("vi");
-  const books = materials.filter((book) => book.title.toLocaleLowerCase("vi").includes(needle));
+  // Không có `allowed`: các khối lớp tự nhập chỉ biết sau khi tải sách, activeGrade bỏ lựa chọn không còn sách nào
+  const [grade, setGrade] = useRememberedChoice("equip.books.grade", { fallback: ALL_GRADES });
+  const choicesOf = (books) => gradeChoices(books.map((book) => book.grade));
+  const loadBooks = useCallback(
+    async (filter) => (await BOOK_SOURCES[filter]()).filter((book) => shelfIdOf(book) === shelf.id),
+    [shelf.id]
+  );
 
   return (
-    <>
-      <input
-        type="search"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        placeholder={t("Tìm sách")}
-        aria-label={t("Tìm sách")}
-        className="mb-3 w-full border border-gg-border bg-gg-input px-3 py-2 text-sm text-gg-text outline-none focus:border-gg-accent"
-      />
-      <MaterialList loading={loading} empty={!books.length} emptyText={t("Chưa có sách nào.")}>
-        {books.map((book) => {
-          const stages = items.filter((item) => item.itemType === "TEXTBOOK" && item.refId === book.id);
-          const open = openId === book.id;
-          return (
-            <li key={book.id}>
-              <ul>
-                <MaterialRow
-                  icon={BookOpen}
-                  title={book.title}
-                  subtitle={[book.subject && t(book.subject), book.grade && gradeLabel(book.grade), book.totalPages ? t("{count} trang", { count: book.totalPages }) : ""]
-                    .filter(Boolean)
-                    .join(" · ")}
+    <CatalogPanel
+      id="books"
+      filters={BOOK_FILTERS}
+      sortOptions={bookSortOptions}
+      load={loadBooks}
+      refine={(books) => books.filter((book) => matchesGrade(book, activeGrade(grade, choicesOf(books))))}
+      toolbarExtra={(books) => {
+        const choices = choicesOf(books);
+        return (
+          <LibraryFilterDropdown
+            value={activeGrade(grade, choices)}
+            onChange={setGrade}
+            options={gradeFilterOptions(choices)}
+            prefix={t("Khối lớp:")}
+          />
+        );
+      }}
+      searchValues={bookSearchValues}
+      searchPlaceholder={t("Tìm theo tên sách...")}
+      emptyText={t("Kệ này chưa có sách nào trong mục này.")}
+      heading={
+        <>
+          <button
+            type="button"
+            onClick={onBack}
+            className="mb-2 inline-flex items-center gap-1.5 text-sm font-bold text-gg-muted hover:text-gg-text"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            {t("Chọn kệ sách khác")}
+          </button>
+          <StepHeading>{t("Bước 2: chọn sách trong “{title}”", { title: shelf.title })}</StepHeading>
+        </>
+      }
+    >
+      {(book) => {
+        const stages = items.filter((item) => item.itemType === "TEXTBOOK" && item.refId === book.id);
+        const open = openId === book.id;
+        return (
+          <li key={book.id}>
+            <ul>
+              <MaterialRow
+                icon={BookOpen}
+                title={book.title}
+                subtitle={[book.subject && t(book.subject), book.grade && gradeLabel(book.grade), book.totalPages ? t("{count} trang", { count: book.totalPages }) : ""]
+                  .filter(Boolean)
+                  .join(" · ")}
+                equipped={stages.length > 0}
+                badge={stages.length ? t("Đã trang bị {count}", { count: stages.length }) : undefined}
+              >
+                <button
+                  type="button"
+                  className="gg-btn px-3 py-1.5 text-xs"
+                  aria-expanded={open}
+                  onClick={() => setOpenId(open ? null : book.id)}
                 >
-                  {stages.length ? (
-                    <span className="shrink-0 text-xs font-bold text-gg-accent-text">
-                      {t("Đã trang bị {count}", { count: stages.length })}
-                    </span>
-                  ) : null}
-                  <button
-                    type="button"
-                    className="gg-btn px-3 py-1.5 text-xs"
-                    aria-expanded={open}
-                    onClick={() => setOpenId(open ? null : book.id)}
-                  >
-                    {t("Chọn")}
-                  </button>
-                </MaterialRow>
-              </ul>
-              {open ? <RangeForm book={book} stages={stages} onEquip={onEquip} onUnequip={onUnequip} busy={busy} /> : null}
-            </li>
-          );
-        })}
-      </MaterialList>
-    </>
+                  {t("Chọn")}
+                </button>
+              </MaterialRow>
+            </ul>
+            {open ? <RangeForm book={book} stages={stages} onEquip={onEquip} onUnequip={onUnequip} busy={busy} /> : null}
+          </li>
+        );
+      }}
+    </CatalogPanel>
+  );
+}
+
+/** Hai bước như "Trò chơi kỹ năng": chọn một kệ sách, rồi chọn sách trong kệ đó (và phạm vi trang). */
+function BookTab(props) {
+  const [shelf, setShelf] = useState(null);
+  return shelf ? (
+    <BookStep key={shelf.id} shelf={shelf} onBack={() => setShelf(null)} {...props} />
+  ) : (
+    <ShelfStep items={props.items} onPick={setShelf} />
   );
 }
 

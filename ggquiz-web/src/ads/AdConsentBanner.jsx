@@ -5,7 +5,7 @@ import useAdConsent, { useAdConsentSync } from "./useAdConsent";
 import { t } from "../i18n";
 
 /**
- * Bước đồng ý cookie và quảng cáo ở góc dưới bên trái (góc phải là trợ thủ linh thú). Hiện khi chưa chọn, hoặc
+ * Bước đồng ý cookie và quảng cáo ở góc dưới bên trái (góc phải là Siêu thú hộ mệnh). Hiện khi chưa chọn, hoặc
  * khi người dùng bấm "Thay đổi lựa chọn cookie". Từ chối thì quảng cáo vẫn có nhưng không cá nhân hóa; người học
  * không bị chặn lại. Cũng là nơi duy nhất đồng bộ lựa chọn với tài khoản.
  */

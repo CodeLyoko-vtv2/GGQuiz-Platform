@@ -1,4 +1,4 @@
-// Tiếng hiệu ứng của agent, hạng, GGCoin và trợ thủ, tổng hợp bằng Web Audio.
+// Tiếng hiệu ứng của agent, hạng, GGCoin và Siêu thú, tổng hợp bằng Web Audio.
 // audioContext() trả null khi công tắc âm thanh trên thanh đầu trang đang tắt, nên mọi tiếng ở đây
 // đều tôn trọng công tắc đó.
 import { audioContext, noise, tone } from "./uiSound";
@@ -112,6 +112,54 @@ const SOUNDS = {
       noise(ctx, { at: at + 0.3, duration: 0.5, volume: 0.2, type: "lowpass", from: 2600, to: 300 });
       noise(ctx, { at: at + 0.42, duration: 0.45, volume: 0.07, from: 5200, q: 2, grain: 0.012 });
     });
+  },
+  // Tiếng kêu của linh thú cơ giáp (MECHA_SPECIES.cry trong domain/mechaFusion.js)
+  // Bọ cánh cứng: cánh rung rè rè rồi chốt giáp
+  buzz: (ctx) => {
+    tone(ctx, { from: 180, to: 220, duration: 0.5, type: "sawtooth", volume: 0.035, lowpass: 1400 });
+    noise(ctx, { duration: 0.5, volume: 0.06, from: 2400, q: 10, grain: 0.004 });
+    noise(ctx, { at: 0.5, duration: 0.04, volume: 0.2, from: 3600, q: 6 });
+  },
+  // Sư tử: tiếng gầm trầm có lẫn tiếng máy
+  roar: (ctx) => {
+    tone(ctx, { from: 160, to: 70, duration: 0.9, type: "sawtooth", volume: 0.07, lowpass: 900 });
+    noise(ctx, { duration: 0.9, volume: 0.14, type: "lowpass", from: 1400, to: 300, grain: 0.01 });
+    tone(ctx, { at: 0.05, from: 240, to: 110, duration: 0.7, type: "square", volume: 0.025, lowpass: 700 });
+  },
+  // Cá mập: hai nhịp sóng siêu âm vọng dưới nước
+  sonar: (ctx) => {
+    [0, 0.32].forEach((at, index) => {
+      tone(ctx, { at, from: 1400 - index * 200, to: 900, duration: 0.5, type: "sine", volume: 0.05 });
+      noise(ctx, { at, duration: 0.3, volume: 0.04, type: "lowpass", from: 600, to: 200 });
+    });
+  },
+  // Đại bàng: tiếng rít cao rồi gió lướt cánh
+  screech: (ctx) => {
+    tone(ctx, { from: 2600, to: 1700, duration: 0.45, type: "sawtooth", volume: 0.025, lowpass: 5200 });
+    tone(ctx, { at: 0.04, from: 3100, to: 2100, duration: 0.4, type: "triangle", volume: 0.02 });
+    noise(ctx, { at: 0.3, duration: 0.4, volume: 0.08, from: 900, to: 3000, q: 2 });
+  },
+  // Bò tót: hai cú dậm móng thép rồi hơi xả
+  stomp: (ctx) => {
+    [0, 0.22].forEach((at) => {
+      tone(ctx, { at, from: 110, to: 40, duration: 0.22, type: "triangle", volume: 0.2 });
+      noise(ctx, { at, duration: 0.08, volume: 0.18, type: "lowpass", from: 900 });
+    });
+    noise(ctx, { at: 0.45, duration: 0.5, volume: 0.09, from: 3000, to: 1200, q: 1 });
+  },
+  // Cọp trắng: gầm gừ rồi tiếng lưỡi kiếm băng
+  growl: (ctx) => {
+    tone(ctx, { from: 120, to: 90, duration: 0.6, type: "sawtooth", volume: 0.06, lowpass: 600 });
+    noise(ctx, { duration: 0.6, volume: 0.1, type: "lowpass", from: 700, to: 250, grain: 0.02 });
+    tone(ctx, { at: 0.55, from: 2800, to: 4200, duration: 0.3, type: "sine", volume: 0.025 });
+    noise(ctx, { at: 0.55, duration: 0.25, volume: 0.06, from: 6000, q: 6 });
+  },
+  // Huyết Dơi Bá Tước: hồi chuông lâu đài trầm vang, rồi đôi cánh áo choàng phất mạnh
+  toll: (ctx) => {
+    chord(ctx, [98, 196, 294.7, 466], { step: 0, duration: 1.4, volume: 0.03, type: "sine" });
+    tone(ctx, { from: 147, to: 140, duration: 1.2, type: "triangle", volume: 0.07, lowpass: 900 });
+    [0.55, 0.72].forEach((at) => noise(ctx, { at, duration: 0.14, volume: 0.15, type: "lowpass", from: 700, to: 220 }));
+    tone(ctx, { at: 0.62, from: 2400, to: 3100, duration: 0.12, type: "triangle", volume: 0.018 });
   },
   // Huyết Dơi nhấc cuộn giấy bay đi
   wings: (ctx) => {

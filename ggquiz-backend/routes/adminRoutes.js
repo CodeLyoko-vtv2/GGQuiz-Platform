@@ -8,20 +8,36 @@ const economy = require("../controllers/economyController");
 const bookshelves = require("../controllers/bookshelfController");
 const support = require("../controllers/supportController");
 const { uploadSingleFile } = require("../middleware/uploadMiddleware");
+const adminActivityMiddleware = require("../middleware/adminActivityMiddleware");
 
 const router = express.Router();
 
-router.post("/login", admin.login);
+// Mọi thao tác ghi thành công phía dưới được ghi vào Nhật ký hoạt động (domain/adminActivity.js)
+router.use(adminActivityMiddleware);
 
-const staff = [authMiddleware, adminMiddleware(["ADMIN", "TEACHER"])];
-const admins = [authMiddleware, adminMiddleware(["ADMIN"])];
+// Cổng vào: không cần phiên; chỉ tài khoản Quản trị viên qua được (services/adminAuthService.js)
+router.post("/login", admin.login);
+router.post("/forgot-password", admin.forgotPassword);
+router.post("/reset-password", admin.resetPassword);
+
+// Chỉ còn vai trò Quản trị viên vào được khu vực quản trị (domain/roles.js)
+const staff = [authMiddleware, adminMiddleware()];
+const admins = staff;
 
 router.get("/me", ...staff, admin.me);
+router.patch("/me", ...staff, admin.updateMe);
+router.post("/me/password", ...staff, admin.changePassword);
+router.get("/activity", ...staff, admin.activity);
+
+// Nhân sự quản trị: tạo Quản trị viên mới, khóa / mở khóa, thu hồi quyền
+router.get("/admins", ...admins, admin.listAdmins);
+router.post("/admins", ...admins, admin.createAdmin);
+router.patch("/admins/:id", ...admins, admin.updateAdmin);
 router.get("/stats", ...staff, admin.stats);
 
 router.post("/upload", ...staff, uploadSingleFile, uploadController.uploadFile);
 
-// Thư viện Hogwarts: kệ sách chứa các cuốn sách
+// Hầm ngục cổ ngữ: kệ sách chứa các cuốn sách
 router.get("/bookshelves", ...staff, bookshelves.list);
 router.post("/bookshelves", ...staff, bookshelves.create);
 router.put("/bookshelves/:id", ...staff, bookshelves.update);

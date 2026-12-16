@@ -21,7 +21,7 @@ test("rương 21 ngày luôn có trứng, hiếm khi là trứng hiếm", () => 
   assert.deepEqual(rules.rollChest("day21", unlucky).eggs, { common: 1 });
 });
 
-test("rương sinh nhật cho trứng thường thay vì trợ thủ", () => {
+test("rương sinh nhật cho trứng thường thay vì Siêu thú", () => {
   const loot = rules.rollChest("birthday", unlucky);
   assert.equal(loot.coin, rules.BIRTHDAY_COIN);
   assert.deepEqual(loot.eggs, { common: 1 });

@@ -31,7 +31,7 @@ function phrasesOf(value) {
   });
 }
 
-/** Lượt của trợ thủ; null nếu không có lời thoại. */
+/** Lượt của Siêu thú; null nếu không có lời thoại. */
 function readTutorTurn(data) {
   const text = clean(data?.reply, 900);
   if (!text) return null;

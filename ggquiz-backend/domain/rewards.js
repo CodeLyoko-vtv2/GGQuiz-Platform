@@ -9,6 +9,8 @@ const REWARDS = {
   PRACTICE: { xp: 25, perDay: 5, minItems: 5, passRatio: 0.5 },
   CREATE_BACKPACK: { xp: 30, perDay: 3 },
   BACKPACK_COMPLETE: { xp: 80, perDay: 3 },
+  // Vượt một chặng hành trang đã xác thực (domain/stageCompletion.js); một lần cho mỗi học liệu
+  STAGE_COMPLETE: { xp: 15, perDay: 10 },
   BOOK_COMPLETE: { xp: 50 },
   // Một buổi luyện hội thoại đủ số câu (domain/roleplay)
   ROLEPLAY: { xp: 25, perDay: 3 },

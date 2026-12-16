@@ -1,10 +1,13 @@
 import { t } from "../i18n";
+import { normalizeFormatId } from "../domain/examSections";
 
 export const DEFAULT_FORMAT = "mcq";
 
+// label: tên trong form soạn (có số thứ tự); name: tên đầy đủ không số (Dạng câu của Tạo tự động); shortLabel: nhãn ngắn
 export const EXAM_FORMATS = [
   {
     id: "mcq",
+    get name() { return t("Trắc nghiệm thông thường"); },
     get label() { return t("1. Trắc nghiệm thông thường"); },
     get shortLabel() { return t("Trắc nghiệm"); },
     hasOptions: 4,
@@ -14,6 +17,7 @@ export const EXAM_FORMATS = [
   },
   {
     id: "pronunciation",
+    get name() { return t("Trắc nghiệm phát âm"); },
     get label() { return t("2. Trắc nghiệm phát âm"); },
     get shortLabel() { return t("Phát âm"); },
     hasOptions: 4,
@@ -23,6 +27,7 @@ export const EXAM_FORMATS = [
   },
   {
     id: "cloze",
+    get name() { return t("Đọc điền từ"); },
     get label() { return t("3. Đọc điền từ"); },
     get shortLabel() { return t("Đọc điền từ"); },
     hasOptions: 4,
@@ -32,6 +37,7 @@ export const EXAM_FORMATS = [
   },
   {
     id: "reading",
+    get name() { return t("Đọc hiểu"); },
     get label() { return t("4. Đọc hiểu"); },
     get shortLabel() { return t("Đọc hiểu"); },
     hasOptions: 4,
@@ -41,6 +47,7 @@ export const EXAM_FORMATS = [
   },
   {
     id: "listening_tf",
+    get name() { return t("Nghe True/False"); },
     get label() { return t("5. Nghe True/False"); },
     get shortLabel() { return t("Nghe Đ/S"); },
     hasOptions: 2,
@@ -50,6 +57,7 @@ export const EXAM_FORMATS = [
   },
   {
     id: "listening_mcq",
+    get name() { return t("Nghe trắc nghiệm"); },
     get label() { return t("6. Nghe trắc nghiệm"); },
     shortLabel: "Nghe TN",
     hasOptions: 4,
@@ -59,6 +67,7 @@ export const EXAM_FORMATS = [
   },
   {
     id: "word_form",
+    get name() { return t("Điền từ"); },
     get label() { return t("7. Điền từ"); },
     get shortLabel() { return t("Điền từ"); },
     hasOptions: 0,
@@ -68,6 +77,7 @@ export const EXAM_FORMATS = [
   },
   {
     id: "sentence_rewrite",
+    get name() { return t("Viết câu"); },
     get label() { return t("8. Viết câu"); },
     get shortLabel() { return t("Viết câu"); },
     hasOptions: 0,
@@ -77,6 +87,7 @@ export const EXAM_FORMATS = [
   },
   {
     id: "writing",
+    get name() { return t("Viết luận"); },
     get label() { return t("9. Viết luận"); },
     get shortLabel() { return t("Viết"); },
     hasOptions: 0,
@@ -86,6 +97,7 @@ export const EXAM_FORMATS = [
   },
   {
     id: "speaking",
+    get name() { return t("Nói"); },
     get label() { return t("10. Nói"); },
     get shortLabel() { return t("Nói"); },
     hasOptions: 0,
@@ -102,11 +114,7 @@ export function getFormat(type) {
 }
 
 export function normalizeFormat(type) {
-  const raw = String(type || "").toLowerCase();
-  if (raw === "standard") return "mcq";
-  if (raw === "listening") return "listening_mcq";
-  if (FORMAT_MAP.has(raw)) return raw;
-  return DEFAULT_FORMAT;
+  return normalizeFormatId(type);
 }
 
 export function isChoiceFormat(type) {

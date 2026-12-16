@@ -53,7 +53,7 @@ async function saveDeck(session, { itemIds, title } = {}) {
   try {
     const set = await studySets.create(session.userId, {
       title: String(title || "").trim().slice(0, 200) || "Từ luyện hội thoại",
-      description: "Câu chuẩn và từ vựng từ buổi luyện hội thoại cùng Trợ thủ linh thú.",
+      description: "Câu chuẩn và từ vựng từ buổi luyện hội thoại cùng Siêu thú hộ mệnh.",
       visibility: "private",
       sourceLanguage: SPOKEN[session.language].reply,
       targetLanguages: [session.explainLanguage],

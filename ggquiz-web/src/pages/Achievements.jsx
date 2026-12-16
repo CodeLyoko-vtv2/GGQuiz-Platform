@@ -119,7 +119,7 @@ function Achievements() {
         if (cancelled) return;
         setLoaded(data);
         setFailed(null);
-        if (data.reward) window.dispatchEvent(new CustomEvent("ggquiz:reward", { detail: data.reward }));
+        // `data.reward` đã được api/client.js phát thành `ggquiz:reward`; phát thêm sẽ báo XP hai lần
       })
       .catch((err) => !cancelled && setFailed({ username, message: getApiErrorMessage(err) }));
     return () => {

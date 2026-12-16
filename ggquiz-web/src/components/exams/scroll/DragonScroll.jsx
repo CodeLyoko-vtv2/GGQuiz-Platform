@@ -22,13 +22,14 @@ function Roller({ end }) {
 
 /**
  * Một bí kíp dưới dạng cuộn giấy có rồng hộ vệ đứng sau. Cuộn khép chỉ có tên; rê chuột thì hai trục tách ra
- * và lộ thông tin. `resultsOnly`: bí kíp đã thi nhưng không còn được xem, bấm vào chỉ mở kết quả.
+ * và lộ thông tin. Bấm vào luôn mở trang Chi tiết đề thi (kể cả bí kíp đã thi thật): người xem tự bấm
+ * "Kết quả thi" ở đó khi muốn xem điểm; bí kíp đã thành riêng tư thì trang chi tiết đưa tới kết quả của mình.
  */
-function DragonScroll({ exam, index, resultsOnly, opening, onOpen, renderMenu, tourId, tag }) {
+function DragonScroll({ exam, index, opening, onOpen, renderMenu, tourId, tag }) {
   const [pinned, setPinned] = useState(false);
   const [ref, seen] = useInView();
   const dragon = dragonOf(exam.id);
-  const path = resultsOnly ? `/exams/${exam.id}/results` : `/exams/${exam.id}`;
+  const path = `/exams/${exam.id}`;
   // Rồng bay tiếp theo đúng hướng cuộn giấy đang lao tới
   const chosen = opening?.id === exam.id;
   const zoom = zoomProps(opening, exam.id);
@@ -85,10 +86,12 @@ function DragonScroll({ exam, index, resultsOnly, opening, onOpen, renderMenu, t
                 <p className="text-sm text-gg-muted italic">{t("Chưa có mô tả")}</p>
               )}
               <p className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs font-bold">
-                <span className="inline-flex items-center gap-1">
-                  <BookOpen className="h-3.5 w-3.5 text-gg-accent-text" />
-                  {gradeLabel(exam.grade)}
-                </span>
+                {gradeLabel(exam.grade) ? (
+                  <span className="inline-flex items-center gap-1">
+                    <BookOpen className="h-3.5 w-3.5 text-gg-accent-text" />
+                    {gradeLabel(exam.grade)}
+                  </span>
+                ) : null}
                 <span className="inline-flex items-center gap-1">
                   <Clock className="h-3.5 w-3.5 text-gg-accent-text" />
                   {t("{durationMinutes} phút", { durationMinutes: exam.durationMinutes })}
@@ -107,7 +110,7 @@ function DragonScroll({ exam, index, resultsOnly, opening, onOpen, renderMenu, t
                   <AuthorName user={exam.user} className="truncate" />
                 </p>
                 <span className="shrink-0 text-xs font-bold text-gg-accent-text">
-                  {resultsOnly ? t("Xem kết quả") : t("Xem chi tiết")} ➔
+                  {t("Xem chi tiết")} ➔
                 </span>
               </div>
             </div>

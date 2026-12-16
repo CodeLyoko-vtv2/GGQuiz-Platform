@@ -23,6 +23,24 @@ async function joinLiveSession(req, res) {
   }
 }
 
+/** Phòng thi đang giữ chân người dùng (đang tổ chức hoặc đang thi), để web nhắc quay lại. */
+async function getActiveRoom(req, res) {
+  try {
+    return res.json({ active: await sessions.findActiveRoom(req.user.id) });
+  } catch (error) {
+    return sendError(res, error, "Không thể kiểm tra phòng thi đang mở", "Get active room error");
+  }
+}
+
+async function leaveLiveSession(req, res) {
+  try {
+    const { examId } = await sessions.leave(req.params.id, req.user.id);
+    return res.json({ message: "Đã rời phòng chờ", examId });
+  } catch (error) {
+    return sendError(res, error, "Không thể rời phòng chờ", "Leave live session error");
+  }
+}
+
 async function getLiveSession(req, res) {
   try {
     return res.json({ session: await sessions.getForUser(req.params.id, req.user.id) });
@@ -49,6 +67,15 @@ async function endLiveSession(req, res) {
   }
 }
 
+async function cancelLiveSession(req, res) {
+  try {
+    const { examId } = await sessions.cancel(req.params.id, req.user.id);
+    return res.json({ message: "Đã hủy phòng thi", examId });
+  } catch (error) {
+    return sendError(res, error, "Không thể hủy phòng thi", "Cancel live session error");
+  }
+}
+
 async function getLivePaper(req, res) {
   try {
     return res.json(await sessions.getPaper(req.params.id, req.user.id));
@@ -59,7 +86,9 @@ async function getLivePaper(req, res) {
 
 async function heartbeatLiveSession(req, res) {
   try {
-    const session = await sessions.heartbeat(req.params.id, req.user.id, req.body?.answers);
+    const session = await sessions.heartbeat(req.params.id, req.user.id, req.body?.answers, {
+      lock: req.body?.proctor?.lock,
+    });
     return res.json({ session });
   } catch (error) {
     return sendError(res, error, "Không thể cập nhật trạng thái", "Heartbeat live session error");
@@ -68,7 +97,7 @@ async function heartbeatLiveSession(req, res) {
 
 async function reportViolation(req, res) {
   try {
-    return res.json(await sessions.reportViolation(req.params.id, req.user.id));
+    return res.json(await sessions.reportViolation(req.params.id, req.user.id, { reason: req.body?.reason }));
   } catch (error) {
     return sendError(res, error, "Không thể ghi nhận vi phạm", "Report violation error");
   }
@@ -91,9 +120,12 @@ async function submitLiveExam(req, res) {
 module.exports = {
   createLiveSession,
   joinLiveSession,
+  getActiveRoom,
+  leaveLiveSession,
   getLiveSession,
   startLiveSession,
   endLiveSession,
+  cancelLiveSession,
   getLivePaper,
   heartbeatLiveSession,
   reportViolation,

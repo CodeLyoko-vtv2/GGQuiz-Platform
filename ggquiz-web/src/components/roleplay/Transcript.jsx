@@ -5,7 +5,7 @@ import { t } from "../../i18n";
 import ThematicLoader from "../common/ThematicLoader";
 import CorrectionCard from "./CorrectionCard";
 
-/** Lời trợ thủ (phụ đề) với nghe lại, tốc độ đọc và bản dịch ẩn sẵn. */
+/** Lời Siêu thú (phụ đề) với nghe lại, tốc độ đọc và bản dịch ẩn sẵn. */
 function TutorLine({ talk, turn, index, name }) {
   const { session } = talk;
   const { voice } = session;

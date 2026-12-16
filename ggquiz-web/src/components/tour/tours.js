@@ -39,9 +39,9 @@ export const TOURS = {
       menu: true,
       placement: "right",
       title: t("Bảo bối & Tiện ích"),
-      text: t("Ba trợ thủ luôn ở sát bên:"),
+      text: t("Ba bảo bối luôn ở sát bên:"),
       items: [
-        item(FEATURES.assistant.label, t("Ấp trứng, nuôi dưỡng và đồng hành cùng linh thú chinh phục tri thức.")),
+        item(FEATURES.assistant.label, t("Ấp trứng, Nâng cấp, Tăng sao, Hợp thể 5 Siêu thú. Siêu thú trò chuyện bằng bong bóng Manga ở góc màn hình và ngủ mơ khi hết năng lượng.")),
         item(FEATURES.translator.label, t("Dịch nhanh văn bản, hình ảnh, tài liệu và trang web.")),
         item(FEATURES.schedule.label, t("Lịch học và nhắc việc")),
       ],
@@ -51,12 +51,12 @@ export const TOURS = {
       menu: true,
       placement: "right",
       title: t("Chế tạo nhanh"),
-      text: t("Tạo bộ thẻ, bí kíp hoặc hành trang mới từ bất cứ trang nào. Bộ thẻ và bí kíp có thể tự soạn hoặc nhờ Trợ thủ linh thú."),
+      text: t("Tạo bộ thẻ, bí kíp hoặc hành trang mới từ bất cứ trang nào. Cả ba đều có thể tự soạn hoặc nhờ Siêu thú hộ mệnh tạo tự động."),
     },
     {
       target: '[data-tour="appearance"]',
-      title: t("Phong cách và âm thanh"),
-      text: t("Nút bảng màu đổi giữa Valorant và Fantasy, nút loa bật tắt âm thanh, sáng hay tối chọn trong menu ảnh đại diện. Nút la bàn mở lại hướng dẫn này."),
+      title: t("Âm thanh, Sáng / Tối và Phong cách"),
+      text: t("Ba nút nhanh: loa bật tắt hiệu ứng, giọng Siêu thú và nhạc nền; mặt trời / mặt trăng đổi Sáng / Tối; bảng màu chuyển lần lượt qua từng phong cách. Nút la bàn mở sách Hướng dẫn sử dụng."),
     },
   ],
 
@@ -70,7 +70,7 @@ export const TOURS = {
     {
       target: '[data-tour="deck-create"]',
       title: t("Tạo bộ thẻ"),
-      text: t("Tự nhập hoặc dán hàng loạt từ vựng kèm ảnh, hay nhờ Trợ thủ linh thú soạn từ chủ đề và tài liệu."),
+      text: t("Tự nhập hoặc dán hàng loạt từ vựng kèm ảnh, hay nhờ Siêu thú hộ mệnh soạn từ chủ đề và tài liệu."),
     },
     {
       target: DECK,
@@ -95,12 +95,12 @@ export const TOURS = {
     {
       target: '[data-tour="scroll-create"]',
       title: t("Tạo bí kíp"),
-      text: t("Tự soạn câu hỏi, hoặc nhờ Trợ thủ linh thú ra đề từ chủ đề và tài liệu."),
+      text: t("Tự soạn câu hỏi, hoặc nhờ Siêu thú hộ mệnh ra đề từ chủ đề và tài liệu."),
     },
     {
       target: '[data-tour="scroll-join"]',
       title: t("Vào phòng thi"),
-      text: t("Nhập mã phòng giám thị đưa để thi thật. Muốn tổ chức thi, mở một bí kíp của bạn rồi bấm Tổ chức thi."),
+      text: t("Nhập mã phòng giám thị đưa để thi thật. Mỗi tài khoản chỉ ở một phòng chưa kết thúc; phòng thi chặn sao chép và khóa bài khi mở thanh bên AI. Muốn tổ chức thi, mở một bí kíp của bạn rồi bấm Tổ chức thi."),
     },
   ],
 
@@ -108,7 +108,7 @@ export const TOURS = {
     {
       target: SHELF,
       title: t("Mở tủ sách"),
-      text: t("Mỗi tủ là một kệ sách. Rê chuột để sách nghiêng ra, bấm để bước vào bên trong."),
+      text: t("Mỗi tủ trong Hầm ngục cổ ngữ là một kệ sách. Rê chuột để sách nghiêng ra, bấm để bước vào bên trong."),
     },
     {
       target: SHELF,
@@ -121,7 +121,7 @@ export const TOURS = {
     {
       target: '[data-tour="backpack-create"]',
       title: t("Tạo hành trang"),
-      text: t("Mỗi hành trang là một chiếc balo gom học liệu cho một mục tiêu."),
+      text: t("Mỗi hành trang là một chiếc balo gom học liệu cho một mục tiêu. Tự tạo, hoặc chọn Tạo tự động bằng Siêu thú để có sẵn lộ trình từ dễ đến khó."),
     },
     {
       target: PACK,
@@ -131,7 +131,7 @@ export const TOURS = {
     {
       target: PACK,
       title: t("Chinh phục bản đồ lộ trình"),
-      text: t("Trong balo, các chặng nằm trên bản đồ. Đi lần lượt, học xong thì đánh dấu hoàn thành để tiến tới kho báu."),
+      text: t("Các chặng mở khóa lần lượt và tự hoàn thành khi có kết quả thật: học hết 100% bộ thẻ, thắng trò chơi, đạt từ 8.0 điểm bí kíp hoặc đọc tới trang đích. Xong chặng cuối là tới kho báu."),
     },
   ],
 };

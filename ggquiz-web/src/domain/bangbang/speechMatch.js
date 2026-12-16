@@ -1,18 +1,29 @@
-/** So câu nghe được hoặc gõ được với đáp án của từng kẻ địch (hàm thuần túy). */
+/**
+ * So câu nghe được với đáp án của từng kẻ địch (hàm thuần túy). Tiếng viết có khoảng trắng đi qua bộ so khớp
+ * giọng nói đời thường dùng chung (domain/naturalSpeech.js); tiếng viết liền (Nhật, Trung, Hàn) so theo mặt chữ.
+ */
 import { NO_SPACE, similarity, speechKey, stripTags } from "../answerText.js";
+import { closeness, naturalScore } from "../naturalSpeech.js";
 
 export const MATCH_THRESHOLD = 0.8;
+// Dưới ngưỡng nhưng từ mức này thì báo "gần đúng rồi" để người chơi nói lại
+export const NEAR_MISS = 0.55;
 
 const SENTENCE_END = /[.!?。！？…]$/;
 const SYNONYM_SPLIT = /\s*[,;/、，；\n]\s*/;
 
-/** Các cách nói được chấp nhận: cả câu, và từng nghĩa khi ngăn bởi , ; / (câu trọn vẹn thì không tách). */
-export function spokenForms(text) {
+/** Các cách nói chưa chuẩn hóa: cả câu, và từng nghĩa khi ngăn bởi , ; / (câu trọn vẹn thì không tách). */
+export function rawForms(text) {
   const base = stripTags(String(text || ""));
   const parts = SENTENCE_END.test(base) ? [] : base.split(SYNONYM_SPLIT);
   // "km/h", "A, B": mảnh một chữ cái không phải một nghĩa riêng
   const synonyms = parts.length > 1 && parts.every((part) => part.length > 1 || NO_SPACE.test(part)) ? parts : [];
-  return [...new Set([base, ...synonyms].map(speechKey).filter(Boolean))];
+  return [...new Set([base, ...synonyms].map((item) => item.trim()).filter(Boolean))];
+}
+
+/** Các cách nói được chấp nhận, đã chuẩn hóa để so. */
+export function spokenForms(text) {
+  return [...new Set(rawForms(text).map(speechKey).filter(Boolean))];
 }
 
 /** Đoạn cùng độ dài trong câu nghe được giống đáp án tới đâu. */
@@ -40,8 +51,31 @@ export function matchScore(transcript, answer) {
   const heard = speechKey(transcript);
   if (!heard) return 0;
   let best = 0;
-  for (const form of spokenForms(answer)) best = Math.max(best, heard === form ? 1 : windowScore(heard, form));
-  return best >= MATCH_THRESHOLD ? best : 0;
+  for (const raw of rawForms(answer)) {
+    const form = speechKey(raw);
+    if (!form) continue;
+    if (heard === form) return 1;
+    // Tiếng viết liền giữ cách so cũ; còn lại nghe hiểu như người: ngữ âm, tiếng đệm, mạo từ, viết tắt
+    const score = NO_SPACE.test(form) ? windowScore(heard, form) : naturalScore(transcript, raw);
+    if (score >= (NO_SPACE.test(form) ? MATCH_THRESHOLD : 0.01)) best = Math.max(best, score);
+  }
+  return best;
+}
+
+/** Mục tiêu người chơi gần nói trúng (để động viên nói lại), hoặc null. */
+export function nearMiss(transcripts, candidates) {
+  let best = null;
+  for (const candidate of candidates) {
+    for (const transcript of transcripts) {
+      for (const text of candidate.texts) {
+        for (const raw of rawForms(text)) {
+          const score = closeness(transcript, raw);
+          if (score >= NEAR_MISS && (!best || score > best.score)) best = { candidate, score, text: raw };
+        }
+      }
+    }
+  }
+  return best;
 }
 
 /**

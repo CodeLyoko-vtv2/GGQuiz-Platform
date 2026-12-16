@@ -18,23 +18,23 @@ function AnswerPanel({ question, number, exam, instruction }) {
   return (
     <div className="mt-4 space-y-3 border-t-2 border-dashed border-slate-200 pt-4 dark:border-gg-border">
       {answer ? (
-        <div className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 dark:border-green-500/30 dark:bg-green-500/10">
-          <p className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wide text-green-700 uppercase dark:text-green-300">
+        <div className="gg-tone gg-tone--ok rounded-xl px-4 py-3">
+          <p className="inline-flex items-center gap-1.5 gg-tone__label text-xs font-bold tracking-wide uppercase">
             <CheckCircle2 className="h-3.5 w-3.5" />
             {isChoice || question.type === "word_form" ? t("Đáp án đúng") : t("Đáp án mẫu")}
           </p>
-          <p className="mt-1.5 text-sm font-bold whitespace-pre-wrap text-green-800 dark:text-green-200">
+          <p className="gg-tone__body mt-1.5 text-sm font-bold whitespace-pre-wrap">
             {answer}
           </p>
         </div>
       ) : null}
 
       {explanation ? (
-        <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 dark:border-amber-500/30 dark:bg-amber-500/10">
-          <p className="text-xs font-bold tracking-wide text-amber-700 uppercase dark:text-amber-300">
+        <div className="gg-tone gg-tone--warn rounded-xl px-4 py-3">
+          <p className="gg-tone__label text-xs font-bold tracking-wide uppercase">
             {open ? t("Bài mẫu / lời giải của tác giả") : t("Lời giải chi tiết")}
           </p>
-          <p className="mt-1.5 text-sm leading-relaxed whitespace-pre-wrap text-amber-950/80 dark:text-amber-100">
+          <p className="gg-tone__body mt-1.5 text-sm leading-relaxed whitespace-pre-wrap">
             {explanation}
           </p>
         </div>
@@ -75,7 +75,7 @@ function AnswerPanel({ question, number, exam, instruction }) {
             className="mt-3 inline-flex items-center gap-2 rounded-xl bg-purple-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-purple-700"
           >
             <Sparkles className="h-4 w-4" />
-            {t("Tạo đáp án mẫu với Trợ thủ linh thú")}
+            {t("Tạo đáp án mẫu với Siêu thú hộ mệnh")}
           </button>
         </div>
       ) : null}

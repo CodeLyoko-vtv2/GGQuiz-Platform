@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ScrollText } from "../../components/icons";
-import api, { getApiErrorMessage, getStoredUser } from "../../api/client";
+import { getApiErrorMessage, getStoredUser } from "../../api/client";
 import DragonScroll from "../../components/exams/scroll/DragonScroll";
-import LibraryFilterDropdown, { LIBRARY_FILTERS } from "../../components/LibraryFilterDropdown";
+import LibraryFilterDropdown from "../../components/LibraryFilterDropdown";
+import { EXAM_FILTERS, filterKeys } from "../../domain/listFilters";
+import { listExams } from "../../api/listApi";
 import JoinExamButton from "../../components/exams/JoinExamButton";
 import QuickCreateMenu from "../../components/common/QuickCreateMenu";
 import ResourceActionDropdown from "../../components/common/ResourceActionDropdown";
@@ -22,18 +24,12 @@ import SortDropdown from "../../components/common/SortDropdown";
 import { activeSort, examSortOptions, sortItems } from "../../domain/listSort";
 import { authorFields, matcher } from "../../domain/textSearch";
 import useRememberedChoice from "../../hooks/useRememberedChoice";
-import { gradeLabel } from "../../domain/dataLabels";
+import { gradeLabel, subjectFilterOptions, subjectLabel } from "../../domain/dataLabels";
+import { ALL_SUBJECTS, activeSubject, matchesSubject, subjectChoices } from "../../domain/examMeta";
 import useRecentRank from "../../hooks/useRecentRank";
 import PageHeader from "../../components/common/PageHeader";
 
-// Hai bộ lọc cuối chỉ có ở trang Đề thi, các thư viện khác không dùng
-const EXAM_FILTERS = [
-  ...LIBRARY_FILTERS,
-  { key: "taken", get label() { return t("Đã thi thật"); } },
-  { key: "hosted", get label() { return t("Đã tổ chức thi"); } },
-];
-
-const FILTER_KEYS = EXAM_FILTERS.map((option) => option.key);
+const FILTER_KEYS = filterKeys(EXAM_FILTERS);
 
 // [tiêu đề, gợi ý] khi bộ lọc không có đề nào
 const EMPTY_TEXT = {
@@ -59,8 +55,7 @@ const EMPTY_TEXT = {
   },
 };
 
-const loadRecentExams = () =>
-  api.get("/exams", { params: { filter: "recent" } }).then(({ data }) => data.exams || []);
+const loadRecentExams = () => listExams("recent");
 
 function ExamList() {
   const [filter, setFilter] = useRememberedChoice("exams.filter", { fallback: "all", allowed: FILTER_KEYS });
@@ -69,6 +64,8 @@ function ExamList() {
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useRememberedChoice("exams.sort");
+  // Không có `allowed`: môn tự nhập chỉ biết sau khi tải danh sách; activeSubject bỏ lựa chọn không còn bí kíp nào
+  const [subject, setSubject] = useRememberedChoice("exams.subject", { fallback: ALL_SUBJECTS });
   const myId = getStoredUser()?.id;
   const navigate = useNavigate();
   const { opening, open: zoomOpen } = useZoomOpen({ duration: 440, maxScale: 1.8 });
@@ -88,8 +85,8 @@ function ExamList() {
       setLoading(true);
       setError("");
       try {
-        const { data } = await api.get("/exams", { params: { filter } });
-        if (!cancelled) setExams(data.exams || []);
+        const list = await listExams(filter);
+        if (!cancelled) setExams(list);
       } catch (err) {
         if (!cancelled) {
           setError(getApiErrorMessage(err));
@@ -113,14 +110,18 @@ function ExamList() {
   // Ở bộ lọc "Đã lưu", thẻ vừa bỏ lưu được ẩn đi; lưu lỗi thì tự hiện lại
   const filtered = filter === "saved" ? exams.filter((item) => item.isSaved) : exams;
   const matches = matcher(query);
+  const subjects = subjectChoices(filtered.map((exam) => exam.subject));
+  const subjectKey = activeSubject(subject, subjects);
   const sortOptions = examSortOptions(filter);
   const sortKey = activeSort(sortOptions, sort);
   const rank = useRecentRank(loadRecentExams, sortKey === "recent");
   // Chưa biết thứ tự đã mở thì chưa vẽ lưới, tránh cuộn giấy nhảy chỗ ngay sau đó
   const ordering = loading || (sortKey === "recent" && !rank);
   const visibleExams = sortItems(
-    filtered.filter((exam) =>
-      matches(exam.title, exam.description, exam.grade, gradeLabel(exam.grade), ...authorFields(exam.user))
+    filtered.filter(
+      (exam) =>
+        matchesSubject(exam, subjectKey) &&
+        matches(exam.title, exam.description, exam.grade, gradeLabel(exam.grade), subjectLabel(exam.subject), ...authorFields(exam.user))
     ),
     sortKey,
     { rank }
@@ -152,6 +153,12 @@ function ExamList() {
           search={<LocalSearch onSearch={setQuery} placeholder={t("Tìm theo tên, khối lớp, mô tả, tác giả...")} />}
         >
           <LibraryFilterDropdown value={filter} onChange={setFilter} options={EXAM_FILTERS} />
+          <LibraryFilterDropdown
+            value={subjectKey}
+            onChange={setSubject}
+            options={subjectFilterOptions(subjects)}
+            prefix={t("Môn học:")}
+          />
           <SortDropdown value={sortKey} onChange={setSort} options={sortOptions} />
         </ListToolbar>
 
@@ -163,7 +170,10 @@ function ExamList() {
               {error}
             </p>
           ) : visibleExams.length === 0 && filtered.length > 0 ? (
-            <NoMatch query={query} />
+            <NoMatch
+              query={query}
+              message={query.trim() ? undefined : t("Chưa có bí kíp nào thuộc môn học này trong mục đang xem.")}
+            />
           ) : filtered.length === 0 ? (
             <div className="gg-empty px-6 py-16 text-center">
               <ScrollText className="mx-auto h-10 w-10 text-slate-300" />
@@ -181,19 +191,18 @@ function ExamList() {
             /* Chừa chỗ phía dưới cho cuộn ở hàng cuối trải ra */
             <ul className="grid grid-cols-1 gap-x-8 gap-y-6 pb-44 md:grid-cols-2 lg:grid-cols-3">
               {visibleExams.map((exam, index) => {
-                // Đề đã dự thi nhưng chủ đề không cho xem nữa: chỉ còn trang kết quả của mình
-                const resultsOnly = filter === "taken" && exam.canView === false;
+                // Đề đã dự thi nhưng chủ đề không cho xem nữa: không có menu "⋯" (trang chi tiết dẫn tới kết quả)
+                const restricted = exam.canView === false;
                 return (
                   <DragonScroll
                     key={exam.id}
                     tourId={index === 0 ? "scroll-first" : undefined}
                     exam={exam}
                     index={index}
-                    resultsOnly={resultsOnly}
                     opening={opening}
                     onOpen={openExam}
                     renderMenu={
-                      resultsOnly
+                      restricted
                         ? null
                         : (onOpenChange) => (
                             <ResourceActionDropdown

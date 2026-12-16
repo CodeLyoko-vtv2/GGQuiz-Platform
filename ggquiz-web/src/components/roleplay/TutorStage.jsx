@@ -10,7 +10,7 @@ const STATUS = {
   idle: msg("Đến lượt bạn"),
 };
 
-/** Trợ thủ trong cuộc gọi: hình, vòng sóng khi nói hay nghe, trạng thái và tiến độ. */
+/** Siêu thú trong cuộc gọi: hình, vòng sóng khi nói hay nghe, trạng thái và tiến độ. */
 function TutorStage({ companion, status, scenario, session, usedCount }) {
   const art = companion ? companionArt(companion) : "bat";
   const turns = Math.min(session.spoken, session.targetTurns);
@@ -20,6 +20,7 @@ function TutorStage({ companion, status, scenario, session, usedCount }) {
         <SoundWave active={status === "speaking" || status === "listening"} />
         <CompanionArt
           art={art}
+          species={companion?.fusedFrom}
           state={status === "thinking" ? "busy" : status === "speaking" ? "tap" : "idle"}
           open={status === "speaking"}
           className="gg-rp-figure__art"

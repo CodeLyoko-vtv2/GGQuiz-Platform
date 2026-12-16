@@ -1,10 +1,10 @@
-/* Trợ thủ linh thú: hình, nút nổi trên cổ thư, popup quản lý và hiệu ứng. */
+/* Siêu thú hộ mệnh: hình, nút nổi trên cổ thư, popup quản lý và hiệu ứng. */
 .gg-companion {
   position: relative;
   display: inline-block;
 }
 
-/* Thân trợ thủ: cấp càng cao càng to (--pet-scale do CompanionArt đặt), neo ở chân */
+/* Thân Siêu thú: cấp càng cao càng to (--pet-scale do CompanionArt đặt), neo ở chân */
 .gg-companion__body {
   position: relative;
   display: block;
@@ -97,40 +97,152 @@
   filter: drop-shadow(0 0 6px var(--gg-rig-core)) drop-shadow(0 0 14px color-mix(in srgb, var(--gg-rig-core) 60%, transparent));
 }
 
-/* —— Rig SVG —— */
+/* —— Rig SVG (components/companion/mecha/MechaRig.jsx) —— */
 .gg-rig { display: block; overflow: visible; }
 /* Chỉ các bộ phận có tên: nhóm lật gương (transform="translate(240 0) scale(-1 1)") phải giữ gốc toạ độ của SVG */
 .gg-rig g[class] { transform-box: fill-box; }
-.gg-rig__bob { animation: gg-hover-mech 2.4s steps(12) infinite; transform-origin: 50% 100%; }
-.gg-rig__armor { fill: var(--gg-rig-armor); stroke: var(--gg-rig-edge); stroke-width: 2.5; stroke-linejoin: round; }
-.gg-rig__trim { fill: none; stroke: var(--gg-rig-trim); stroke-width: 2.5; stroke-linecap: round; }
-.gg-rig__panel { fill: none; stroke: var(--gg-rig-edge); stroke-width: 1.6; opacity: 0.7; }
-.gg-rig__stud,
-.gg-rig__joint { fill: var(--gg-rig-trim); }
-.gg-rig__plate { fill: var(--gg-rig-plate); stroke: var(--gg-rig-edge); stroke-width: 2; stroke-linejoin: round; }
-.gg-rig__leg { fill: none; stroke: var(--gg-rig-leg); stroke-width: 5; stroke-linejoin: miter; stroke-linecap: square; }
-.gg-rig__eye { fill: var(--gg-rig-eye); filter: drop-shadow(0 0 3px var(--gg-rig-eye)); }
-.gg-rig__core { fill: var(--gg-rig-core); stroke: var(--gg-rig-trim); stroke-width: 2; animation: gg-core-blink 1.1s ease-in-out infinite; transform-origin: center; }
-.gg-rig__spark { fill: none; stroke: var(--gg-rig-core); stroke-width: 1.6; stroke-dasharray: 8 40; animation: gg-bolt 0.9s linear infinite; }
-.gg-rig__membrane { fill: var(--gg-rig-membrane); stroke: var(--gg-rig-trim); stroke-width: 1; }
-.gg-rig__vein { fill: none; stroke: var(--gg-rig-trim); stroke-width: 0.8; opacity: 0.6; }
 
-/* Cánh màng nằm gọn dưới giáp, chỉ bung ra khi mở */
-.gg-rig__wing { opacity: 0; transform: scale(0.4); transition: opacity 0.25s, transform 0.35s cubic-bezier(0.3, 1.5, 0.5, 1); }
-.gg-rig__wing--l { transform-origin: 100% 60%; }
-.gg-rig__wing--r { transform-origin: 0% 60%; }
+/* Chất liệu: màu của loài + lớp ánh kim chung (--rig-sheen do MechaRig đặt) + viền tối tạo khối */
+.gg-rig__armor,
+.gg-rig__accent,
+.gg-rig__metal,
+.gg-rig__plate,
+.gg-rig__gem { stroke: var(--gg-rig-edge); stroke-width: 2; stroke-linejoin: round; }
+.gg-rig__armor { fill: var(--gg-rig-armor); stroke-width: 2.4; }
+.gg-rig__accent { fill: var(--gg-rig-accent, var(--gg-rig-trim)); }
+.gg-rig__metal { fill: var(--gg-rig-metal, #3b4250); }
+.gg-rig__plate { fill: var(--gg-rig-plate); }
+.gg-rig__gem { fill: var(--gg-rig-gem, var(--gg-rig-core)); stroke: var(--gg-rig-trim); filter: drop-shadow(0 0 3px var(--gg-rig-gem, var(--gg-rig-core))); animation: gg-gem-glint 3.2s ease-in-out infinite; }
+.gg-rig__sheen { fill: var(--rig-sheen); stroke: none; pointer-events: none; }
+.gg-rig__shade { fill: var(--gg-rig-edge); opacity: 0.45; }
+.gg-rig__trim { fill: none; stroke: var(--gg-rig-trim); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.gg-rig__vein { fill: none; stroke: var(--gg-rig-trim); stroke-width: 0.9; opacity: 0.65; stroke-linecap: round; }
+.gg-rig__panel { fill: none; stroke: var(--gg-rig-edge); stroke-width: 1.5; opacity: 0.7; stroke-linecap: round; }
+.gg-rig__bone { fill: none; stroke: var(--gg-rig-metal, #3b4250); stroke-width: 3.4; stroke-linecap: round; }
+.gg-rig__stud { fill: var(--gg-rig-trim); stroke: var(--gg-rig-edge); stroke-width: 0.8; }
+.gg-rig__membrane { fill: var(--gg-rig-membrane); stroke: var(--gg-rig-trim); stroke-width: 1; }
+.gg-rig__glow { fill: var(--gg-rig-eye); filter: drop-shadow(0 0 2px var(--gg-rig-eye)); }
+.gg-rig__core { fill: var(--gg-rig-core); stroke: var(--gg-rig-trim); stroke-width: 1.8; filter: drop-shadow(0 0 4px var(--gg-rig-core)); animation: gg-core-blink 1.6s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
+.gg-rig__spark { fill: none; stroke: var(--gg-rig-core); stroke-width: 1.6; stroke-linecap: round; stroke-dasharray: 8 40; animation: gg-bolt 0.9s linear infinite; }
+[data-style="fantasy"] .gg-rig__spark { stroke: var(--gg-rig-trim); filter: drop-shadow(0 0 2px var(--gg-rig-trim)); }
+
+/* Mắt thấu kính đồng tâm: hốc tối, tròng màu loài, bóng cầu, vành, mống xoay, đồng tử, ánh */
+.gg-rig__lens { filter: drop-shadow(0 0 3px var(--gg-rig-eye)); transform-origin: center; animation: gg-lens-blink 5.2s ease-in-out infinite; }
+.gg-rig__socket { fill: var(--gg-rig-edge); stroke: var(--gg-rig-trim); stroke-width: 0.9; }
+.gg-rig__eye { fill: var(--gg-rig-eye); }
+.gg-rig__lensshade { fill: var(--rig-lens); }
+.gg-rig__ring { fill: none; stroke: color-mix(in srgb, var(--gg-rig-eye) 45%, #000); opacity: 0.8; }
+.gg-rig__iris { fill: none; stroke: color-mix(in srgb, var(--gg-rig-eye) 55%, #fff); opacity: 0.9; transform-box: fill-box; transform-origin: center; animation: gg-iris-spin 7s linear infinite; }
+.gg-rig__pupil { fill: color-mix(in srgb, var(--gg-rig-eye) 30%, #000); }
+.gg-rig__glint { fill: #fff; opacity: 0.85; }
+
+/* Nhịp sống: cả thân lơ lửng, ngực thở, hai cánh vỗ chậm quanh khớp vai */
+.gg-rig__bob { animation: gg-rig-hover 3.4s ease-in-out infinite; transform-origin: 50% 100%; }
+.gg-rig__thorax { transform-origin: 50% 100%; animation: gg-rig-breathe 3.4s ease-in-out infinite; }
+.gg-rig__wing { transition: transform 0.35s cubic-bezier(0.3, 1.5, 0.5, 1); animation: gg-rig-beat 3.4s ease-in-out infinite; }
+.gg-rig__wing--l { transform-origin: 100% 45%; --beat: -5deg; }
+.gg-rig__wing--r { transform-origin: 0% 45%; --beat: 5deg; }
+
+/* Cast Off: giáp vai lật ra, cánh dang rộng và rung nhanh, sừng / mào tích điện */
 .gg-rig__shell { transition: transform 0.35s cubic-bezier(0.3, 1.5, 0.5, 1); }
 .gg-rig__shell--l { transform-origin: 100% 0%; }
 .gg-rig__shell--r { transform-origin: 0% 0%; }
-.gg-rig[data-open] .gg-rig__shell--l { transform: rotate(24deg) translate(-4px, -2px); }
-.gg-rig[data-open] .gg-rig__shell--r { transform: rotate(-24deg) translate(4px, -2px); }
-.gg-rig[data-open] .gg-rig__wing { opacity: 1; transform: none; animation: gg-rig-buzz 0.09s linear infinite alternate; }
+.gg-rig[data-open] .gg-rig__shell--l { transform: rotate(18deg) translate(-4px, -2px); }
+.gg-rig[data-open] .gg-rig__shell--r { transform: rotate(-18deg) translate(4px, -2px); }
+.gg-rig[data-open] .gg-rig__wing { animation: gg-rig-flex 0.12s linear infinite alternate; }
+.gg-rig[data-open] .gg-rig__wing--l { --beat: -9deg; }
+.gg-rig[data-open] .gg-rig__wing--r { --beat: 9deg; }
 .gg-rig[data-open] .gg-rig__horn { filter: drop-shadow(0 0 4px var(--gg-rig-core)); }
 
-/* Hợp thể: cánh dơi phía sau, giáp trùng làm thân */
+/* —— Bảng màu từng loài cơ giáp (data-sp trên rig và trên từng bộ phận, nên hợp thể giữ màu loài góp) ——
+   --sp-* là màu gốc của loài; các bậc sao bên dưới pha màu bậc vào màu gốc thay vì thay hẳn,
+   để sư tử vẫn ra sư tử, cọp trắng vẫn trắng khi lên sao. */
+.gg-rig [data-sp],
+.gg-rig[data-sp] {
+  --gg-rig-armor: var(--sp-armor);
+  --gg-rig-edge: var(--sp-edge);
+  --gg-rig-trim: var(--sp-trim);
+  --gg-rig-plate: var(--sp-plate);
+  --gg-rig-metal: var(--sp-metal);
+  --gg-rig-accent: var(--sp-accent);
+  --gg-rig-leg: var(--sp-metal);
+  --gg-rig-eye: var(--sp-eye);
+  --gg-rig-core: var(--sp-core);
+  --gg-rig-gem: var(--sp-gem, var(--sp-core));
+}
+/* Bọ cánh cứng: đỏ thẫm, thép xám súng, viền bạc, mắt kép xanh ngọc */
+/* Huyết Dơi Hầu Cận khi lắp vào Siêu Robot Gattai (BatMascot có màu riêng ở assistantScroll.css) */
+[data-sp="huyet-doi"] {
+  --sp-armor: #2b2233; --sp-edge: #0b0710; --sp-trim: #e0b13a; --sp-plate: #c8102e;
+  --sp-metal: #3a3346; --sp-accent: #c8102e; --sp-eye: #ff3b4e; --sp-core: #ff3b4e;
+  --gg-rig-membrane: color-mix(in srgb, #c8102e 45%, transparent);
+}
+[data-sp="thanh-giap"] {
+  --sp-armor: #b3122a; --sp-edge: #3a0710; --sp-trim: #d9dee6; --sp-plate: #c7ced8;
+  --sp-metal: #3b4250; --sp-accent: #f2c14e; --sp-eye: #18e0b8; --sp-core: #18e0b8;
+}
+[data-style="fantasy"] [data-sp="thanh-giap"] {
+  --sp-armor: #8e1d2c; --sp-edge: #2a0b12; --sp-trim: #f0c766; --sp-plate: #efe3c4;
+  --sp-metal: #3a3346; --sp-eye: #9b7bff; --sp-core: #ff3b4e;
+}
+/* Sư tử: đỏ son, bờm vàng, pháo thép */
+[data-sp="su-tu"] {
+  --sp-armor: #c8202f; --sp-edge: #3d070d; --sp-trim: #ffd257; --sp-plate: #ffe6a3;
+  --sp-metal: #454b57; --sp-accent: #f4b41a; --sp-eye: #57f287; --sp-core: #ff8a1f;
+}
+/* Cá mập: xanh biển sâu, bụng bạc, mắt đỏ */
+[data-sp="ca-map"] {
+  --sp-armor: #1f5fbf; --sp-edge: #06173a; --sp-trim: #bfe9ff; --sp-plate: #e8eef5;
+  --sp-metal: #2a3446; --sp-accent: #c7d3e0; --sp-eye: #ff3b4e; --sp-core: #3ee0ff;
+}
+/* Đại bàng: vàng kim, lông thép bạc */
+[data-sp="dai-bang"] {
+  --sp-armor: #d4a017; --sp-edge: #4a3305; --sp-trim: #fff3c4; --sp-plate: #f5e7b0;
+  --sp-metal: #5b6370; --sp-accent: #d0d7e2; --sp-eye: #ff5a36; --sp-core: #fff07a;
+}
+/* Bò tót: đen tuyền, sừng và móng vàng */
+[data-sp="bo-tot"] {
+  --sp-armor: #24262c; --sp-edge: #000; --sp-trim: #e0b13a; --sp-plate: #c9a24a;
+  --sp-metal: #3f434c; --sp-accent: #e0b13a; --sp-eye: #ffb02e; --sp-core: #ffcf4a;
+}
+/* Huyết Dơi Bá Tước: đỏ thẫm kim loại, khung đen obsidian, viền vàng, mắt hổ phách, ngọc lục bảo */
+[data-sp="ba-tuoc"] {
+  --sp-armor: #a3122a; --sp-edge: #14060a; --sp-trim: #f2c14e; --sp-plate: #dfe4ec;
+  --sp-metal: #1a1620; --sp-accent: #f2c14e; --sp-eye: #ffc928; --sp-core: #1fd18b; --sp-gem: #1fd18b;
+}
+/* Cọp trắng: trắng ngà, vằn đen, mắt băng */
+[data-sp="cop-trang"] {
+  --sp-armor: #eef1f5; --sp-edge: #1b1e25; --sp-trim: #5ad1ff; --sp-plate: #ffffff;
+  --sp-metal: #2b2f38; --sp-accent: #15171c; --sp-eye: #5ad1ff; --sp-core: #5ad1ff;
+}
+.gg-companion[data-tier="argent"] .gg-rig [data-sp],
+.gg-companion[data-tier="argent"] .gg-rig[data-sp] {
+  --gg-rig-armor: color-mix(in srgb, var(--sp-armor) 55%, #7f9cc4);
+  --gg-rig-trim: #e6edf7;
+  --gg-rig-metal: color-mix(in srgb, var(--sp-metal) 60%, #8aa0bd);
+  --gg-rig-core: #7dd3fc;
+  --gg-rig-eye: #7dd3fc;
+}
+.gg-companion[data-tier="royal"] .gg-rig [data-sp],
+.gg-companion[data-tier="royal"] .gg-rig[data-sp] {
+  --gg-rig-armor: color-mix(in srgb, var(--sp-armor) 50%, #6b2fa0);
+  --gg-rig-trim: #ffd76a;
+  --gg-rig-accent: #ffd76a;
+  --gg-rig-core: #ffd76a;
+  --gg-rig-eye: #ffb547;
+}
+.gg-companion[data-tier="mythic"] .gg-rig [data-sp],
+.gg-companion[data-tier="mythic"] .gg-rig[data-sp] {
+  --gg-rig-armor: color-mix(in srgb, var(--sp-armor) 65%, #101826);
+  --gg-rig-edge: #000;
+  --gg-rig-trim: #fff;
+  --gg-rig-core: #fff;
+  --gg-rig-eye: #fff;
+}
+/* Hợp thể có Huyết Dơi Hầu Cận: đôi cánh dơi (cùng khung 240×128) dang rộng phía sau thân cơ giáp */
 .gg-companion__wings {
   position: absolute;
-  inset: -4% -16% 26% -16%;
+  inset: -10% -12% 14% -12%;
   opacity: 0.92;
 }
 .gg-companion--beast .gg-companion__core { position: relative; filter: drop-shadow(0 0 6px var(--gg-rig-trim)); }
@@ -146,22 +258,28 @@
 .gg-acc-slot[data-acc="acc_crown"] { top: -14%; width: 22%; }
 .gg-acc-slot[data-acc="acc_halo"] { top: -18%; width: 30%; animation: gg-halo-float 2.4s ease-in-out infinite; }
 .gg-acc-slot[data-acc="acc_scarf"] { top: 46%; width: 30%; }
-.gg-companion--beetle .gg-acc-slot[data-acc="acc_scarf"],
-.gg-companion--beast .gg-acc-slot[data-acc="acc_scarf"] { top: 30%; }
+/* Cơ giáp cùng khung 240×128 với dơi nhưng cổ thấp hơn (dưới hàm, trên ngực) */
+.gg-companion--mecha .gg-acc-slot[data-acc="acc_scarf"],
+.gg-companion--beast .gg-acc-slot[data-acc="acc_scarf"] { top: 52%; }
 .gg-acc { display: block; width: 100%; height: auto; overflow: visible; }
 .gg-acc__tail { transform-box: fill-box; transform-origin: 0 0; animation: gg-scarf 0.8s ease-in-out infinite alternate; }
 
-@keyframes gg-hover-mech { 50% { transform: translateY(-5px); } }
+@keyframes gg-rig-hover { 50% { transform: translateY(-3px); } }
+@keyframes gg-rig-breathe { 50% { transform: scale(1.025, 1.04); } }
+@keyframes gg-rig-beat { 50% { transform: rotate(var(--beat, 0deg)); } }
+@keyframes gg-rig-flex { from { transform: rotate(var(--beat, 0deg)); } to { transform: rotate(calc(var(--beat, 0deg) * 1.6)) scaleY(0.94); } }
+@keyframes gg-lens-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.12); } }
+@keyframes gg-iris-spin { to { transform: rotate(360deg); } }
+@keyframes gg-gem-glint { 50% { filter: drop-shadow(0 0 7px var(--gg-rig-gem, var(--gg-rig-core))) brightness(1.35); } }
 @keyframes gg-core-blink { 50% { opacity: 0.35; transform: scale(0.8); } }
 @keyframes gg-bolt { from { stroke-dashoffset: 48; } to { stroke-dashoffset: 0; } }
-@keyframes gg-rig-buzz { to { transform: scaleY(0.82); } }
 @keyframes gg-prism { to { filter: hue-rotate(360deg) drop-shadow(0 0 6px #fff); } from { filter: hue-rotate(0deg) drop-shadow(0 0 6px #fff); } }
 @keyframes gg-aura-spin { to { rotate: 360deg; } }
 @keyframes gg-aura-pulse { 50% { opacity: 0.55; } }
 @keyframes gg-halo-float { 50% { transform: translate(-50%, -4px); } }
 @keyframes gg-scarf { to { transform: rotate(-10deg); } }
 
-/* ---------- Nút nổi: trợ thủ đứng trên cổ thư ---------- */
+/* ---------- Nút nổi: Siêu thú đứng trên cổ thư (bộ khung trò chuyện tại chỗ ở mangaBubble.css) ---------- */
 .gg-launcher__pet {
   position: relative;
   z-index: 1;
@@ -209,7 +327,7 @@
   .gg-launcher__tome { width: 74px; }
 }
 
-/* Tia điện đỏ từ giáp trùng đánh xuống cổ thư */
+/* Tia điện đỏ từ Siêu thú cơ giáp đánh xuống cổ thư */
 .gg-launcher__arc {
   position: absolute;
   z-index: 2;
@@ -230,31 +348,6 @@
   60%, 68% { opacity: 1; }
   74% { opacity: 0.2; }
   80% { opacity: 1; }
-}
-
-/* Bấm vào: trợ thủ quắp cổ thư bay vào khung trò chuyện */
-.gg-launcher[data-leaving] .gg-launcher__pet,
-.gg-launcher[data-leaving] .gg-launcher__tome {
-  animation: gg-takeoff 0.65s cubic-bezier(0.5, -0.2, 0.7, 1) forwards;
-}
-
-.gg-launcher[data-leaving]:not([data-art="bat"]) .gg-launcher__pet,
-.gg-launcher[data-leaving]:not([data-art="bat"]) .gg-launcher__tome {
-  animation-name: gg-clockup;
-}
-
-@keyframes gg-takeoff {
-  35% { transform: translateY(-1.5rem); }
-  100% { opacity: 0; transform: translate(-40vw, -45vh) scale(0.55) rotate(-10deg); }
-}
-
-@keyframes gg-clockup {
-  40% { filter: drop-shadow(14px 8px 0 rgb(255 60 60 / 0.55)); transform: translateY(-1rem) scale(1.1); }
-  100% {
-    opacity: 0;
-    filter: drop-shadow(60px 45px 2px rgb(255 60 60 / 0.6)) blur(2px);
-    transform: translate(-45vw, -50vh) scale(0.6);
-  }
 }
 
 /* ---------- Popup quản lý ---------- */
@@ -405,7 +498,9 @@
 }
 @keyframes gg-burst-flash { 0% { opacity: 0; transform: scale(0.2); } 55% { opacity: 1; } 100% { opacity: 0; transform: scale(1.5); } }
 
-/* Dung hợp kiểu Gattai (components/companion/GattaiShow.jsx, tổng 3.4s) */
+/* Hợp thể Gattai 5 vị trí (components/companion/GattaiShow.jsx, tổng 4.2s = GATTAI_MS).
+   5 Siêu thú hiện ở 5 hướng, lần lượt lao vào khớp nối (chân phải 0.9s, chân trái 1.2s, tay phải 1.55s,
+   tay trái 1.85s, đầu 2.25s), Siêu Robot bừng sáng ở 2.7s rồi hiện tên. */
 .gg-gattai {
   position: absolute;
   inset: 0;
@@ -419,72 +514,170 @@
 .gg-gattai > span { position: absolute; }
 .gg-gattai__grid {
   inset: 0;
-  background:
-    linear-gradient(transparent 49%, color-mix(in srgb, var(--gg-accent) 35%, transparent) 50%, transparent 51%) 0 0 / 100% 2rem,
-    linear-gradient(90deg, transparent 49%, color-mix(in srgb, var(--gg-accent) 35%, transparent) 50%, transparent 51%) 0 0 / 2rem 100%;
-  opacity: 0.25;
-  animation: gg-gattai-grid 3.4s linear forwards;
-}
-
-/* 1. Nguyên liệu tụ về giữa (0–1.2s), bộ phận bung ra khỏi thân (0.4–1.1s) */
-.gg-gattai__part { animation: gg-gattai-gather 1.2s cubic-bezier(0.6, 0, 0.8, 0.5) forwards; }
-.gg-gattai__part .gg-rig__shell--l,
-.gg-gattai__part .gg-bat__wing--left { animation: gg-detach-l 0.6s 0.4s ease-in forwards; }
-.gg-gattai__part .gg-rig__shell--r,
-.gg-gattai__part .gg-bat__wing--right { animation: gg-detach-r 0.6s 0.4s ease-in forwards; }
-.gg-gattai__part .gg-rig__horn,
-.gg-gattai__part .gg-rig__head { animation: gg-detach-up 0.6s 0.5s ease-in forwards; }
-.gg-gattai__part .gg-rig__legs { animation: gg-detach-down 0.6s 0.5s ease-in forwards; }
-
-/* 2. Cột sáng dẫn đường */
-.gg-gattai__beam {
-  top: 0;
-  bottom: 0;
-  width: 7rem;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--gg-rig-core) 55%, transparent), transparent);
   opacity: 0;
-  animation: gg-gattai-beam 2.2s 1s ease-out forwards;
+  background:
+    repeating-linear-gradient(0deg, rgb(120 220 255 / 0.18) 0 1px, transparent 1px 22px),
+    repeating-linear-gradient(90deg, rgb(120 220 255 / 0.18) 0 1px, transparent 1px 22px);
+  animation: gg-gattai-grid 4.2s linear forwards;
 }
-
-/* 3. Ráp linh thú mới: từng bộ phận bay vào theo thứ tự */
-.gg-gattai__result { opacity: 0; animation: gg-gattai-show 0.01s 1.15s forwards; }
-.gg-gattai__result .gg-companion__wings { animation: gg-dock-wings 0.5s 1.2s cubic-bezier(0.2, 1.3, 0.5, 1) both; }
-.gg-gattai__result .gg-rig__legs { animation: gg-dock-down 0.4s 1.3s cubic-bezier(0.2, 1.3, 0.5, 1) both; }
-.gg-gattai__result .gg-rig__shell--l { animation: gg-dock-l 0.4s 1.4s cubic-bezier(0.2, 1.4, 0.5, 1) both; }
-.gg-gattai__result .gg-rig__shell--r { animation: gg-dock-r 0.4s 1.65s cubic-bezier(0.2, 1.4, 0.5, 1) both; }
-.gg-gattai__result .gg-rig__thorax { animation: gg-dock-up 0.4s 1.9s cubic-bezier(0.2, 1.4, 0.5, 1) both; }
-.gg-gattai__result .gg-rig__head { animation: gg-dock-up 0.35s 2.05s cubic-bezier(0.2, 1.4, 0.5, 1) both; }
-.gg-gattai__result .gg-rig__horn { animation: gg-dock-horn 0.45s 2.15s cubic-bezier(0.2, 1.5, 0.5, 1) both; }
-.gg-gattai__result .gg-companion { animation: gg-gattai-pose 0.6s 2.6s ease-out both; }
-
-/* 4. Lóe sáng hoàn tất */
+.gg-gattai__part {
+  --dx: 0px;
+  --dy: 0px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  opacity: 0;
+  animation:
+    gg-gattai-enter 0.5s ease-out forwards,
+    gg-gattai-launch 0.45s var(--dock) cubic-bezier(0.6, 0, 0.9, 0.4) forwards;
+}
+.gg-gattai__part[data-slot="head"] { --dx: 0px; --dy: -42%; --dock: 1.85s; }
+.gg-gattai__part[data-slot="rightArm"] { --dx: -150%; --dy: -8%; --dock: 1.15s; }
+.gg-gattai__part[data-slot="leftArm"] { --dx: 150%; --dy: -8%; --dock: 1.45s; }
+.gg-gattai__part[data-slot="rightLeg"] { --dx: -105%; --dy: 34%; --dock: 0.5s; }
+.gg-gattai__part[data-slot="leftLeg"] { --dx: 105%; --dy: 34%; --dock: 0.8s; }
+.gg-gattai__part {
+  transform: translate(var(--dx), calc(var(--dy) * 3));
+  filter: drop-shadow(0 0 10px rgb(120 220 255 / 0.8));
+}
+.gg-gattai__tag {
+  margin-top: -0.25rem;
+  border: 1px solid rgb(120 220 255 / 0.6);
+  background: rgb(7 11 23 / 0.8);
+  padding: 0 0.4rem;
+  color: #bfefff;
+  font-family: var(--gg-font-mono);
+  font-size: 0.625rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+/* Tia năng lượng nối mỗi Siêu thú với khớp của nó trước khi lao vào */
+.gg-gattai__beam {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  width: 3px;
+  height: 120%;
+  opacity: 0;
+  background: linear-gradient(transparent, #7fe7ff, #fff, #7fe7ff, transparent);
+  box-shadow: 0 0 12px #7fe7ff;
+  transform-origin: top center;
+  animation: gg-gattai-beam 0.5s calc(var(--dock) - 0.3s) ease-out forwards;
+}
+.gg-gattai__result { opacity: 0; animation: gg-gattai-show 0.01s 0.5s forwards; }
+/* Thân (khung chỉ huy) hiện trước, các bộ phận khớp vào theo đúng mốc của từng Siêu thú */
+.gg-gattai__result .gg-gr__torso { animation: gg-gattai-core 0.6s 0.4s ease-out both; }
+.gg-gattai__result .gg-gr__wings { animation: gg-dock-wings 0.5s 2.3s cubic-bezier(0.2, 1.3, 0.5, 1) both; }
+.gg-gattai__result .gg-gr__leg--r { animation: gg-dock-from 0.35s 0.9s cubic-bezier(0.2, 1.4, 0.5, 1) both; --from: -90px, 60px; }
+.gg-gattai__result .gg-gr__leg--l { animation: gg-dock-from 0.35s 1.2s cubic-bezier(0.2, 1.4, 0.5, 1) both; --from: 90px, 60px; }
+.gg-gattai__result .gg-gr__arm--r { animation: gg-dock-from 0.35s 1.55s cubic-bezier(0.2, 1.4, 0.5, 1) both; --from: -130px, 0px; }
+.gg-gattai__result .gg-gr__arm--l { animation: gg-dock-from 0.35s 1.85s cubic-bezier(0.2, 1.4, 0.5, 1) both; --from: 130px, 0px; }
+.gg-gattai__result .gg-gr__head { animation: gg-dock-from 0.4s 2.25s cubic-bezier(0.2, 1.5, 0.5, 1) both; --from: 0px, -110px; }
+.gg-gattai__result .gg-companion { animation: gg-gattai-pose 0.7s 2.7s ease-out both; }
 .gg-gattai__flash {
   inset: 0;
-  background: radial-gradient(circle, #fff 0 30%, color-mix(in srgb, var(--gg-rig-core) 60%, transparent) 55%, transparent 75%);
   opacity: 0;
-  animation: gg-gattai-flash 0.8s 2.55s ease-out forwards;
+  background: radial-gradient(circle at 50% 50%, #fff, rgb(127 231 255 / 0.6) 30%, transparent 65%);
+  animation: gg-gattai-flash 0.8s 2.65s ease-out forwards;
 }
-
-@keyframes gg-gattai-grid { 60% { opacity: 0.45; } 100% { opacity: 0.1; } }
-@keyframes gg-gattai-gather {
-  from { transform: rotate(var(--angle)) translateY(-6.5rem) rotate(calc(-1 * var(--angle))); }
-  70% { opacity: 1; transform: rotate(calc(var(--angle) + 180deg)) translateY(-2rem) rotate(calc(-1 * var(--angle) - 180deg)) scale(0.8); }
-  to { opacity: 0; transform: rotate(calc(var(--angle) + 360deg)) translateY(0) rotate(calc(-1 * var(--angle) - 360deg)) scale(0.3); }
+.gg-gattai__title {
+  bottom: 6%;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  opacity: 0;
+  color: #fff;
+  font-family: var(--gg-font-display);
+  font-size: clamp(1rem, 3vw, 1.5rem);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-shadow: 0 0 14px rgb(127 231 255 / 0.9), 0 2px 0 #000;
+  animation: gg-gattai-title 0.6s 2.9s cubic-bezier(0.2, 1.4, 0.5, 1) forwards;
 }
-@keyframes gg-detach-l { to { transform: translate(-40px, -14px) rotate(-35deg); opacity: 0.4; } }
-@keyframes gg-detach-r { to { transform: translate(40px, -14px) rotate(35deg); opacity: 0.4; } }
-@keyframes gg-detach-up { to { transform: translateY(-40px); opacity: 0.4; } }
-@keyframes gg-detach-down { to { transform: translateY(40px); opacity: 0.4; } }
-@keyframes gg-gattai-beam { 15% { opacity: 1; } 100% { opacity: 0; transform: scaleX(2.5); } }
+.gg-gattai__title small {
+  color: #ffd34d;
+  font-size: 0.7em;
+  letter-spacing: 0.3em;
+}
+@keyframes gg-gattai-grid { 15% { opacity: 0.5; } 70% { opacity: 0.45; } 100% { opacity: 0.12; } }
+@keyframes gg-gattai-enter { from { opacity: 0; scale: 0.4; } to { opacity: 1; scale: 1; } }
+@keyframes gg-gattai-launch { to { opacity: 0; transform: translate(0, 0) scale(0.35); } }
+@keyframes gg-gattai-beam { 20% { opacity: 1; } 100% { opacity: 0; transform: scaleX(3); } }
 @keyframes gg-gattai-show { to { opacity: 1; } }
+@keyframes gg-gattai-core { from { opacity: 0; transform: scale(0.6); } }
 @keyframes gg-dock-wings { from { opacity: 0; transform: translateY(-70%) scale(1.5); } }
-@keyframes gg-dock-down { from { opacity: 0; transform: translateY(90px); } }
-@keyframes gg-dock-up { from { opacity: 0; transform: translateY(-90px); } }
-@keyframes gg-dock-l { from { opacity: 0; transform: translate(-120px, 10px) rotate(-40deg); } }
-@keyframes gg-dock-r { from { opacity: 0; transform: translate(120px, 10px) rotate(40deg); } }
-@keyframes gg-dock-horn { from { opacity: 0; transform: translateY(-120px) rotate(-90deg); } }
-@keyframes gg-gattai-pose { 40% { transform: scale(1.12); filter: drop-shadow(0 0 18px #fff); } 100% { transform: scale(1); } }
+@keyframes gg-dock-from { from { opacity: 0; transform: translate(var(--from)) rotate(-20deg); } }
+@keyframes gg-gattai-pose { 40% { transform: scale(1.14); filter: drop-shadow(0 0 18px #fff); } 100% { transform: scale(1); } }
 @keyframes gg-gattai-flash { 30% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes gg-gattai-title { from { opacity: 0; transform: scale(2.2); } to { opacity: 1; transform: scale(1); } }
+
+/* Siêu Robot hợp thể (components/companion/gattai/GattaiRobot.jsx) */
+.gg-gr__part,
+.gg-gr__torso,
+.gg-gr__wings { transform-box: fill-box; transform-origin: center; }
+.gg-gr__wings { opacity: 0.9; }
+.gg-gr__socket { fill: none; stroke: var(--gg-muted); stroke-dasharray: 3 3; opacity: 0.55; }
+.gg-gr__socket path,
+.gg-gr__socket .gg-rig__metal { fill: transparent !important; stroke: var(--gg-muted); stroke-dasharray: 3 3; }
+.gg-gr__socket .gg-rig__sheen,
+.gg-gr__socket .gg-rig__trim,
+.gg-gr__socket .gg-rig__panel { display: none; }
+.gg-companion--gattai .gg-companion__body { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--gg-accent) 50%, transparent)); }
+.gg-companion--gattai .gg-acc-slot[data-acc="acc_crown"] { top: -16%; width: 16%; }
+.gg-companion--gattai .gg-acc-slot[data-acc="acc_halo"] { top: -20%; width: 22%; }
+.gg-companion--gattai .gg-acc-slot[data-acc="acc_scarf"] { top: 32%; width: 22%; }
+
+/* Bảng lắp ráp Gattai (components/companion/gattai/GattaiTab.jsx) */
+.gg-gattai-bay {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border: 1px solid var(--gg-border);
+  border-radius: var(--gg-radius);
+  background:
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--gg-accent) 10%, transparent) 0 1px, transparent 1px 18px),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--gg-accent) 10%, transparent) 0 1px, transparent 1px 18px),
+    var(--gg-panel);
+  padding: 0.5rem;
+}
+.gg-gattai-bay__robot { width: 100%; max-width: 22rem; height: auto; aspect-ratio: 240 / 128; }
+.gg-gattai-bay__name {
+  margin-top: 0.25rem;
+  color: var(--gg-text);
+  font-family: var(--gg-font-display);
+  font-size: 1.05rem;
+  font-weight: 800;
+  text-align: center;
+}
+.gg-gattai-slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.4rem; }
+@media (max-width: 30rem) { .gg-gattai-slots { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.gg-gattai-slot { position: relative; display: flex; min-width: 0; flex-direction: column; align-items: center; gap: 0.1rem; border: 1px dashed var(--gg-border); border-radius: var(--gg-radius); padding: 0.35rem; text-align: center; }
+.gg-gattai-slot[data-filled] { border-style: solid; border-color: color-mix(in srgb, var(--gg-accent) 55%, var(--gg-border)); }
+.gg-gattai-slot__pick { display: flex; width: 100%; min-width: 0; flex-direction: column; align-items: center; gap: 0.1rem; }
+.gg-gattai-slot:has(.gg-gattai-slot__pick[aria-pressed="true"]) { border-color: var(--gg-accent); box-shadow: inset 0 0 0 1px var(--gg-accent); }
+.gg-gattai-slot__label { color: var(--gg-accent-text); font-family: var(--gg-font-display); font-size: 0.7rem; font-weight: 800; text-transform: uppercase; }
+.gg-gattai-slot__clear { position: absolute; top: 0.15rem; right: 0.15rem; border-radius: 9999px; padding: 0.15rem; color: var(--gg-muted); }
+.gg-gattai-slot__clear:hover { color: var(--gg-danger-text); }
+.gg-fuse-pick__slot {
+  position: absolute;
+  top: 0.2rem;
+  left: 0.2rem;
+  background: var(--gg-accent);
+  padding: 0 0.3rem;
+  color: var(--gg-on-accent);
+  font-size: 0.6rem;
+  font-weight: 800;
+}
+.gg-gattai-perks { display: grid; gap: 0.2rem; font-size: 0.8rem; color: var(--gg-text); }
+.gg-gattai-perks li { display: flex; gap: 0.4rem; }
+.gg-gattai-perks li::before { content: "◆"; color: var(--gg-accent-text); font-size: 0.65rem; line-height: 1.6; }
+.gg-gattai-confirm { display: grid; gap: 0.6rem; border: 1px solid var(--gg-accent); border-radius: var(--gg-radius); background: color-mix(in srgb, var(--gg-accent) 8%, var(--gg-panel)); padding: 0.75rem; }
 
 .gg-pet {
   position: relative;
@@ -534,7 +727,6 @@
   color: var(--gg-text);
 }
 .gg-fuse-pick[aria-pressed="true"] { border-color: var(--gg-accent); box-shadow: inset 0 0 0 1px var(--gg-accent); }
-.gg-fuse-pick__check { position: absolute; top: 0.25rem; right: 0.25rem; color: var(--gg-accent); }
 
 .gg-star { color: var(--gg-muted); opacity: 0.45; }
 .gg-star[data-on] { color: #e8a317; fill: #ffd34d; opacity: 1; }
@@ -542,6 +734,8 @@
 .gg-quota { height: 0.45rem; overflow: hidden; border-radius: 9999px; background: var(--gg-border); }
 .gg-quota > span { display: block; height: 100%; background: var(--gg-accent-2); transition: width 0.4s ease; }
 .gg-quota--level > span { background: var(--gg-accent); }
+.gg-quota--energy > span { background: linear-gradient(90deg, var(--gg-accent-2), var(--gg-accent)); }
+.gg-quota--energy[data-low] > span { background: var(--gg-danger-text); }
 
 .gg-countdown {
   display: inline-flex;
@@ -558,6 +752,11 @@
   .gg-rig__bob,
   .gg-rig__core,
   .gg-rig__spark,
+  .gg-rig__thorax,
+  .gg-rig__wing,
+  .gg-rig__lens,
+  .gg-rig__iris,
+  .gg-rig__gem,
   .gg-companion__aura,
   .gg-acc-slot,
   .gg-acc__tail,
@@ -574,7 +773,7 @@
     animation: none !important;
   }
   .gg-gattai__part, .gg-gattai__beam, .gg-gattai__flash { display: none; }
-  .gg-gattai__result { opacity: 1; }
+  .gg-gattai__result, .gg-gattai__title { opacity: 1; }
   .gg-launcher__arc { opacity: 0.6; }
   .gg-fx i { display: none; }
 }

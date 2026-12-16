@@ -1,4 +1,4 @@
-/** Cổ thư (Fantasy) hoặc cuộn dữ liệu năng lượng (Valorant) làm chỗ đứng cho trợ thủ. */
+/** Cổ thư (Fantasy) hoặc cuộn dữ liệu năng lượng (Valorant) làm chỗ đứng cho Siêu thú. */
 function Tome() {
   return (
     <svg viewBox="0 0 120 48" className="gg-tome" aria-hidden="true" focusable="false">

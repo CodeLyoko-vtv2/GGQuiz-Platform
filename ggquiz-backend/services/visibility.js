@@ -46,11 +46,14 @@ function canSeeInFolder(content, folder, userId) {
   return content.visibility === "public";
 }
 
-// Sách chỉ hiện khi đã công bố và không nằm trên kệ đang ẩn, như ở Thư viện Hogwarts
+// Sách chỉ hiện khi đã công bố và không nằm trên kệ đang ẩn, như ở Hầm ngục cổ ngữ
 const READABLE_TEXTBOOK = {
   isPublished: true,
   OR: [{ bookshelfId: null }, { bookshelf: { isPublished: true } }],
 };
+
+// Kệ sách chỉ hiện khi đã công bố; cả kệ lẫn sách đều là nội dung chung của Hầm ngục cổ ngữ
+const READABLE_SHELF = { isPublished: true };
 
 /**
  * Các chặng người xem thấy được trong từng thư mục (để con số ngoài thẻ khớp với bên trong
@@ -72,20 +75,22 @@ async function visibleFolderItems(prisma, folders, userId) {
   };
   const rights = { id: true, userId: true, visibility: true };
 
-  const [studySet, exam, textbook] = await Promise.all([
+  // Sách và kệ không có chủ riêng: đã công bố là ai cũng thấy
+  const published = (rows) => rows.map((row) => ({ ...row, visibility: "public" }));
+
+  const [studySet, exam, textbook, bookshelf] = await Promise.all([
     load("studySet", (ids) => prisma.studySet.findMany({ where: { id: { in: ids } }, select: rights })),
     load("exam", (ids) =>
       prisma.exam.findMany({ where: { id: { in: ids } }, select: { ...rights, hidden: true } })
     ),
-    load("textbook", async (ids) => {
-      const books = await prisma.textbook.findMany({
-        where: { id: { in: ids }, ...READABLE_TEXTBOOK },
-        select: { id: true },
-      });
-      return books.map((book) => ({ ...book, visibility: "public" }));
-    }),
+    load("textbook", async (ids) =>
+      published(await prisma.textbook.findMany({ where: { id: { in: ids }, ...READABLE_TEXTBOOK }, select: { id: true } }))
+    ),
+    load("bookshelf", async (ids) =>
+      published(await prisma.bookshelf.findMany({ where: { id: { in: ids }, ...READABLE_SHELF }, select: { id: true } }))
+    ),
   ]);
-  const bySource = { studySet, exam, textbook };
+  const bySource = { studySet, exam, textbook, bookshelf };
 
   return new Map(
     folders.map((folder) => [
@@ -115,4 +120,5 @@ module.exports = {
   countVisibleItems,
   visibleFolderItems,
   READABLE_TEXTBOOK,
+  READABLE_SHELF,
 };

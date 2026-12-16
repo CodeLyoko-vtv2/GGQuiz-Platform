@@ -61,7 +61,7 @@ async function createPendingUser({
         verificationToken,
         dateOfBirth,
         isDobPublic: isDobPublic === true,
-        // Agent, hạng và GGCoin khởi đầu là giá trị mặc định của cột; trợ thủ đầu tiên tạo kèm
+        // Agent, hạng và GGCoin khởi đầu là giá trị mặc định của cột; Siêu thú đầu tiên tạo kèm
         companions: { create: { species: STARTER_SPECIES, isActive: true } },
         authCodes: { create: { purpose: "verify", expiresAt: verifyExpiresAt } },
       },

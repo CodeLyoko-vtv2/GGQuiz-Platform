@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Decks } from "../components/icons";
-import api, { getApiErrorMessage, getStoredUser } from "../api/client";
+import { getApiErrorMessage, getStoredUser } from "../api/client";
+import { listDecks } from "../api/listApi";
 import DeckStack from "../components/flashcards/DeckStack";
 import LibraryFilterDropdown, { LIBRARY_FILTERS } from "../components/LibraryFilterDropdown";
 import QuickCreateMenu from "../components/common/QuickCreateMenu";
@@ -27,8 +28,7 @@ import { authorFields, matcher } from "../domain/textSearch";
 
 const FILTER_KEYS = LIBRARY_FILTERS.map((option) => option.key);
 
-const loadRecentDecks = () =>
-  api.get("/studysets/dashboard", { params: { filter: "recent" } }).then(({ data }) => data.studySets || []);
+const loadRecentDecks = () => listDecks("recent");
 
 function FlashcardDashboard() {
   const [filter, setFilter] = useRememberedChoice("decks.filter", { fallback: "all", allowed: FILTER_KEYS });
@@ -57,11 +57,9 @@ function FlashcardDashboard() {
       setLoading(true);
       setError("");
       try {
-        const { data } = await api.get("/studysets/dashboard", {
-          params: { filter },
-        });
+        const list = await listDecks(filter);
         if (!cancelled) {
-          setStudySets(data.studySets || []);
+          setStudySets(list);
         }
       } catch (err) {
         if (!cancelled) {

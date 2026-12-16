@@ -45,14 +45,21 @@ async function send({ to, subject, text, body }, transport = createTransport()) 
   });
 }
 
-function sendVerificationEmail(to, name, verifyUrl) {
+/** Thư xác nhận đăng ký: mã OTP 6 số (nhập ở trang Xác nhận email) và liên kết dự phòng, cùng hạn 24 giờ. */
+function sendVerificationEmail(to, name, verifyUrl, code) {
   return send({
     to,
-    subject: "Xác nhận email tài khoản GGQuiz",
-    text: `Xin chào ${name}, mở liên kết sau để kích hoạt tài khoản GGQuiz (có hiệu lực 24 giờ): ${verifyUrl}`,
+    subject: code ? `${code} là mã xác nhận tài khoản GGQuiz` : "Xác nhận email tài khoản GGQuiz",
+    text: [
+      `Xin chào ${name},`,
+      code ? `Mã xác nhận tài khoản GGQuiz của bạn là ${code} (có hiệu lực 24 giờ).` : "",
+      `Hoặc mở liên kết sau để kích hoạt tài khoản: ${verifyUrl}`,
+    ].filter(Boolean).join("\n"),
     body: `
       <h1 style="color: #8e97fd; margin: 0 0 12px;">Chào mừng đến với GGQuiz!</h1>
-      <p style="color: #cbd5e1; line-height: 1.6;">Xin chào <strong>${escapeHtml(name)}</strong>, hãy xác nhận email để kích hoạt tài khoản. Liên kết có hiệu lực 24 giờ.</p>
+      <p style="color: #cbd5e1; line-height: 1.6;">Xin chào <strong>${escapeHtml(name)}</strong>, nhập mã sau vào trang Xác nhận email để kích hoạt tài khoản. Mã có hiệu lực 24 giờ.</p>
+      ${code ? `<p style="text-align: center; font-size: 32px; font-weight: bold; letter-spacing: 8px; margin: 24px 0;">${escapeHtml(code)}</p>` : ""}
+      <p style="color: #cbd5e1; line-height: 1.6;">Hoặc bấm nút bên dưới:</p>
       <p style="text-align: center; margin: 28px 0;">
         <a href="${escapeHtml(verifyUrl)}" style="display: inline-block; background: #8e97fd; color: #121216; text-decoration: none; padding: 14px 28px; font-weight: bold;">Xác nhận email</a>
       </p>

@@ -11,10 +11,11 @@ function AnswerOptions({ question, given, chosenLabel = t("Bạn chọn") }) {
         const optionKey = String(option.key).toUpperCase();
         const isKey = Boolean(key) && optionKey === key;
         const isChosen = optionKey === chosen;
+        // Chữ đáp án luôn là màu chữ chính; chỉ nhãn "Bạn chọn" và biểu tượng mang màu đúng / sai
         const tone = isKey
-          ? "border-green-300 bg-green-50 text-green-800 dark:border-green-500/40 dark:bg-green-500/10 dark:text-green-200"
+          ? "gg-tone gg-tone--ok font-semibold"
           : isChosen
-            ? "border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-200"
+            ? "gg-tone gg-tone--danger"
             : "border-transparent bg-gray-50 text-gray-700 dark:text-gg-text";
         return (
           <li key={option.key} className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-sm ${tone}`}>
@@ -22,7 +23,7 @@ function AnswerOptions({ question, given, chosenLabel = t("Bạn chọn") }) {
               <span className="mr-2 font-bold">{option.key}.</span>
               {option.text}
             </span>
-            <span className="flex shrink-0 items-center gap-2 text-xs font-bold">
+            <span className={`flex shrink-0 items-center gap-2 text-xs font-bold ${isKey || isChosen ? "gg-tone__strong" : ""}`}>
               {isChosen ? chosenLabel : null}
               {isKey ? <Check className="h-4 w-4" aria-label={t("Đáp án đúng")} /> : null}
               {isChosen && key && !isKey ? <X className="h-4 w-4" aria-label={t("Sai")} /> : null}

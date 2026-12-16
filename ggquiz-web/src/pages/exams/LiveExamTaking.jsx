@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import {
-  AlertTriangle,
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  LogOut,
-  Maximize2,
-} from "lucide-react";
+import { AlertTriangle, LogOut, Maximize2 } from "lucide-react";
 import api, { getApiErrorMessage } from "../../api/client";
 import ExamFinishScreen from "../../components/exams/ExamFinishScreen";
 import TakeQuestionBlock from "../../components/exams/TakeQuestionBlock";
+import ExamSectionPager from "../../components/exams/take/ExamSectionPager";
+import QuestionPalette from "../../components/exams/take/QuestionPalette";
+import TakeControlBar from "../../components/exams/take/TakeControlBar";
+import ConfirmDialog from "../../components/common/ConfirmDialog";
+import SubmitConfirmDialog from "../../components/exams/take/SubmitConfirmDialog";
+import ProctorLockOverlay from "../../components/exams/take/ProctorLockOverlay";
+import { proctorBlockedMessage } from "../../components/exams/take/proctorLabels";
+import useExamProctorGuard from "../../hooks/useExamProctorGuard";
+import useExamSectionPagination from "../../hooks/useExamSectionPagination";
 import { currentAccountId } from "../../components/ai/aiActiveChat";
 import useSpeakingAttempts from "../../hooks/useSpeakingAttempts";
 import { dbGet, dbSet } from "../../utils/localDb";
@@ -57,6 +59,12 @@ function toViewAnswers(stored) {
   );
 }
 
+// Một câu báo chỉ hiện một lần (Ctrl+P và Ctrl+S, F12 và Ctrl+U... chung một câu)
+const showBlocked = (kind) => {
+  const message = proctorBlockedMessage(kind);
+  toast.error(message, { id: `proctor-${message}` });
+};
+
 function LiveExamTaking() {
   useHoldBgm();
   const { id } = useParams();
@@ -72,7 +80,12 @@ function LiveExamTaking() {
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState(null);
   const [reviewing, setReviewing] = useState(false);
+  const [quitOpen, setQuitOpen] = useState(false);
+  const [submitOpen, setSubmitOpen] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const questionRefs = useRef({});
+  // Đề đang bị khóa vì lý do gì (gửi kèm nhịp tim để giám thị thấy ngay)
+  const lockRef = useRef(null);
   const answersRef = useRef(answers);
   const ignoreExitRef = useRef(false);
   const enteredRef = useRef(false);
@@ -156,7 +169,11 @@ function LiveExamTaking() {
     const timer = setInterval(() => {
       // Đã nộp thì thôi hỏi máy chủ: công bố điểm sẽ báo qua chuông thông báo
       if (finishedRef.current) clearInterval(timer);
-      else refresh().catch(() => {});
+      else
+        refresh().catch((err) => {
+          // Giám thị hủy phòng khi chưa bắt đầu: phòng không còn nữa, báo cho thí sinh thay vì chờ mãi
+          if (err?.response?.status === 404 && !cancelled) setError(t("Phòng thi đã bị giám thị hủy."));
+        });
     }, 2500);
     return () => {
       cancelled = true;
@@ -168,32 +185,42 @@ function LiveExamTaking() {
     const beat = setInterval(() => {
       if (finishedRef.current || !enteredRef.current) return;
       api
-        .post(`/live-exams/${id}/heartbeat`, { answers: persistPayload() })
+        .post(`/live-exams/${id}/heartbeat`, { answers: persistPayload(), proctor: { lock: lockRef.current } })
         .then(({ data }) => setSession(data.session))
         .catch(() => {});
     }, 5000);
     return () => clearInterval(beat);
   }, [id]);
 
-  const recordViolation = useCallback(async () => {
-    if (finishedRef.current || !enteredRef.current || ignoreExitRef.current) return;
-    try {
-      const { data } = await api.post(`/live-exams/${id}/violation`);
-      const count = data.violationCount || (session?.me?.violationCount || 0) + 1;
-      setViolation(count);
-      setShowWarning(true);
-    } catch {
-      setViolation((prev) => prev + 1);
-      setShowWarning(true);
-    }
-  }, [id, session]);
+  /** Gửi một lần cảnh báo kèm lý do (xem backend domain/proctor.js); trả về false nếu không tính. */
+  const reportViolation = useCallback(
+    async (reason) => {
+      if (finishedRef.current || !enteredRef.current || ignoreExitRef.current) return false;
+      try {
+        const { data } = await api.post(`/live-exams/${id}/violation`, { reason });
+        setViolation((prev) => Math.max(prev + 1, data.violationCount || 0));
+      } catch {
+        setViolation((prev) => prev + 1);
+      }
+      return true;
+    },
+    [id]
+  );
+
+  // Thoát toàn màn hình / rời tab: cảnh báo và bắt bật lại toàn màn hình
+  const recordViolation = useCallback(
+    async (reason) => {
+      if (await reportViolation(reason)) setShowWarning(true);
+    },
+    [reportViolation]
+  );
 
   useEffect(() => {
     const onFull = () => {
-      if (!isFullscreen()) recordViolation();
+      if (!isFullscreen()) recordViolation("fullscreen");
     };
     const onVis = () => {
-      if (document.hidden) recordViolation();
+      if (document.hidden) recordViolation("tab");
     };
     document.addEventListener("fullscreenchange", onFull);
     document.addEventListener("webkitfullscreenchange", onFull);
@@ -307,6 +334,13 @@ function LiveExamTaking() {
   }, [entered, session, stopAll]);
 
   const groups = useMemo(() => groupExamQuestions(questions), [questions]);
+  const pager = useExamSectionPagination({
+    groups,
+    questionCount: questions.length,
+    currentIndex,
+    setCurrentIndex,
+    questionRefs,
+  });
   const remaining = session?.remainingSeconds ?? 0;
   const totalSeconds = (session?.durationMinutes || 45) * 60;
   const progress = totalSeconds ? ((totalSeconds - remaining) / totalSeconds) * 100 : 0;
@@ -324,6 +358,42 @@ function LiveExamTaking() {
       submitExam(false);
     }
   }, [remaining, session, entered]);
+
+  // Chống sao chép suốt lúc đề còn hiện và phòng chưa đóng (kể cả xem lại bài khi người khác vẫn đang thi);
+  // khóa cứng khi có thanh bên AI chỉ trong lúc đang làm bài
+  const sessionLive = session?.status === "live";
+  const handleLockChange = useCallback(
+    (reason) => {
+      lockRef.current = reason;
+      if (finishedRef.current) return;
+      // Báo ngay cho giám thị, không đợi nhịp tim 5 giây
+      api
+        .post(`/live-exams/${id}/heartbeat`, { proctor: { lock: reason } })
+        .then(({ data }) => setSession(data.session))
+        .catch(() => {});
+    },
+    [id]
+  );
+  const { lock } = useExamProctorGuard({
+    protect: sessionLive && (entered || reviewing),
+    watch: sessionLive && entered && !result,
+    onViolation: reportViolation,
+    onLockChange: handleLockChange,
+    onBlocked: showBlocked,
+  });
+
+  const leaveLobby = async () => {
+    if (leaving) return;
+    setLeaving(true);
+    try {
+      await api.post(`/live-exams/${id}/leave`);
+      toast.success(t("Đã rời phòng chờ."));
+      navigate("/practice-tests", { replace: true });
+    } catch (err) {
+      toast.error(getApiErrorMessage(err));
+      setLeaving(false);
+    }
+  };
 
   if (error) {
     return (
@@ -400,6 +470,19 @@ function LiveExamTaking() {
             <Maximize2 className="h-4 w-4" />
             {session.status === "live" ? t("Vào thi (toàn màn hình)") : t("Chờ bắt đầu")}
           </button>
+          {session.status === "lobby" ? (
+            <div className="mt-4">
+              <button
+                type="button"
+                onClick={leaveLobby}
+                disabled={leaving}
+                className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-300 transition hover:text-white disabled:opacity-50"
+              >
+                <LogOut className="h-4 w-4" />
+                {leaving ? t("Đang rời phòng...") : t("Rời phòng chờ")}
+              </button>
+            </div>
+          ) : null}
         </div>
       </div>
     );
@@ -407,6 +490,7 @@ function LiveExamTaking() {
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-100">
+      <ProctorLockOverlay lock={lock} violationCount={violation || session.me?.violationCount || 0} />
       {showWarning ? (
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-rose-950/80 px-4 backdrop-blur-sm">
           <div className="gg-dialog w-full max-w-lg p-8 text-center shadow-2xl">
@@ -431,6 +515,8 @@ function LiveExamTaking() {
         </div>
       ) : null}
 
+      {/* Khóa đề: làm mờ và chặn mọi thao tác (kể cả bàn phím) cho tới khi đóng thanh bên */}
+      <div className="gg-proctor-sheet flex flex-1 flex-col" data-locked={lock ? "" : undefined} inert={Boolean(lock)} translate="no">
       <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-3 py-4 pb-36 lg:flex-row lg:px-6">
         <section className="min-w-0 flex-1 lg:w-[70%]">
           <div className="mb-4 rounded-2xl border border-rose-100 bg-white px-5 py-4 shadow-sm">
@@ -441,8 +527,15 @@ function LiveExamTaking() {
               {session.exam?.title}
             </h1>
           </div>
+          <ExamSectionPager
+            ref={pager.pageTopRef}
+            pages={pager.pages}
+            pageIndex={pager.pageIndex}
+            onPage={pager.goToPage}
+            isAnswered={(index) => isAnswered(questions[index])}
+          />
           <div className={`space-y-5 ${showWarning ? "pointer-events-none opacity-40" : ""}`}>
-            {groups.map((group) => (
+            {(pager.page?.groups || groups).map((group) => (
               <TakeQuestionBlock
                 key={group.id}
                 group={group}
@@ -484,94 +577,68 @@ function LiveExamTaking() {
             </p>
           </div>
           <div className="mt-4 overflow-y-auto rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
-            <p className="mb-3 text-sm font-bold text-gray-800">{t("Danh sách câu hỏi")}</p>
-            <div className="grid grid-cols-5 gap-2">
-              {questions.map((question, index) => (
-                <button
-                  key={question.id}
-                  type="button"
-                  onClick={() => setCurrentIndex(index)}
-                  className={`flex h-10 items-center justify-center rounded-lg text-sm font-bold ${
-                    index === currentIndex
-                      ? "bg-white text-blue-700 ring-2 ring-blue-500"
-                      : isAnswered(question)
-                        ? "bg-blue-600 text-white"
-                        : "bg-gray-100 text-gray-600"
-                  }`}
-                >
-                  {index + 1}
-                </button>
-              ))}
-            </div>
+            <QuestionPalette
+              questions={questions}
+              pages={pager.pages}
+              currentIndex={currentIndex}
+              isAnswered={isAnswered}
+              onSelect={pager.goToQuestion}
+              legend={false}
+            />
           </div>
         </aside>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-gg-panel/95 px-3 py-3 shadow-[0_-8px_30px_rgba(15,23,42,0.08)] backdrop-blur sm:px-6">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
-            disabled={currentIndex === 0}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-bold text-gray-700 disabled:opacity-40"
-          >
-            <ChevronLeft className="h-4 w-4" />
-            {t("Câu trước")}
-          </button>
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            {reviewing ? (
-              <button
-                type="button"
-                onClick={() => setReviewing(false)}
-                className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-indigo-700"
-              >
-                <CheckCircle2 className="h-4 w-4" />
-                {t("Quay lại kết quả")}
-              </button>
-            ) : (
-            <button
-              type="button"
-              onClick={() => submitExam(false)}
-              disabled={submitting}
-              className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-red-700"
-            >
-              <CheckCircle2 className="h-4 w-4" />
-              {t("Nộp bài")}
-            </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setCurrentIndex((i) => Math.min(questions.length - 1, i + 1))}
-              disabled={currentIndex >= questions.length - 1}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-40"
-            >
-              {t("Câu tiếp theo")}
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              if (reviewing) {
-                navigate(`/exams/${session.exam.id}/results/${id}`);
-                return;
-              }
-              if (window.confirm(t("Thoát bài thi sẽ nhận 0 điểm. Bạn chắc chứ?"))) {
-                submitExam(true);
-              }
-            }}
-            disabled={submitting}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-bold text-rose-600"
-          >
-            <LogOut className="h-4 w-4" />
-            {reviewing ? t("Trang Kết quả thi") : t("Thoát bài thi")}
-          </button>
-        </div>
-        <p className="mx-auto mt-1 max-w-7xl text-center text-[11px] text-gray-400 sm:text-left">
-          {t("Đang xem câu")}{" "}{currentIndex + 1}/{questions.length || 0}
-          {current ? ` · ${isAnswered(current) ? t("Đã trả lời") : t("Chưa trả lời")}` : ""}
-        </p>
+      <TakeControlBar
+        exit={
+          reviewing
+            ? { label: t("Trang Kết quả thi"), onClick: () => navigate(`/exams/${session.exam.id}/results/${id}`) }
+            : { label: t("Thoát bài thi"), onClick: () => setQuitOpen(true), disabled: submitting }
+        }
+        submit={
+          reviewing
+            ? { label: t("Quay lại kết quả"), onClick: () => setReviewing(false), tone: "indigo" }
+            : { label: t("Nộp bài"), onClick: () => setSubmitOpen(true), disabled: submitting }
+        }
+        onPrev={() => pager.goToQuestion(currentIndex - 1)}
+        onNext={() => pager.goToQuestion(currentIndex + 1)}
+        hasPrev={pager.hasPrev}
+        hasNext={pager.hasNext}
+        status={`${t("Đang xem câu")} ${currentIndex + 1}/${questions.length || 0}${
+          current ? ` · ${isAnswered(current) ? t("Đã trả lời") : t("Chưa trả lời")}` : ""
+        }`}
+      />
       </div>
+      <SubmitConfirmDialog
+        open={submitOpen && !result}
+        pages={pager.pages}
+        isAnswered={(index) => isAnswered(questions[index])}
+        total={questions.length}
+        loading={submitting}
+        onCancel={() => setSubmitOpen(false)}
+        onConfirm={async () => {
+          await submitExam(false);
+          setSubmitOpen(false);
+        }}
+        onJump={(index) => {
+          setSubmitOpen(false);
+          pager.goToQuestion(index);
+        }}
+      />
+      <ConfirmDialog
+        open={quitOpen}
+        tone="danger"
+        title={t("Thoát bài thi?")}
+        message={t("Đây là bài thi thật: thoát bây giờ sẽ nhận 0 điểm và không vào làm lại được.")}
+        cancelLabel={t("Tiếp tục làm bài")}
+        confirmLabel={t("Xác nhận thoát")}
+        loading={submitting}
+        onCancel={() => setQuitOpen(false)}
+        onConfirm={async () => {
+          await submitExam(true);
+          setQuitOpen(false);
+        }}
+      />
     </div>
   );
 }

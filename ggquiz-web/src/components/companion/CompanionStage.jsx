@@ -4,7 +4,7 @@ import CompanionArt from "./CompanionArt";
 const SPARKS = Array.from({ length: 12 }, (_, index) => ({ "--i": index }));
 
 /**
- * Sân khấu của trợ thủ đang chọn. `effect` chạy một hiệu ứng ngắn:
+ * Sân khấu của Siêu thú đang chọn. `effect` chạy một hiệu ứng ngắn:
  * "summon" | "levelup" | "starup" | "power"; `charged` giữ hào quang quá tải.
  */
 function CompanionStage({ companion, effect, onEffectEnd, charged, accessory }) {

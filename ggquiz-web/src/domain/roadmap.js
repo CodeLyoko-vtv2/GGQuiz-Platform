@@ -132,8 +132,9 @@ export function stageHref(item, folderId) {
   return `${item.href}?${params}`;
 }
 
-/** Bộ thẻ xem được khi chưa đăng nhập; bí kíp và sách thì phải đăng nhập rồi quay lại đúng chỗ. */
-export const needsLogin = (item) => item.itemType === "EXAM" || item.itemType === "TEXTBOOK";
+// Bộ thẻ xem được khi chưa đăng nhập; bí kíp, kệ sách và sách thì phải đăng nhập rồi quay lại đúng chỗ
+const LOGIN_STAGES = new Set(["EXAM", "BOOKSHELF", "TEXTBOOK"]);
+export const needsLogin = (item) => LOGIN_STAGES.has(item.itemType);
 
 /** Đổi chỗ một phần tử tới vị trí mới. */
 export function moveItem(list, from, to) {

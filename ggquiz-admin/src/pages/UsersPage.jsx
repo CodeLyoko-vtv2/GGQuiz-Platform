@@ -4,6 +4,7 @@ import dayjs from "dayjs";
 import api, { getApiErrorMessage } from "../api/client";
 import AgentAvatar from "../components/AgentAvatar";
 import GiftModal from "../components/GiftModal";
+import { ROLE_OPTIONS } from "../domain/roles";
 import { rankLabel } from "../utils/rankLabels";
 
 export default function UsersPage() {
@@ -69,11 +70,7 @@ export default function UsersPage() {
             allowClear
             placeholder="Vai trò"
             style={{ width: 160 }}
-            options={[
-              { value: "ADMIN", label: "Admin" },
-              { value: "TEACHER", label: "Giáo viên" },
-              { value: "STUDENT", label: "Học sinh" },
-            ]}
+            options={ROLE_OPTIONS}
             onChange={(value) => {
               setPage(1);
               setRole(value);
@@ -129,18 +126,14 @@ export default function UsersPage() {
               render: (value) => <Typography.Text copyable={{ text: value }}>@{value}</Typography.Text>,
             },
             {
-              title: "Role",
+              title: "Vai trò",
               dataIndex: "role",
               width: 170,
               render: (value, row) => (
                 <Select
                   value={value}
                   style={{ width: 140 }}
-                  options={[
-                    { value: "ADMIN", label: "Admin" },
-                    { value: "TEACHER", label: "Giáo viên" },
-                    { value: "STUDENT", label: "Học sinh" },
-                  ]}
+                  options={ROLE_OPTIONS}
                   onChange={(roleValue) => patch(row.id, { role: roleValue })}
                 />
               ),

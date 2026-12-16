@@ -6,11 +6,13 @@ import { useAuth } from "../auth/AuthContext";
 import { mediaUrl } from "../api/client";
 import { deleteTextbook, listBookshelves, listTextbooks, updateTextbook } from "../api/curriculumApi";
 import TextbookFormModal from "../components/curriculum/TextbookFormModal";
-import { GRADES } from "../domain/textbook";
+import { gradeChoices, gradeFilterOptions, matchesGrade } from "../domain/bookGrades";
+import { STATUS_OPTIONS } from "../domain/publishStatus";
+import { bookTypeOf } from "../domain/textbook";
 import useRemote from "../hooks/useRemote";
 import { runAction } from "../utils/runAction";
 
-/** Thẻ "Sách" của trang Thư viện Hogwarts. */
+/** Thẻ "Sách" của trang Hầm ngục cổ ngữ. */
 export default function TextbooksPanel() {
   const navigate = useNavigate();
   const { isAdmin } = useAuth();
@@ -20,11 +22,16 @@ export default function TextbooksPanel() {
   const published = params.get("published") || "";
   const bookshelfId = params.get("shelf") || "";
   const { data, error, loading, reload, setData } = useRemote(
-    useCallback(() => listTextbooks({ grade, q, published, bookshelfId }), [grade, q, published, bookshelfId])
+    useCallback(() => listTextbooks({ q, published, bookshelfId }), [q, published, bookshelfId])
   );
+  // Khối lớp lọc ngay trên danh sách đã tải: mỗi tên tự nhập có trong đó thành một lựa chọn riêng
+  const books = data || [];
+  const grades = gradeChoices([...books.map((book) => book.grade), grade]);
+  const visible = books.filter((book) => matchesGrade(book, grade));
   const { data: shelves } = useRemote(listBookshelves);
   const [editing, setEditing] = useState(null); // { book } khi đang mở form
   const [busyId, setBusyId] = useState(null);
+  const unshelved = books.filter((book) => !book.bookshelfId).length;
   // Chữ đang gõ giữ riêng, chỉ đưa lên địa chỉ khi nhấn Enter; địa chỉ đổi thì ô đổi theo
   const [search, setSearch] = useState(q);
   const [shownQuery, setShownQuery] = useState(q);
@@ -69,18 +76,25 @@ export default function TextbooksPanel() {
           </Link>
           <div>
             <Typography.Text type="secondary">
-              {book.subtitle} · {book.subject}
+              {bookTypeOf(book.subtitle)} · {book.subject}
             </Typography.Text>
           </div>
         </>
       ),
     },
-    { title: "Khối", dataIndex: "grade", width: 90 },
+    { title: "Khối", dataIndex: "grade", width: 120 },
     {
       title: "Kệ sách",
       width: 160,
       render: (_, book) =>
-        book.bookshelf ? book.bookshelf.title : <Typography.Text type="secondary">Chưa xếp kệ</Typography.Text>,
+        book.bookshelf ? (
+          book.bookshelf.title
+        ) : (
+          // Dữ liệu cũ từ trước khi kệ sách là bắt buộc
+          <Button size="small" danger onClick={() => setEditing({ book })}>
+            Chọn kệ sách
+          </Button>
+        ),
     },
     { title: "Mục lục", dataIndex: "unitCount", width: 100, render: (count) => `${count || 0} Unit` },
     {
@@ -139,22 +153,18 @@ export default function TextbooksPanel() {
       <Card className="page-card">
         <Space wrap style={{ marginBottom: 16 }}>
           <Select
-            style={{ width: 160 }}
+            style={{ width: 190 }}
             value={grade}
             onChange={(value) => filter("grade", value)}
             aria-label="Lọc theo khối lớp"
-            options={[{ value: "", label: "Tất cả khối lớp" }, ...GRADES.map((value) => ({ value, label: value }))]}
+            options={gradeFilterOptions(grades)}
           />
           <Select
             style={{ width: 170 }}
             value={published}
             onChange={(value) => filter("published", value)}
             aria-label="Lọc theo trạng thái"
-            options={[
-              { value: "", label: "Mọi trạng thái" },
-              { value: "true", label: "Đang công bố" },
-              { value: "false", label: "Bản nháp" },
-            ]}
+            options={STATUS_OPTIONS}
           />
           <Select
             style={{ width: 200 }}
@@ -163,7 +173,6 @@ export default function TextbooksPanel() {
             aria-label="Lọc theo kệ sách"
             options={[
               { value: "", label: "Mọi kệ sách" },
-              { value: "none", label: "Chưa xếp kệ" },
               ...(shelves || []).map((shelf) => ({ value: String(shelf.id), label: shelf.title })),
             ]}
           />
@@ -172,18 +181,27 @@ export default function TextbooksPanel() {
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             allowClear
-            placeholder="Tìm theo tên sách, nhấn Enter"
+            placeholder="Tìm theo tên sách"
+            aria-label="Tìm theo tên sách"
             onSearch={(value) => filter("q", value.trim())}
           />
         </Space>
 
+        {unshelved ? (
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginBottom: 16 }}
+            message={`${unshelved} cuốn sách cũ chưa thuộc kệ nào. Bấm “Chọn kệ sách” ở cột Kệ sách để xếp lên kệ.`}
+          />
+        ) : null}
         {error ? (
           <Alert type="error" showIcon message={error} action={<Button onClick={reload}>Thử lại</Button>} style={{ marginBottom: 16 }} />
         ) : null}
         <Table
           rowKey="id"
           loading={loading}
-          dataSource={data || []}
+          dataSource={visible}
           columns={columns}
           pagination={{ pageSize: 10, hideOnSinglePage: true }}
           scroll={{ x: 1060 }}

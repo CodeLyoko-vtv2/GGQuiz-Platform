@@ -8,6 +8,7 @@ import {
   Clock,
   Download,
   Info,
+  Languages,
   Lock,
   Volume2,
 } from "lucide-react";
@@ -27,7 +28,7 @@ import {
   sanitizeHtml,
 } from "../../utils/examFormats";
 import { t } from "../../i18n";
-import { gradeLabel } from "../../domain/dataLabels";
+import { gradeLabel, subjectLabel } from "../../domain/dataLabels";
 import ThematicLoader from "../../components/common/ThematicLoader";
 import StageBar from "../../components/roadmap/StageBar";
 
@@ -178,8 +179,8 @@ function ExamDetail() {
     }
   };
 
-  // Có trang trước trong ứng dụng thì lùi lại; mở thẳng từ liên kết thì về danh sách
-  const goBack = () => (window.history.state?.idx > 0 ? navigate(-1) : navigate("/practice-tests"));
+  // Luôn về trang Bí kíp luyện rồng: lùi lịch sử có thể quay lại form Tạo / Chỉnh sửa vừa lưu
+  const goBack = () => navigate("/practice-tests");
 
   if (loading) {
     return (
@@ -273,10 +274,18 @@ function ExamDetail() {
                 {exam.description?.trim() ? exam.description : t("Chưa có mô tả")}
               </p>
               <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-slate-500">
-                <span className="inline-flex items-center gap-1">
-                  <BookOpen className="h-3.5 w-3.5 text-purple-500" />
-                  {gradeLabel(exam.grade)}
-                </span>
+                {exam.subject ? (
+                  <span className="inline-flex items-center gap-1">
+                    <Languages className="h-3.5 w-3.5 text-purple-500" />
+                    {subjectLabel(exam.subject)}
+                  </span>
+                ) : null}
+                {gradeLabel(exam.grade) ? (
+                  <span className="inline-flex items-center gap-1">
+                    <BookOpen className="h-3.5 w-3.5 text-purple-500" />
+                    {gradeLabel(exam.grade)}
+                  </span>
+                ) : null}
                 <span className="inline-flex items-center gap-1">
                   <Clock className="h-3.5 w-3.5 text-purple-500" />
                   {t("{durationMinutes} phút", { durationMinutes: exam.durationMinutes })}
@@ -323,7 +332,7 @@ function ExamDetail() {
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-purple-600" />
               <p className="text-sm leading-relaxed text-slate-700">
                 {t("Bí kíp này gồm các câu thực hành, không có đáp án trắc nghiệm cố định. Hãy tự làm bài, đối chiếu với tiêu chí chấm dưới mỗi câu, rồi bấm {action} để tham khảo.", {
-                  action: <span className="font-bold">{t("Tạo đáp án mẫu với Trợ thủ linh thú")}</span>,
+                  action: <span className="font-bold">{t("Tạo đáp án mẫu với Siêu thú hộ mệnh")}</span>,
                 })}
               </p>
             </div>

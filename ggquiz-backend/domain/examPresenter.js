@@ -42,6 +42,7 @@ function formatExam(exam, { includeQuestions = false, isSaved = false } = {}) {
     id: exam.id,
     title: exam.title,
     description: exam.description || "",
+    subject: exam.subject || "",
     grade: exam.grade,
     durationMinutes: exam.durationMinutes,
     attemptCount: exam.attemptCount || 0,

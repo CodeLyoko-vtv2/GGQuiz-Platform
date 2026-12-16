@@ -5,7 +5,7 @@ import { GROUP_NAMES, LANGUAGE_NAMES, LEVEL_NAMES, SCENARIO_NAMES, STORAGE } fro
 import { t } from "../../i18n";
 import ThematicLoader from "../common/ThematicLoader";
 import CompanionArt from "../companion/CompanionArt";
-import QuotaMeter from "../companion/QuotaMeter";
+import EnergyMeter from "../companion/EnergyMeter";
 
 const lastChoice = () => {
   try {
@@ -33,7 +33,7 @@ function Segments({ label, options, value, onChange }) {
   );
 }
 
-/** Một màn thiết lập: trợ thủ, ngôn ngữ, mức thử thách và tình huống. */
+/** Một màn thiết lập: Siêu thú, ngôn ngữ, mức thử thách và tình huống. */
 function SetupScreen({ talk }) {
   const { setup, companion, companions, busy } = talk;
   const [saved] = useState(lastChoice);
@@ -60,7 +60,10 @@ function SetupScreen({ talk }) {
   const scenario =
     [picked.scenario, setup.deck ? "deck" : null, saved.scenarioId].map(find).find(usable) || track.scenarios.find(usable);
   const bilingual = track.languages.find((item) => item.id === language)?.bilingual;
-  const exhausted = !companion.unlimited && (companion.usage.today >= companion.limits.day || companion.usage.week >= companion.limits.week);
+  // Hết năng lượng (đang ngủ) hoặc đã chạm mức chặn trong ngày
+  const exhausted =
+    !companion.unlimited &&
+    ((companion.energy ? companion.energy.current < 1 : false) || (companion.limits.cap ? companion.usage.today >= companion.limits.cap : false));
   const needsText = scenario?.needsText && !customScenario.trim();
   const pick = (name) => (value) => setPicked((previous) => ({ ...previous, [name]: value }));
 
@@ -82,25 +85,18 @@ function SetupScreen({ talk }) {
     <div className="gg-rp-setup">
       <aside className="space-y-3 md:sticky md:top-0 md:self-start">
         <div className="gg-card flex items-center gap-3 p-4 md:flex-col md:text-center">
-          <CompanionArt art={companionArt(companion)} className="h-20 w-28 shrink-0 md:h-32 md:w-44" />
+          <CompanionArt art={companionArt(companion)} species={companion?.fusedFrom} className="h-20 w-28 shrink-0 md:h-32 md:w-44" />
           <div className="min-w-0 flex-1 md:w-full">
             <p className="truncate font-display text-base font-bold text-gg-text uppercase">{companion.name}</p>
             <p className="mb-2 text-xs text-gg-muted">
               {t("Cấp {level}", { level: companion.effectiveLevel })} · {t("{stars} sao", { stars: companion.stars })}
             </p>
-            {companion.unlimited ? (
-              <p className="text-xs font-bold text-gg-accent-2-text">{t("Đang cường hóa: không giới hạn lượt hỏi")}</p>
-            ) : (
-              <div className="space-y-1.5">
-                <QuotaMeter label={t("Lượt hỏi hôm nay")} used={companion.usage.today} limit={companion.limits.day} />
-                <QuotaMeter label={t("Lượt hỏi tuần này")} used={companion.usage.week} limit={companion.limits.week} />
-              </div>
-            )}
+            <EnergyMeter companion={companion} compact />
           </div>
         </div>
         {companions.length > 1 ? (
           <Segments
-            label={t("Đổi trợ thủ")}
+            label={t("Đổi Siêu thú")}
             options={companions.map((item) => ({ id: item.id, label: item.name }))}
             value={companion.id}
             onChange={(id) => {
@@ -162,12 +158,12 @@ function SetupScreen({ talk }) {
 
         <div className="gg-rp-start">
           {talk.notice ? <p className="text-sm font-semibold text-gg-danger-text">{talk.notice.text}</p> : null}
-          {exhausted ? <p className="text-sm font-semibold text-gg-danger-text">{t("Trợ thủ đã hết lượt hỏi. Hãy nâng sao, cường hóa hoặc quay lại sau.")}</p> : null}
+          {exhausted ? <p className="text-sm font-semibold text-gg-danger-text">{t("Siêu thú đã hết năng lượng và đang ngủ. Hãy chờ hồi năng lượng, tăng sao hoặc cường hóa.")}</p> : null}
           <button type="button" onClick={start} disabled={Boolean(busy) || !scenario || needsText || exhausted} className="gg-btn-primary w-full gap-2 px-5 py-3 text-base disabled:opacity-50">
             {busy === "start" ? <ThematicLoader size="inline" /> : <Phone className="h-5 w-5" />}
             {busy === "start" ? t("Đang kết nối...") : t("Bắt đầu cuộc gọi")}
           </button>
-          <p className="text-center text-xs text-gg-muted">{t("Mỗi lần trợ thủ trả lời dùng 1 lượt hỏi.")}</p>
+          <p className="text-center text-xs text-gg-muted">{t("Mỗi lần Siêu thú trả lời tốn 1 điểm năng lượng.")}</p>
         </div>
       </div>
     </div>

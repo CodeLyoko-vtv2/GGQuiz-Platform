@@ -1,5 +1,5 @@
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, searchForWorkspaceRoot } from 'vite'
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -7,6 +7,8 @@ export default defineConfig({
   server: {
     port: 5174,
     strictPort: true,
+    // ../shared/uiStyles.js (danh sách phong cách dùng chung với ggquiz-web) nằm ngoài thư mục dự án
+    fs: { allow: [searchForWorkspaceRoot(process.cwd()), '../shared'] },
     proxy: {
       '/api': {
         target: 'http://localhost:5000',

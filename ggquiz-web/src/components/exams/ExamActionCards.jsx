@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import { ClipboardPen, Play, Radio, ShieldCheck, Trophy } from "lucide-react";
 import { getApiErrorMessage } from "../../api/client";
@@ -9,6 +9,8 @@ import { showInterstitial } from "../../ads/interstitial";
 import { isPlainClick } from "../../hooks/useZoomOpen";
 import { t } from "../../i18n";
 import ThematicLoader from "../common/ThematicLoader";
+import { stageQuery } from "../../utils/stageEvidence";
+import { blockedByActiveRoom, handleActiveRoomError } from "./activeRoom/activeRoomStore";
 
 const primaryClass =
   "gg-btn-primary px-6 py-2.5 text-sm whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-60";
@@ -33,21 +35,28 @@ function ActionCard({ eyebrow, icon: Icon, description, children }) {
  */
 function ExamActionCards({ examId, isOwner }) {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [hosting, setHosting] = useState(false);
 
   const host = async () => {
     if (hosting) return;
     setHosting(true);
+    // Đang tổ chức phòng của chính đề này thì máy chủ mở lại phòng đó; phòng khác thì phải kết thúc trước
+    if (await blockedByActiveRoom((active) => active.role === "host" && Number(active.examId) === Number(examId))) {
+      setHosting(false);
+      return;
+    }
     try {
       const session = await createLiveSession(examId);
       navigate(`/live/${session.id}`);
     } catch (error) {
-      toast.error(getApiErrorMessage(error));
+      if (!handleActiveRoomError(error)) toast.error(getApiErrorMessage(error));
       setHosting(false);
     }
   };
 
-  const practicePath = `/exams/${examId}/take`;
+  // Đang làm chặng hành trang thì trang làm bài giữ ?backpack=&stage= để xét chặng ngay khi có điểm
+  const practicePath = `/exams/${examId}/take${stageQuery(searchParams)}`;
   const practice = async (event) => {
     // Bấm kèm phím để mở thẻ mới thì giữ nguyên hành vi của liên kết
     if (!isPlainClick(event)) return;

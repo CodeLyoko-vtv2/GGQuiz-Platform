@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronRight, Flag, MessageSquarePlus } from "lucide-react";
+import { BookOpen, ChevronRight, Flag, MessageSquarePlus } from "lucide-react";
 import { Compass } from "../icons";
 import SupportDialog from "../support/SupportDialog";
 import ReportUserForm from "../support/ReportUserForm";
@@ -35,6 +35,7 @@ function Action({ icon: Icon, title, description, onClick }) {
 }
 
 function HelpCenter({ onClose }) {
+  const { openModal } = useUserSettings();
   const [view, setView] = useState("");
   const [busy, setBusy] = useState(false);
   const current = VIEWS[view];
@@ -51,6 +52,12 @@ function HelpCenter({ onClose }) {
         <current.Form onBusyChange={setBusy} onDone={onClose} />
       ) : (
         <div className="space-y-3">
+          <Action
+            icon={BookOpen}
+            title={t("Hướng dẫn sử dụng chi tiết")}
+            description={t("Cách dùng từng khu vực, quy định thi thật, rank, XP và GGCoin.")}
+            onClick={() => openModal("guide")}
+          />
           <Action
             icon={Compass}
             title={t("Xem lại hướng dẫn sử dụng trang web")}

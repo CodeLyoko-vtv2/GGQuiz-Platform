@@ -10,7 +10,7 @@ import { t } from "../../i18n";
 
 const TAP_MS = 520;
 
-/** Chỗ trợ thủ chủ chiến đậu ở giữa mép trên khung trò chuyện; bấm vào thì cử động một nhịp và kêu. */
+/** Chỗ Siêu thú chủ chiến đậu ở giữa mép trên khung trò chuyện; bấm vào thì cử động một nhịp và kêu. */
 function BatPerch({ phase, mood }) {
   const [tapped, setTapped] = useState(false);
   const timerRef = useRef(null);

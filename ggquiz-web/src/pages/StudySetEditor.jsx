@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
-import { GripVertical, Import, Lock, Plus, Trash2 } from "lucide-react";
+import { GripVertical, ImagePlus, Import, Lock, Plus, Trash2 } from "lucide-react";
+import { autoPickImages } from "../services/imageSearch/autoPick";
 import BackButton from "../components/common/BackButton";
 import CardImageField, {
   createImageObjectUrl,
@@ -224,6 +225,8 @@ function StudySetEditor({ mode = "create", studySetId = null, initialSet = null 
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const closePrivacy = useCallback(() => setPrivacyOpen(false), []);
   const [importOpen, setImportOpen] = useState(false);
+  // Tự gắn ảnh cho cả bộ: { done, total } khi đang chạy
+  const [autoImages, setAutoImages] = useState(null);
   const [activeSuggest, setActiveSuggest] = useState(null);
   const [termSuggestions, setTermSuggestions] = useState([]);
   const [defSuggestions, setDefSuggestions] = useState([]);
@@ -306,6 +309,37 @@ function StudySetEditor({ mode = "create", studySetId = null, initialSet = null 
 
   const openImagePicker = (index, field, column) => {
     setImagePicker(isPicking(index, field, column) ? null : { index, field, column });
+  };
+
+  /** Tự gắn ảnh thuật ngữ cho các thẻ còn trống (tìm theo thuật ngữ, kiểu ảnh đang chọn ở bảng gợi ý ảnh). */
+  const autoFillImages = async () => {
+    const targets = cards.filter((card) => !card.exiting && card.term?.trim() && !card.termImage);
+    if (!targets.length) {
+      toast(t("Mọi thẻ có thuật ngữ đều đã có ảnh."));
+      return;
+    }
+    setAutoImages({ done: 0, total: targets.length });
+    try {
+      let style = "all";
+      try {
+        style = localStorage.getItem("gg_card_image_style") || "all";
+      } catch {
+        style = "all";
+      }
+      const { cards: picked, filled } = await autoPickImages(
+        targets.map((card) => ({ localId: card.localId, term: card.term })),
+        { style, onProgress: (done, total) => setAutoImages({ done, total }) }
+      );
+      const images = new Map(picked.filter((card) => card.termImage).map((card) => [card.localId, card.termImage]));
+      // Thẻ có thể đã đổi trong lúc tìm: chỉ gắn vào thẻ vẫn còn trống ảnh
+      setCards((prev) =>
+        prev.map((card) => (images.has(card.localId) && !card.termImage ? { ...card, termImage: images.get(card.localId) } : card))
+      );
+      if (filled) toast.success(t("Đã gắn ảnh cho {filled}/{total} thẻ.", { filled, total: targets.length }));
+      else toast.error(t("Chưa tìm được ảnh phù hợp. Thử đổi kiểu ảnh hoặc chọn ảnh thủ công."));
+    } finally {
+      setAutoImages(null);
+    }
   };
 
   const applyPickedImage = async (fileOrUrl) => {
@@ -748,6 +782,16 @@ function StudySetEditor({ mode = "create", studySetId = null, initialSet = null 
             >
               <Import className="h-4 w-4" />
               {t("Nhập")}
+            </button>
+            <button
+              type="button"
+              onClick={autoFillImages}
+              disabled={autoImages !== null}
+              title={t("Tìm ảnh minh họa cho mọi thẻ chưa có ảnh thuật ngữ, không lặp ảnh giữa các thẻ")}
+              className="inline-flex items-center gap-2 rounded-xl border border-purple-200 bg-white px-5 py-3 text-sm font-bold text-purple-700 shadow-sm transition hover:bg-purple-50 disabled:opacity-60"
+            >
+              <ImagePlus className="h-4 w-4" />
+              {autoImages ? t("Đang tìm ảnh {done}/{total}", autoImages) : t("Tự gắn ảnh")}
             </button>
             {privacyButton}
             <button

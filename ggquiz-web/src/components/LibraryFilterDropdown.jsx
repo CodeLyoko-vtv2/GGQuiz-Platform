@@ -1,15 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { LIBRARY_FILTERS } from "../domain/listFilters";
 import { t } from "../i18n";
 
-export const LIBRARY_FILTERS = [
-  { key: "all", get label() { return t("Tất cả"); } },
-  { key: "created", get label() { return t("Đã tạo"); } },
-  { key: "saved", get label() { return t("Đã lưu"); } },
-];
-
-/** Lịch sử đã mở: là một lựa chọn "Hiển thị" ở kệ sách và hành trang (bộ thẻ, bí kíp xếp ở ô "Sắp xếp"). */
-export const RECENT_FILTER = { key: "recent", get label() { return t("Gần đây"); } };
+// Danh sách các lựa chọn nằm ở domain/listFilters.js; giữ lối nhập cũ cho các trang đang dùng
+export { LIBRARY_FILTERS, RECENT_FILTER } from "../domain/listFilters";
 
 /**
  * Dropdown đồng bộ UI với trang Thẻ ghi nhớ (bo góc, shadow, danh sách).
@@ -55,7 +50,8 @@ function LibraryFilterDropdown({
         />
       </button>
       {open ? (
-        <ul className="gg-menu absolute left-0 z-20 mt-1.5 min-w-[11rem] overflow-hidden py-1">
+        // Danh sách dài (khối lớp, chứng chỉ) cuộn trong menu thay vì tràn khỏi cửa sổ
+        <ul className="gg-menu absolute left-0 z-20 mt-1.5 max-h-[min(20rem,60vh)] min-w-[11rem] overflow-x-hidden overflow-y-auto py-1">
           {options.map((f) => (
             <li key={f.key}>
               <button

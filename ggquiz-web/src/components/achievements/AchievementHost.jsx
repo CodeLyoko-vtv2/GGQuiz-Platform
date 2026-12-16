@@ -28,9 +28,9 @@ function AchievementHost() {
   const run = useCallback(async () => {
     if (!isTokenValid()) return;
     try {
-      const { unseen, reward } = await syncAchievements();
-      // Thưởng đi cùng đường với mọi khoản khác: RewardHost báo XP và lên hạng
-      if (reward) window.dispatchEvent(new CustomEvent("ggquiz:reward", { detail: reward }));
+      // `reward` của phản hồi đã được api/client.js phát thành `ggquiz:reward` (RewardHost báo XP và lên hạng):
+      // phát thêm ở đây sẽ hiện thông báo XP hai lần.
+      const { unseen } = await syncAchievements();
       const fresh = (unseen || []).filter((row) => achievementByKey(row.key));
       if (fresh.length) setQueue(fresh);
     } catch {

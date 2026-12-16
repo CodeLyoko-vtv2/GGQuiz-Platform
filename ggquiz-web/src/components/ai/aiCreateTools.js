@@ -1,5 +1,5 @@
-// Hai công cụ biên soạn của Trợ thủ linh thú và cách nhận ra tin nhắn đang nhờ biên soạn.
-import { Decks, ScrollText } from "../icons";
+// Các công cụ biên soạn của Siêu thú hộ mệnh (bộ thẻ, bí kíp, hành trang) và cách nhận ra tin nhắn đang nhờ biên soạn.
+import { Backpack, Decks, ScrollText } from "../icons";
 import { definitionsOf, targetLanguagesOf } from "../../domain/cardLanguages";
 import { t } from "../../i18n";
 
@@ -22,6 +22,15 @@ export const CREATE_TOOLS = {
       return t("Mình giúp bạn **tạo bí kíp** nhé! Cho mình biết chủ đề, khối lớp, số câu và thời gian (ví dụ: *Tiếng Anh lớp 10 Unit 3, 20 câu, 15 phút*), hoặc gửi tài liệu, ảnh, đường link để mình ra đề từ đó.");
     },
   },
+  folder: {
+    get label() { return t("Tạo hành trang"); },
+    get noun() { return t("hành trang"); },
+    icon: Backpack,
+    get placeholder() { return t("Mục tiêu học, chủ đề, thời gian... ví dụ: ôn IELTS Speaking trong 2 tuần"); },
+    get hint() {
+      return t("Mình sẽ **thiết kế một hành trang thám hiểm** cho bạn: đặt tên, viết lời giới thiệu và xếp các chặng từ dễ đến khó, dùng bộ thẻ, bí kíp, sách và trò chơi kỹ năng sẵn có, thiếu thì mình soạn mới. Hãy cho mình biết mục tiêu (ví dụ: *ôn từ vựng du lịch tiếng Anh trong 1 tuần*).");
+    },
+  },
 };
 
 const VERB = "(?:biên soạn|soạn|tạo|lập|thiết kế|làm|viết|chuẩn bị|xây dựng|ra|create|make|generate|write|design|prepare|build)";
@@ -30,6 +39,8 @@ const FILLER =
 const NOUNS = {
   studyset:
     "(?:học phần|bộ thẻ|thẻ bài|thẻ ghi nhớ|thẻ từ vựng|thẻ học|flash ?cards?|bộ từ vựng|danh sách từ vựng|study ?set|(?<=\\d )(?:từ vựng|từ mới|thuật ngữ|thẻ))",
+  folder:
+    "(?:hành trang|balo|ba lô|lộ trình học|lộ trình ôn|lộ trình|kế hoạch học|backpack|learning path|study path|roadmap)",
   exam:
     "(?:bí kíp|đề thi|đề kiểm tra|đề ôn|đề luyện|đề trắc nghiệm|đề(?= (?:\\d|tiếng|môn|toán|văn|về|lớp|unit))|bài kiểm tra|bài trắc nghiệm|câu trắc nghiệm|câu hỏi trắc nghiệm|quiz|exam)",
 };
@@ -47,11 +58,12 @@ function asksFor(value, type) {
     return !(request[0].startsWith("làm ") && /bài (?:kiểm tra|trắc nghiệm)$/u.test(request[0]));
   }
   // "Bí kíp Tiếng Anh lớp 10", "Bộ thẻ chủ đề động vật" (không có động từ)
-  const bare = type === "exam" ? "(?:bí kíp|đề thi|đề kiểm tra)" : "(?:flash ?cards?|bộ thẻ|học phần)";
+  const bare =
+    type === "exam" ? "(?:bí kíp|đề thi|đề kiểm tra)" : type === "folder" ? "(?:hành trang|lộ trình)" : "(?:flash ?cards?|bộ thẻ|học phần)";
   return new RegExp(`^(?:(?:một|1|bộ) )?${bare} (?:về|chủ đề|môn|unit|lớp|tiếng|toán|\\d)`, "u").test(value);
 }
 
-/** "studyset" | "exam" | null */
+/** "studyset" | "exam" | "folder" | null */
 export function detectCreateRequest(text) {
   const value = normalize(text);
   if (!value || SOLVE.test(value)) return null;
@@ -74,11 +86,31 @@ export function detectRevision(text, messages) {
   return last?.draft && REVISION.test(normalize(text)) ? last.draft.type : null;
 }
 
-/** Nội dung bản nháp dạng chữ, để Trợ thủ linh thú hiểu yêu cầu chỉnh sửa tiếp theo. */
+/** Một chặng của bản nháp hành trang dạng chữ (cho lượt chỉnh sửa tiếp theo). */
+function stageAsText(stage, index) {
+  const head = `Chặng ${index + 1}`;
+  if (stage.newDeck) return `${head} (bộ thẻ mới): ${stage.newDeck.title}, ${stage.newDeck.cards.length} thẻ`;
+  if (stage.newExam) return `${head} (bí kíp mới): ${stage.newExam.title}, ${stage.newExam.questions.length} câu`;
+  if (stage.type === "game") {
+    const deck = stage.deck?.id ? `D${stage.deck.id}` : `#${(stage.deck?.stage ?? 0) + 1}`;
+    return `${head} (trò chơi ${stage.game} trên ${deck})`;
+  }
+  const code = { deck: "D", exam: "E", book: "B" }[stage.type] || "";
+  const pages = stage.pageFrom ? `, trang ${stage.pageFrom}-${stage.pageTo ?? ""}` : "";
+  return `${head} (${code}${stage.ref?.id}): ${stage.ref?.title || ""}${pages}`;
+}
+
+/** Nội dung bản nháp dạng chữ, để Siêu thú hộ mệnh hiểu yêu cầu chỉnh sửa tiếp theo. */
 export function draftAsText(draft) {
+  if (draft.type === "folder") {
+    return [`Bản nháp hành trang: ${draft.name}`, draft.description, ...draft.stages.map(stageAsText)]
+      .filter(Boolean)
+      .join("\n")
+      .slice(0, 12000);
+  }
   const lines = [`Bản nháp ${CREATE_TOOLS[draft.type]?.noun}: ${draft.title}`];
   if (draft.type === "exam") {
-    lines.push(`${draft.grade}, ${draft.durationMinutes} phút`);
+    lines.push([draft.subject, draft.grade, `${draft.durationMinutes} phút`].filter(Boolean).join(", "));
     let passage = "";
     let script = "";
     draft.questions.forEach((question, index) => {

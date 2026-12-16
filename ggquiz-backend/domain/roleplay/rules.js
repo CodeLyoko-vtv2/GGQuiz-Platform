@@ -48,7 +48,7 @@ function countedTurns(turns) {
 
 const counts = (turns) => countedTurns(turns) >= MIN_TURNS_TO_COUNT;
 
-/** Mục có thể lưu thành thẻ: câu chuẩn từ lỗi đã sửa, rồi cụm từ hay trợ thủ đã dùng. */
+/** Mục có thể lưu thành thẻ: câu chuẩn từ lỗi đã sửa, rồi cụm từ hay Siêu thú đã dùng. */
 function studyItems(turns) {
   const seen = new Set();
   const items = [];

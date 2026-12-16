@@ -1,4 +1,4 @@
-// Giọng của trợ thủ: đọc một lượt nói gồm một hay nhiều đoạn { text, lang } với tốc độ chọn được.
+// Giọng của Siêu thú: đọc một lượt nói gồm một hay nhiều đoạn { text, lang } với tốc độ chọn được.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { speakText, stopSpeaking } from "../utils/speech";
 
@@ -24,7 +24,7 @@ export default function useSpeechOutput() {
       }
     } catch (error) {
       // Không phát được: phụ đề vẫn còn, người học bấm nghe lại sau
-      console.warn("Không đọc được câu của trợ thủ:", error);
+      console.warn("Không đọc được câu của Siêu thú:", error);
     }
     if (turn.current === mine) setPlayingId(null);
   }, []);

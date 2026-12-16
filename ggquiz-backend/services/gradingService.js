@@ -425,7 +425,7 @@ async function publishSession(target, hostId) {
   };
 }
 
-/** Trợ thủ AI gợi ý điểm cho các câu tự luận của một bài; không lưu, giáo viên xem rồi quyết định. */
+/** Siêu thú AI gợi ý điểm cho các câu tự luận của một bài; không lưu, giáo viên xem rồi quyết định. */
 async function suggestGrades(target, hostId) {
   const session = await loadOwned(target, hostId);
   const participant = requireFinished(session, target.participantId);

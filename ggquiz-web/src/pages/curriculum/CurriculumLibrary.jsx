@@ -4,7 +4,8 @@ import HudDivider from "../../components/common/HudDivider";
 import ListToolbar from "../../components/common/ListToolbar";
 import LocalSearch from "../../components/common/LocalSearch";
 import SortDropdown from "../../components/common/SortDropdown";
-import LibraryFilterDropdown, { LIBRARY_FILTERS, RECENT_FILTER } from "../../components/LibraryFilterDropdown";
+import LibraryFilterDropdown from "../../components/LibraryFilterDropdown";
+import { SHELF_FILTERS, filterKeys } from "../../domain/listFilters";
 import PageHeader from "../../components/common/PageHeader";
 import AllShelves from "../../components/library/AllShelves";
 import PersonalShelves from "../../components/library/PersonalShelves";
@@ -14,11 +15,10 @@ import { activeSort, shelfSortOptions } from "../../domain/listSort";
 import useRememberedChoice from "../../hooks/useRememberedChoice";
 import { t } from "../../i18n";
 
-// Kệ do quản trị viên dựng nên không có "Đã tạo"
-const SHOW_OPTIONS = [...LIBRARY_FILTERS.filter((option) => option.key !== "created"), RECENT_FILTER];
-const SHOW_KEYS = SHOW_OPTIONS.map((option) => option.key);
+const SHOW_OPTIONS = SHELF_FILTERS;
+const SHOW_KEYS = filterKeys(SHOW_OPTIONS);
 
-/** /curriculum: Thư viện Hogwarts, mỗi kệ một thẻ. */
+/** /curriculum: Hầm ngục cổ ngữ, mỗi kệ một thẻ. */
 function CurriculumLibrary() {
   const { state } = useLocation();
   const [show, setShow] = useRememberedChoice("library.show", {

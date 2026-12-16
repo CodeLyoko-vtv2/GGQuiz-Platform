@@ -73,7 +73,6 @@ export function ScrollGrid({ exams, tagFor }) {
           key={exam.id}
           exam={exam}
           index={index}
-          resultsOnly={exam.canView === false}
           opening={opening}
           onOpen={open}
           renderMenu={menu(exam)}

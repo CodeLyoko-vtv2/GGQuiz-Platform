@@ -1,4 +1,4 @@
-// Trợ thủ của người đang đăng nhập: danh sách, con đang làm chủ chiến và popup quản lý.
+// Siêu thú của người đang đăng nhập: danh sách, con đang làm chủ chiến và popup quản lý.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { getCompanions } from "../api/progressApi";
 import { isTokenValid } from "../api/client";
@@ -11,7 +11,7 @@ export function CompanionProvider({ children }) {
   const userId = isTokenValid() ? user?.id : null;
   const [data, setData] = useState(null);
   const [hubOpen, setHubOpen] = useState(false);
-  // Thẻ cần mở sẵn khi bảng trợ thủ hiện ra ("hatch" = Ấp Trứng)
+  // Thẻ cần mở sẵn khi bảng Siêu thú hiện ra ("hatch" = Ấp Trứng)
   const [hubTab, setHubTab] = useState("");
 
   const reload = useCallback(async () => {
@@ -21,7 +21,7 @@ export function CompanionProvider({ children }) {
       setData(next);
       return next;
     } catch {
-      // Máy chủ chưa sẵn sàng: giữ dữ liệu đang có, nút trợ thủ vẫn dùng hình mặc định
+      // Máy chủ chưa sẵn sàng: giữ dữ liệu đang có, nút Siêu thú vẫn dùng hình mặc định
       return null;
     }
   }, []);

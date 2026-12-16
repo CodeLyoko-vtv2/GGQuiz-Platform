@@ -16,11 +16,11 @@ import PartScoreTable from "./PartScoreTable";
 import { t } from "../../i18n";
 
 const STATUS = {
-  correct: { get label() { return t("Đúng"); }, chip: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300", dot: "bg-emerald-600 text-white" },
-  wrong: { label: "Sai", chip: "bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300", dot: "bg-rose-600 text-white" },
-  graded: { get label() { return t("Đã chấm"); }, chip: "bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300", dot: "bg-indigo-600 text-white" },
-  pending: { get label() { return t("Chờ chấm"); }, chip: "bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300", dot: "bg-amber-500 text-white" },
-  blank: { get label() { return t("Chưa trả lời"); }, chip: "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-gg-muted", dot: "bg-slate-200 text-slate-600" },
+  correct: { get label() { return t("Đúng"); }, chip: "gg-tone gg-tone--ok gg-tone--chip", dot: "bg-emerald-600 text-white" },
+  wrong: { get label() { return t("Sai"); }, chip: "gg-tone gg-tone--danger gg-tone--chip", dot: "bg-rose-600 text-white" },
+  graded: { get label() { return t("Đã chấm"); }, chip: "gg-tone gg-tone--accent gg-tone--chip", dot: "bg-indigo-600 text-white" },
+  pending: { get label() { return t("Chờ chấm"); }, chip: "gg-tone gg-tone--warn gg-tone--chip", dot: "bg-amber-500 text-white" },
+  blank: { get label() { return t("Chưa trả lời"); }, chip: "gg-tone gg-tone--muted gg-tone--chip", dot: "bg-slate-200 text-slate-600" },
 };
 
 function statusOf(info, given) {
@@ -97,7 +97,7 @@ function ScoreLine({ info, legacyItem }) {
   );
 }
 
-function ReviewQuestion({ question, number, info, given, note, showScores, answerLabel, action }) {
+function ReviewQuestion({ question, number, info, given, note, showScores, answerLabel, action, highlighted }) {
   const status = STATUS[statusOf(info, given)];
   const format = getFormat(question.type);
   const isManual = info ? info.isManual : !String(question.correctKey || "").trim();
@@ -106,7 +106,7 @@ function ReviewQuestion({ question, number, info, given, note, showScores, answe
   return (
     <article
       id={`review-question-${question.id}`}
-      className="scroll-mt-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"
+      className={`scroll-mt-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm ${highlighted ? "gg-tone-ring" : ""}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="flex flex-wrap items-center gap-2 text-sm font-bold text-purple-700">
@@ -145,12 +145,12 @@ function ReviewQuestion({ question, number, info, given, note, showScores, answe
       <AnswerReference question={question} isManual={isManual} />
 
       {note?.comment || note?.voiceComment?.dataUrl ? (
-        <div className="mt-3 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 dark:border-indigo-500/30 dark:bg-indigo-500/10">
-          <p className="text-xs font-bold tracking-wide text-indigo-700 uppercase dark:text-indigo-300">
+        <div className="gg-tone gg-tone--accent mt-3 rounded-xl px-4 py-3">
+          <p className="gg-tone__label text-xs font-bold tracking-wide uppercase">
             {t("Nhận xét")}
           </p>
           {note.comment ? (
-            <p className="mt-1 text-sm leading-relaxed whitespace-pre-wrap text-indigo-950 dark:text-indigo-100">
+            <p className="gg-tone__body mt-1 text-sm leading-relaxed whitespace-pre-wrap">
               {note.comment}
             </p>
           ) : null}
@@ -183,6 +183,7 @@ function ExamReview({
   showScores = true,
   answerLabel = t("Bài làm của bạn"),
   renderQuestionAction,
+  isHighlighted,
 }) {
   const groups = useMemo(() => groupExamQuestions(questions), [questions]);
   const infoOf = (question) => result?.questions?.[String(question.id)] || null;
@@ -192,11 +193,11 @@ function ExamReview({
       {showScores ? <PartScoreTable result={result} /> : null}
 
       {overallComment ? (
-        <div className="rounded-2xl border border-indigo-200 bg-indigo-50 px-5 py-4 dark:border-indigo-500/30 dark:bg-indigo-500/10">
-          <p className="text-xs font-bold tracking-wide text-indigo-700 uppercase dark:text-indigo-300">
+        <div className="gg-tone gg-tone--accent rounded-2xl px-5 py-4">
+          <p className="gg-tone__label text-xs font-bold tracking-wide uppercase">
             {t("Nhận xét chung")}
           </p>
-          <p className="mt-1.5 text-sm leading-relaxed whitespace-pre-wrap text-indigo-950 dark:text-indigo-100">
+          <p className="gg-tone__body mt-1.5 text-sm leading-relaxed whitespace-pre-wrap">
             {overallComment}
           </p>
         </div>
@@ -264,6 +265,7 @@ function ExamReview({
               showScores={showScores}
               answerLabel={answerLabel}
               action={renderQuestionAction?.(question, index + 1)}
+              highlighted={Boolean(isHighlighted?.(question))}
             />
           ))}
         </section>

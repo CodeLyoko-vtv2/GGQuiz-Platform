@@ -1,5 +1,5 @@
 /*
- * Khung Trợ thủ linh thú dạng cuộn thả xuống, có dơi cơ khí ngậm ở mép trên.
+ * Khung Siêu thú hộ mệnh dạng cuộn thả xuống, có dơi cơ khí ngậm ở mép trên.
  * Fantasy: trục thư gỗ / đồng và giấy da. Valorant: thanh phát sáng và màng hologram vát góc 45°.
  * `data-phase` trên .gg-scroll do components/ai/useScrollPhase.js đặt; thời lượng phải khớp.
  */
@@ -257,7 +257,7 @@
 .gg-bat[data-state="idle"] .gg-bat__eyes {
   animation: gg-bat-blink 3.6s ease-in-out infinite;
 }
-/* Trợ thủ linh thú đang soạn câu trả lời */
+/* Siêu thú hộ mệnh đang soạn câu trả lời */
 .gg-bat[data-state="busy"] .gg-bat__wing--left {
   animation: gg-bat-flap-l 0.9s ease-in-out infinite;
 }
@@ -589,40 +589,24 @@
   }
 }
 
-/* —— Nút nổi góc dưới bên phải; trợ thủ và cổ thư vẽ trong companion.css —— */
+/* —— Nút Siêu thú trên cổ thư; vị trí cố định góc dưới bên phải do .gg-dock (mangaBubble.css) lo —— */
 .gg-launcher {
-  position: fixed;
-  right: max(1rem, env(safe-area-inset-right));
-  bottom: max(1rem, env(safe-area-inset-bottom));
-  z-index: 30;
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   border: 0;
   background: none;
   cursor: pointer;
-  /* Hiện lại sau khi dơi trên khung đã bay đi hẳn */
-  transition: opacity 0.25s ease 0.75s, transform 0.25s ease 0.75s, visibility 0s linear 0.75s;
-}
-.gg-launcher[data-hidden] {
-  visibility: hidden;
-  opacity: 0;
-  transform: translateY(10px) scale(0.9);
-  transition: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .gg-launcher {
-    transition: none;
-  }
 }
 
 /* Trang có nút chính nằm cuối nội dung (lưu, tạo...): chừa chỗ để cuộn hết là nút nổi không đè lên */
 .gg-launcher-clear {
   padding-bottom: 7rem;
 }
-/* Trang học thẻ vừa khít màn hình, thanh điều khiển nằm ngay góc phải dưới: màn chưa đủ rộng thì nâng nút nổi lên trên */
+/* Trang học thẻ vừa khít màn hình, thanh điều khiển nằm ngay góc phải dưới: màn chưa đủ rộng thì nâng Siêu thú lên trên */
 @media (max-width: 1359px) {
-  body:has(.gg-study) .gg-launcher {
+  body:has(.gg-study) .gg-dock {
     bottom: calc(4.75rem + env(safe-area-inset-bottom));
   }
 }

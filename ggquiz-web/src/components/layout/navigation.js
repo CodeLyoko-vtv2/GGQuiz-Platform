@@ -1,6 +1,6 @@
 /**
  * Cấu trúc thanh điều hướng trái. Mỗi mục có icon góc cạnh riêng (components/icons) cho Valorant
- * và icon nhập vai (react-icons/gi) cho Fantasy. Trợ thủ linh thú dùng đầu dơi ở cả hai; Bánh mì chuyển ngữ là
+ * và icon nhập vai (react-icons/gi) cho Fantasy. Siêu thú hộ mệnh dùng đầu dơi ở cả hai; Bánh mì chuyển ngữ là
  * ổ bánh mì gối cắt lát ở cả hai, bản Valorant vẽ riêng (components/brand).
  * `hint` là câu mô tả ngắn hiện khi rê chuột (title) và trong tour.
  */

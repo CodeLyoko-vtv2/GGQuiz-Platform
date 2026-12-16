@@ -4,7 +4,7 @@ import toast from "react-hot-toast";
 import { mediaUrl } from "../api/client";
 import { t } from "../i18n";
 
-/** Chuẩn hóa URL ảnh (Pixabay đôi khi trả //cdn... hoặc thiếu https). */
+/** Chuẩn hóa URL ảnh (một số nguồn trả //cdn... hoặc thiếu https). */
 export function normalizeImageSrc(value) {
   if (value == null) return "";
   const src = String(value).trim();

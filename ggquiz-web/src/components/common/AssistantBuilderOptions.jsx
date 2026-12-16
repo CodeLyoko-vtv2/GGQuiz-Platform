@@ -2,45 +2,27 @@ import { useState } from "react";
 import { ChevronDown, ChevronUp, SlidersHorizontal } from "lucide-react";
 import {
   CARD_COUNTS,
-  DURATIONS,
-  EXAM_GRADES,
   LEVELS,
-  QUESTION_COUNTS,
   QUESTION_KINDS,
   TARGET_COUNTS,
+  examChoiceOf,
   targetSlots,
   toggleKind,
+  withExamChoice,
 } from "../../domain/assistantOptions";
 import { ALL_LANGUAGES, sortByName } from "../../data/languages";
-import { gradeLabel } from "../../domain/dataLabels";
+import { CompactChip as Chip, CompactRow } from "../exams/meta/ChoiceField";
+import { DurationField, GradeField, QuestionCountField, SubjectField } from "../exams/meta/ExamMetaFields";
 import { t } from "../../i18n";
 
 const languageOptions = () =>
   sortByName(ALL_LANGUAGES).map(({ code, name }) => ({ value: code, label: name }));
 
-function Chip({ active, onClick, children }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={`border px-2 py-1 text-[11px] font-semibold whitespace-nowrap transition ${
-        active
-          ? "border-gg-accent bg-gg-accent text-gg-on-accent"
-          : "border-gg-accent/30 text-gg-text hover:border-gg-accent"
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
-
 function Row({ label, children }) {
   return (
-    <div role="group" aria-label={label} className="flex items-start gap-2">
-      <span className="w-14 shrink-0 pt-1 text-[11px] font-bold text-gg-muted">{label}</span>
-      <div className="flex min-w-0 flex-1 flex-wrap gap-1">{children}</div>
-    </div>
+    <CompactRow label={label} role="group" aria-label={label}>
+      <div className="flex flex-wrap gap-1">{children}</div>
+    </CompactRow>
   );
 }
 
@@ -56,7 +38,7 @@ function Select({ label, value, options, onChange }) {
         <option value="">{t("Tự chọn")}</option>
         {options.map((option) => (
           <option key={option.value ?? option} value={option.value ?? option}>
-            {option.label ?? gradeLabel(option)}
+            {option.label ?? t(option)}
           </option>
         ))}
       </select>
@@ -129,26 +111,41 @@ function StudySetOptions({ value, onChange }) {
   );
 }
 
+const TEXT_INPUT =
+  "w-full min-w-0 border border-gg-accent/30 bg-transparent px-1.5 py-1 text-xs outline-none focus:border-gg-accent";
+
 function ExamOptions({ value, onChange }) {
+  const choice = (key) => ({
+    choice: examChoiceOf(value, key),
+    onChange: (next) => onChange(withExamChoice(value, key, next)),
+  });
   return (
     <>
-      <Select
-        label={t("Khối / Lớp")}
-        value={value.grade}
-        options={EXAM_GRADES}
-        onChange={(grade) => onChange({ ...value, grade })}
-      />
-      <Row label={t("Thời gian")}>
-        {DURATIONS.map((duration) => (
-          <Chip
-            key={duration}
-            active={value.duration === duration}
-            onClick={() => onChange(toggleValue(value, "duration", duration))}
-          >
-            {duration}′
-          </Chip>
-        ))}
-      </Row>
+      <CompactRow label={t("Tên")} as="label">
+        <input
+          type="text"
+          value={value.title || ""}
+          maxLength={200}
+          onChange={(event) => onChange({ ...value, title: event.target.value })}
+          placeholder={t("Tên bí kíp")}
+          aria-label={t("Tên bí kíp")}
+          className={TEXT_INPUT}
+        />
+      </CompactRow>
+      <CompactRow label={t("Mô tả")} as="label">
+        <textarea
+          value={value.description || ""}
+          maxLength={500}
+          rows={2}
+          onChange={(event) => onChange({ ...value, description: event.target.value })}
+          placeholder={t("Mô tả bí kíp")}
+          aria-label={t("Mô tả bí kíp")}
+          className={`${TEXT_INPUT} resize-y`}
+        />
+      </CompactRow>
+      <GradeField size="sm" {...choice("grade")} />
+      <SubjectField size="sm" {...choice("subject")} />
+      <DurationField size="sm" {...choice("duration")} />
       <Row label={t("Dạng câu")}>
         {QUESTION_KINDS.map((kind) => (
           <Chip
@@ -160,18 +157,12 @@ function ExamOptions({ value, onChange }) {
           </Chip>
         ))}
       </Row>
-      <Row label={t("Số câu")}>
-        {QUESTION_COUNTS.map((count) => (
-          <Chip key={count} active={value.count === count} onClick={() => onChange(toggleValue(value, "count", count))}>
-            {count}
-          </Chip>
-        ))}
-      </Row>
+      <QuestionCountField {...choice("count")} />
     </>
   );
 }
 
-/** Thanh tùy chọn nhanh phía trên ô nhập của Trợ thủ linh thú khi đang tạo học phần / đề thi. */
+/** Thanh tùy chọn nhanh phía trên ô nhập của Siêu thú hộ mệnh khi đang tạo học phần / đề thi. */
 function AssistantBuilderOptions({ tool, value = {}, onChange }) {
   const [open, setOpen] = useState(true);
   const Fields = tool === "exam" ? ExamOptions : StudySetOptions;
@@ -190,7 +181,7 @@ function AssistantBuilderOptions({ tool, value = {}, onChange }) {
         {open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
       </button>
       {open ? (
-        <div className="max-h-56 space-y-1.5 overflow-y-auto border-t border-gg-accent/20 p-2">
+        <div className="max-h-72 space-y-1.5 overflow-y-auto border-t border-gg-accent/20 p-2">
           <Fields value={value} onChange={onChange} />
         </div>
       ) : null}

@@ -1,22 +1,29 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
-import { Bot, CreateDeck, CreateScroll, Quill } from "../icons";
+import { Backpack, Bot, CreateDeck, CreateScroll, Quill } from "../icons";
 import { openAssistant } from "../ai/openAssistant";
 import SideTooltip from "../layout/SideTooltip";
 import CreateGlyph from "./CreateGlyph";
 import { FEATURES } from "../../domain/features";
-import { t } from "../../i18n";
+import { msg, t } from "../../i18n";
 
-const tool = (feature, icon) => ({
+const tool = (feature, icon, autoText) => ({
   get label() { return feature.label; },
   manualPath: feature.path,
   icon,
+  get autoDescription() { return t(autoText); },
 });
 
+// Hành trang tạo thủ công trong hộp thoại (onManual), không có trang riêng
 const TOOLS = {
-  studyset: tool(FEATURES.createDeck, CreateDeck),
-  exam: tool(FEATURES.createScroll, CreateScroll),
+  studyset: tool(FEATURES.createDeck, CreateDeck, msg("Siêu thú hộ mệnh tự động tạo từ chủ đề hoặc tài liệu")),
+  exam: tool(FEATURES.createScroll, CreateScroll, msg("Siêu thú hộ mệnh tự động tạo từ chủ đề hoặc tài liệu")),
+  folder: tool(
+    FEATURES.createBackpack,
+    Backpack,
+    msg("Siêu thú hộ mệnh đặt tên, viết lời giới thiệu và xếp chặng từ dễ đến khó bằng học liệu sẵn có hoặc soạn mới")
+  ),
 };
 
 const PANEL_WIDTH = 288;
@@ -34,7 +41,8 @@ function ItemText({ title, description }) {
 }
 
 /**
- * "Tạo bộ thẻ" / "Tạo bí kíp": mở menu chọn tạo thủ công hoặc tạo bằng Trợ thủ linh thú.
+ * "Tạo bộ thẻ" / "Tạo bí kíp" / "Tạo hành trang": mở menu chọn tạo thủ công hoặc tạo tự động bằng Siêu thú hộ mệnh.
+ * `onManual`: thay cho đường dẫn tạo thủ công (hành trang mở hộp thoại).
  *   variant "button": nút ở đầu trang, menu thả xuống
  *   variant "sidebar": mục trên thanh điều hướng, menu bật ra bên cạnh
  * Cả hai dùng icon của chức năng kèm dấu cộng nhỏ (CreateGlyph).
@@ -46,6 +54,7 @@ function QuickCreateMenu({
   className = "",
   buttonClassName = "",
   onSelect,
+  onManual,
 }) {
   const [open, setOpen] = useState(false);
   // Đổi key của dấu cộng để hiệu ứng xoay chạy lại mỗi lần mở
@@ -54,7 +63,7 @@ function QuickCreateMenu({
   const ref = useRef(null);
   const buttonRef = useRef(null);
   const panelRef = useRef(null);
-  const { label, manualPath, icon: ToolIcon } = TOOLS[tool];
+  const { label, manualPath, icon: ToolIcon, autoDescription } = TOOLS[tool];
   const inSidebar = variant === "sidebar";
 
   useEffect(() => {
@@ -123,10 +132,25 @@ function QuickCreateMenu({
 
   const options = (
     <>
-      <Link to={manualPath} role="menuitem" onClick={choose} className={itemClass}>
-        <Quill className="mt-0.5 h-5 w-5 shrink-0 text-gg-accent" />
-        <ItemText title={t("Tạo thủ công")} description={t("Tự nhập và biên soạn nội dung theo ý muốn")} />
-      </Link>
+      {onManual || !manualPath ? (
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => {
+            choose();
+            onManual?.();
+          }}
+          className={itemClass}
+        >
+          <Quill className="mt-0.5 h-5 w-5 shrink-0 text-gg-accent" />
+          <ItemText title={t("Tạo thủ công")} description={t("Tự nhập và biên soạn nội dung theo ý muốn")} />
+        </button>
+      ) : (
+        <Link to={manualPath} role="menuitem" onClick={choose} className={itemClass}>
+          <Quill className="mt-0.5 h-5 w-5 shrink-0 text-gg-accent" />
+          <ItemText title={t("Tạo thủ công")} description={t("Tự nhập và biên soạn nội dung theo ý muốn")} />
+        </Link>
+      )}
       <button
         type="button"
         role="menuitem"
@@ -137,7 +161,7 @@ function QuickCreateMenu({
         className={itemClass}
       >
         <Bot className="mt-0.5 h-5 w-5 shrink-0 text-gg-accent" />
-        <ItemText title={t("Tạo bằng Trợ thủ linh thú")} description={t("Trợ thủ linh thú tự động tạo từ chủ đề hoặc tài liệu")} />
+        <ItemText title={t("Tạo tự động bằng Siêu thú")} description={autoDescription} />
       </button>
     </>
   );

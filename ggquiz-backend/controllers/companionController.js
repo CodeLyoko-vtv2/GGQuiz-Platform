@@ -5,7 +5,7 @@ const handle = (label, action) => async (req, res) => {
   try {
     return res.json(await action(req));
   } catch (error) {
-    return sendError(res, error, "Không thực hiện được thao tác với trợ thủ", label);
+    return sendError(res, error, "Không thực hiện được thao tác với Siêu thú", label);
   }
 };
 
@@ -19,4 +19,6 @@ exports.starUp = handle("Companion star error", (req) => companions.starUp(req.u
 exports.overcharge = handle("Companion overcharge error", (req) =>
   companions.overcharge(req.user.id, req.params.id, req.body?.pack)
 );
-exports.fuse = handle("Companion fuse error", (req) => companions.fuse(req.user.id, req.body?.ids));
+// Gattai: { slots: { head, rightArm, leftArm, rightLeg, leftLeg } } (hoặc ids theo đúng thứ tự đó)
+exports.fuse = handle("Companion fuse error", (req) => companions.fuse(req.user.id, req.body?.slots ?? req.body?.ids));
+exports.separate = handle("Companion separate error", (req) => companions.separate(req.user.id, req.params.id));

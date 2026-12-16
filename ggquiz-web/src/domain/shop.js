@@ -41,9 +41,9 @@ export const ITEM_ART = {
 
 // Trứng theo bậc: cùng một hình, khác màu và ánh sáng (styles/shop.css, .gg-egg[data-tier])
 export const EGG_INFO = {
-  common: { name: msg("Trứng Thường"), detail: msg("Nở ra trợ thủ cấp 1, 1 sao.") },
-  rare: { name: msg("Trứng Hiếm"), detail: msg("Nở ra trợ thủ cấp 5, 2 sao.") },
-  legendary: { name: msg("Trứng Huyền Thoại"), detail: msg("Nở ra trợ thủ cấp 10, 3 sao.") },
+  common: { name: msg("Trứng Thường"), detail: msg("Nở ra Siêu thú cấp 1, 1 sao.") },
+  rare: { name: msg("Trứng Hiếm"), detail: msg("Nở ra Siêu thú cấp 5, 2 sao.") },
+  legendary: { name: msg("Trứng Huyền Thoại"), detail: msg("Nở ra Siêu thú cấp 10, 3 sao.") },
 };
 export const EGG_ORDER = ["common", "rare", "legendary"];
 

@@ -1,19 +1,20 @@
 /** Hàm thuần túy cho giáo trình: khối lớp, mục lục và vị trí theo trang. */
 import { t } from "../i18n";
 import { gradeLabel } from "./dataLabels";
+import { ALL_GRADES, compareGrades, matchesGrade } from "./bookGrades";
 
-export const ALL_GRADES = "Tất cả";
-export const GRADES = [...Array.from({ length: 12 }, (_, index) => `Lớp ${index + 1}`), "Khác"];
-export const GRADE_FILTERS = [ALL_GRADES, ...GRADES];
+// Khối lớp nằm ở bookGrades.js; giữ lối nhập cũ cho các trang đang dùng
+export { ALL_GRADES } from "./bookGrades";
 
 // Loại sách lưu ở Textbook.subtitle
 export const ALL_TYPES = "Tất cả";
-export const BOOK_TYPE_FILTERS = [ALL_TYPES, "Sách học sinh", "Sách bài tập", "Tài liệu"];
+// Khớp backend domain/bookTypes.js; tên cũ được hiện và lọc theo tên mới tương ứng
+export const BOOK_TYPES = ["Sách giáo khoa", "Sách bài tập", "Sách tham khảo", "Sách giáo viên", "Sách tự học", "Sách hướng dẫn"];
+const LEGACY_BOOK_TYPES = { "Sách học sinh": "Sách giáo khoa", "Tài liệu": "Sách tham khảo" };
+export const BOOK_TYPE_FILTERS = [ALL_TYPES, ...BOOK_TYPES];
 
-const gradeRank = (grade) => {
-  const index = GRADES.indexOf(grade);
-  return index < 0 ? GRADES.length : index;
-};
+/** Loại sách để hiện và lọc (chưa dịch): tên cũ đổi sang tên mới. */
+export const bookTypeOf = (book) => LEGACY_BOOK_TYPES[book?.subtitle] || book?.subtitle || "";
 
 /** Lọc theo khối lớp, loại sách và tên (không phân biệt dấu), xếp theo khối rồi tên. */
 export function filterBooks(books, { grade = ALL_GRADES, type = ALL_TYPES, query = "" } = {}) {
@@ -25,10 +26,10 @@ export function filterBooks(books, { grade = ALL_GRADES, type = ALL_TYPES, query
       .toLowerCase();
   const needle = fold(query).trim();
   return books
-    .filter((book) => grade === ALL_GRADES || book.grade === grade)
-    .filter((book) => type === ALL_TYPES || book.subtitle === type)
+    .filter((book) => matchesGrade(book, grade))
+    .filter((book) => type === ALL_TYPES || bookTypeOf(book) === type)
     .filter((book) => !needle || fold(book.title).includes(needle))
-    .sort((a, b) => gradeRank(a.grade) - gradeRank(b.grade) || a.title.localeCompare(b.title, "vi"));
+    .sort((a, b) => compareGrades(a.grade, b.grade) || a.title.localeCompare(b.title, "vi"));
 }
 
 /** Những chữ dùng để tìm một cuốn sách, cả bản gốc lẫn bản dịch đang hiển thị. */
@@ -37,7 +38,7 @@ export const bookSearchValues = (book) => [
   book.subject,
   t(book.subject),
   book.subtitle,
-  t(book.subtitle),
+  t(bookTypeOf(book)),
   book.grade,
   gradeLabel(book.grade),
 ];

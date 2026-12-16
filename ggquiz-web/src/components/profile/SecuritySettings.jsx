@@ -148,7 +148,7 @@ function DeleteAccount() {
         {t("Vùng nguy hiểm")}
       </p>
       <p className="mt-1 text-xs text-gg-muted">
-        {t("Xóa tài khoản sẽ mất toàn bộ bộ thẻ, bí kíp, hành trang, XP, hạng, GGCoin, trợ thủ và vật phẩm đã mua.")}
+        {t("Xóa tài khoản sẽ mất toàn bộ bộ thẻ, bí kíp, hành trang, XP, hạng, GGCoin, Siêu thú và vật phẩm đã mua.")}
       </p>
 
       {step === 0 ? (

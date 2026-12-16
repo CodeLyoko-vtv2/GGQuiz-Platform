@@ -1,10 +1,10 @@
-// Chuyên môn, ngôn ngữ, tình huống và tính cách của từng trợ thủ: toàn bộ là dữ liệu.
+// Chuyên môn, ngôn ngữ, tình huống và tính cách của từng Siêu thú: toàn bộ là dữ liệu.
 // Thêm loài mới chỉ cần khai `domains` ở domain/companions.js (và PERSONAS nếu muốn giọng điệu riêng);
 // thêm chuyên môn mới là thêm một mục vào TRACKS. Tên hiển thị ở ggquiz-web/src/domain/roleplay.js.
 const { domainsOf, effectiveLevel, isOvercharged } = require("../companions");
 const { DEFAULT_TURNS } = require("./config");
 
-/** `reply`: ngôn ngữ trợ thủ nói; `mics`: ngôn ngữ người học nói; `bilingual`: luôn kèm bản tiếng Việt. */
+/** `reply`: ngôn ngữ Siêu thú nói; `mics`: ngôn ngữ người học nói; `bilingual`: luôn kèm bản tiếng Việt. */
 const SPOKEN = {
   en: { id: "en", reply: "en", mics: ["en"] },
   ko: { id: "ko", reply: "ko", mics: ["ko"] },
@@ -68,12 +68,92 @@ const TRACKS = {
       scenario("incident", "advanced", "Chỉ huy xử lý sự cố nghiêm trọng đang diễn ra và thông báo cho các bên.", { requires: { stars: 3 }, turns: 8 }),
     ],
   },
+  math: {
+    languages: ["vi", "en"],
+    explain: ["vi", "en"],
+    expertise: "toán học",
+    scenarios: [
+      scenario("math-explain", "oral", "Người học giảng lại cách giải một bài toán bằng lời; bạn đóng bạn cùng lớp hỏi vặn từng bước."),
+      scenario("math-tutor", "oral", "Bạn đóng gia sư, đưa từng gợi ý để người học tự nói ra lời giải của một bài toán."),
+      scenario("math-quiz", "quiz", "Vấn đáp nhanh định nghĩa, định lý và công thức, mỗi lượt một câu.", { turns: 8 }),
+      scenario("math-life", "quiz", "Giải bài toán thực tế (lãi suất, giảm giá, đo đạc, xác suất trò chơi) bằng cách nói ra lập luận."),
+      scenario("math-defense", "advanced", "Bảo vệ một lời giải trước hội đồng chấm thi khó tính; bạn đóng giám khảo.", { requires: { level: 10 }, turns: 8 }),
+    ],
+  },
+  science: {
+    languages: ["vi", "en"],
+    explain: ["vi", "en"],
+    expertise: "khoa học tự nhiên",
+    scenarios: [
+      scenario("lab-report", "lab", "Người học trình bày kết quả một thí nghiệm Lý, Hóa hoặc Sinh; bạn đóng giáo viên hướng dẫn."),
+      scenario("lab-safety", "lab", "Chuẩn bị và kiểm tra an toàn trước giờ thí nghiệm; bạn đóng trưởng phòng thí nghiệm."),
+      scenario("science-why", "oral", "Giải thích một hiện tượng tự nhiên quanh ta cho một em nhỏ hay hỏi vì sao; bạn đóng em nhỏ."),
+      scenario("science-quiz", "quiz", "Vấn đáp nhanh khái niệm, công thức và đơn vị khoa học, mỗi lượt một câu.", { turns: 8 }),
+      scenario("science-fair", "advanced", "Thuyết trình dự án khoa học trước ban giám khảo hội thi; bạn đóng giám khảo.", { requires: { stars: 3 }, turns: 8 }),
+    ],
+  },
+  social: {
+    languages: ["vi", "en"],
+    explain: ["vi", "en"],
+    expertise: "lịch sử và địa lý",
+    scenarios: [
+      scenario("museum-guide", "tour", "Người học làm hướng dẫn viên bảo tàng lịch sử; bạn đóng du khách tò mò."),
+      scenario("travel-geo", "tour", "Giới thiệu khí hậu, địa hình và kinh tế của một vùng cho người sắp đến đó; bạn đóng người hỏi."),
+      scenario("history-interview", "oral", "Phỏng vấn một nhân vật lịch sử; bạn đóng nhân vật đó, người học đặt câu hỏi và tóm tắt lại."),
+      scenario("timeline-quiz", "quiz", "Vấn đáp nhanh mốc thời gian, sự kiện và địa danh, mỗi lượt một câu.", { turns: 8 }),
+      scenario("history-debate", "advanced", "Tranh luận về nguyên nhân và ý nghĩa của một sự kiện lịch sử; bạn đóng phe phản biện.", { requires: { level: 10 }, turns: 8 }),
+    ],
+  },
+  business: {
+    languages: ["vi", "en"],
+    explain: ["vi", "en"],
+    expertise: "kinh tế và kỹ năng nghề nghiệp",
+    scenarios: [
+      scenario("career-interview", "career", "Phỏng vấn xin việc hoặc thực tập; bạn đóng nhà tuyển dụng hỏi về kinh nghiệm và kỹ năng."),
+      scenario("pitch", "career", "Người học gọi vốn cho một ý tưởng khởi nghiệp trong vài phút; bạn đóng nhà đầu tư."),
+      scenario("budget", "money", "Lập kế hoạch chi tiêu và tiết kiệm hằng tháng; bạn đóng chuyên viên tư vấn tài chính."),
+      scenario("negotiate", "money", "Thương lượng giá với một nhà cung cấp; bạn đóng người bán khéo mặc cả."),
+      scenario("crisis-meeting", "advanced", "Họp xử lý khủng hoảng truyền thông của công ty; bạn đóng giám đốc đòi phương án.", { requires: { stars: 3 }, turns: 8 }),
+    ],
+  },
+  grammar: {
+    languages: ["en", "vi", "ko", "ja", "zh"],
+    explain: ["vi", "en", "zh", "ko", "ja"],
+    expertise: "ngữ pháp chuyên sâu và luyện đề tổng hợp",
+    scenarios: [
+      scenario("grammar-clinic", "grammar", "Người học nói các câu dùng một cấu trúc ngữ pháp khó (thì, mệnh đề quan hệ, câu điều kiện, bị động); bạn đóng chuyên gia ngữ pháp, hỏi vặn và yêu cầu nói lại cho đúng."),
+      scenario("sentence-transform", "grammar", "Viết lại câu không đổi nghĩa: mỗi lượt bạn đưa một câu gốc và cấu trúc cần dùng, người học nói câu viết lại.", { turns: 8 }),
+      scenario("error-hunt", "grammar", "Mỗi lượt bạn đọc một câu có cài sẵn lỗi ngữ pháp; người học chỉ ra lỗi, giải thích quy tắc và nói lại câu đúng.", { turns: 8 }),
+      scenario("exam-strategy", "exam", "Người học trình bày cách xử lý từng dạng câu trong một đề thi (đọc hiểu, điền từ, viết lại câu); bạn đóng thầy luyện thi góp ý chiến thuật và phân bổ thời gian."),
+      scenario("mock-oral", "exam", "Thi vấn đáp thử một đề tổng hợp: bạn đóng giám khảo hỏi lần lượt từng câu, nhận xét ngắn sau mỗi câu trả lời.", { turns: 8 }),
+      scenario("exam-review", "advanced", "Chữa đề sau kỳ thi: người học giải thích vì sao đã chọn từng đáp án sai; bạn đóng giáo viên chỉ ra lỗ hổng kiến thức và cách khắc phục.", { requires: { level: 10 }, turns: 8 }),
+      scenario("grammar-debate", "advanced", "Tranh luận về một quy tắc ngữ pháp còn tranh cãi giữa văn viết và văn nói; bạn đóng nhà ngôn ngữ học phản biện sắc sảo.", { requires: { stars: 3 }, turns: 8 }),
+    ],
+  },
+  literature: {
+    languages: ["vi", "en"],
+    explain: ["vi", "en"],
+    expertise: "ngữ văn và viết luận",
+    scenarios: [
+      scenario("book-talk", "reading", "Kể và nêu cảm nhận về một tác phẩm đã đọc; bạn đóng người bạn mê sách hỏi sâu."),
+      scenario("poem-analysis", "reading", "Phân tích một đoạn thơ hoặc văn người học chọn; bạn đóng giáo viên gợi mở."),
+      scenario("essay-outline", "writing", "Cùng lập dàn ý cho một đề nghị luận; bạn hỏi để người học tự nói ra luận điểm và dẫn chứng."),
+      scenario("speech", "writing", "Người học thuyết trình một bài nói ngắn trước lớp; bạn đóng người nghe đặt câu hỏi."),
+      scenario("literary-debate", "advanced", "Tranh biện một vấn đề nghị luận xã hội; bạn đóng phe phản biện sắc sảo.", { requires: { level: 10 }, turns: 8 }),
+    ],
+  },
 };
 
 const PERSONAS = {
   "huyet-doi": "Phong cách: giảng viên ngoại ngữ tao nhã, ân cần, dày dạn kinh nghiệm; câu chữ rõ ràng, luôn khích lệ, sửa lỗi nhẹ nhàng và tinh tế.",
   "thanh-giap": "Phong cách: kỹ sư trưởng kiêm nhà tuyển dụng công nghệ; sắc sảo, logic, dứt khoát; bắt lỗi dùng sai thuật ngữ và diễn đạt thiếu chính xác.",
-  fusion: "Phong cách: thần thú hợp thể, vừa tinh tế như giảng viên ngoại ngữ vừa sắc bén như kỹ sư trưởng.",
+  "su-tu": "Phong cách: thầy dạy toán đầy nhiệt huyết, nói mạnh mẽ và dứt khoát; đòi lập luận chặt chẽ, khen to khi người học giải đúng.",
+  "ca-map": "Phong cách: nhà khoa học thám hiểm đại dương, điềm tĩnh và tò mò; luôn hỏi \"vì sao\" và nối kiến thức với thí nghiệm thật.",
+  "dai-bang": "Phong cách: nhà sử học kiêm nhà địa lý từng bay khắp thế giới; kể chuyện cuốn hút, nhìn sự kiện từ trên cao rồi đi vào chi tiết.",
+  "bo-tot": "Phong cách: doanh nhân thực chiến, thẳng thắn và bền bỉ; tập trung vào kết quả, con số và hành động cụ thể.",
+  "ba-tuoc": "Phong cách: bá tước học giả uy nghiêm và lịch lãm, nói chậm rãi, chuẩn mực; soi từng lỗi ngữ pháp với độ chính xác tuyệt đối, luôn chỉ ra quy tắc gốc, ngoại lệ và mẹo xử lý câu đó trong đề thi.",
+  "cop-trang": "Phong cách: nhà văn hào hoa, lịch lãm, chữ nghĩa bay bổng nhưng chấm bài nghiêm; khen cái hay trước rồi chỉ chỗ chưa tới.",
+  fusion: "Phong cách: thần thú hợp thể, mang cùng lúc phong thái của mọi linh thú đã hợp nhất; ở mỗi chuyên môn dùng đúng giọng của chuyên gia ấy.",
 };
 const DEFAULT_PERSONA = "Phong cách: gia sư thân thiện, kiên nhẫn và chính xác.";
 
@@ -84,7 +164,7 @@ function isLocked(item, companion) {
   return effectiveLevel(companion) < (item.requires.level || 0) || companion.stars < (item.requires.stars || 0);
 }
 
-/** Các chuyên môn trợ thủ này luyện được, kèm tình huống đang mở hay còn khóa. */
+/** Các chuyên môn Siêu thú này luyện được, kèm tình huống đang mở hay còn khóa. */
 function tracksFor(companion) {
   return domainsOf(companion)
     .filter((id) => TRACKS[id])

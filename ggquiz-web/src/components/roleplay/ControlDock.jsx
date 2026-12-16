@@ -5,7 +5,7 @@ import { LANGUAGE_NAMES } from "../../domain/roleplay";
 import { t } from "../../i18n";
 import VoiceWave from "../ai/VoiceWave";
 
-/** 2–3 hướng trả lời cho câu trợ thủ vừa hỏi. */
+/** 2–3 hướng trả lời cho câu Siêu thú vừa hỏi. */
 function Hints({ talk, hints, onPick }) {
   return (
     <ul className="gg-rp-hints">
@@ -37,9 +37,9 @@ function Notice({ talk }) {
           {t("Chuyển sang bàn phím")}
         </button>
       ) : null}
-      {notice.code === "COMPANION_QUOTA" ? (
+      {notice.code === "COMPANION_QUOTA" || notice.code === "COMPANION_SLEEP" ? (
         <button type="button" onClick={() => openHub()} className="gg-btn px-3 py-1 text-xs">
-          {t("Nâng cấp trợ thủ")}
+          {t("Nâng cấp Siêu thú")}
         </button>
       ) : null}
       <button type="button" onClick={talk.dismissNotice} aria-label={t("Đóng")} className="gg-tool p-1">

@@ -1,6 +1,7 @@
 // Ô "Sắp xếp" của các trang danh sách. Danh sách được tải về đủ (không phân trang) nên sắp xếp
 // ngay ở trình duyệt. Khóa không có trong COMPARATORS thì giữ nguyên thứ tự máy chủ trả về.
 import { intlLocale, t } from "../i18n";
+import { compareGrades } from "./bookGrades";
 
 const time = (value) => Date.parse(value) || 0;
 const most = (read) => (a, b) => read(b) - read(a);
@@ -25,6 +26,8 @@ const COMPARATORS = {
   attempts: chain(most((item) => item.attemptCount || 0), newest),
   books: chain(most((item) => item.bookCount || 0), byName),
   progress: chain(most(progress), most((item) => item.completedCount || 0), newest),
+  // Sách: lớp nhỏ trước, "Đại học", rồi các khối lớp tự nhập theo A → Z; cùng khối thì theo tên
+  grade: chain((a, b) => compareGrades(a.grade, b.grade), byName),
 };
 
 // Cách xếp cần dữ liệu đi kèm thay vì chỉ đọc từ mục: `context` là phần dữ liệu đó
@@ -74,6 +77,9 @@ export const BOOK_SORT_OPTIONS = [
   NEWEST,
   NAME,
 ];
+
+/** Sách ngoài một kệ cụ thể (cửa sổ "Trang bị"): "Tất cả" xếp theo lớp, lịch sử có thứ tự riêng. */
+export const bookSortOptions = (filter) => (filter === "all" ? BOOK_SORT_OPTIONS : withHistory(filter, [NEWEST, NAME]));
 
 /** Lựa chọn đang có hiệu lực: chưa chọn, hoặc bộ lọc này không có lựa chọn đó, thì lấy cái đầu. */
 export const activeSort = (options, chosen) =>

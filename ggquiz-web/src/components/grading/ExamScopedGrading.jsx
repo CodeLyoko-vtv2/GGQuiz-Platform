@@ -89,9 +89,14 @@ function ExamScopedGrading({ examId, sessionId }) {
   const selectedId = Number(sessionId) || data?.defaultId;
   const sessionsRef = useRevealCurrent(`${selectedId}:${sessions.length}`);
 
+  // Liên kết chữ về trang Quản lý phòng của đợt đang chấm (thay cho "Quay lại" và nút "Quản lý phòng" cũ)
   return (
     <>
-      <BackButton to={`/exams/${examId}`} />
+      {selectedId ? (
+        <BackButton to={`/live/${selectedId}`} label={t("Quản lý phòng")} />
+      ) : (
+        <BackButton to={`/exams/${examId}`} />
+      )}
 
       <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">

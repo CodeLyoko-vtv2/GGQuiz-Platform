@@ -11,11 +11,11 @@ export async function getExamResult(examId, sessionId) {
   return data;
 }
 
-/** questionId = null: phúc khảo toàn bài. */
-export async function requestExamReview(examId, sessionId, { questionId = null, reason }) {
-  const { data } = await api.post(`/exams/${examId}/results/${sessionId}/review-requests`, {
-    questionId,
-    reason,
-  });
+/**
+ * Gửi đơn phúc khảo của một lượt thi (một lần duy nhất):
+ * `{ items: [{ questionId, reason }], overall }` — lý do từng câu và lý do chung toàn bài (có thể trống).
+ */
+export async function submitExamReview(examId, sessionId, { items, overall }) {
+  const { data } = await api.post(`/exams/${examId}/results/${sessionId}/review-requests`, { items, overall });
   return data;
 }

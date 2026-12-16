@@ -1,17 +1,16 @@
 import { useState } from "react";
 import { ArrowLeft, Check } from "lucide-react";
-import api from "../../api/client";
+import { listDecks } from "../../api/listApi";
 import { Decks, Plus } from "../icons";
 import { GAMES } from "../games/gameCatalog";
-import { MaterialList, MaterialRow } from "./MaterialList";
+import { MaterialList, MaterialRow, PanelFrame } from "./MaterialList";
 import useMaterials from "./useMaterials";
 import { t } from "../../i18n";
 
-const loadDecks = () =>
-  api.get("/studysets/dashboard", { params: { filter: "all" } }).then(({ data }) => data.studySets || []);
+const loadDecks = () => listDecks("all");
 
 /** Hai bước: chọn một bộ thẻ, rồi chọn đúng trò chơi muốn luyện với bộ đó. */
-function GameTab({ findEquipped, onToggle, busy }) {
+function GameTab({ items, findEquipped, onToggle, busy }) {
   const [deck, setDeck] = useState(null);
   const [query, setQuery] = useState("");
   const { materials, loading } = useMaterials(loadDecks);
@@ -20,7 +19,7 @@ function GameTab({ findEquipped, onToggle, busy }) {
     const needle = query.trim().toLocaleLowerCase("vi");
     const decks = materials.filter((set) => set.title.toLocaleLowerCase("vi").includes(needle));
     return (
-      <>
+      <PanelFrame>
         <p className="mb-2 text-sm font-bold text-gg-text">{t("Bước 1: chọn bộ thẻ")}</p>
         <input
           type="search"
@@ -31,25 +30,30 @@ function GameTab({ findEquipped, onToggle, busy }) {
           className="mb-3 w-full border border-gg-border bg-gg-input px-3 py-2 text-sm text-gg-text outline-none focus:border-gg-accent"
         />
         <MaterialList loading={loading} empty={!decks.length}>
-          {decks.map((set) => (
+          {decks.map((set) => {
+            const games = items.filter((item) => item.itemType === "SET_GAME" && item.refId === set.id).length;
+            return (
             <MaterialRow
               key={set.id}
               icon={Decks}
               title={set.title}
               subtitle={t("{value} thuật ngữ", { value: set.cardCount || 0 })}
+              equipped={games > 0}
+              badge={games ? t("Đã trang bị {count}", { count: games }) : undefined}
             >
               <button type="button" className="gg-btn px-3 py-1.5 text-xs" onClick={() => setDeck(set)}>
                 {t("Chọn")}
               </button>
             </MaterialRow>
-          ))}
+            );
+          })}
         </MaterialList>
-      </>
+      </PanelFrame>
     );
   }
 
   return (
-    <>
+    <PanelFrame>
       <button
         type="button"
         onClick={() => setDeck(null)}
@@ -86,7 +90,7 @@ function GameTab({ findEquipped, onToggle, busy }) {
           );
         })}
       </ul>
-    </>
+    </PanelFrame>
   );
 }
 

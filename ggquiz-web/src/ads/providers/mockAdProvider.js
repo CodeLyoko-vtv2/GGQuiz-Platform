@@ -17,7 +17,7 @@ const ADS = [
     id: "companion",
     tone: "companion",
     emblem: "🦇",
-    title: msg("Rủ trợ thủ linh thú cùng luyện nói"),
+    title: msg("Rủ Siêu thú hộ mệnh cùng luyện nói"),
     body: msg("Nhập vai hội thoại bằng giọng nói và được sửa câu ngay sau mỗi buổi."),
   },
   {

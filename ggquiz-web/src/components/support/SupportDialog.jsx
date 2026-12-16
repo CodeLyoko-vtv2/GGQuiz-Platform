@@ -7,7 +7,7 @@ import { t } from "../../i18n";
  * Khung hộp thoại của Trung tâm trợ giúp và biểu mẫu báo cáo. Bấm nền không đóng (kẻo mất nội dung đang gõ);
  * đóng bằng nút ✕ hoặc Esc. `busy`: đang gửi thì không cho đóng.
  */
-function SupportDialog({ title, eyebrow, onClose, onBack, busy = false, children }) {
+function SupportDialog({ title, eyebrow, onClose, onBack, busy = false, wide = false, actions = null, children }) {
   const ref = useRef(null);
 
   useEffect(() => {
@@ -37,7 +37,7 @@ function SupportDialog({ title, eyebrow, onClose, onBack, busy = false, children
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="gg-dialog flex max-h-[92vh] w-full max-w-lg flex-col shadow-2xl outline-none"
+        className={`gg-dialog flex max-h-[92vh] w-full flex-col shadow-2xl outline-none ${wide ? "max-w-4xl" : "max-w-lg"}`}
       >
         <div className="flex items-start justify-between gap-3 border-b border-gg-border px-5 py-4">
           <div className="min-w-0">
@@ -56,9 +56,12 @@ function SupportDialog({ title, eyebrow, onClose, onBack, busy = false, children
             )}
             <h2 className="mt-0.5 font-display text-xl font-bold tracking-wide text-gg-text">{title}</h2>
           </div>
+          <div className="flex shrink-0 items-center gap-2">
+          {actions}
           <button type="button" onClick={onClose} disabled={busy} className="gg-tool h-9 w-9" aria-label={t("Đóng")}>
             <X className="h-5 w-5" />
           </button>
+          </div>
         </div>
         <div className="min-h-0 overflow-y-auto px-5 py-4">{children}</div>
       </div>

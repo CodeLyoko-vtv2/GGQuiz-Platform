@@ -49,7 +49,7 @@ model User {
   keyShards            Int                      @default(0)
   // Chìa khóa mở trò chơi, một chìa một trò
   gameKeys             Int                      @default(0)
-  // Trứng trợ thủ theo bậc: companionEggs là trứng thường (domain/incubation.js)
+  // Trứng Siêu thú theo bậc: companionEggs là trứng thường (domain/incubation.js)
   companionEggs        Int                      @default(0)
   rareEggs             Int                      @default(0)
   legendaryEggs        Int                      @default(0)
@@ -105,15 +105,16 @@ model User {
   bookProgress         BookReadProgress[]
   practiceScores       PracticeScore[]
   folderSaves          FolderSave[]
-  achievements     UserAchievement[]
-  studyActivities  StudyActivity[]
-  resourceEvents   ResourceEvent[]
-  roleplaySessions RoleplaySession[]
-  bookshelfSaves   BookshelfSave[]
-  textbookSaves    TextbookSave[]
-  incubatorRows    UserIncubator[]
-  incubations      Incubation[]
-  paymentOrders    PaymentOrder[]
+  achievements         UserAchievement[]
+  studyActivities      StudyActivity[]
+  resourceEvents       ResourceEvent[]
+  roleplaySessions     RoleplaySession[]
+  bookshelfSaves       BookshelfSave[]
+  textbookSaves        TextbookSave[]
+  incubatorRows        UserIncubator[]
+  incubations          Incubation[]
+  paymentOrders        PaymentOrder[]
+  adminActivities      AdminActivity[]
 
   // Đúng thứ tự của bảng xếp hạng người học (services/playerRankService.js)
   @@index([xp(sort: Desc), displayName, id])
@@ -191,7 +192,7 @@ model FolderSave {
   @@index([folderId])
 }
 
-// Trợ thủ linh thú đang sở hữu (quy tắc ở domain/companions.js)
+// Siêu thú hộ mệnh đang sở hữu (quy tắc ở domain/companions.js)
 model UserCompanion {
   id                  Int              @id @default(autoincrement())
   userId              Int
@@ -203,8 +204,16 @@ model UserCompanion {
   bonusDaily          Int              @default(0)
   overchargeExpiresAt DateTime?
   isActive            Boolean          @default(false)
-  // Các loài đã gộp vào trợ thủ hợp thể
+  // Các loài đã gộp vào siêu thú hợp thể (Gattai: theo thứ tự đầu, tay phải, tay trái, chân phải, chân trái)
   fusedFrom           String[]         @default([])
+  // Gattai 5 vị trí: { head, rightArm, leftArm, rightLeg, leftLeg } -> id siêu thú thành phần (domain/gattai.js).
+  // Hợp thể cũ (trước Gattai) để null: thành phần đã mất, tách rời thì dựng lại từ fusedFrom.
+  gattaiSlots         Json?
+  // Siêu thú thành phần đang nằm trong dạng hợp thể này: ẩn khỏi danh sách, trở lại khi tách rời
+  fusedIntoId         Int?
+  // Năng lượng trò chuyện (domain/companionEnergy.js): giá trị tại energyAt, null = đầy
+  energy              Float?
+  energyAt            DateTime?
   createdAt           DateTime         @default(now())
   user                User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   usage               CompanionUsage[]
@@ -212,7 +221,7 @@ model UserCompanion {
   @@index([userId])
 }
 
-// Số lượt hỏi AI theo ngày (giờ Việt Nam) của từng trợ thủ
+// Số lượt hỏi AI theo ngày (giờ Việt Nam) của từng Siêu thú
 model CompanionUsage {
   id          Int           @id @default(autoincrement())
   companionId Int
@@ -224,6 +233,25 @@ model CompanionUsage {
 }
 
 // Mã dùng một lần gửi qua email (đặt lại mật khẩu, hạn của liên kết xác nhận). Chỉ lưu bản băm.
+// Nhật ký thao tác của Quản trị viên (middleware/adminActivityMiddleware.js): mỗi lần ghi thành công trong /api/admin
+// và các sự kiện đăng nhập, đổi mật khẩu. `action` là mã ổn định (domain/adminActivity.js), `summary` là câu tiếng Việt.
+model AdminActivity {
+  id         Int      @id @default(autoincrement())
+  adminId    Int
+  action     String
+  summary    String
+  targetType String   @default("")
+  targetId   String   @default("")
+  method     String   @default("")
+  path       String   @default("")
+  ip         String   @default("")
+  createdAt  DateTime @default(now())
+  admin      User     @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([adminId, createdAt])
+  @@index([createdAt])
+}
+
 model AuthCode {
   id        Int      @id @default(autoincrement())
   userId    Int
@@ -538,6 +566,8 @@ model Folder {
   visibility     String       @default("private")
   // Mẫu balo (domain/folderItem.js: BACKPACKS); "" là hành trang cũ chưa chọn
   backpack       String       @default("")
+  // Lời giới thiệu ngắn (tạo tự động cùng Siêu thú hoặc tự nhập), tối đa 500 ký tự
+  description    String       @default("")
   userId         Int
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   items          FolderItem[]
@@ -581,6 +611,9 @@ model Exam {
   id              Int                @id @default(autoincrement())
   title           String
   description     String?
+  // Môn học: một mục có sẵn ("Tiếng Anh"...) hoặc tên tự nhập; null = chưa chọn
+  subject         String?
+  // "" = "Tự chọn" (không gắn khối / lớp)
   grade           String             @default("Lớp 10")
   durationMinutes Int                @default(45)
   attemptCount    Int                @default(0)
@@ -915,14 +948,14 @@ model Solution {
 
 // Kệ sách của Thư viện, gom các Sách mềm (Textbook). Xóa kệ thì sách chỉ rời khỏi kệ.
 model Bookshelf {
-  id           Int        @id @default(autoincrement())
+  id           Int             @id @default(autoincrement())
   title        String
-  description  String     @default("")
+  description  String          @default("")
   thumbnailUrl String?
-  order        Int        @default(0) // thứ tự hiển thị, nhỏ đứng trước
-  isPublished  Boolean    @default(false)
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+  order        Int             @default(0) // thứ tự hiển thị, nhỏ đứng trước
+  isPublished  Boolean         @default(false)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
   books        Textbook[]
   saves        BookshelfSave[]
 
@@ -1093,11 +1126,11 @@ model ResourceEvent {
   @@index([kind, type, refId])
 }
 
-// Một buổi luyện hội thoại nhập vai cùng trợ thủ (services/roleplayService.js)
+// Một buổi luyện hội thoại nhập vai cùng Siêu thú (services/roleplayService.js)
 model RoleplaySession {
   id              Int       @id @default(autoincrement())
   userId          Int
-  // Chỉ là số, không khóa ngoại: trợ thủ có thể bị dung hợp mà lịch sử vẫn còn
+  // Chỉ là số, không khóa ngoại: Siêu thú có thể bị hợp thể mà lịch sử vẫn còn
   companionId     Int
   species         String
   // language | it

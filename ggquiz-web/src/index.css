@@ -23,11 +23,14 @@
 @import "./styles/profileStage.css";
 @import "./styles/shop.css";
 @import "./styles/companion.css";
+@import "./styles/mangaBubble.css";
 @import "./styles/roleplay.css";
 @import "./styles/achievements.css";
 @import "./styles/leaderboard.css";
 @import "./styles/vipShowcase.css";
 @import "./styles/cosmetics.css";
+@import "./styles/examTones.css";
+@import "./styles/proctor.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 /* Theo chiều cao cửa sổ, cho thanh điều hướng bên trái */
@@ -272,7 +275,7 @@ button[data-cursor="grab"].is-grabbing {
   pointer-events: none;
 }
 
-/* —— Trợ thủ linh thú: nội dung tin nhắn —— */
+/* —— Siêu thú hộ mệnh: nội dung tin nhắn —— */
 .ai-chat-markdown {
   font-size: 0.875rem;
   line-height: 1.55;

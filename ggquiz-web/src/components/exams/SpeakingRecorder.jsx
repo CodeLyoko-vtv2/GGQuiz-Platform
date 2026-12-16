@@ -3,6 +3,7 @@ import toast from "react-hot-toast";
 import { Lock, Mic, Square } from "lucide-react";
 import { t } from "../../i18n";
 import useHoldBgm from "../../hooks/useHoldBgm";
+import { suspendFocusGuard } from "../../hooks/useExamProctorGuard";
 
 function formatClock(total) {
   const safe = Math.max(0, total);
@@ -82,7 +83,10 @@ function SpeakingRecorder({ value, onChange, readOnly = false, attempts = null, 
     let stream;
     let context;
     try {
+      // Hộp thoại xin quyền micro của trình duyệt lấy tiêu điểm: phòng thi thật không coi là rời đề
+      suspendFocusGuard(20000);
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      suspendFocusGuard(0);
       if (request.cancelled || !mountedRef.current) {
         stream.getTracks().forEach((track) => track.stop());
         return;
@@ -154,6 +158,7 @@ function SpeakingRecorder({ value, onChange, readOnly = false, attempts = null, 
       };
       tickWave();
     } catch {
+      suspendFocusGuard(0);
       stream?.getTracks().forEach((track) => track.stop());
       context?.close();
       toast.error(t("Không dùng được micro. Hãy cấp quyền micro cho trang web rồi thử lại."), {

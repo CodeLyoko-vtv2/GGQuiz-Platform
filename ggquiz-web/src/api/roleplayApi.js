@@ -1,4 +1,4 @@
-// Luyện hội thoại với trợ thủ
+// Luyện hội thoại với Siêu thú
 import api from "./client";
 import { AI_TIMEOUT_MS } from "../domain/roleplay";
 

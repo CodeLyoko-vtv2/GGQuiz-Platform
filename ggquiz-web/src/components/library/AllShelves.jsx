@@ -29,7 +29,7 @@ function searchLibrary(shelves, query) {
   return { shelves: found, books };
 }
 
-/** Thư viện Hogwarts, "Hiển thị: Tất cả": mọi kệ đã công bố; đang tìm thì thêm các sách khớp. */
+/** Hầm ngục cổ ngữ, "Hiển thị: Tất cả": mọi kệ đã công bố; đang tìm thì thêm các sách khớp. */
 function AllShelves({ query, sort, returnFrom }) {
   const { shelves, error, retry, patchShelf, removeShelf } = useLibrary();
   useAutoTour("library", Boolean(shelves));
@@ -55,7 +55,7 @@ function AllShelves({ query, sort, returnFrom }) {
       {shelves && !shelves.length ? (
         <div className="gg-empty mt-8 px-6 py-14 text-center">
           <Library className="mx-auto h-8 w-8 text-gg-muted" />
-          <p className="mt-3 font-bold">{t("Thư viện Hogwarts chưa có kệ sách nào")}</p>
+          <p className="mt-3 font-bold">{t("Hầm ngục cổ ngữ chưa có kệ sách nào")}</p>
           <p className="mt-1 text-sm text-gg-muted">{t("Sách sẽ hiện ở đây sau khi được công bố.")}</p>
         </div>
       ) : null}

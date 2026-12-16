@@ -7,7 +7,8 @@ import {
   targetLanguagesOf,
 } from "../../domain/cardLanguages";
 import { t } from "../../i18n";
-import { gradeLabel } from "../../domain/dataLabels";
+import { gradeLabel, subjectLabel } from "../../domain/dataLabels";
+import { findGame } from "../games/gameCatalog";
 
 function CardList({ cards, targets }) {
   return (
@@ -94,10 +95,51 @@ function QuestionList({ questions }) {
   );
 }
 
-/** Thẻ xem trước học phần / đề thi Trợ thủ linh thú vừa soạn. */
+/** Các chặng của bản nháp hành trang, dễ → khó: loại, tên học liệu (mới soạn hay có sẵn) và lời dẫn. */
+function StageList({ stages }) {
+  const kindOf = (stage) => {
+    if (stage.newDeck) return t("Bộ thẻ mới · {count} thẻ", { count: stage.newDeck.cards.length });
+    if (stage.newExam) return t("Bí kíp mới · {count} câu", { count: stage.newExam.questions.length });
+    if (stage.type === "deck") return t("Bộ thẻ");
+    if (stage.type === "exam") return t("Bí kíp");
+    if (stage.type === "book") {
+      return stage.pageFrom
+        ? t("Sách · trang {from}–{to}", { from: stage.pageFrom, to: stage.pageTo ?? stage.ref?.pages ?? "" })
+        : t("Sách");
+    }
+    return t("Trò chơi kỹ năng");
+  };
+  const titleOf = (stage, index) => {
+    if (stage.newDeck) return stage.newDeck.title;
+    if (stage.newExam) return stage.newExam.title;
+    if (stage.type === "game") {
+      const deck = stage.deck?.title || stages[stage.deck?.stage]?.newDeck?.title || "";
+      const game = findGame(stage.game)?.name || stage.game;
+      return deck ? `${game} · ${deck}` : game;
+    }
+    return stage.ref?.title || t("Chặng {number}", { number: index + 1 });
+  };
+  return (
+    <ol className="gg-draft-stages px-2.5 py-1.5">
+      {stages.map((stage, index) => (
+        <li key={index} className="flex gap-2 py-1.5">
+          <span className="gg-draft-stages__no">{index + 1}</span>
+          <span className="min-w-0">
+            <span className="block text-[11px] font-bold text-gg-accent-text">{kindOf(stage)}</span>
+            <span className="block font-bold">{titleOf(stage, index)}</span>
+            {stage.note ? <span className="block text-gg-muted">{stage.note}</span> : null}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Thẻ xem trước bộ thẻ / bí kíp / hành trang Siêu thú hộ mệnh vừa soạn. */
 function AiDraftCard({ draft, busy, onSave }) {
   const tool = CREATE_TOOLS[draft.type];
   const isExam = draft.type === "exam";
+  const isFolder = draft.type === "folder";
   const Icon = tool.icon;
   const saved = Boolean(draft.savedId);
   return (
@@ -105,17 +147,24 @@ function AiDraftCard({ draft, busy, onSave }) {
       <div className="border-b border-gg-accent/25 p-2.5">
         <p className="inline-flex items-center gap-1 text-[11px] font-bold text-gg-accent">
           <Icon className="h-3.5 w-3.5" />
-          {isExam
-            ? t("Bí kíp · {length} câu · {durationMinutes} phút · {grade}", { length: draft.questions.length, durationMinutes: draft.durationMinutes, grade: gradeLabel(draft.grade) })
+          {isFolder
+            ? t("Hành trang · {count} chặng · {fresh} học liệu soạn mới", {
+                count: draft.stages.length,
+                fresh: draft.stages.filter((stage) => stage.newDeck || stage.newExam).length,
+              })
+            : isExam
+            ? [t("Bí kíp · {length} câu · {durationMinutes} phút", { length: draft.questions.length, durationMinutes: draft.durationMinutes }), subjectLabel(draft.subject), gradeLabel(draft.grade)].filter(Boolean).join(" · ")
             : [t("Bộ thẻ · {length} thẻ", { length: draft.cards.length }), languagePair(draft)].filter(Boolean).join(" · ")}
         </p>
-        <p className="mt-1 text-sm font-bold">{draft.title}</p>
+        <p className="mt-1 text-sm font-bold">{isFolder ? draft.name : draft.title}</p>
         {draft.description ? <p className="text-xs text-gg-muted">{draft.description}</p> : null}
       </div>
       {/* tabIndex để cuộn được bằng bàn phím */}
       {/* relative: giữ chữ sr-only bên trong vùng cuộn, kẻo khung chat dài thêm một khoảng trống */}
       <div className="relative max-h-64 overflow-y-auto text-xs leading-relaxed" tabIndex={0} aria-label={t("Xem trước nội dung")}>
-        {isExam ? (
+        {isFolder ? (
+          <StageList stages={draft.stages} />
+        ) : isExam ? (
           <QuestionList questions={draft.questions} />
         ) : (
           <CardList cards={draft.cards} targets={targetLanguagesOf(draft)} />

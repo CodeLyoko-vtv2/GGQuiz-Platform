@@ -1,4 +1,4 @@
-/** Vòng sóng âm quanh trợ thủ; `active` thì lan ra (styles/roleplay.css). */
+/** Vòng sóng âm quanh Siêu thú; `active` thì lan ra (styles/roleplay.css). */
 function SoundWave({ active }) {
   return (
     <span className="gg-rp-wave" data-active={active || undefined} aria-hidden="true">

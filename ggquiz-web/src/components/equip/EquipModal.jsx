@@ -18,7 +18,8 @@ const sameStage = (item, stage) =>
   item.itemType === stage.itemType && item.refId === stage.refId && (!stage.gameId || item.gameId === stage.gameId);
 
 /**
- * Hộp thoại "Trang bị": thêm bộ thẻ, trò chơi, bí kíp hoặc sách vào hành trang.
+ * Hộp thoại "Trang bị": thêm bộ thẻ, trò chơi, bí kíp hoặc sách (chọn kệ rồi chọn sách) vào hành trang.
+ * Thêm một loại học liệu: một tab trong TABS (dựng trên CatalogPanel) và một loại chặng ở máy chủ.
  * `onEquip(stage)` và `onUnequip(item)` ghi ngay và trả về true khi máy chủ nhận.
  */
 function EquipModal({ items, onEquip, onUnequip, onClose }) {
@@ -78,7 +79,8 @@ function EquipModal({ items, onEquip, onUnequip, onClose }) {
           ))}
         </div>
 
-        <div role="tabpanel" className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+        {/* Mỗi tab tự cuộn phần danh sách để hàng công cụ và menu thả xuống không bị cắt */}
+        <div role="tabpanel" className="flex min-h-0 flex-1 flex-col">
           <Panel key={tab} {...panelProps} />
         </div>
 

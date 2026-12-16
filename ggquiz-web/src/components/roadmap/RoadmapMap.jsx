@@ -11,7 +11,7 @@ import "./roadmap.css";
  * Bản đồ lộ trình một khu vực. `currentId` là chặng đang thực hiện, `hrefOf(item)` là đường dẫn mở chặng;
  * `children` là lớp phủ (lời mời khi hành trang còn trống).
  */
-function RoadmapMap({ items, area, currentId, hrefOf, canTrack, onToggleDone, children }) {
+function RoadmapMap({ items, area, currentId, hrefOf, children }) {
   const { uiStyle } = useUiStyle();
   const { nodes, treasure, path, travelled } = layoutArea(items, area, uiStyle);
   const complete = items.length > 0 && items.every((item) => item.completed);
@@ -59,10 +59,8 @@ function RoadmapMap({ items, area, currentId, hrefOf, canTrack, onToggleDone, ch
             current={node.item.id === currentId}
             open={openId === node.item.id}
             href={hrefOf(node.item)}
-            canTrack={canTrack}
             onHover={hover}
             onPin={(id) => setPinned((value) => (value === id ? null : id))}
-            onToggleDone={onToggleDone}
           />
         ))}
 

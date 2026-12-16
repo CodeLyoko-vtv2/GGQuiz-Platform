@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Alert, Button, Card, Popconfirm, Space, Switch, Table, Typography } from "antd";
+import { Alert, Button, Card, Input, Popconfirm, Select, Space, Switch, Table, Typography } from "antd";
 import {
   ArrowDownOutlined,
   ArrowUpOutlined,
@@ -12,6 +12,8 @@ import { useAuth } from "../../auth/AuthContext";
 import { deleteBookshelf, listBookshelves, moveBookshelf, updateBookshelf } from "../../api/curriculumApi";
 import useRemote from "../../hooks/useRemote";
 import { runAction } from "../../utils/runAction";
+import { matchesText } from "../../utils/textSearch";
+import { STATUS_OPTIONS, matchesStatus } from "../../domain/publishStatus";
 import BookshelfFormModal from "./BookshelfFormModal";
 
 /** Thẻ "Kệ sách": tạo, sửa, xóa, sắp thứ tự và bật/tắt công bố. */
@@ -20,7 +22,11 @@ export default function BookshelvesPanel() {
   const { data, error, loading, reload } = useRemote(listBookshelves);
   const [editing, setEditing] = useState(null); // { shelf } khi đang mở form
   const [busyId, setBusyId] = useState(null);
-  const shelves = data || [];
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("");
+  const allShelves = data || [];
+  const filtered = Boolean(query.trim() || status);
+  const shelves = allShelves.filter((shelf) => matchesText(shelf.title, query) && matchesStatus(shelf.isPublished, status));
 
   // Khóa hàng đang xử lý để bấm liên tiếp không gửi chồng thao tác
   const run = async (shelf, action, success) => {
@@ -55,13 +61,13 @@ export default function BookshelvesPanel() {
         <Space.Compact>
           <Button
             icon={<ArrowUpOutlined />}
-            disabled={index === 0 || busyId !== null}
+            disabled={filtered || index === 0 || busyId !== null}
             onClick={() => run(shelf, () => moveBookshelf(shelf.id, "up"))}
             aria-label={`Đưa ${shelf.title} lên trên`}
           />
           <Button
             icon={<ArrowDownOutlined />}
-            disabled={index === shelves.length - 1 || busyId !== null}
+            disabled={filtered || index === shelves.length - 1 || busyId !== null}
             onClick={() => run(shelf, () => moveBookshelf(shelf.id, "down"))}
             aria-label={`Đưa ${shelf.title} xuống dưới`}
           />
@@ -95,7 +101,11 @@ export default function BookshelvesPanel() {
           {isAdmin ? (
             <Popconfirm
               title="Xóa kệ sách này?"
-              description="Sách trên kệ không bị xóa, chỉ chuyển về “Chưa xếp kệ”."
+              description={
+                shelf.bookCount
+                  ? `Kệ còn ${shelf.bookCount} cuốn sách: hãy chuyển sách sang kệ khác trước.`
+                  : "Kệ đang trống, xóa xong không hoàn tác được."
+              }
               okText="Xóa"
               cancelText="Hủy"
               okButtonProps={{ danger: true }}
@@ -112,13 +122,33 @@ export default function BookshelvesPanel() {
   return (
     <div>
       <Space style={{ width: "100%", justifyContent: "space-between", marginBottom: 16 }} wrap>
-        <Typography.Text type="secondary">Kệ đang ẩn thì cả kệ và sách trên kệ không hiện ở Thư viện Hogwarts.</Typography.Text>
+        <Typography.Text type="secondary">Kệ đang ẩn thì cả kệ và sách trên kệ không hiện ở Hầm ngục cổ ngữ.</Typography.Text>
         <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditing({ shelf: null })}>
           Tạo kệ mới
         </Button>
       </Space>
 
       <Card className="page-card">
+        <Space wrap style={{ marginBottom: 16 }}>
+          <Input.Search
+            style={{ width: 280 }}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            allowClear
+            placeholder="Tìm theo tên kệ sách"
+            aria-label="Tìm theo tên kệ sách"
+          />
+          <Select
+            style={{ width: 170 }}
+            value={status}
+            onChange={setStatus}
+            aria-label="Lọc theo trạng thái"
+            options={STATUS_OPTIONS}
+          />
+          {filtered ? (
+            <Typography.Text type="secondary">Bỏ lọc để sắp lại thứ tự kệ.</Typography.Text>
+          ) : null}
+        </Space>
         {error ? (
           <Alert type="error" showIcon message={error} action={<Button onClick={reload}>Thử lại</Button>} style={{ marginBottom: 16 }} />
         ) : null}
@@ -129,7 +159,9 @@ export default function BookshelvesPanel() {
           columns={columns}
           pagination={false}
           scroll={{ x: 680 }}
-          locale={{ emptyText: "Chưa có kệ sách nào. Bấm “Tạo kệ mới” để bắt đầu." }}
+          locale={{
+            emptyText: filtered ? "Không có kệ sách phù hợp" : "Chưa có kệ sách nào. Bấm “Tạo kệ mới” để bắt đầu.",
+          }}
         />
       </Card>
 

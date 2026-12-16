@@ -24,7 +24,7 @@ router.post("/translate", authMiddleware, translateText);
 router.post("/translate-media", authMiddleware, translateMedia);
 router.post("/translate-pdf", authMiddleware, translatePdf);
 router.post("/translate-web", authMiddleware, translateWeb);
-// Hai đường này là trò chuyện với trợ thủ: tính lượt trong ngày và theo lĩnh vực của trợ thủ
+// Hai đường này là trò chuyện với Siêu thú: tính lượt trong ngày và theo lĩnh vực của Siêu thú
 router.post("/chat", authMiddleware, companionQuota, chatAssistant);
 router.post("/draft", authMiddleware, companionQuota, draftContent);
 

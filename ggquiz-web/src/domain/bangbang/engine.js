@@ -373,6 +373,7 @@ export function createBattle({ entries, squad, difficulty: level, sequence = fal
       return {
         completed: state.phase === "won",
         score: state.score,
+        correct: state.correct,
         maxCombo: state.maxCombo,
         accuracy: attempts ? Math.round((state.correct * 100) / attempts) : null,
         timeMs: Math.round(state.time * 1000),

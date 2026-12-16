@@ -10,7 +10,7 @@ const handle = (action, fallback, status = 200) => async (req, res) => {
   }
 };
 
-exports.listLibrary = handle((req) => bookshelves.listLibrary(req.user?.id), "Không thể tải Thư viện Hogwarts");
+exports.listLibrary = handle((req) => bookshelves.listLibrary(req.user?.id), "Không thể tải Hầm ngục cổ ngữ");
 
 exports.listSaved = handle((req) => bookshelves.listSaved(req.user.id), "Không thể tải kệ và sách đã lưu");
 

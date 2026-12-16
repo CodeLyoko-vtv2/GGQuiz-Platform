@@ -3,7 +3,7 @@
 import { msg } from "../i18n";
 
 export const SPEECH_RATES = [0.75, 1, 1.2];
-/** Người học đang gặp khó thì trợ thủ tự nói chậm lại (khi họ chưa tự chọn tốc độ). */
+/** Người học đang gặp khó thì Siêu thú tự nói chậm lại (khi họ chưa tự chọn tốc độ). */
 export const SLOW_RATE = 0.75;
 /** Bấm micro mà không nói gì từng này lần liền thì gợi ý chuyển sang bàn phím. */
 export const NO_SPEECH_LIMIT = 2;
@@ -50,6 +50,16 @@ export const GROUP_NAMES = {
   client: msg("Demo & tư vấn khách hàng"),
   terms: msg("Thuật ngữ"),
   advanced: msg("Thử thách nâng cao"),
+  oral: msg("Vấn đáp & giảng giải"),
+  quiz: msg("Hỏi nhanh đáp gọn"),
+  lab: msg("Phòng thí nghiệm"),
+  tour: msg("Hướng dẫn & khám phá"),
+  career: msg("Sự nghiệp"),
+  money: msg("Tài chính & thương lượng"),
+  reading: msg("Đọc & cảm thụ"),
+  writing: msg("Viết & thuyết trình"),
+  grammar: msg("Ngữ pháp chuyên sâu"),
+  exam: msg("Luyện đề"),
   deck: msg("Theo bộ thẻ"),
   custom: msg("Tự chọn"),
 };
@@ -84,6 +94,38 @@ export const SCENARIO_NAMES = {
   "term-quiz": msg("Vấn đáp thuật ngữ công nghệ"),
   "system-design": msg("Thiết kế hệ thống"),
   incident: msg("Chỉ huy xử lý sự cố"),
+  "math-explain": msg("Giảng lại lời giải"),
+  "math-tutor": msg("Giải bài cùng gia sư"),
+  "math-quiz": msg("Vấn đáp định lý & công thức"),
+  "math-life": msg("Toán trong đời sống"),
+  "math-defense": msg("Bảo vệ lời giải trước giám khảo"),
+  "lab-report": msg("Báo cáo thí nghiệm"),
+  "lab-safety": msg("Kiểm tra an toàn phòng thí nghiệm"),
+  "science-why": msg("Giải đáp mười vạn câu hỏi vì sao"),
+  "science-quiz": msg("Vấn đáp khái niệm khoa học"),
+  "science-fair": msg("Thuyết trình dự án khoa học"),
+  "museum-guide": msg("Hướng dẫn viên bảo tàng"),
+  "travel-geo": msg("Giới thiệu một vùng đất"),
+  "history-interview": msg("Phỏng vấn nhân vật lịch sử"),
+  "timeline-quiz": msg("Vấn đáp mốc thời gian & địa danh"),
+  "history-debate": msg("Tranh luận về sự kiện lịch sử"),
+  "career-interview": msg("Phỏng vấn xin việc, thực tập"),
+  pitch: msg("Gọi vốn khởi nghiệp"),
+  budget: msg("Lập kế hoạch chi tiêu"),
+  negotiate: msg("Thương lượng giá"),
+  "crisis-meeting": msg("Họp xử lý khủng hoảng"),
+  "book-talk": msg("Trò chuyện về một cuốn sách"),
+  "poem-analysis": msg("Phân tích thơ văn"),
+  "essay-outline": msg("Lập dàn ý nghị luận"),
+  speech: msg("Thuyết trình bài nói ngắn"),
+  "literary-debate": msg("Tranh biện nghị luận xã hội"),
+  "grammar-clinic": msg("Phòng khám ngữ pháp"),
+  "sentence-transform": msg("Viết lại câu không đổi nghĩa"),
+  "error-hunt": msg("Truy tìm lỗi sai ngữ pháp"),
+  "exam-strategy": msg("Chiến thuật làm đề"),
+  "mock-oral": msg("Thi vấn đáp thử"),
+  "exam-review": msg("Chữa đề sau kỳ thi"),
+  "grammar-debate": msg("Tranh luận quy tắc ngữ pháp"),
   deck: msg("Luyện theo bộ thẻ"),
   custom: msg("Tự nhập tình huống"),
 };

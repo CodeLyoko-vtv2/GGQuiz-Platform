@@ -2,7 +2,8 @@ const crypto = require("crypto");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { PrismaClient } = require("@prisma/client");
-const { isMailConfigured, sendVerificationEmail, sendResetCode } = require("../services/mailer");
+const { isMailConfigured, sendVerificationEmail } = require("../services/mailer");
+const passwordReset = require("../services/passwordResetService");
 const { findUserByEmail } = require("../services/users");
 const { isPendingVerification, createPendingUser } = require("../services/authService");
 const { sendError, HttpError } = require("../services/httpError");
@@ -15,15 +16,14 @@ const FRONTEND_URL = process.env.FRONTEND_URL || "http://localhost:5173";
 const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:5000";
 
 const VERIFY_HOURS = 24;
-const RESET_MINUTES = 10;
-const RESET_MAX_ATTEMPTS = 5;
+const VERIFY_MAX_ATTEMPTS = 5;
 const RESEND_SECONDS = 60;
 
 const DATABASE_UNAVAILABLE_MESSAGE =
   "Không kết nối được cơ sở dữ liệu. Vui lòng thử lại sau.";
 const MAIL_NOT_CONFIGURED = "Máy chủ chưa cấu hình gửi email (SMTP_EMAIL / SMTP_PASSWORD).";
 const MAIL_FAILED = "Không gửi được email. Hãy kiểm tra địa chỉ email rồi thử lại sau.";
-const BAD_CODE = "Mã xác nhận không đúng hoặc đã quá thời hạn.";
+const BAD_CODE = passwordReset.BAD_CODE;
 
 function isDatabaseUnavailable(error) {
   return (
@@ -55,21 +55,9 @@ function emailError(email) {
   return valid ? "" : "Email không hợp lệ. Ví dụ đúng: ten@gmail.com";
 }
 
-function passwordError(password) {
-  if (password.length < 6) return "Mật khẩu phải có ít nhất 6 ký tự.";
-  // bcrypt chỉ dùng 72 byte đầu
-  if (Buffer.byteLength(password, "utf8") > 72) return "Mật khẩu quá dài (tối đa 72 ký tự).";
-  return "";
-}
+const { passwordError, secondsToWait, hashCode, newCode, codeMatches } = passwordReset;
 
 const expiresIn = (ms) => new Date(Date.now() + ms);
-
-function hashCode(userId, code) {
-  return crypto.createHmac("sha256", process.env.JWT_SECRET).update(`${userId}:${code}`).digest("hex");
-}
-
-const secondsToWait = (record) =>
-  record ? Math.ceil(RESEND_SECONDS - (Date.now() - record.createdAt.getTime()) / 1000) : 0;
 
 const verifyUrlFor = (token) => `${BACKEND_URL}/api/auth/verify?token=${token}`;
 
@@ -111,8 +99,15 @@ exports.register = async (req, res) => {
       verifyExpiresAt: expiresIn(VERIFY_HOURS * 3600 * 1000),
     });
 
+    // Mã OTP 6 số (băm theo id tài khoản nên chỉ ghi được sau khi tạo) đi kèm liên kết trong cùng một thư
+    const code = newCode();
+    await prisma.authCode.update({
+      where: { userId_purpose: { userId: user.id, purpose: "verify" } },
+      data: { codeHash: hashCode(user.id, code), attempts: 0 },
+    });
+
     try {
-      await sendVerificationEmail(user.email, user.displayName, verifyUrlFor(user.verificationToken));
+      await sendVerificationEmail(user.email, user.displayName, verifyUrlFor(user.verificationToken), code);
     } catch (mailError) {
       console.error("Send verification email error:", mailError);
       await prisma.user.delete({ where: { id: user.id } });
@@ -120,7 +115,7 @@ exports.register = async (req, res) => {
     }
 
     return res.status(201).json({
-      message: "Đăng ký thành công. Vui lòng kiểm tra email để xác nhận tài khoản.",
+      message: "Đăng ký thành công. Nhập mã xác nhận gồm 6 chữ số đã gửi tới email của bạn để kích hoạt tài khoản.",
       email: user.email,
       requiresVerification: true,
     });
@@ -148,7 +143,13 @@ exports.resendVerification = async (req, res) => {
     }
 
     const verificationToken = crypto.randomBytes(32).toString("hex");
-    const record = { expiresAt: expiresIn(VERIFY_HOURS * 3600 * 1000), createdAt: new Date() };
+    const code = newCode();
+    const record = {
+      codeHash: hashCode(user.id, code),
+      attempts: 0,
+      expiresAt: expiresIn(VERIFY_HOURS * 3600 * 1000),
+      createdAt: new Date(),
+    };
     await prisma.$transaction([
       prisma.user.update({ where: { id: user.id }, data: { verificationToken } }),
       prisma.authCode.upsert({
@@ -159,7 +160,7 @@ exports.resendVerification = async (req, res) => {
     ]);
 
     try {
-      await sendVerificationEmail(user.email, user.displayName, verifyUrlFor(verificationToken));
+      await sendVerificationEmail(user.email, user.displayName, verifyUrlFor(verificationToken), code);
     } catch (mailError) {
       console.error("Resend verification email error:", mailError);
       await prisma.authCode.deleteMany({ where: { userId: user.id, purpose: "verify" } });
@@ -168,6 +169,53 @@ exports.resendVerification = async (req, res) => {
     return res.json(done);
   } catch (error) {
     return handleError(res, error, "Resend verification error");
+  }
+};
+
+/** POST /auth/verify-code: nhập mã OTP trong thư xác nhận; đúng mã thì kích hoạt tài khoản và đăng nhập luôn. */
+exports.verifyCode = async (req, res) => {
+  try {
+    const email = asText(req.body.email).trim();
+    const code = asText(req.body.code).trim();
+    if (emailError(email)) return res.status(400).json({ message: emailError(email) });
+    if (!/^\d{6}$/.test(code)) return res.status(400).json({ message: "Vui lòng nhập mã xác nhận gồm 6 chữ số." });
+
+    const user = await findUserByEmail(prisma, email);
+    if (!user || user.status === "banned") return res.status(400).json({ message: BAD_CODE });
+    if (!isPendingVerification(user)) {
+      return res.status(409).json({ message: "Tài khoản này đã được xác nhận. Bạn có thể đăng nhập ngay.", verified: true });
+    }
+
+    const record = await prisma.authCode.findUnique({
+      where: { userId_purpose: { userId: user.id, purpose: "verify" } },
+    });
+    if (!record || !record.codeHash || record.expiresAt < new Date()) {
+      return res.status(400).json({ message: "Mã xác nhận đã hết hạn. Hãy gửi lại email xác nhận để nhận mã mới." });
+    }
+    const counted = await prisma.authCode.updateMany({
+      where: { id: record.id, attempts: { lt: VERIFY_MAX_ATTEMPTS } },
+      data: { attempts: { increment: 1 } },
+    });
+    if (!counted.count) {
+      return res.status(429).json({ message: "Bạn đã nhập sai quá nhiều lần. Hãy gửi lại email xác nhận để nhận mã mới." });
+    }
+    if (!codeMatches(record, user.id, code)) return res.status(400).json({ message: BAD_CODE });
+
+    // Chỉ một yêu cầu đúng mã được kích hoạt (dòng mã bị xóa đúng một lần)
+    const used = await prisma.authCode.deleteMany({ where: { id: record.id } });
+    if (!used.count) return res.status(400).json({ message: BAD_CODE });
+    const verified = await prisma.user.update({
+      where: { id: user.id },
+      data: { isVerified: true, verificationToken: null },
+    });
+
+    return res.json({
+      message: "Email đã xác nhận! Chào mừng bạn đến GGQuiz.",
+      token: signAuthToken(verified),
+      user: formatUser(verified),
+    });
+  } catch (error) {
+    return handleError(res, error, "Verify code error");
   }
 };
 
@@ -272,92 +320,24 @@ exports.forgotPassword = async (req, res) => {
     const email = asText(req.body.email).trim();
     const invalid = emailError(email);
     if (invalid) return res.status(400).json({ message: invalid });
-    if (!isMailConfigured()) return res.status(503).json({ message: MAIL_NOT_CONFIGURED });
-
-    // Cùng một câu trả lời dù email có tài khoản hay không
-    const done = {
-      message: "Nếu email này có tài khoản GGQuiz, mã xác nhận đã được gửi. Hãy kiểm tra cả mục Spam.",
-      retryAfter: RESEND_SECONDS,
-    };
-    const user = await findUserByEmail(prisma, email);
-    if (!user || user.status === "banned") return res.json(done);
-
-    const where = { userId_purpose: { userId: user.id, purpose: "reset" } };
-    if (secondsToWait(await prisma.authCode.findUnique({ where })) > 0) return res.json(done);
-
-    const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
-    const record = {
-      codeHash: hashCode(user.id, code),
-      attempts: 0,
-      expiresAt: expiresIn(RESET_MINUTES * 60 * 1000),
-      createdAt: new Date(),
-    };
-    await prisma.authCode.upsert({
-      where,
-      update: record,
-      create: { userId: user.id, purpose: "reset", ...record },
-    });
-
-    try {
-      await sendResetCode(user.email, user.displayName, code, RESET_MINUTES);
-    } catch (mailError) {
-      console.error("Send reset code error:", mailError);
-      await prisma.authCode.deleteMany({ where: { userId: user.id, purpose: "reset" } });
-      return res.status(502).json({ message: MAIL_FAILED });
-    }
-    return res.json(done);
+    return res.json(await passwordReset.requestReset({ email, purpose: "reset" }));
   } catch (error) {
-    return handleError(res, error, "Forgot password error");
+    if (isDatabaseUnavailable(error)) return handleError(res, error, "Forgot password error");
+    return sendError(res, error, "Lỗi máy chủ. Vui lòng thử lại.", "Forgot password error");
   }
 };
 
 exports.resetPassword = async (req, res) => {
   try {
-    const email = asText(req.body.email).trim();
-    const code = asText(req.body.code).trim();
-    const password = asText(req.body.password);
-
-    if (!email || !/^\d{6}$/.test(code)) {
-      return res.status(400).json({ message: "Vui lòng nhập mã xác nhận gồm 6 chữ số." });
-    }
-    const invalid = passwordError(password);
-    if (invalid) return res.status(400).json({ message: invalid });
-
-    const user = await findUserByEmail(prisma, email);
-    if (!user || user.status === "banned") return res.status(400).json({ message: BAD_CODE });
-
-    const record = await prisma.authCode.findUnique({
-      where: { userId_purpose: { userId: user.id, purpose: "reset" } },
+    const user = await passwordReset.resetWithCode({
+      email: asText(req.body.email).trim(),
+      code: asText(req.body.code).trim(),
+      password: asText(req.body.password),
+      purpose: "reset",
     });
-    if (!record || record.expiresAt < new Date()) return res.status(400).json({ message: BAD_CODE });
-
-    // Tăng số lần thử trước khi so mã để nhiều yêu cầu song song không vượt được giới hạn
-    const counted = await prisma.authCode.updateMany({
-      where: { id: record.id, attempts: { lt: RESET_MAX_ATTEMPTS } },
-      data: { attempts: { increment: 1 } },
-    });
-    if (!counted.count) {
-      return res.status(429).json({ message: "Bạn đã nhập sai quá nhiều lần. Hãy gửi lại mã mới." });
-    }
-    const expected = Buffer.from(record.codeHash, "hex");
-    const actual = Buffer.from(hashCode(user.id, code), "hex");
-    if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) {
-      return res.status(400).json({ message: BAD_CODE });
-    }
-
-    const hashed = await bcrypt.hash(password, 10);
-    // Mã chỉ dùng được một lần
-    const used = await prisma.authCode.deleteMany({ where: { id: record.id } });
-    if (!used.count) return res.status(400).json({ message: BAD_CODE });
-    await prisma.user.update({
-      where: { id: user.id },
-      // Nhận được mã nghĩa là email đúng là của họ
-      data: { password: hashed, isVerified: true, verificationToken: null },
-    });
-    await prisma.authCode.deleteMany({ where: { userId: user.id } });
-
     return res.json({ message: "Đã đổi mật khẩu. Bạn có thể đăng nhập ngay.", email: user.email });
   } catch (error) {
-    return handleError(res, error, "Reset password error");
+    if (isDatabaseUnavailable(error)) return handleError(res, error, "Reset password error");
+    return sendError(res, error, "Lỗi máy chủ. Vui lòng thử lại.", "Reset password error");
   }
 };

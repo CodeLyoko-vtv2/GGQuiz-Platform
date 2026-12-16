@@ -1,4 +1,4 @@
-// Mở / đóng phòng luyện hội thoại từ bất cứ đâu trong MainLayout (bảng trợ thủ, khung chat, trang bộ thẻ).
+// Mở / đóng phòng luyện hội thoại từ bất cứ đâu trong MainLayout (bảng Siêu thú, khung chat, trang bộ thẻ).
 import { useSyncExternalStore } from "react";
 
 let request = null;
@@ -14,7 +14,7 @@ function subscribe(listener) {
   return () => listeners.delete(listener);
 }
 
-/** `{ companionId?, studySetId? }`: trợ thủ muốn gọi (mặc định chủ chiến) và bộ thẻ làm đề tài. */
+/** `{ companionId?, studySetId? }`: Siêu thú muốn gọi (mặc định chủ chiến) và bộ thẻ làm đề tài. */
 export const openRoleplay = (options = {}) => set({ ...options, key: Date.now() });
 export const closeRoleplay = () => set(null);
 

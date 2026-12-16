@@ -1,41 +1,41 @@
-import { useCallback, useState } from "react";
-import api from "../../api/client";
-import LibraryFilterDropdown from "../LibraryFilterDropdown";
+import CatalogPanel from "./CatalogPanel";
+import { StageRow } from "./MaterialList";
+import { listDecks } from "../../api/listApi";
 import { Decks } from "../icons";
-import { EquipToggle, MaterialList, MaterialRow } from "./MaterialList";
-import useMaterials from "./useMaterials";
+import { DECK_FILTERS } from "../../domain/listFilters";
+import { deckSortOptions } from "../../domain/listSort";
+import { authorFields } from "../../domain/textSearch";
 import { t } from "../../i18n";
 
-const loadDecks = (filter) =>
-  api.get("/studysets/dashboard", { params: { filter } }).then(({ data }) => data.studySets || []);
+const loadRecent = () => listDecks("recent");
+const searchValues = (set) => [set.title, set.description, ...authorFields(set.user)];
 
-/** Trang bị cả một bộ thẻ để ôn tập tổng hợp. */
+/** Trang bị cả một bộ thẻ để ôn tập tổng hợp; cùng bộ lọc, cách xếp và tìm kiếm với trang Thẻ ghi nhớ. */
 function DeckTab({ findEquipped, onToggle, busy }) {
-  const [filter, setFilter] = useState("all");
-  const { materials, loading } = useMaterials(useCallback(() => loadDecks(filter), [filter]));
-
   return (
-    <>
-      <div className="mb-3">
-        <LibraryFilterDropdown value={filter} onChange={setFilter} />
-      </div>
-      <MaterialList loading={loading} empty={!materials.length}>
-        {materials.map((set) => {
-          const stage = { itemType: "STUDY_SET", refId: set.id };
-          const equipped = findEquipped(stage);
-          return (
-            <MaterialRow
-              key={set.id}
-              icon={Decks}
-              title={set.title}
-              subtitle={t("{value} thuật ngữ", { value: set.cardCount || 0 })}
-            >
-              <EquipToggle equipped={Boolean(equipped)} disabled={busy} onClick={() => onToggle(stage, equipped)} />
-            </MaterialRow>
-          );
-        })}
-      </MaterialList>
-    </>
+    <CatalogPanel
+      id="decks"
+      filters={DECK_FILTERS}
+      sortOptions={deckSortOptions}
+      load={listDecks}
+      loadRecent={loadRecent}
+      searchValues={searchValues}
+      searchPlaceholder={t("Tìm theo tên, mô tả, tác giả...")}
+      emptyText={t("Chưa có bộ thẻ nào trong mục này.")}
+    >
+      {(set) => (
+        <StageRow
+          key={set.id}
+          icon={Decks}
+          title={set.title}
+          subtitle={t("{value} thuật ngữ", { value: set.cardCount || 0 })}
+          stage={{ itemType: "STUDY_SET", refId: set.id }}
+          findEquipped={findEquipped}
+          onToggle={onToggle}
+          busy={busy}
+        />
+      )}
+    </CatalogPanel>
   );
 }
 

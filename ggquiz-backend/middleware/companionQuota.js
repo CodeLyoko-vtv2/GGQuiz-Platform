@@ -1,4 +1,4 @@
-// Mỗi câu hỏi AI dùng một lượt của trợ thủ chủ chiến; phản hồi lỗi thì hoàn lại lượt.
+// Mỗi câu hỏi AI dùng một lượt của Siêu thú chủ chiến; phản hồi lỗi thì hoàn lại lượt.
 const { reserveQuestion } = require("../services/companionQuotaService");
 const { sendError } = require("../services/httpError");
 
@@ -12,6 +12,8 @@ async function companionQuota(req, res, next) {
       released = true;
       release();
     };
+    // Câu trả lời dạng luồng đã gửi mã 200 trước khi biết kết quả, nên tự gọi khi thất bại
+    res.locals.refundQuestion = refund;
     res.on("finish", () => {
       if (res.statusCode >= 400) refund();
     });
@@ -21,7 +23,7 @@ async function companionQuota(req, res, next) {
     });
     return next();
   } catch (error) {
-    return sendError(res, error, "Không kiểm tra được hạn mức của trợ thủ", "Companion quota error");
+    return sendError(res, error, "Không kiểm tra được hạn mức của Siêu thú", "Companion quota error");
   }
 }
 

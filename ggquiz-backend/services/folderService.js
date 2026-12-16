@@ -3,6 +3,8 @@ const prisma = require("./prisma");
 const { HttpError, parseId } = require("./httpError");
 const { IDENTITY_SELECT } = require("./users");
 const progress = require("./progressService");
+const stageCompletion = require("./stageCompletionService");
+const { strategyOf } = require("../domain/stageCompletion");
 const { recentViewIds } = require("./resourceEventService");
 const {
   parseVisibility,
@@ -10,6 +12,8 @@ const {
   canSeeInFolder,
   visibleFolderItems,
   READABLE_TEXTBOOK,
+  READABLE_SHELF,
+  isHiddenFrom,
 } = require("./visibility");
 const {
   CONTENT_SOURCE,
@@ -22,10 +26,17 @@ const {
 
 const STAGE_ORDER = [{ position: "asc" }, { createdAt: "asc" }, { id: "asc" }];
 
+/** Lời giới thiệu hành trang; không gửi thì undefined (giữ nguyên). */
+function readDescription(raw) {
+  if (raw === undefined || raw === null) return undefined;
+  return String(raw).replace(/\s+/g, " ").trim().slice(0, 500);
+}
+
 function formatFolder(folder, extra = {}) {
   return {
     id: folder.id,
     name: folder.name,
+    description: folder.description || "",
     createdAt: folder.createdAt,
     updatedAt: folder.updatedAt,
     lastAccessedAt: folder.lastAccessedAt,
@@ -94,7 +105,14 @@ async function create(userId, body) {
   if (!visibility) throw new HttpError(400, "Vui lòng chọn quyền riêng tư cho hành trang");
 
   const folder = await prisma.folder.create({
-    data: { name, visibility, backpack: readBackpack(body?.backpack), userId, lastAccessedAt: new Date() },
+    data: {
+      name,
+      description: readDescription(body?.description) ?? "",
+      visibility,
+      backpack: readBackpack(body?.backpack),
+      userId,
+      lastAccessedAt: new Date(),
+    },
   });
   return formatFolder(folder, { itemCount: 0, completedCount: 0 });
 }
@@ -106,11 +124,17 @@ async function update(userId, rawId, body) {
   const visibility = parseVisibility(body?.visibility);
   if (body?.visibility != null && !visibility) throw new HttpError(400, "Quyền riêng tư không hợp lệ");
   const backpack = readBackpack(body?.backpack);
+  const description = readDescription(body?.description);
 
   const { id } = await requireOwnFolder(rawId, userId);
   const updated = await prisma.folder.update({
     where: { id },
-    data: { name, ...(visibility ? { visibility } : {}), ...(backpack ? { backpack } : {}) },
+    data: {
+      name,
+      ...(visibility ? { visibility } : {}),
+      ...(backpack ? { backpack } : {}),
+      ...(description !== undefined ? { description } : {}),
+    },
     include: { items: { select: { id: true, itemType: true, refId: true, variant: true } } },
   });
   const summary = await summarize([updated], userId);
@@ -124,28 +148,35 @@ async function remove(userId, rawId) {
 
 /* ---------- Lộ trình ---------- */
 
-/** Nội dung của các chặng theo nguồn: { studySet, exam, textbook }, mỗi cái là Map<id, bản ghi>. */
-async function loadContents(items) {
-  const load = async (source, query) => {
-    const ids = items.filter((item) => CONTENT_SOURCE[item.itemType] === source).map((item) => item.refId);
-    const rows = ids.length ? await query({ id: { in: ids } }) : [];
-    return new Map(rows.map((row) => [row.id, row]));
-  };
-  const user = { select: IDENTITY_SELECT };
+const WITH_AUTHOR = { select: IDENTITY_SELECT };
+const published = (rows) => rows.map((row) => ({ ...row, visibility: "public" }));
 
-  const [studySet, exam, textbook] = await Promise.all([
-    load("studySet", (where) =>
-      prisma.studySet.findMany({ where, include: { user, _count: { select: { cards: true } } } })
+// Cách đọc nội dung của từng nguồn: nhận `where` theo mã, trả về các bản ghi
+const CONTENT_LOADERS = {
+  studySet: (where) =>
+    prisma.studySet.findMany({ where, include: { user: WITH_AUTHOR, _count: { select: { cards: true } } } }),
+  exam: (where) =>
+    prisma.exam.findMany({ where, include: { user: WITH_AUTHOR, _count: { select: { questions: true } } } }),
+  textbook: async (where) => published(await prisma.textbook.findMany({ where: { ...where, ...READABLE_TEXTBOOK } })),
+  bookshelf: async (where) =>
+    published(
+      await prisma.bookshelf.findMany({
+        where: { ...where, ...READABLE_SHELF },
+        include: { _count: { select: { books: { where: { isPublished: true } } } } },
+      })
     ),
-    load("exam", (where) =>
-      prisma.exam.findMany({ where, include: { user, _count: { select: { questions: true } } } })
-    ),
-    load("textbook", async (where) => {
-      const books = await prisma.textbook.findMany({ where: { ...where, ...READABLE_TEXTBOOK } });
-      return books.map((book) => ({ ...book, visibility: "public" }));
-    }),
-  ]);
-  return { studySet, exam, textbook };
+};
+
+/** Nội dung của các chặng theo nguồn: { studySet, exam, textbook, bookshelf }, mỗi cái là Map<id, bản ghi>. */
+async function loadContents(items) {
+  const entries = await Promise.all(
+    Object.entries(CONTENT_LOADERS).map(async ([source, query]) => {
+      const ids = items.filter((item) => CONTENT_SOURCE[item.itemType] === source).map((item) => item.refId);
+      const rows = ids.length ? await query({ id: { in: ids } }) : [];
+      return [source, new Map(rows.map((row) => [row.id, row]))];
+    })
+  );
+  return Object.fromEntries(entries);
 }
 
 const studySetStage = (set) => ({
@@ -168,6 +199,12 @@ const PRESENTERS = {
     user: exam.user,
     href: `/exams/${exam.id}`,
   }),
+  BOOKSHELF: (shelf) => ({
+    title: shelf.title,
+    description: shelf.description,
+    bookCount: shelf._count.books,
+    href: `/curriculum/shelves/${shelf.id}`,
+  }),
   TEXTBOOK: (book, item) => ({
     title: book.title,
     description: `${book.subtitle} · ${book.subject} · ${book.grade}`,
@@ -178,24 +215,31 @@ const PRESENTERS = {
   }),
 };
 
-/** Các chặng người xem được phép thấy, đúng thứ tự, kèm thông tin hiển thị và trạng thái hoàn thành. */
+/**
+ * Các chặng người xem được phép thấy, đúng thứ tự, kèm thông tin hiển thị, trạng thái hoàn thành, khóa tuần tự
+ * (chặng sau chỉ mở khi mọi chặng trước đã xong) và điều kiện hoàn thành.
+ */
 async function presentStages(folder, viewerId) {
   const contents = await loadContents(folder.items);
-  const done = viewerId
-    ? await completedIds(folder.items.map((item) => item.id), viewerId)
-    : new Set();
-
-  return folder.items.flatMap((item) => {
+  const shown = folder.items.filter((item) => {
     const content = contents[CONTENT_SOURCE[item.itemType]]?.get(item.refId);
     // Thư mục cũ có thể còn trỏ tới loại tài liệu đã gỡ hoặc đã xóa: bỏ qua
-    if (!content || !canSeeInFolder(content, folder, viewerId)) return [];
+    return Boolean(content) && canSeeInFolder(content, folder, viewerId);
+  });
+  const { states } = await stageCompletion.statesFor(viewerId, shown);
+
+  return shown.map((item) => {
+    const content = contents[CONTENT_SOURCE[item.itemType]].get(item.refId);
+    const state = states.get(item.id);
     return {
       id: item.id,
       itemType: item.itemType,
       refId: item.refId,
       createdAt: item.createdAt,
       position: item.position,
-      completed: done.has(item.id),
+      completed: state.completed,
+      locked: state.locked,
+      requirement: strategyOf(item.itemType)?.requirement || "",
       visibility: content.visibility,
       ...PRESENTERS[item.itemType](content, item),
     };
@@ -237,23 +281,38 @@ async function getDetail(rawId, viewerId) {
   });
 }
 
-/** Kiểm tra học liệu được phép trang bị và trả về phạm vi trang (chỉ sách mới có). */
-async function checkContent(userId, stage, body) {
-  const noRange = { pageFrom: null, pageTo: null };
-  if (stage.itemType === "TEXTBOOK") {
-    const book = await prisma.textbook.findFirst({ where: { id: stage.refId, ...READABLE_TEXTBOOK } });
+const NO_RANGE = { pageFrom: null, pageTo: null };
+
+// Kiểm tra từng loại học liệu có được phép trang bị không và trả về phạm vi trang (chỉ sách mới có)
+const EQUIP_CHECKS = {
+  STUDY_SET: async (userId, { refId }) => {
+    const studySet = await prisma.studySet.findUnique({ where: { id: refId } });
+    if (!studySet || !canView(studySet, userId)) throw new HttpError(404, "Không tìm thấy bộ thẻ");
+    return NO_RANGE;
+  },
+  EXAM: async (userId, { refId }) => {
+    const exam = await prisma.exam.findUnique({ where: { id: refId } });
+    // Như bộ thẻ: bí kíp của người khác trang bị được khi họ cho xem; đề bị quản trị ẩn thì chỉ chủ đề
+    if (!exam || !canView(exam, userId) || isHiddenFrom(exam, userId)) {
+      throw new HttpError(404, "Không tìm thấy bí kíp");
+    }
+    return NO_RANGE;
+  },
+  BOOKSHELF: async (userId, { refId }) => {
+    const shelf = await prisma.bookshelf.findFirst({ where: { id: refId, ...READABLE_SHELF }, select: { id: true } });
+    if (!shelf) throw new HttpError(404, "Không tìm thấy kệ sách");
+    return NO_RANGE;
+  },
+  TEXTBOOK: async (userId, { refId }, body) => {
+    const book = await prisma.textbook.findFirst({ where: { id: refId, ...READABLE_TEXTBOOK } });
     if (!book) throw new HttpError(404, "Không tìm thấy sách");
     return readPageRange(body, book.totalPages);
-  }
-  if (stage.itemType === "EXAM") {
-    const exam = await prisma.exam.findUnique({ where: { id: stage.refId } });
-    if (!exam || exam.userId !== userId) throw new HttpError(404, "Không tìm thấy bí kíp");
-    return noRange;
-  }
-  const studySet = await prisma.studySet.findUnique({ where: { id: stage.refId } });
-  if (!studySet || !canView(studySet, userId)) throw new HttpError(404, "Không tìm thấy bộ thẻ");
-  return noRange;
-}
+  },
+};
+// Trò chơi mượn quyền xem của bộ thẻ
+EQUIP_CHECKS.SET_GAME = EQUIP_CHECKS.STUDY_SET;
+
+const checkContent = (userId, stage, body) => EQUIP_CHECKS[stage.itemType](userId, stage, body);
 
 /** Trang bị một học liệu vào cuối lộ trình; đã có đúng chặng đó thì giữ nguyên. */
 async function addItem(userId, rawFolderId, body) {
@@ -315,27 +374,12 @@ async function reorderItems(userId, rawFolderId, rawIds) {
   await touch(folderId);
 }
 
-/** Đánh dấu hoặc bỏ đánh dấu hoàn thành một chặng cho chính người xem. */
+/**
+ * Cách gọi cũ "đánh dấu hoàn thành": không còn tự đánh dấu được, nên chỉ xác thực như verify (bỏ đánh dấu bị từ chối).
+ */
 async function setProgress(userId, rawFolderId, rawItemId, completed) {
-  const folder = await requireFolder(rawFolderId);
-  if (!canView(folder, userId)) throw new HttpError(403, "Bạn không có quyền truy cập hành trang này");
-  const item = await prisma.folderItem.findFirst({
-    where: { id: parseId(rawItemId, "ID chặng"), folderId: folder.id },
-  });
-  const visible = item && (await visibleFolderItems(prisma, [{ ...folder, items: [item] }], userId));
-  if (!visible?.get(folder.id).length) throw new HttpError(404, "Không tìm thấy chặng này");
-
-  if (completed) {
-    await prisma.folderItemProgress.upsert({
-      where: { itemId_userId: { itemId: item.id, userId } },
-      update: {},
-      create: { itemId: item.id, userId },
-    });
-  } else {
-    await prisma.folderItemProgress.deleteMany({ where: { itemId: item.id, userId } });
-  }
-  const reward = completed ? await progress.onStageProgress(userId, folder.id) : null;
-  return { itemId: item.id, completed: Boolean(completed), reward };
+  if (!completed) throw new HttpError(400, "Không thể bỏ hoàn thành một chặng đã vượt qua");
+  return stageCompletion.verify(userId, rawFolderId, rawItemId);
 }
 
 /* ---------- Lưu hành trang ---------- */

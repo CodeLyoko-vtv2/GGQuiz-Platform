@@ -152,7 +152,8 @@ function playAudio(blob, { rate = 1, onStart, route } = {}) {
   });
 }
 
-function speakUtterance(text, lang, startedIn, { rate = 1, onStart } = {}) {
+// `pitch` (0..2) và `voiceIndex` (chọn giọng thứ mấy trong các giọng cùng ngôn ngữ) cho giọng riêng của Siêu thú
+function speakUtterance(text, lang, startedIn, { rate = 1, pitch = 1, voiceIndex = 0, onStart } = {}) {
   if (typeof window === "undefined" || !window.speechSynthesis) {
     return Promise.resolve(false);
   }
@@ -173,14 +174,16 @@ function speakUtterance(text, lang, startedIn, { rate = 1, onStart } = {}) {
     const utterance = new SpeechSynthesisUtterance(value);
     utterance.lang = resolvedLang;
     utterance.rate = 0.95 * rate;
+    utterance.pitch = Math.max(0, Math.min(2, pitch));
     utterance.onstart = () => onStart?.();
 
     const voices = loadVoices();
-    const voice =
-      voices.find((item) => item.lang === resolvedLang) ||
-      voices.find((item) =>
-        item.lang.toLowerCase().startsWith(String(resolvedLang).split("-")[0].toLowerCase())
-      );
+    const exact = voices.filter((item) => item.lang === resolvedLang);
+    const family = voices.filter((item) =>
+      item.lang.toLowerCase().startsWith(String(resolvedLang).split("-")[0].toLowerCase())
+    );
+    const pool = exact.length ? exact : family;
+    const voice = pool.length ? pool[Math.abs(voiceIndex) % pool.length] : null;
     if (voice) utterance.voice = voice;
 
     utterance.onend = () => resolve(true);

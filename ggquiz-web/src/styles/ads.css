@@ -103,7 +103,7 @@
 @keyframes gg-consent-in { from { opacity: 0; transform: translateY(12px); } }
 @media (prefers-reduced-motion: reduce) { .gg-consent { animation: none; } }
 
-/* Chân trang của khung ứng dụng (components/layout/AppFooter.jsx); bên phải chừa chỗ cho trợ thủ nổi */
+/* Chân trang của khung ứng dụng (components/layout/AppFooter.jsx); bên phải chừa chỗ cho Siêu thú nổi */
 .gg-app-footer {
   display: flex;
   flex-wrap: wrap;

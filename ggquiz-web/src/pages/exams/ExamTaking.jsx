@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import {
-  AlertCircle,
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  LogOut,
-} from "lucide-react";
+import { AlertCircle, CheckCircle2 } from "lucide-react";
 import BackButton from "../../components/common/BackButton";
 import api, { getApiErrorMessage } from "../../api/client";
 import ExamFinishScreen from "../../components/exams/ExamFinishScreen";
 import ExamReview from "../../components/exams/ExamReview";
 import TakeQuestionBlock from "../../components/exams/TakeQuestionBlock";
+import ExamSectionPager from "../../components/exams/take/ExamSectionPager";
+import QuestionPalette from "../../components/exams/take/QuestionPalette";
+import TakeControlBar from "../../components/exams/take/TakeControlBar";
+import ConfirmDialog from "../../components/common/ConfirmDialog";
+import SubmitConfirmDialog from "../../components/exams/take/SubmitConfirmDialog";
+import useExamSectionPagination from "../../hooks/useExamSectionPagination";
 import usePracticeGrading from "../../hooks/usePracticeGrading";
 import useSpeakingAttempts from "../../hooks/useSpeakingAttempts";
 import {
@@ -24,6 +24,8 @@ import {
 } from "../../utils/examFormats";
 import { t } from "../../i18n";
 import ThematicLoader from "../../components/common/ThematicLoader";
+import StageBar from "../../components/roadmap/StageBar";
+import { stageQuery } from "../../utils/stageEvidence";
 import useHoldBgm from "../../hooks/useHoldBgm";
 
 function formatTime(totalSeconds) {
@@ -33,7 +35,7 @@ function formatTime(totalSeconds) {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
-/** Cho biết phần tự luận đã được Trợ thủ linh thú chấm chưa; chưa thì cho chấm lại. */
+/** Cho biết phần tự luận đã được Siêu thú hộ mệnh chấm chưa; chưa thì cho chấm lại. */
 function EssayNotice({ grade, grading, onRetry }) {
   const { result, error, fromServer } = grade;
   if (!result.manualCount) return null;
@@ -42,7 +44,7 @@ function EssayNotice({ grade, grading, onRetry }) {
     const graded = fromServer && Object.values(result.questions).some((q) => q.isManual && q.answered);
     return graded ? (
       <p className="mt-4 text-sm font-semibold text-emerald-600">
-        {t("Trợ thủ linh thú đã chấm phần tự luận, xem nhận xét trong bài đã nộp.")}
+        {t("Siêu thú hộ mệnh đã chấm phần tự luận, xem nhận xét trong bài đã nộp.")}
       </p>
     ) : null;
   }
@@ -71,6 +73,9 @@ function EssayNotice({ grade, grading, onRetry }) {
 function ExamTaking() {
   useHoldBgm();
   const { id } = useParams();
+  // Đang làm một chặng của hành trang: giữ ?backpack=&stage= khi quay về trang bí kíp
+  const [searchParams] = useSearchParams();
+  const stageSearch = stageQuery(searchParams);
   const navigate = useNavigate();
   const [exam, setExam] = useState(null);
   const [loadError, setLoadError] = useState("");
@@ -82,6 +87,8 @@ function ExamTaking() {
   const [remaining, setRemaining] = useState(totalSeconds);
   const [phase, setPhase] = useState("taking"); // taking | result | review
   const [summary, setSummary] = useState(null);
+  const [exitOpen, setExitOpen] = useState(false);
+  const [submitOpen, setSubmitOpen] = useState(false);
   const { grade, grading, submit, retry } = usePracticeGrading(id);
   const questionRefs = useRef({});
   const answersRef = useRef(answers);
@@ -131,19 +138,20 @@ function ExamTaking() {
     return () => clearInterval(timer);
   }, [exam, totalSeconds, phase]);
 
-  useEffect(() => {
-    const el = questionRefs.current[currentIndex];
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  }, [currentIndex]);
-
   // Đổi màn (làm bài → kết quả → xem lại) thì bắt đầu từ đầu trang
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [phase]);
 
   const groups = useMemo(() => groupExamQuestions(questions), [questions]);
+  // Mỗi "Phần thi" là một trang; câu đang xem quyết định trang đang mở (cuộn tới câu cũng do hook lo)
+  const pager = useExamSectionPagination({
+    groups,
+    questionCount: questions.length,
+    currentIndex,
+    setCurrentIndex,
+    questionRefs,
+  });
 
   const finishExam = useCallback(
     async (usedSeconds) => {
@@ -185,17 +193,17 @@ function ExamTaking() {
     return <Navigate to="/practice-tests" replace />;
   }
 
-  const backToDetail = () => navigate(`/exams/${exam.id}`);
+  const backToDetail = () => navigate(`/exams/${exam.id}${stageSearch}`);
 
   if (phase === "result" && grade) {
     const { result } = grade;
-    // Lần chấm đầu của bài có tự luận: chờ Trợ thủ linh thú rồi mới hiện điểm
+    // Lần chấm đầu của bài có tự luận: chờ Siêu thú hộ mệnh rồi mới hiện điểm
     if (grading && !grade.fromServer && result.pendingCount) {
       return (
         <div className="flex min-h-screen items-center justify-center bg-slate-100 px-4">
           <div className="max-w-md text-center" role="status">
             <ThematicLoader size="inline" className="h-10! w-10! text-gg-accent" />
-            <h1 className="mt-4 text-xl font-extrabold text-gray-900">{t("Trợ thủ linh thú đang chấm bài...")}</h1>
+            <h1 className="mt-4 text-xl font-extrabold text-gray-900">{t("Siêu thú hộ mệnh đang chấm bài...")}</h1>
             <p className="mt-2 text-sm text-slate-500">
               {t("Phần tự luận được chấm và nhận xét ngay. Việc này có thể mất một, hai phút.")}
             </p>
@@ -212,7 +220,13 @@ function ExamTaking() {
         wrong={result.autoCount - result.correctCount}
         parts={result.parts}
         {...summary}
-        notice={<EssayNotice grade={grade} grading={grading} onRetry={retry} />}
+        notice={
+          <>
+            {/* Chặng bí kíp: máy chủ xét điểm thi thử vừa lưu (từ 8.0) và mở khóa chặng kế tiếp */}
+            <StageBar className="mb-3" />
+            <EssayNotice grade={grade} grading={grading} onRetry={retry} />
+          </>
+        }
         onReview={() => setPhase("review")}
         onBack={backToDetail}
       />
@@ -231,7 +245,8 @@ function ExamTaking() {
             <h1 className="mt-1 text-xl font-extrabold [overflow-wrap:anywhere] text-gray-900 sm:text-2xl">
               {exam.title}
             </h1>
-            <div className="mt-3 flex flex-wrap gap-2">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <BackButton onClick={backToDetail} label={t("Về chi tiết đề thi")} />
               <button
                 type="button"
                 onClick={() => setPhase("result")}
@@ -240,7 +255,6 @@ function ExamTaking() {
                 <CheckCircle2 className="h-4 w-4" />
                 {t("Quay lại kết quả")}
               </button>
-              <BackButton onClick={backToDetail} className="px-2" />
             </div>
           </div>
           <EssayNotice grade={grade} grading={grading} onRetry={retry} />
@@ -270,19 +284,23 @@ function ExamTaking() {
     setAnswers((prev) => ({ ...prev, [questionId]: key }));
   };
 
-  const goTo = (index) => {
-    if (index < 0 || index >= questions.length) return;
-    setCurrentIndex(index);
-  };
-
   const handleSubmit = () => {
+    setSubmitOpen(false);
     finishExam(totalSeconds - remaining);
   };
 
-  const handleExit = () => {
-    if (window.confirm(t("Bạn có chắc muốn thoát bài thi? Tiến độ sẽ không được lưu."))) {
-      navigate(`/exams/${exam.id}`);
-    }
+  // Bấm một câu bỏ trống trong hộp xác nhận: đóng hộp, sang đúng phần thi và cuộn tới câu
+  const jumpToQuestion = (index) => {
+    setSubmitOpen(false);
+    pager.goToQuestion(index);
+  };
+
+  const confirmExit = async () => {
+    setExitOpen(false);
+    submittedRef.current = true;
+    // Dừng câu Nói đang ghi dở; bài thi thử không được lưu
+    await stopAll();
+    navigate(`/exams/${exam.id}${stageSearch}`);
   };
 
   return (
@@ -297,8 +315,16 @@ function ExamTaking() {
             </h1>
           </div>
 
+          <ExamSectionPager
+            ref={pager.pageTopRef}
+            pages={pager.pages}
+            pageIndex={pager.pageIndex}
+            onPage={pager.goToPage}
+            isAnswered={(index) => isAnswered(questions[index])}
+          />
+
           <div className="space-y-5">
-            {groups.map((group) => (
+            {(pager.page?.groups || groups).map((group) => (
               <TakeQuestionBlock
                 key={group.id}
                 group={group}
@@ -339,97 +365,53 @@ function ExamTaking() {
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
-              <p className="mb-3 text-sm font-bold text-gray-800">{t("Danh sách câu hỏi")}</p>
-              <div className="grid grid-cols-5 gap-2 sm:grid-cols-6 lg:grid-cols-5">
-                {questions.map((question, index) => {
-                  const answered = isAnswered(question);
-                  const isCurrent = index === currentIndex;
-                  return (
-                    <button
-                      key={question.id}
-                      type="button"
-                      onClick={() => goTo(index)}
-                      className={`flex h-10 items-center justify-center rounded-lg text-sm font-bold transition ${
-                        isCurrent
-                          ? "bg-white text-blue-700 ring-2 ring-blue-500"
-                          : answered
-                            ? "bg-blue-600 text-white"
-                            : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-                      }`}
-                    >
-                      {index + 1}
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="mt-4 space-y-1.5 text-xs text-gray-500">
-                <p>
-                  <span className="mr-2 inline-block h-3 w-3 rounded bg-gray-100" />
-                  {t("Chưa trả lời")}
-                </p>
-                <p>
-                  <span className="mr-2 inline-block h-3 w-3 rounded bg-blue-600" />
-                  {t("Đã trả lời")}
-                </p>
-                <p>
-                  <span className="mr-2 inline-block h-3 w-3 rounded ring-2 ring-blue-500" />
-                  {t("Đang xem")}
-                </p>
-              </div>
+              <QuestionPalette
+                questions={questions}
+                pages={pager.pages}
+                currentIndex={currentIndex}
+                isAnswered={isAnswered}
+                onSelect={pager.goToQuestion}
+              />
             </div>
           </div>
         </aside>
       </div>
 
-      {/* Bottom bar */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-gg-panel/95 px-3 py-3 shadow-[0_-8px_30px_rgba(15,23,42,0.08)] backdrop-blur sm:px-6">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={() => goTo(currentIndex - 1)}
-            disabled={currentIndex === 0}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-bold text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <ChevronLeft className="h-4 w-4" />
-            {t("Câu trước")}
-          </button>
+      <TakeControlBar
+        exit={{ label: t("Thoát bài thi"), onClick: () => setExitOpen(true) }}
+        submit={{ label: t("Nộp bài"), onClick: () => setSubmitOpen(true) }}
+        onPrev={() => pager.goToQuestion(currentIndex - 1)}
+        onNext={() => pager.goToQuestion(currentIndex + 1)}
+        hasPrev={pager.hasPrev}
+        hasNext={pager.hasNext}
+        status={`${t("Đang xem câu")} ${currentIndex + 1}/${questions.length}${
+          current ? ` · ${isAnswered(current) ? t("Đã trả lời") : t("Chưa trả lời")}` : ""
+        }`}
+      />
 
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <button
-              type="button"
-              onClick={handleSubmit}
-              className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-5 py-2.5 text-sm font-bold text-white shadow-md transition hover:bg-red-700"
-            >
-              <CheckCircle2 className="h-4 w-4" />
-              {t("Nộp bài")}
-            </button>
-            <button
-              type="button"
-              onClick={() => goTo(currentIndex + 1)}
-              disabled={currentIndex >= questions.length - 1}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {t("Câu tiếp theo")}
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
+      <SubmitConfirmDialog
+        open={submitOpen}
+        pages={pager.pages}
+        isAnswered={(index) => isAnswered(questions[index])}
+        total={questions.length}
+        onCancel={() => setSubmitOpen(false)}
+        onConfirm={handleSubmit}
+        onJump={jumpToQuestion}
+      />
 
-          <button
-            type="button"
-            onClick={handleExit}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-bold text-rose-600 transition hover:bg-rose-100"
-          >
-            <LogOut className="h-4 w-4" />
-            {t("Thoát bài thi")}
-          </button>
-        </div>
-        <p className="mx-auto mt-1 max-w-7xl text-center text-[11px] text-gray-400 sm:text-left">
-          {t("Đang xem câu")}{" "}{currentIndex + 1}/{questions.length}
-          {current
-            ? ` · ${isAnswered(current) ? t("Đã trả lời") : t("Chưa trả lời")}`
-            : ""}
-        </p>
-      </div>
+      <ConfirmDialog
+        open={exitOpen}
+        tone="danger"
+        title={t("Thoát bài thi?")}
+        message={t("Bài làm và thời gian của lượt thi thử này sẽ không được lưu. Bạn đã trả lời {answered}/{total} câu.", {
+          answered: questions.filter(isAnswered).length,
+          total: questions.length,
+        })}
+        cancelLabel={t("Tiếp tục làm bài")}
+        confirmLabel={t("Xác nhận thoát")}
+        onCancel={() => setExitOpen(false)}
+        onConfirm={confirmExit}
+      />
 
       {/* Hidden link for a11y / fallback */}
       <Link to={`/exams/${exam.id}`} className="sr-only">

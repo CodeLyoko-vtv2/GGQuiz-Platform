@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
-import { equipItem, getBackpack, reorderStages, setStageDone, unequipItem } from "../api/folderApi";
+import { equipItem, getBackpack, reorderStages, unequipItem } from "../api/folderApi";
 import { featureErrorMessage } from "../api/featureError";
 import { getApiErrorMessage } from "../api/client";
 import { moveItem } from "../domain/roadmap";
-import { adAtBackpackHalf } from "../ads/backpackAd";
 import { t } from "../i18n";
 
 const EMPTY = { id: null, folder: null, denied: "", failed: "" };
@@ -61,20 +60,6 @@ export default function useBackpack(folderId) {
     }
   };
 
-  const toggleDone = (item) => {
-    const completed = !item.completed;
-    const items = state.folder.items;
-    return run({
-      apply: () =>
-        patchItems((list) => list.map((entry) => (entry.id === item.id ? { ...entry, completed } : entry))),
-      request: () => setStageDone(folderId, item.id, completed),
-      success: completed ? t("Đã chinh phục chặng này!") : "",
-    }).then((ok) => {
-      if (ok) adAtBackpackHalf(folderId, items, item.id, completed);
-      return ok;
-    });
-  };
-
   const move = (from, to) => {
     const next = moveItem(state.folder.items, from, to);
     if (next === state.folder.items) return Promise.resolve(false);
@@ -107,7 +92,6 @@ export default function useBackpack(folderId) {
     failed: fresh ? state.failed : "",
     loading: !fresh,
     patchFolder,
-    toggleDone,
     move,
     equip,
     unequip,

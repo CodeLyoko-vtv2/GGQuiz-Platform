@@ -7,12 +7,14 @@ import { useUserSettings } from "../../context/UserSettingsContext";
 
 const SettingsModal = lazy(() => import("./SettingsModal"));
 const HelpModal = lazy(() => import("./HelpModal"));
+const GuideModal = lazy(() => import("../guide/GuideModal"));
 const CoinGuideModal = lazy(() => import("../rewards/CoinGuideModal"));
+const RankGuideModal = lazy(() => import("../rewards/RankGuideModal"));
 const TopUpModal = lazy(() => import("../shop/TopUpModal"));
 const UnlockDialog = lazy(() => import("../shop/UnlockDialog"));
 
 function ProfileHost() {
-  const { modal } = useUserSettings();
+  const { modal, closeModal, user } = useUserSettings();
   const unlocking = useSyncExternalStore(subscribeUnlock, unlockTarget);
 
   return (
@@ -29,9 +31,17 @@ function ProfileHost() {
       <LazyMount active={modal === "help"}>
         <HelpModal />
       </LazyMount>
+      <LazyMount active={modal === "guide"}>
+        <GuideModal />
+      </LazyMount>
       <LazyMount active={modal === "coins"}>
         <CoinGuideModal />
       </LazyMount>
+      {modal === "ranks" ? (
+        <LazyMount active>
+          <RankGuideModal person={user} onClose={closeModal} />
+        </LazyMount>
+      ) : null}
     </>
   );
 }

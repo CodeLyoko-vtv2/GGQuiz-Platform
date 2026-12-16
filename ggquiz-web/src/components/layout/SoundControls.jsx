@@ -1,16 +1,13 @@
-// Hai nguồn tiếng chỉnh riêng: hiệu ứng (Web Audio) và nhạc nền. Dùng ở thanh đầu trang và menu ảnh đại diện.
+// Ba nguồn tiếng chỉnh riêng: hiệu ứng (Web Audio), giọng Siêu thú hộ mệnh và nhạc nền.
+// Dùng ở thanh đầu trang, Landing và menu ảnh đại diện.
 import { useSyncExternalStore } from "react";
-import toast from "react-hot-toast";
-import { Music, Volume2 } from "lucide-react";
-import { setSoundSetting, soundSettings, subscribeSound } from "../../utils/soundSettings";
+import { MessageCircle, Music, Volume2 } from "lucide-react";
+import { soundSettings, subscribeSound } from "../../utils/soundSettings";
+import { saveSoundSetting as save } from "../../utils/soundSwitch";
+import { isCompanionVoiceOn, setCompanionVoiceOn, subscribeCompanionVoice } from "../../utils/companionVoice";
 import { playUiSound } from "../../utils/uiSound";
 import { t } from "../../i18n";
 
-const save = (name, value) => {
-  if (!setSoundSetting(name, value)) {
-    toast.error(t("Trình duyệt không cho lưu nên lựa chọn âm thanh sẽ mất khi tải lại trang."), { id: "gg-sound" });
-  }
-};
 
 function Channel({ icon: Icon, label, hint, on, volume, onToggle, onVolume, onRelease }) {
   return (
@@ -38,6 +35,7 @@ function Channel({ icon: Icon, label, hint, on, volume, onToggle, onVolume, onRe
           />
         </button>
       </div>
+      {volume === undefined ? null : (
       <div className={`mt-1.5 flex items-center gap-2 ${on ? "" : "opacity-50"}`}>
         <input
           type="range"
@@ -52,12 +50,14 @@ function Channel({ icon: Icon, label, hint, on, volume, onToggle, onVolume, onRe
         />
         <span className="w-8 text-right font-mono text-xs text-gg-muted">{volume}</span>
       </div>
+      )}
     </div>
   );
 }
 
-function SoundControls() {
+function SoundControls({ voice = true }) {
   const { sfxOn, sfxVolume, bgmOn, bgmVolume } = useSyncExternalStore(subscribeSound, soundSettings);
+  const voiceOn = useSyncExternalStore(subscribeCompanionVoice, isCompanionVoiceOn);
   const preview = () => playUiSound("click");
 
   return (
@@ -75,6 +75,15 @@ function SoundControls() {
         onVolume={(value) => save("sfxVolume", value)}
         onRelease={preview}
       />
+      {voice ? (
+        <Channel
+          icon={MessageCircle}
+          label={t("Giọng Siêu thú hộ mệnh")}
+          hint={t("Siêu thú đọc to lời thoại (cần bật Hiệu ứng)")}
+          on={voiceOn}
+          onToggle={() => setCompanionVoiceOn(!voiceOn)}
+        />
+      ) : null}
       <Channel
         icon={Music}
         label={t("Nhạc nền")}

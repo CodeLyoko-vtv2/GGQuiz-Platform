@@ -1,4 +1,4 @@
-// Cửa hàng GGCoin: trợ thủ, trứng và máy ấp, Chìa khóa mở trò chơi, vật phẩm trang trí, gói VIP và quảng cáo.
+// Cửa hàng GGCoin: Siêu thú, trứng và máy ấp, Chìa khóa mở trò chơi, vật phẩm trang trí, gói VIP và quảng cáo.
 // Giá và quyền sở hữu do máy chủ trả (GET /api/economy); trang này chỉ hiển thị và gửi lệnh mua.
 import { useState } from "react";
 import toast from "react-hot-toast";
@@ -21,7 +21,7 @@ import StudyDialog from "../components/studyset/StudyDialog";
 import { openUnlock } from "../components/shop/unlockStore";
 import { useCompanions } from "../context/CompanionContext";
 import { COSMETIC_INFO, SLOTS } from "../domain/cosmetics";
-import { SPECIES } from "../domain/companions";
+import { companionArt, domainTitles } from "../domain/companions";
 import { CHARM_INFO, EGG_INFO, FEATURE_INFO, ITEM_ART, VIP_NAMES } from "../domain/shop";
 import useAccountActions from "../hooks/useAccountActions";
 import useEconomy from "../hooks/useEconomy";
@@ -29,7 +29,7 @@ import { playFx } from "../utils/fxSounds";
 import { intlLocale, t } from "../i18n";
 
 const TABS = [
-  { id: "companions", get label() { return t("Trợ Thủ"); } },
+  { id: "companions", get label() { return t("Siêu Thú"); } },
   { id: "eggs", get label() { return t("Trứng & Máy Ấp"); } },
   { id: "keys", get label() { return t("Chìa Khóa"); } },
   { id: "cosmetics", get label() { return t("Trang Trí"); } },
@@ -220,8 +220,8 @@ function Shop() {
         <Card
           key={item.species}
           title={item.name}
-          detail={item.species === "thanh-giap" ? t("Chuyên gia Công nghệ Thông tin.") : t("Chuyên gia Sư phạm Ngoại ngữ.")}
-          stage={<CompanionArt art={SPECIES[item.species]?.art} />}
+          detail={t("Chuyên gia {domains}.", { domains: domainTitles(item.domains).map((title) => t(title)).join(", ") })}
+          stage={<CompanionArt art={companionArt(item)} />}
         >
           {item.owned ? (
             <Owned>{t("Đã sở hữu")}</Owned>
@@ -453,7 +453,7 @@ function Shop() {
             </span>
             <span className="flex items-center gap-1.5">
               <EggArt tier="common" className="h-6 w-6" />
-              {t("{count} Trứng Trợ Thủ", { count: eggTotal })}
+              {t("{count} Trứng Siêu Thú", { count: eggTotal })}
             </span>
             <span className="flex items-center gap-1.5">
               <img src={ITEM_ART.incubator} alt="" className="h-6 w-6 object-contain" />

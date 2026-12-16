@@ -1,4 +1,4 @@
-// Ấp trứng trợ thủ: bậc trứng, máy ấp có độ bền và vòng chăm sóc hằng ngày. Hàm thuần túy, kiểm thử ở
+// Ấp trứng Siêu thú: bậc trứng, máy ấp có độ bền và vòng chăm sóc hằng ngày. Hàm thuần túy, kiểm thử ở
 // test/incubation.test.js. "Ngày" là ngày lịch "YYYY-MM-DD" giờ Việt Nam, giống điểm danh.
 //
 // Vòng ấp: đặt trứng vào một máy ấp còn lượt (mất một lượt của máy) → mỗi ngày chăm sóc một lần (tốn
@@ -14,7 +14,7 @@ const { addDays, weekStartKey } = require("./time");
 const DAY_MS = 86400000;
 
 // `days`: số lần chăm sóc (mỗi ngày một lần) để nở; `careCost`: GGCoin mỗi lần chăm.
-// `start`: cấp và sao của trợ thủ mới nở; `starBonus`: số sao cộng khi nở trúng loài đã có;
+// `start`: cấp và sao của Siêu thú mới nở; `starBonus`: số sao cộng khi nở trúng loài đã có;
 // `compensation`: GGCoin quy đổi khi loài đó đã đủ sao.
 const EGG_TIERS = {
   common: { price: 300, days: 3, careCost: 15, start: { level: 1, stars: 1 }, starBonus: 1, compensation: 120 },
@@ -120,8 +120,8 @@ function careBlocker(state) {
 }
 
 /**
- * Kết quả nở. `species`: mọi loài; `owned`: Map<loài, { stars }> các trợ thủ đơn loài người chơi đang có
- * (trợ thủ hợp thể không tính); `pick(n)` trả số nguyên ngẫu nhiên 0..n-1.
+ * Kết quả nở. `species`: mọi loài; `owned`: Map<loài, { stars }> các Siêu thú đơn loài người chơi đang có
+ * (Siêu thú hợp thể không tính); `pick(n)` trả số nguyên ngẫu nhiên 0..n-1.
  * Trả về { species, kind: "new" | "stars" | "coin", level?, stars?, addStars?, coin? }.
  */
 function rollHatch(tierId, species, owned, maxStars, pick) {

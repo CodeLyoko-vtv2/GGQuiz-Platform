@@ -5,11 +5,13 @@ import { BookOpen, Search } from "lucide-react";
 import BackButton from "../../components/common/BackButton";
 import BookCatalogCard from "../../components/curriculum/BookCatalogCard";
 import ShelfActions from "../../components/library/ShelfActions";
+import StageBar from "../../components/roadmap/StageBar";
 import { trackView } from "../../api/discoveryApi";
 import { UNSHELVED_ID } from "../../domain/bookshelf";
 import useLibrary from "../../hooks/useLibrary";
 import useRememberedChoice from "../../hooks/useRememberedChoice";
-import { ALL_GRADES, ALL_TYPES, BOOK_TYPE_FILTERS, GRADE_FILTERS, filterBooks } from "../../domain/textbook";
+import { ALL_GRADES, ALL_TYPES, BOOK_TYPE_FILTERS, filterBooks } from "../../domain/textbook";
+import { activeGrade, gradeChoices } from "../../domain/bookGrades";
 import LibraryFilterDropdown from "../../components/LibraryFilterDropdown";
 import ListToolbar from "../../components/common/ListToolbar";
 import SortDropdown from "../../components/common/SortDropdown";
@@ -22,10 +24,14 @@ import ThematicLoader from "../../components/common/ThematicLoader";
 
 const LEAVE_MS = 280;
 
-/** Lưới sách của một kệ: lọc theo khối lớp và tên (nằm trên đường dẫn), loại sách và cách xếp (nhớ lại). */
+/**
+ * Lưới sách của một kệ: lọc theo khối lớp và tên (nằm trên đường dẫn), loại sách và cách xếp (nhớ lại).
+ * Nút khối lớp: "Tất cả", danh sách cố định, rồi mỗi khối lớp tự nhập của sách trên kệ một nút riêng.
+ */
 function ShelfBooks({ shelfId, books }) {
   const [params, setParams] = useSearchParams();
-  const grade = GRADE_FILTERS.includes(params.get("grade")) ? params.get("grade") : ALL_GRADES;
+  const grades = gradeChoices(books.map((book) => book.grade));
+  const grade = activeGrade(params.get("grade"), grades);
   // Loại sách nhớ riêng từng kệ: kệ khác có thể không có loại đó
   const [type, setType] = useRememberedChoice(`shelf.${shelfId}.type`, {
     fallback: ALL_TYPES,
@@ -56,7 +62,7 @@ function ShelfBooks({ shelfId, books }) {
   return (
     <>
       <div role="group" aria-label={t("Lọc theo khối lớp")} className="mt-5 flex flex-wrap gap-1.5">
-        {GRADE_FILTERS.map((item) => (
+        {[ALL_GRADES, ...grades].map((item) => (
           <button
             key={item}
             type="button"
@@ -151,7 +157,7 @@ function Shelf({ shelfId }) {
     timer.current = setTimeout(go, LEAVE_MS);
   };
 
-  // Kệ đã bị xóa hoặc ẩn: về Thư viện Hogwarts
+  // Kệ đã bị xóa hoặc ẩn: về Hầm ngục cổ ngữ
   if (shelves && !shelf) return <Navigate to={FEATURES.library.path} replace />;
 
   return (
@@ -163,6 +169,8 @@ function Shelf({ shelfId }) {
         transition={{ duration: LEAVE_MS / 1000, ease: "easeOut" }}
       >
         <BackButton data-sfx="hover" onClick={back} />
+        {/* Mở từ một chặng của hành trang: nhắc chặng đang học, đánh dấu hoàn thành và về lộ trình */}
+        <StageBar className="mt-3" />
 
         {error ? (
           <div className="mt-8 text-sm">

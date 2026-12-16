@@ -1,5 +1,5 @@
-// Luyện hội thoại hai chiều cùng trợ thủ: mở cuộc gọi, đáp lời kèm phân tích, hỏi nhanh ngoài vai.
-// Mỗi lần gọi AI dùng một lượt của trợ thủ đang gọi; lỗi thì hoàn lại lượt.
+// Luyện hội thoại hai chiều cùng Siêu thú: mở cuộc gọi, đáp lời kèm phân tích, hỏi nhanh ngoài vai.
+// Mỗi lần gọi AI dùng một lượt của Siêu thú đang gọi; lỗi thì hoàn lại lượt.
 const prisma = require("./prisma");
 const { HttpError, parseId } = require("./httpError");
 const roster = require("./companionRoster");
@@ -8,6 +8,7 @@ const studySets = require("./studySetService");
 const rewards = require("./roleplayRewardService");
 const { askTutor } = require("./roleplayAi");
 const companionRules = require("../domain/companions");
+const { dailyCap } = require("../domain/companionEnergy");
 const catalog = require("../domain/roleplay/catalog");
 const prompts = require("../domain/roleplay/prompt");
 const { readTutorTurn, readAnalysis, readAside } = require("../domain/roleplay/reply");
@@ -43,12 +44,14 @@ async function setup(userId, { companionId, studySetId } = {}) {
   };
 }
 
-/** Lượt hỏi còn lại của trợ thủ sau một lần gọi AI, để màn hình cập nhật ngay. */
+/** Năng lượng còn lại của Siêu thú sau một lần gọi AI, để màn hình cập nhật ngay. */
 async function quotaView(companion) {
+  const fresh = (await prisma.userCompanion.findUnique({ where: { id: companion.id } })) || companion;
   return {
     companionId: companion.id,
     usage: (await quota.usageOf([companion.id])).get(companion.id),
-    limits: { day: companionRules.dailyLimit(companion), week: companionRules.weeklyLimit(companion) },
+    energy: quota.energyOf(fresh),
+    limits: { day: companionRules.dailyLimit(companion), cap: dailyCap(companionRules.dailyLimit(companion)) },
     unlimited: companionRules.isOvercharged(companion),
   };
 }
@@ -122,12 +125,12 @@ async function start(userId, body = {}) {
     ? await roster.requireOwn(userId, body.companionId)
     : await roster.activeCompanion(userId);
   const track = catalog.tracksFor(chosen).find((item) => item.id === body.track);
-  if (!track) throw new HttpError(400, "Trợ thủ này không luyện chuyên môn đó");
+  if (!track) throw new HttpError(400, "Siêu thú này không luyện chuyên môn đó");
   const language = readChoice(track.languages.map((item) => item.id), body.language, undefined, "Ngôn ngữ luyện không hợp lệ");
   const scenario = track.scenarios.find((item) => item.id === body.scenarioId);
   if (!scenario) throw new HttpError(400, "Tình huống không hợp lệ");
   if (scenario.locked) {
-    throw new HttpError(403, "Tình huống này cần trợ thủ cấp cao hơn", { code: "SCENARIO_LOCKED" });
+    throw new HttpError(403, "Tình huống này cần Siêu thú cấp cao hơn", { code: "SCENARIO_LOCKED" });
   }
   const customScenario = scenario.needsText
     ? readText(body.customScenario, LIMITS.customScenario, "Vui lòng mô tả tình huống bạn muốn luyện")

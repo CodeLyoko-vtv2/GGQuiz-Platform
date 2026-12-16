@@ -48,7 +48,7 @@ import { deleteChatImages, openChatImage, pruneChatImages, saveChatImage } from 
 import { currentAccountId, restoreActiveChatId, saveActiveChatId } from "./aiActiveChat";
 import AiDraftCard from "./AiDraftCard";
 import { CREATE_TOOLS, detectCreateRequest, detectRevision, draftAsText } from "./aiCreateTools";
-import { attachListeningAudio } from "./listeningAudio";
+import { DRAFT_PATHS, saveDraftContent } from "./draftSaver";
 import AssistantBuilderOptions from "../common/AssistantBuilderOptions";
 import {
   applyOptionsToDraft,
@@ -57,6 +57,7 @@ import {
   optionsSummary,
 } from "../../domain/assistantOptions";
 import { intlLocale, msg, t } from "../../i18n";
+import { latestProgress, readDraftResult } from "../../domain/draftStream";
 import { voiceErrorMessage } from "../../utils/voiceErrors";
 
 const CHATS_KEY = "ggquiz_ai_chats_v1";
@@ -65,7 +66,7 @@ const NO_ORIGINAL_NOTE = msg("Bản gốc của ảnh này không còn trong tr�
 // Máy chủ nhận tối đa 40MB mỗi lần gửi (dữ liệu tệp mã hóa base64)
 const MAX_UPLOAD_CHARS = 36 * 1024 * 1024;
 
-/** Lời chào theo trợ thủ đang làm chủ chiến và lĩnh vực của nó. */
+/** Lời chào theo Siêu thú đang làm chủ chiến và lĩnh vực của nó. */
 function defaultWelcome(companion) {
   const name = companion?.name || SPECIES["huyet-doi"].name;
   const domains = companion?.domains || ["language"];
@@ -114,7 +115,7 @@ function loadChats() {
   }
 }
 
-// Công cụ đang dở của một cuộc trò chuyện: Trợ thủ linh thú vừa hỏi thêm thông tin để biên soạn
+// Công cụ đang dở của một cuộc trò chuyện: Siêu thú hộ mệnh vừa hỏi thêm thông tin để biên soạn
 const askingOf = (chat) => chat?.messages.at(-1)?.asking || null;
 
 // Câu liệt kê định dạng khá dài: để lâu hơn cho kịp đọc, chọn sai liên tiếp cũng chỉ hiện một thông báo
@@ -183,7 +184,7 @@ function AttachmentChip({ item, onRemove, onPreview }) {
   );
 }
 
-// Lời của Trợ thủ linh thú trên màn hình chào, theo việc đang làm
+// Lời của Siêu thú hộ mệnh trên màn hình chào, theo việc đang làm
 const MOOD_CAPTIONS = {
   idle: msg("Hỏi mình bất cứ điều gì nhé!"),
   listening: msg("Mình đang lắng nghe..."),
@@ -212,6 +213,8 @@ function AiAssistantShell({ open, onClose }) {
   const [createTool, setCreateTool] = useState(() => askingOf(chats.find((c) => c.id === activeChatId)));
   // Cuộc trò chuyện nào đang chờ bản nháp loại gì
   const [drafting, setDrafting] = useState({});
+  // Trích đề dài theo cụm: { [chatId]: { found, total, done, chunks } }
+  const [draftProgress, setDraftProgress] = useState({});
   const [savingDraftId, setSavingDraftId] = useState(null);
   // Tùy chọn nhanh của từng công cụ: { studyset: {...}, exam: {...} }
   const [builderOptions, setBuilderOptions] = useState({});
@@ -258,7 +261,10 @@ function AiAssistantShell({ open, onClose }) {
   const sending = pendingChatIds.includes(activeChatId);
   const mascotMood = sending ? "thinking" : voice.listening ? "listening" : mood;
   const lastQuestion = [...messages].reverse().find((m) => m.role === "user")?.content || "";
-  const busyText = drafting[activeChatId]
+  const progress = draftProgress[activeChatId];
+  const busyText = progress
+    ? t("Đang phân tích tài liệu và trích xuất câu hỏi... Đã nhận diện {found}/{total} câu", progress)
+    : drafting[activeChatId]
     ? t("{name} đang soạn {noun}, có thể mất một phút...", { name, noun: CREATE_TOOLS[drafting[activeChatId]].noun })
     : /https?:\/\/\S/i.test(lastQuestion)
       ? t("Đang đọc trang web...")
@@ -457,10 +463,9 @@ function AiAssistantShell({ open, onClose }) {
   // Lưu bản nháp vào tài khoản rồi mở ngay trang của nó
   const saveDraft = async (message) => {
     const { draft } = message;
-    const isExam = draft.type === "exam";
-    const path = isExam ? "/exams" : "/studysets";
-    const pageOf = (id) => (isExam ? `/exams/${id}` : `/set/${id}`);
+    const { api: path, page: pageOf } = DRAFT_PATHS[draft.type];
     setSavingDraftId(message.id);
+    const progressToast = `draft-save-${message.id}`;
     try {
       if (draft.savedId) {
         // Đã lưu rồi thì mở lại; bị xóa hoặc thuộc tài khoản khác thì lưu bản mới
@@ -477,11 +482,16 @@ function AiAssistantShell({ open, onClose }) {
           return;
         }
       }
-      const { type, savedId: _oldId, ...content } = draft;
-      // Câu nghe cần tạo âm thanh trước; không tạo được thì không lưu đề thiếu tiếng
-      if (isExam) content.questions = await attachListeningAudio(content.questions);
-      const { data } = await api.post(path, { ...content, visibility: "private" });
-      const id = isExam ? data.exam.id : data.studySet.id;
+      const { type } = draft;
+      const { id, skipped } = await saveDraftContent(draft, {
+        onStep: (text) => toast.loading(text, { id: progressToast }),
+      });
+      toast.dismiss(progressToast);
+      if (skipped.length) {
+        toast.error(
+          t("Không trang bị được {count} chặng (học liệu không còn mở được). Các chặng khác đã lưu.", { count: skipped.length })
+        );
+      }
       // Trong lúc lưu có thể đã thêm tin nhắn, không dùng bản `chats` chụp lúc bấm nút
       const next = chatsRef.current.map((chat) => ({
         ...chat,
@@ -496,6 +506,7 @@ function AiAssistantShell({ open, onClose }) {
       navigate(pageOf(id));
       onClose();
     } catch (error) {
+      toast.dismiss(progressToast);
       toast.error(getApiErrorMessage(error));
     } finally {
       setSavingDraftId(null);
@@ -576,7 +587,7 @@ function AiAssistantShell({ open, onClose }) {
     try {
       if (tool) {
         setDrafting((prev) => ({ ...prev, [chatId]: tool }));
-        const { data } = await api.post(
+        const response = await api.post(
           "/ai/draft",
           {
             type: tool,
@@ -584,9 +595,25 @@ function AiAssistantShell({ open, onClose }) {
             history: historyForApi,
             attachments: toApiAttachments(pending),
             ...(tool === "studyset" ? { languages: draftLanguagesOf(options) } : {}),
+            // Đề dài trong tệp được trích theo cụm, máy chủ báo dần số câu đã nhận diện
+            stream: true,
           },
-          { timeout: 150000 }
+          {
+            // Trích đề 100+ câu theo cụm có thể mất vài phút; máy chủ tự dừng trước mốc này
+            timeout: 300000,
+            responseType: "text",
+            onDownloadProgress: (event) => {
+              const next = latestProgress(event.event?.target?.responseText);
+              if (next) setDraftProgress((prev) => ({ ...prev, [chatId]: next }));
+            },
+          }
         );
+        const { status, data } = readDraftResult(response.data, response.status);
+        if (status !== 200 || !data) {
+          throw Object.assign(new Error(t("Mất kết nối khi đang soạn. Vui lòng thử lại.")), {
+            response: status ? { status, data: data || {} } : undefined,
+          });
+        }
         const reply = { id: `msg-${Date.now()}-a`, role: "assistant", createdAt: new Date().toISOString() };
         if (data.action !== "create") {
           appendMessage(chatId, { ...reply, content: data.message, asking: tool });
@@ -623,6 +650,10 @@ function AiAssistantShell({ open, onClose }) {
       });
       cheer();
     } catch (error) {
+      // /ai/draft nhận về văn bản (để đọc luồng), nên lỗi JSON của máy chủ cũng là chuỗi
+      if (typeof error.response?.data === "string") {
+        error.response.data = readDraftResult(error.response.data, error.response.status).data || {};
+      }
       // /ai/draft trả 404 nghĩa là máy chủ còn chạy mã cũ
       const message =
         tool && error.response?.status === 404
@@ -642,6 +673,12 @@ function AiAssistantShell({ open, onClose }) {
       reloadCompanions();
       finishPending(chatId);
       setDrafting((prev) => {
+        const next = { ...prev };
+        delete next[chatId];
+        return next;
+      });
+      setDraftProgress((prev) => {
+        if (!prev[chatId]) return prev;
         const next = { ...prev };
         delete next[chatId];
         return next;
@@ -751,7 +788,7 @@ function AiAssistantShell({ open, onClose }) {
     requestReply({ chatId: chat.id, text, historyForApi: [], pending: [], tool: null });
   };
 
-  // "Tạo bằng Trợ thủ linh thú" từ trang: mở cuộc trò chuyện mới, bật sẵn công cụ, giữ phần đang soạn dở
+  // "Tạo bằng Siêu thú hộ mệnh" từ trang: mở cuộc trò chuyện mới, bật sẵn công cụ, giữ phần đang soạn dở
   const startFromPage = (tool) => {
     setView("chat");
     cancelVoice();
@@ -1112,8 +1149,13 @@ function AiAssistantShell({ open, onClose }) {
 
               {sending ? (
                 <div className="flex justify-start">
-                  <div className="gg-bubble--bot bg-gg-panel px-3.5 py-2.5 text-sm text-gg-accent">
+                  <div className="gg-bubble--bot bg-gg-panel px-3.5 py-2.5 text-sm text-gg-accent" role="status" aria-live="polite">
                     {busyText}
+                    {progress?.total ? (
+                      <div className="gg-draftbar" aria-hidden="true">
+                        <span style={{ width: `${Math.min(100, Math.round((progress.found / progress.total) * 100))}%` }} />
+                      </div>
+                    ) : null}
                   </div>
                 </div>
               ) : null}
@@ -1136,7 +1178,7 @@ function AiAssistantShell({ open, onClose }) {
                   </button>
                 </div>
               ) : null}
-              {toolInfo ? (
+              {toolInfo && createTool !== "folder" ? (
                 <AssistantBuilderOptions
                   key={createTool}
                   tool={createTool}

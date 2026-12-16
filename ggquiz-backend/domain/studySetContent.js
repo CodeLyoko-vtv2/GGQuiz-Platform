@@ -129,9 +129,9 @@ function readCards(cards, targetLanguages, existing = new Map()) {
   return result.length ? { cards: result } : { error: "Mỗi thẻ cần có thuật ngữ và định nghĩa" };
 }
 
-/* ---------- Bản nháp của trợ thủ AI ---------- */
+/* ---------- Bản nháp do AI soạn ---------- */
 
-/** Tùy chọn ngôn ngữ ở khung nhanh; phần bỏ trống để trợ thủ tự quyết. */
+/** Tùy chọn ngôn ngữ ở khung nhanh; phần bỏ trống để Siêu thú tự quyết. */
 function readDraftLanguages(raw) {
   const count = Math.min(MAX_TARGET_LANGUAGES, Math.max(0, Math.trunc(Number(raw?.count)) || 0));
   const targets = (Array.isArray(raw?.targets) ? raw.targets : []).slice(0, count || 1).map(languageCode);
@@ -149,6 +149,9 @@ function draftLanguageRule({ source, count, targets }) {
   return lines.length ? `Ngôn ngữ người dùng đã chọn (bắt buộc):\n- ${lines.join("\n- ")}` : "";
 }
 
+// Khớp ggquiz-web/src/domain/imageSearch.js (IMAGE_STYLES)
+const IMAGE_STYLES = new Set(["photo", "illustration", "icon"]);
+
 /** Bản nháp học phần từ JSON của model, hoặc null nếu không dùng được. */
 function buildStudySetDraft(data, requested = readDraftLanguages()) {
   const raw = Array.isArray(data.cards) ? data.cards : [];
@@ -157,7 +160,7 @@ function buildStudySetDraft(data, requested = readDraftLanguages()) {
   const count = Math.min(MAX_TARGET_LANGUAGES, requested.count || stated.length || longest || 1);
 
   const targetLanguages = Array.from({ length: count }, (_, i) => requested.targets[i] || stated[i] || "");
-  // Một cột mà không rõ ngôn ngữ: mặc định của trợ thủ là nghĩa tiếng Việt
+  // Một cột mà không rõ ngôn ngữ: mặc định của Siêu thú là nghĩa tiếng Việt
   if (count === 1) targetLanguages[0] ||= "vi";
   if (count > 1 && (targetLanguages.includes("") || new Set(targetLanguages).size !== count)) return null;
 
@@ -170,7 +173,10 @@ function buildStudySetDraft(data, requested = readDraftLanguages()) {
     const key = term.toLowerCase();
     if (!term || definitions.includes("") || seen.has(key)) continue;
     seen.add(key);
-    cards.push({ term, definition: definitions[0], definitions });
+    // Từ khóa và phong cách ảnh minh họa AI gợi ý; web tự tìm ảnh qua bộ tìm ảnh đa nguồn rồi bỏ hai trường này
+    const imageQuery = plainText(card?.imageQuery, 80);
+    const imageStyle = IMAGE_STYLES.has(card?.imageStyle) ? card.imageStyle : "";
+    cards.push({ term, definition: definitions[0], definitions, ...(imageQuery ? { imageQuery, imageStyle } : {}) });
     if (cards.length >= MAX_DRAFT_CARDS) break;
   }
   if (!cards.length) return null;

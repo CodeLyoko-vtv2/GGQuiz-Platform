@@ -1,5 +1,6 @@
 // Tìm kiếm chung trên toàn hệ thống và tìm bộ thẻ theo thuật ngữ. Không phân biệt chữ hoa/thường.
 const prisma = require("./prisma");
+const { LEARNER_WHERE } = require("../domain/roles");
 const cards = require("./resourceCards");
 const { IDENTITY_SELECT } = require("./users");
 const { listableWhere, listableExamWhere, READABLE_TEXTBOOK } = require("./visibility");
@@ -25,6 +26,7 @@ async function users(q) {
   const where = {
     status: "active",
     verificationToken: null,
+    ...LEARNER_WHERE,
     OR: [{ displayName: contains(q) }, ...(handle ? [{ username: contains(handle) }] : [])],
   };
   const [total, rows] = await Promise.all([
@@ -67,7 +69,7 @@ const SEARCHES = {
   },
   async exams(q, viewerId) {
     const where = {
-      AND: [listableExamWhere(viewerId), { OR: [{ title: contains(q) }, { description: contains(q) }, { grade: contains(q) }] }],
+      AND: [listableExamWhere(viewerId), { OR: [{ title: contains(q) }, { description: contains(q) }, { subject: contains(q) }, { grade: contains(q) }] }],
     };
     const { total, ids } = await match("exam", where, recent);
     return { total, items: await cards.exams(ids, viewerId) };
@@ -77,7 +79,7 @@ const SEARCHES = {
     const { total, ids } = await match("bookshelf", where, [{ order: "asc" }, { id: "asc" }]);
     return { total, items: await cards.bookshelves(ids, viewerId) };
   },
-  async books(q) {
+  async books(q, viewerId) {
     const where = {
       AND: [READABLE_TEXTBOOK, { OR: [{ title: contains(q) }, { subject: contains(q) }, { grade: contains(q) }] }],
     };

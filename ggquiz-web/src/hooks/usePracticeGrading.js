@@ -6,7 +6,7 @@ import { t } from "../i18n";
 
 /**
  * Chấm một bài thi thử: trình duyệt chấm ngay phần có đáp án, rồi máy chủ ghi nhận lượt thi
- * và cho Trợ thủ linh thú chấm phần tự luận.
+ * và cho Siêu thú hộ mệnh chấm phần tự luận.
  *
  * `grade`: { result, comments, overallComment, error, fromServer }
  */

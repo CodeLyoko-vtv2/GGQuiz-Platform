@@ -1,5 +1,5 @@
 /**
- * Dơi cơ khí canh cuộn Trợ thủ linh thú (nhân vật riêng của GGQuiz). Cánh trái và phải là hai <g> độc lập,
+ * Dơi cơ khí canh cuộn Siêu thú hộ mệnh (nhân vật riêng của GGQuiz). Cánh trái và phải là hai <g> độc lập,
  * xoay quanh khớp vai; chuyển động đặt theo `data-state` trong styles/assistantScroll.css.
  *   state: "idle" | "fly" | "brake" | "busy" | "cheer" | "tap"
  *   carrying: đang ngậm cuộn (lúc bay vào và bay đi)

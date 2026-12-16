@@ -123,9 +123,12 @@ async function makeThumbnail(file) {
   }
 }
 
+// Khớp hạn mức một tài liệu ở máy chủ (CHAT_DOC_MAX_CHARS): đề thi 100 câu dài hơn 20.000 ký tự
+const TEXT_LIMIT = 150000;
+
 export async function fileToAttachment(
   file,
-  { textLimit = 20000, unsupportedMessage = UNSUPPORTED_FILE_MESSAGE } = {}
+  { textLimit = TEXT_LIMIT, unsupportedMessage = UNSUPPORTED_FILE_MESSAGE } = {}
 ) {
   if (!file) {
     throw new Error(t("Không đọc được tệp."));
@@ -196,7 +199,7 @@ export function textToAttachment(text, name = "van-ban-dan.txt") {
     name,
     kind: "text",
     mimeType: "text/plain",
-    text: trimmed.slice(0, 20000),
+    text: trimmed.slice(0, TEXT_LIMIT),
     previewUrl: null,
   };
 }
@@ -309,7 +312,7 @@ export function sanitizeChats(chats) {
         createdAt: msg.createdAt || new Date().toISOString(),
         // Bản nháp học phần / đề thi: giữ để còn lưu được sau khi tải lại trang
         ...(msg.draft ? { draft: msg.draft } : {}),
-        // Trợ thủ linh thú đang chờ thêm thông tin để biên soạn
+        // Siêu thú hộ mệnh đang chờ thêm thông tin để biên soạn
         ...(msg.asking ? { asking: msg.asking } : {}),
         // Tùy chọn nhanh đã gửi kèm tin nhắn nhờ soạn
         ...(msg.options ? { options: msg.options } : {}),

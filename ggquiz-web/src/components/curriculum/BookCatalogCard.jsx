@@ -4,6 +4,7 @@ import ResourceActionDropdown from "../common/ResourceActionDropdown";
 import Book3D from "../library/Book3D";
 import ResourceStats from "../resources/ResourceStats";
 import { gradeLabel } from "../../domain/dataLabels";
+import { bookTypeOf } from "../../domain/textbook";
 import useZoomOpen, { isPlainClick, zoomProps } from "../../hooks/useZoomOpen";
 import { playPageFlip } from "../../utils/pageFlipSound";
 import { isUiSoundOn } from "../../utils/uiSound";
@@ -57,7 +58,7 @@ function BookCatalogCard({ book, onChange }) {
         <span className="gg-bookcard__plate">
           <h2 className="line-clamp-2 pr-8 text-sm font-bold leading-snug [overflow-wrap:anywhere]">{item.title}</h2>
           <span className="text-xs text-gg-muted">
-            {t(item.subtitle)} · {gradeLabel(item.grade)}
+            {t(bookTypeOf(item))} · {gradeLabel(item.grade)}
           </span>
           <ResourceStats type="textbook" item={item} className="pt-1 text-xs text-gg-muted" />
           <span className="mt-auto flex flex-wrap items-end justify-between gap-x-2 gap-y-1 pt-1">

@@ -1,4 +1,4 @@
-import { HelpCircle, LogOut, Settings, Store, UserRound } from "lucide-react";
+import { ChevronRight, HelpCircle, LogOut, Settings, Store, UserRound } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { decodeJwtPayload } from "../../api/client";
 import { useUserSettings } from "../../context/UserSettingsContext";
@@ -51,8 +51,17 @@ function ProfileDropdown({ open, onClose }) {
         </div>
       </div>
 
-      <div className="border-b border-gg-border px-4 py-3" data-rank={rank.id}>
-        <p className="text-[10px] font-bold tracking-wide text-gg-muted uppercase">{t("Xếp hạng")}</p>
+      <button
+        type="button"
+        onClick={() => go("ranks")}
+        title={t("Xem lộ trình Rank & XP")}
+        className="gg-rankrow block w-full cursor-pointer border-b border-gg-border px-4 py-3 text-left"
+        data-rank={rank.id}
+      >
+        <p className="flex items-center justify-between text-[10px] font-bold tracking-wide text-gg-muted uppercase">
+          {t("Xếp hạng")}
+          <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+        </p>
         <div className="mt-1 flex items-center justify-between">
           <p className="text-sm font-extrabold text-gg-text">{t(rank.name)}</p>
           <p className="text-xs font-semibold text-gg-muted">{number(xp)} XP</p>
@@ -65,7 +74,7 @@ function ProfileDropdown({ open, onClose }) {
             {t("Còn {amount} XP nữa lên {rank}", { amount: number(remaining), rank: t(next.name) })}
           </p>
         ) : null}
-      </div>
+      </button>
 
       <div className="gg-account-menu p-2">
         <button type="button" onClick={openProfile} className="menu-row">

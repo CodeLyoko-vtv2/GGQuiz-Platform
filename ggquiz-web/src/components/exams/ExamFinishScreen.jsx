@@ -51,7 +51,7 @@ function ExamFinishScreen({
   notice = null,
   reviewLabel = t("Xem lại bài đã nộp và đáp án"),
   onReview,
-  backLabel = t("Quay về chi tiết bí kíp"),
+  backLabel = t("Về chi tiết đề thi"),
   onBack,
 }) {
   const pending = mode === "pending";

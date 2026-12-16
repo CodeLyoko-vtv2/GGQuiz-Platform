@@ -13,7 +13,7 @@ function ShelfActions({ shelf, variant, onChange, onDeleted }) {
       type="bookshelf"
       variant={variant}
       resource={shelf}
-      isOwner={user?.role === "ADMIN" || user?.role === "TEACHER"}
+      isOwner={user?.role === "ADMIN"}
       canDelete={user?.role === "ADMIN"}
       label={t("Tùy chọn {noun} {title}", { noun: t("kệ sách"), title: shelf.title })}
       onChange={onChange}

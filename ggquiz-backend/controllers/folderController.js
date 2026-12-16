@@ -1,5 +1,7 @@
 // Hành trang: chỉ lo HTTP, nghiệp vụ nằm ở services/folderService.js
 const folders = require("../services/folderService");
+const folderList = require("../services/folderListService");
+const stageCompletion = require("../services/stageCompletionService");
 const { sendError } = require("../services/httpError");
 
 const handle = (action, status = 200) => async (req, res) => {
@@ -10,7 +12,9 @@ const handle = (action, status = 200) => async (req, res) => {
   }
 };
 
-exports.getMyFolders = handle(async (req) => ({ folders: await folders.listMine(req.user.id) }));
+exports.listFolders = handle(async (req) => folderList.list(req.query.filter, req.user.id));
+
+exports.getMyFolders =handle(async (req) => ({ folders: await folders.listMine(req.user.id) }));
 
 exports.getMyExams = handle(async (req) => ({ exams: await folders.listOwnExams(req.user.id) }));
 
@@ -59,6 +63,17 @@ exports.reorderFolderItems = handle(async (req) => {
   return { message: "Đã đổi thứ tự lộ trình" };
 });
 
+// Xác thực hoàn thành chặng bằng bằng chứng thật (services/stageCompletionService.js)
+// Chặng vừa hoàn thành thì middleware trackStudy ghi một buổi học
+const markStudied = (req, result) => {
+  req.res.locals.stageCompleted = Boolean(result.newlyCompleted);
+  return result;
+};
+
+exports.verifyItem = handle(async (req) =>
+  markStudied(req, await stageCompletion.verify(req.user.id, req.params.id, req.params.itemId, req.body || {}))
+);
+
 exports.setItemProgress = handle(async (req) =>
-  folders.setProgress(req.user.id, req.params.id, req.params.itemId, req.body?.completed === true)
+  markStudied(req, await folders.setProgress(req.user.id, req.params.id, req.params.itemId, req.body?.completed === true))
 );

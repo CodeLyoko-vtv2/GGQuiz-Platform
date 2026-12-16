@@ -1,11 +1,16 @@
 // Luật của các chặng trong hành trang (thư mục). Thuần túy, không đọc ghi cơ sở dữ liệu.
 const { HttpError } = require("../services/httpError");
 
-/** Loại học liệu -> nguồn nội dung của nó. SET_GAME mượn quyền xem của bộ thẻ. */
+/**
+ * Loại chặng -> nguồn nội dung của nó. SET_GAME mượn quyền xem của bộ thẻ.
+ * Thêm một loại chặng mới: khai ở đây, rồi thêm nguồn tương ứng vào `visibleFolderItems`
+ * (services/visibility.js) và `loadContents` + `PRESENTERS` (services/folderService.js).
+ */
 const CONTENT_SOURCE = {
   STUDY_SET: "studySet",
   SET_GAME: "studySet",
   EXAM: "exam",
+  BOOKSHELF: "bookshelf",
   TEXTBOOK: "textbook",
 };
 

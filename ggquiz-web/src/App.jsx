@@ -21,8 +21,12 @@ import ProfileHost from "./components/profile/ProfileHost";
 import UiSoundEffects from "./components/common/UiSoundEffects";
 import { t, useLocale } from "./i18n";
 import AdHost from "./ads/AdHost";
+import ActiveRoomHost from "./components/exams/activeRoom/ActiveRoomHost";
+import ProctorSessionMonitor from "./components/exams/ProctorSessionMonitor";
 import AdConsentBanner from "./ads/AdConsentBanner";
 import ThematicLoader from "./components/common/ThematicLoader";
+import AppErrorBoundary from "./components/common/AppErrorBoundary";
+import RouteMeta from "./components/common/RouteMeta";
 
 // Mỗi trang là một gói tải riêng (React.lazy): lần đầu chỉ tải khung và trang đang mở
 const CreateSet = lazy(() => import("./pages/CreateSet"));
@@ -62,6 +66,9 @@ const TextbookOverview = lazy(() => import("./pages/curriculum/TextbookOverview"
 const BookWorkspace = lazy(() => import("./pages/curriculum/BookWorkspace"));
 const TopUpCheckout = lazy(() => import("./pages/payments/TopUpCheckout"));
 const TopUpResult = lazy(() => import("./pages/payments/TopUpResult"));
+const HelpCenter = lazy(() => import("./pages/HelpCenter"));
+const LegalPage = lazy(() => import("./pages/LegalPage"));
+const NotFound = lazy(() => import("./pages/NotFound"));
 
 function isAuthenticated() {
   const token = localStorage.getItem("token");
@@ -192,10 +199,19 @@ function App() {
       <AuthTokenHandler />
       <UiSoundEffects />
       <AdHost />
+      <ActiveRoomHost />
+      <ProctorSessionMonitor />
       <AdConsentBanner />
+      <RouteMeta />
+      <AppErrorBoundary>
       <Suspense fallback={<ThematicLoader size="page" />}>
       <Routes>
         <Route path="/" element={<RootRoute />} />
+        {/* Trang giới thiệu cho cả người đã đăng nhập; trợ giúp và pháp lý công khai */}
+        <Route path="/welcome" element={<Landing />} />
+        <Route path="/help" element={<HelpCenter />} />
+        <Route path="/legal" element={<Navigate to="/legal/terms" replace />} />
+        <Route path="/legal/:doc" element={<LegalPage />} />
         <Route
           path="/login"
           element={
@@ -313,10 +329,11 @@ function App() {
             element={<LegacyExamRedirect section="grading" />}
           />
         </Route>
-        {/* Liên kết cũ hoặc gõ sai địa chỉ: về trang chủ thay vì màn hình trắng */}
-        <Route path="*" element={<Navigate to="/" replace />} />
+        {/* Liên kết cũ hoặc gõ sai địa chỉ: trang 404 có lối về */}
+        <Route path="*" element={<NotFound />} />
       </Routes>
       </Suspense>
+      </AppErrorBoundary>
       </UserSettingsProvider>
     </BrowserRouter>
   );

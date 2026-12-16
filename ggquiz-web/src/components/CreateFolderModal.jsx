@@ -11,6 +11,7 @@ import { t } from "../i18n";
 function CreateFolderModal({ open, onClose, onCreated, onUpdated, folder = null }) {
   const isEdit = Boolean(folder?.id);
   const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
   const [loading, setLoading] = useState(false);
   const [visibility, setVisibility] = useState(null);
   const [backpack, setBackpack] = useState(BACKPACKS[0].id);
@@ -21,6 +22,7 @@ function CreateFolderModal({ open, onClose, onCreated, onUpdated, folder = null 
     setPrivacyOpen(false);
     setLoading(false);
     setName(open ? folder?.name || "" : "");
+    setDescription(open ? folder?.description || "" : "");
     setBackpack(folder?.id ? backpackOf(folder) : BACKPACKS[0].id);
     // Tạo mới thì bắt buộc người dùng tự chọn, không gán sẵn
     setVisibility(open ? folder?.visibility || null : null);
@@ -38,7 +40,7 @@ function CreateFolderModal({ open, onClose, onCreated, onUpdated, folder = null 
   if (!open) return null;
 
   const canSubmit = name.trim().length > 0 && Boolean(visibility) && !loading;
-  const body = { name: name.trim(), visibility, backpack };
+  const body = { name: name.trim(), description: description.trim(), visibility, backpack };
 
   const handleSubmit = async () => {
     if (!canSubmit) return;
@@ -92,6 +94,15 @@ function CreateFolderModal({ open, onClose, onCreated, onUpdated, folder = null 
           placeholder={t("Đặt tên cho hành trang của bạn")}
           className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-center text-base text-gray-900 outline-none transition focus:border-purple-500 focus:bg-white focus:ring-2 focus:ring-purple-200"
           autoFocus
+        />
+        <textarea
+          value={description}
+          onChange={(e) => setDescription(e.target.value.slice(0, 500))}
+          rows={2}
+          maxLength={500}
+          placeholder={t("Lời giới thiệu ngắn (không bắt buộc): hành trang này giúp chinh phục điều gì?")}
+          aria-label={t("Lời giới thiệu hành trang")}
+          className="mt-3 w-full resize-none rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm text-gray-900 outline-none transition focus:border-purple-500 focus:bg-white focus:ring-2 focus:ring-purple-200"
         />
 
         <BackpackPicker value={backpack} onChange={setBackpack} />

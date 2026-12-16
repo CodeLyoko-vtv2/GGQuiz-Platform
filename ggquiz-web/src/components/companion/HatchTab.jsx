@@ -1,4 +1,4 @@
-// Thẻ "Ấp Trứng" trong bảng trợ thủ. Vòng ấp (backend domain/incubation.js): đặt trứng vào một máy ấp còn
+// Thẻ "Ấp Trứng" trong bảng Siêu thú. Vòng ấp (backend domain/incubation.js): đặt trứng vào một máy ấp còn
 // lượt → mỗi ngày chăm sóc một lần (tốn GGCoin) → chăm đủ số ngày thì nở. Bỏ bê 2 ngày liền thì trứng hỏng,
 // mỗi máy ấp chỉ dùng được vài lần rồi hỏng. "Ngày" tính theo giờ Việt Nam, giống điểm danh.
 // Ngày có phiên học hợp lệ được đóng băng (không tính là bỏ bê); Bùa Đóng Băng Trứng tự cứu trứng sắp hỏng
@@ -210,7 +210,7 @@ function HatchTab({ onHatched, onLeave }) {
   const hatchery = data?.hatchery;
   const now = useNow(Boolean(hatchery?.incubations.length));
 
-  // Đóng bảng giữa lúc đang nở: trứng đã nở ở máy chủ, nên vẫn cập nhật số dư và trợ thủ
+  // Đóng bảng giữa lúc đang nở: trứng đã nở ở máy chủ, nên vẫn cập nhật số dư và Siêu thú
   useEffect(
     () => () => {
       window.clearTimeout(timer.current);

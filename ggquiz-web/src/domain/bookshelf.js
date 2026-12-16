@@ -1,4 +1,4 @@
-/** Kệ sách của Thư viện Hogwarts (hàm thuần túy). */
+/** Kệ sách của Hầm ngục cổ ngữ (hàm thuần túy). */
 import { t } from "../i18n";
 
 // Kệ ảo gom sách đã công bố nhưng chưa xếp vào kệ nào

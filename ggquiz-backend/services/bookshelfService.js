@@ -1,4 +1,4 @@
-// Kệ sách của Thư viện Hogwarts: mỗi kệ gom nhiều Sách (Textbook)
+// Kệ sách của Hầm ngục cổ ngữ: mỗi kệ gom nhiều Sách (Textbook)
 const prisma = require("./prisma");
 const { HttpError, parseId } = require("./httpError");
 const { clean, requireText } = require("./fields");
@@ -156,6 +156,11 @@ async function move(shelfId, direction) {
 /** Sách trên kệ không bị xóa theo, chỉ rời khỏi kệ (onDelete: SetNull). */
 async function remove(shelfId) {
   const shelf = await requireShelf(shelfId);
+  // Sách luôn thuộc một kệ, nên kệ còn sách thì phải chuyển sách đi trước
+  const books = await prisma.textbook.count({ where: { bookshelfId: shelf.id } });
+  if (books) {
+    throw new HttpError(409, `Kệ còn ${books} cuốn sách. Hãy chuyển sách sang kệ khác trước khi xóa kệ.`);
+  }
   await prisma.bookshelf.delete({ where: { id: shelf.id } });
 }
 

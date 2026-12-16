@@ -12,5 +12,6 @@ router.post("/:id/activate", companions.activate);
 router.post("/:id/level", companions.levelUp);
 router.post("/:id/star", companions.starUp);
 router.post("/:id/overcharge", companions.overcharge);
+router.post("/:id/separate", companions.separate);
 
 module.exports = router;

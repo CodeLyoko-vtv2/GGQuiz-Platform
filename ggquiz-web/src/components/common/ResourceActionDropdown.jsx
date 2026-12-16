@@ -188,6 +188,8 @@ function ResourceActionDropdown({
       icon: Pencil,
       text: t("Chỉnh sửa"),
       to: editPath?.(resource.id),
+      // Sửa từ trang chi tiết: lưu xong thì lùi về đúng trang đó thay vì chồng thêm một trang chi tiết
+      state: variant === "page" ? { fromDetail: true } : undefined,
       // Hành trang và kệ sách không có trang chỉnh sửa riêng: sửa trong hộp thoại
       onSelect: () => {
         setEditing(resource);
@@ -240,7 +242,7 @@ function ResourceActionDropdown({
               }}
               className="gg-menu fixed z-[100] p-2"
             >
-              {items.map(({ key, icon: Icon, filled, text, to, onSelect, danger }) => {
+              {items.map(({ key, icon: Icon, filled, text, to, state, onSelect, danger }) => {
                 const content = (
                   <>
                     <Icon
@@ -251,7 +253,7 @@ function ResourceActionDropdown({
                   </>
                 );
                 return to ? (
-                  <Link key={key} to={to} role="menuitem" onClick={closeMenu} className={ITEM_CLASS}>
+                  <Link key={key} to={to} state={state} role="menuitem" onClick={closeMenu} className={ITEM_CLASS}>
                     {content}
                   </Link>
                 ) : (

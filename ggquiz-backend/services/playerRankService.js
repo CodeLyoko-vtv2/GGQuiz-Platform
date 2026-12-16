@@ -1,10 +1,11 @@
 // Thứ hạng người học. Thứ tự do cơ sở dữ liệu quyết định (XP giảm dần, tên A→Z, id), nên bảng đầu,
 // cửa sổ quanh một người, kết quả tìm kiếm và hồ sơ luôn khớp nhau mà không phải tải cả bảng.
 const prisma = require("./prisma");
+const { LEARNER_WHERE } = require("../domain/roles");
 const { IDENTITY_SELECT } = require("./users");
 
 // Tài khoản đang chờ xóa (7 ngày khôi phục) không có mặt trên bảng
-const PLAYER_WHERE = { status: "active", verificationToken: null, deletionRequestedAt: null };
+const PLAYER_WHERE = { status: "active", verificationToken: null, deletionRequestedAt: null, ...LEARNER_WHERE };
 const PLAYER_ORDER = [{ xp: "desc" }, { displayName: "asc" }, { id: "asc" }];
 const PLAYER_SELECT = { ...IDENTITY_SELECT, xp: true };
 

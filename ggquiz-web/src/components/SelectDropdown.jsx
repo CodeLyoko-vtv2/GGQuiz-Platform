@@ -18,6 +18,8 @@ function SelectDropdown({
   className = "",
   buttonClassName = "rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-base",
   align = "left",
+  // Chữ mờ hiện khi giá trị hiện tại không thuộc danh sách (chưa chọn gì)
+  placeholder = "",
 }) {
   const rootRef = useRef(null);
   const triggerRef = useRef(null);
@@ -93,7 +95,11 @@ function SelectDropdown({
         aria-expanded={open}
         aria-label={`${ariaLabel}: ${current?.label || t("chưa chọn")}`}
       >
-        <span className="min-w-0 truncate">{current?.label}</span>
+        {current ? (
+          <span className="min-w-0 truncate">{current.label}</span>
+        ) : (
+          <span className="min-w-0 truncate font-normal text-gg-muted">{placeholder}</span>
+        )}
         <ChevronDown
           className={`h-4 w-4 shrink-0 text-slate-400 transition ${open ? "rotate-180" : ""}`}
         />

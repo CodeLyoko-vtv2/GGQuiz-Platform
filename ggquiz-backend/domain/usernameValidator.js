@@ -18,6 +18,7 @@ const RESERVED_USERNAMES = new Set([
   "curriculum", "textbooks", "explanations", "solutions", "inventory", "achievements", "hall-of-legends",
   "dictionary", "schedule", "assistant", "ai", "ai-generator",
   "api", "uploads", "home", "help", "about", "premium", "shop", "checkout", "topup", "vip", "null", "undefined",
+  "welcome", "legal", "terms", "privacy", "faq", "guide", "not-found",
 ]);
 
 const normalizeUsername = (raw) => String(raw ?? "").trim().toLowerCase();

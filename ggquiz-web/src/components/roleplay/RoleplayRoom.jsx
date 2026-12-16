@@ -52,7 +52,7 @@ function RoleplayRoom({ companionId, studySetId, onClose }) {
     document.body.style.overflow = "hidden";
     roomRef.current?.focus();
     const onKey = (event) => {
-      // Bảng trợ thủ mở đè lên phòng thì phím Escape là của nó
+      // Bảng Siêu thú mở đè lên phòng thì phím Escape là của nó
       if (event.key !== "Escape" || document.querySelector("[aria-labelledby='gg-hub-title']")) return;
       // Đã xử lý thì chặn lại, để hộp xác nhận vừa mở không nhận đúng phím này và đóng ngay
       if (escapeRef.current()) event.stopPropagation();
@@ -82,7 +82,7 @@ function RoleplayRoom({ companionId, studySetId, onClose }) {
           ) : null}
         </div>
         {phase === "call" ? (
-          <button type="button" onClick={talk.toggleVoice} aria-pressed={talk.voiceOn} aria-label={t("Giọng trợ thủ")} title={t("Giọng trợ thủ")} className="gg-tool p-2">
+          <button type="button" onClick={talk.toggleVoice} aria-pressed={talk.voiceOn} aria-label={t("Giọng Siêu thú")} title={t("Giọng Siêu thú")} className="gg-tool p-2">
             {talk.voiceOn ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
           </button>
         ) : null}

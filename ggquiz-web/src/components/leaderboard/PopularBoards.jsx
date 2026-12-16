@@ -1,4 +1,5 @@
 // Năm bảng học liệu ở Đại sảnh huyền thoại, mỗi mục kèm thứ hạng; số liệu nằm ngay trên thẻ.
+// `title` là tên sử thi của bảng, `kind` là tên thường của loại học liệu hiện dưới tiêu đề.
 // Bộ lọc "Mọi thời đại" / "Thịnh hành 7 ngày" đổi cả năm bảng cùng lúc.
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -19,31 +20,36 @@ const PERIODS = [
 const BOARDS = [
   {
     key: "sets",
-    get title() { return t("Bảo điển được săn đón"); },
+    get title() { return t("Cỗ bài ma pháp trứ danh"); },
+    get kind() { return FEATURES.decks.label; },
     feature: FEATURES.decks,
     render: (items, tagFor) => <DeckGrid sets={items} tagFor={tagFor} />,
   },
   {
     key: "exams",
-    get title() { return t("Đấu trường bí kíp sôi động"); },
+    get title() { return t("Bí kíp ngự long thử lửa"); },
+    get kind() { return FEATURES.scrolls.label; },
     feature: FEATURES.scrolls,
     render: (items, tagFor) => <ScrollGrid exams={items} tagFor={tagFor} />,
   },
   {
     key: "shelves",
-    get title() { return t("Tủ sách trứ danh"); },
+    get title() { return t("Tàng thư các phép thuật"); },
+    get kind() { return t("Kệ sách"); },
     feature: FEATURES.library,
     render: (items, tagFor) => <ShelfGrid shelves={items} badgeFor={tagFor} />,
   },
   {
     key: "books",
-    get title() { return t("Kinh thư được nghiền ngẫm"); },
+    get title() { return t("Mật thư cổ đại được nghiền ngẫm"); },
+    get kind() { return t("Sách"); },
     feature: FEATURES.library,
     render: (items, tagFor) => <BookGrid books={items} tagFor={tagFor} />,
   },
   {
     key: "backpacks",
-    get title() { return t("Lộ trình chinh phục đỉnh cao"); },
+    get title() { return t("Hành trình viễn chinh huyền thoại"); },
+    get kind() { return FEATURES.inventory.label; },
     feature: FEATURES.inventory,
     render: (items, tagFor) => <BackpackGrid folders={items} badgeFor={tagFor} />,
   },
@@ -62,9 +68,13 @@ function Board({ board, rows }) {
   return (
     <section aria-labelledby={`board-${board.key}`}>
       <div className="mb-3 flex items-end justify-between gap-3">
-        <h2 id={`board-${board.key}`} className="font-display text-2xl font-bold tracking-wide text-gg-text uppercase">
-          {board.title}
-        </h2>
+        <div className="min-w-0">
+          <h2 id={`board-${board.key}`} className="font-display text-2xl font-bold tracking-wide text-gg-text uppercase">
+            {board.title}
+          </h2>
+          {/* Tên thường của loại học liệu, để nhận ra bảng này xếp hạng thứ gì */}
+          <p className="mt-0.5 text-xs font-semibold tracking-widest text-gg-accent-text uppercase">{board.kind}</p>
+        </div>
         <Link to={board.feature.path} className="shrink-0 text-sm font-semibold text-gg-accent-text hover:underline">
           {t("Xem tất cả")}
         </Link>

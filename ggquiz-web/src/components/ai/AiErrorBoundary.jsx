@@ -12,7 +12,7 @@ class AiErrorBoundary extends Component {
   }
 
   componentDidCatch(error) {
-    console.error("Trợ thủ linh thú crashed:", error);
+    console.error("Siêu thú hộ mệnh crashed:", error);
   }
 
   render() {
@@ -20,7 +20,7 @@ class AiErrorBoundary extends Component {
       return (
         <aside className="flex h-full flex-col items-center justify-center gap-3 px-4 text-center">
           <p className="text-sm font-semibold text-slate-700">
-            {t("Trợ thủ linh thú gặp lỗi khi xử lý tệp.")}
+            {t("Siêu thú hộ mệnh gặp lỗi khi xử lý tệp.")}
           </p>
           <button
             type="button"
