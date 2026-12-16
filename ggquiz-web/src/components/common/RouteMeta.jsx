@@ -46,7 +46,7 @@ function RouteMeta() {
   useEffect(() => {
     const key = titleKeyOf(pathname, isSignedIn());
     const name = key && LABELS[key] ? LABELS[key]() : "";
-    document.title = documentTitle(name, "GGQuiz", t("Học ngoại ngữ và luyện thi được game hóa"));
+    document.title = documentTitle(name, "GGQuiz", t("Nền tảng học ngoại ngữ đa tiện ích##tabTitle"));
     document.querySelector('meta[name="description"]')?.setAttribute("content", DESCRIPTION());
   }, [pathname, locale]);
 

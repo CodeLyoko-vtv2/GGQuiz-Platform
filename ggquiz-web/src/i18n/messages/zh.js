@@ -2851,7 +2851,7 @@ export default {
   "Chính sách bảo mật": "隐私政策",
   "Chính sách bảo vệ người học dưới 18 tuổi": "未满 18 岁学习者保护政策",
   "GGQuiz: nền tảng học ngoại ngữ và luyện thi được game hóa, có thẻ bài từ vựng, bí kíp luyện đề, sách tương tác và Siêu thú hộ mệnh AI.": "GGQuiz：游戏化的外语学习与备考平台，提供词汇卡牌、练题秘籍、互动图书和 AI 守护超兽。",
-  "Học ngoại ngữ và luyện thi được game hóa": "游戏化的外语学习与备考",
+  "Nền tảng học ngoại ngữ đa tiện ích##tabTitle": "一站式外语学习平台",
   "Lên đầu trang": "回到顶部",
   "Mục lục hướng dẫn": "指南目录",
   "Bắt đầu nhanh": "快速入门",

@@ -2851,7 +2851,7 @@ export default {
   "Chính sách bảo mật": "Privacy policy",
   "Chính sách bảo vệ người học dưới 18 tuổi": "Policy for learners under 18",
   "GGQuiz: nền tảng học ngoại ngữ và luyện thi được game hóa, có thẻ bài từ vựng, bí kíp luyện đề, sách tương tác và Siêu thú hộ mệnh AI.": "GGQuiz: a gamified platform for learning languages and preparing for exams, with vocabulary cards, practice scrolls, interactive books and an AI Guardian Super Beast.",
-  "Học ngoại ngữ và luyện thi được game hóa": "Gamified language learning and exam practice",
+  "Nền tảng học ngoại ngữ đa tiện ích##tabTitle": "Multi-utility Language Learning Platform",
   "Lên đầu trang": "Back to top",
   "Mục lục hướng dẫn": "Guide contents",
   "Bắt đầu nhanh": "Quick start",
