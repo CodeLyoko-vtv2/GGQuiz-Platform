@@ -747,7 +747,7 @@ export default {
   "T6": "Fri",
   "T7": "Sat",
   "Tham gia phòng thi": "Join an exam room",
-  "Tham gia đấu trường tri thức Esports": "Join the Esports knowledge arena",
+  "Bắt đầu hành trình học ngoại ngữ của bạn": "Start your language learning journey",
   "Thao tác": "Actions",
   "Thi lại": "Retake",
   "Thi thật · chống gian lận": "Live exam · anti-cheating",

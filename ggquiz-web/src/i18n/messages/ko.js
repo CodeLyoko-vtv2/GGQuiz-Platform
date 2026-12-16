@@ -747,7 +747,7 @@ export default {
   "T6": "금",
   "T7": "토",
   "Tham gia phòng thi": "시험장 참여",
-  "Tham gia đấu trường tri thức Esports": "e스포츠 지식 아레나 참가",
+  "Bắt đầu hành trình học ngoại ngữ của bạn": "외국어 학습 여정을 시작하세요",
   "Thao tác": "작업",
   "Thi lại": "다시 보기",
   "Thi thật · chống gian lận": "실전 시험 · 부정행위 방지",

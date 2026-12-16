@@ -747,7 +747,7 @@ export default {
   "T6": "金",
   "T7": "土",
   "Tham gia phòng thi": "試験ルームに参加",
-  "Tham gia đấu trường tri thức Esports": "eスポーツ知識アリーナに参加",
+  "Bắt đầu hành trình học ngoại ngữ của bạn": "語学学習の旅を始めましょう",
   "Thao tác": "操作",
   "Thi lại": "もう一度受ける",
   "Thi thật · chống gian lận": "本番試験・不正防止",

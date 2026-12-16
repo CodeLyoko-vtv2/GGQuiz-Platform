@@ -747,7 +747,7 @@ export default {
   "T6": "周五",
   "T7": "周六",
   "Tham gia phòng thi": "参加考场",
-  "Tham gia đấu trường tri thức Esports": "加入电竞知识竞技场",
+  "Bắt đầu hành trình học ngoại ngữ của bạn": "开启你的语言学习之旅",
   "Thao tác": "操作",
   "Thi lại": "重新测验",
   "Thi thật · chống gian lận": "正式考试 · 防作弊",

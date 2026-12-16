@@ -112,7 +112,7 @@ function Register() {
   };
 
   return (
-    <AuthShell code="REGISTER" title={t("Tạo tài khoản")} subtitle={t("Tham gia đấu trường tri thức Esports")}>
+    <AuthShell code="REGISTER" title={t("Tạo tài khoản")} subtitle={t("Bắt đầu hành trình học ngoại ngữ của bạn")}>
         <form className="space-y-4" onSubmit={handleSubmit} noValidate>
           <div>
             <label htmlFor="displayName" className={labelClass}>
