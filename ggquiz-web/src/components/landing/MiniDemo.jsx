@@ -130,7 +130,7 @@ function MiniDemo() {
           <HudDivider className="mx-auto mt-6 max-w-xs" />
         </Reveal>
 
-        <div className="mt-10 grid gap-8 lg:grid-cols-2">
+        <div className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-2">
           <Reveal>
             <div className="gg-corners h-full border border-gg-accent/20 bg-gg-panel p-5 sm:p-6">
               <h3 className="font-display text-xl font-bold tracking-wide text-gg-text uppercase">{t("Lật thẻ bài ma thuật")}</h3>
