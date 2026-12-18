@@ -17,3 +17,8 @@ export const reconcilePaymentOrder = (code) => read(api.post(`/payments/orders/$
 export const simulatePayment = (code, { webhook = true } = {}) =>
   read(api.post(`/payments/orders/${code}/simulate`, { webhook }));
 export const getMyPaymentOrders = () => read(api.get("/payments/orders"));
+
+// Nạp bằng chuyển khoản VietQR (SePay). Gói chỉ gửi bằng mã: giá và số GGCoin do máy chủ quyết định.
+export const createTopUpOrder = (packageCode) => read(api.post("/payments/topup", { packageCode }));
+export const getTopUpOrder = (orderCode) => read(api.get(`/payments/topup/${encodeURIComponent(orderCode)}`));
+export const getMyTopUpOrders = () => read(api.get("/payments/topup"));

@@ -114,6 +114,7 @@ model User {
   incubatorRows        UserIncubator[]
   incubations          Incubation[]
   paymentOrders        PaymentOrder[]
+  topUpOrders          TopUpOrder[]
   adminActivities      AdminActivity[]
 
   // Đúng thứ tự của bảng xếp hạng người học (services/playerRankService.js)
@@ -385,6 +386,32 @@ model PaymentOrder {
 
   @@index([userId, status])
   @@index([status, createdAt])
+}
+
+// Đơn nạp GGCoin bằng chuyển khoản VietQR, SePay báo giao dịch về qua webhook (services/sepayTopUpService.js).
+// Tiền là số nguyên đồng (không dùng BigInt: JSON không chuyển được). sepayTxId duy nhất chống cộng trùng ở tầng DB.
+model TopUpOrder {
+  id            Int       @id @default(autoincrement())
+  // "GGQ" + 8 chữ số, đúng mẫu mã thanh toán đã cấu hình trên SePay (@unique đã là chỉ mục tra cứu theo mã)
+  orderCode     String    @unique
+  userId        Int
+  // Mã gói trong bảng gói nạp của máy chủ (domain/shop.js); không tin giá từ client
+  packageCode   String
+  amountVnd     Int
+  coins         Int
+  // PENDING | PAID | EXPIRED | CANCELLED
+  status        String    @default("PENDING")
+  sepayTxId     String?   @unique
+  referenceCode String?
+  rawPayload    Json?
+  paidAt        DateTime?
+  expiresAt     DateTime
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
 }
 
 // Sự kiện webhook đã nhận (mã của cổng): nhận lại lần nữa thì bỏ qua

@@ -32,10 +32,11 @@ const present = (order) => ({
 /** Mã đơn: chuỗi số tăng dần theo thời gian, đủ ngắn để PayOS nhận làm số nguyên. */
 const newOrderCode = () => `${Date.now()}${crypto.randomInt(100, 1000)}`;
 
+// Đã từng nạp thành công qua cổng (PaymentOrder) hoặc chuyển khoản VietQR (TopUpOrder)
 const hasPaidBefore = async (userId, client = prisma, exceptCode = null) =>
   (await client.paymentOrder.count({
     where: { userId, status: "paid", ...(exceptCode ? { NOT: { orderCode: exceptCode } } : {}) },
-  })) > 0;
+  })) > 0 || (await client.topUpOrder.count({ where: { userId, status: "PAID" } })) > 0;
 
 function requireProvider() {
   const provider = activeProvider();
@@ -47,15 +48,24 @@ const number = (value) => value.toLocaleString("vi-VN");
 
 /** Tổng tiền đơn đã trả hoặc còn đang chờ (chưa hết hạn) tạo từ mốc `since`. */
 async function committedSince(userId, since, client) {
-  const { _sum } = await client.paymentOrder.aggregate({
+  const now = new Date();
+  const gateway = await client.paymentOrder.aggregate({
     _sum: { amount: true },
     where: {
       userId,
       createdAt: { gte: since },
-      OR: [{ status: "paid" }, { status: "pending", expiresAt: { gt: new Date() } }],
+      OR: [{ status: "paid" }, { status: "pending", expiresAt: { gt: now } }],
     },
   });
-  return _sum.amount || 0;
+  const transfer = await client.topUpOrder.aggregate({
+    _sum: { amountVnd: true },
+    where: {
+      userId,
+      createdAt: { gte: since },
+      OR: [{ status: "PAID" }, { status: "PENDING", expiresAt: { gt: now } }],
+    },
+  });
+  return (gateway._sum.amount || 0) + (transfer._sum.amountVnd || 0);
 }
 
 /** Hạn mức nạp còn lại (ngày và tháng theo giờ Việt Nam). */
@@ -304,4 +314,4 @@ async function list(query = {}) {
   return { orders: rows.map((row) => ({ ...present(row), user: row.user })), total, page, pageSize };
 }
 
-module.exports = { packs, createOrder, getOrder, reconcile, cancel, handleWebhook, markPaid, simulate, mine, list };
+module.exports = { allowanceFor, limitMessage, hasPaidBefore, packs, createOrder, getOrder, reconcile, cancel, handleWebhook, markPaid, simulate, mine, list };

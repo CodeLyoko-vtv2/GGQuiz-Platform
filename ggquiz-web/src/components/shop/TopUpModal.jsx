@@ -3,16 +3,25 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
-import { Check, ExternalLink, Gift, Lock, ShieldCheck, ShieldHalf, X } from "lucide-react";
-import { cancelPaymentOrder, createPaymentOrder, getMyPaymentOrders, getTopUpPacks } from "../../api/paymentApi";
+import { Check, ExternalLink, Gift, Lock, QrCode, ShieldCheck, ShieldHalf, X } from "lucide-react";
+import {
+  cancelPaymentOrder,
+  createPaymentOrder,
+  createTopUpOrder,
+  getMyPaymentOrders,
+  getMyTopUpOrders,
+  getTopUpPacks,
+} from "../../api/paymentApi";
 import { featureErrorMessage } from "../../api/featureError";
 import { getApiErrorMessage } from "../../api/client";
 import { useUserSettings } from "../../context/UserSettingsContext";
 import useEconomy from "../../hooks/useEconomy";
-import { ORDER_STATUS, checkoutTarget } from "../../domain/payment";
+import { ORDER_STATUS, TOPUP_STATUS, checkoutTarget } from "../../domain/payment";
+import { canResume } from "../../domain/topUpOrder";
 import { intlLocale, t } from "../../i18n";
 import ThematicLoader from "../common/ThematicLoader";
 import Coin from "../rewards/Coin";
+import TransferPanel from "./TransferPanel";
 
 const number = (value) => Number(value || 0).toLocaleString(intlLocale());
 
@@ -78,6 +87,19 @@ function LimitNotice({ limits }) {
   );
 }
 
+/** Một dòng lịch sử: đơn cổng thanh toán và đơn chuyển khoản VietQR có hình dạng khác nhau. */
+function historyRow(item, sepayOn) {
+  if (sepayOn) {
+    return {
+      coins: item.coins,
+      amount: item.amountVnd,
+      status: TOPUP_STATUS[item.status] || TOPUP_STATUS.PENDING,
+      resumable: canResume(item, Date.now()),
+    };
+  }
+  return { coins: item.coin, amount: item.amount, status: ORDER_STATUS[item.status] || ORDER_STATUS.pending, resumable: false };
+}
+
 function TopUpContent({ onClose }) {
   const navigate = useNavigate();
   const { user } = useUserSettings();
@@ -86,14 +108,19 @@ function TopUpContent({ onClose }) {
   const [orders, setOrders] = useState([]);
   const [packId, setPackId] = useState(null);
   const [paying, setPaying] = useState(false);
+  // Đơn chuyển khoản VietQR đang mở (hiện mã QR thay cho danh sách gói)
+  const [transfer, setTransfer] = useState(null);
 
   const fetchAll = () => {
     getTopUpPacks()
-      .then((data) => setState({ data, error: "" }))
+      .then((data) => {
+        setState({ data, error: "" });
+        // Máy chủ bật chuyển khoản VietQR thì lịch sử là của luồng này, ngược lại là của cổng thanh toán
+        (data.sepay?.enabled ? getMyTopUpOrders : getMyPaymentOrders)()
+          .then((result) => setOrders(result.orders))
+          .catch(() => {});
+      })
       .catch((error) => setState({ data: null, error: getApiErrorMessage(error) }));
-    getMyPaymentOrders()
-      .then((result) => setOrders(result.orders))
-      .catch(() => {});
   };
   useEffect(fetchAll, []);
   const load = () => {
@@ -102,6 +129,7 @@ function TopUpContent({ onClose }) {
   };
 
   const { data, error } = state;
+  const sepayOn = Boolean(data?.sepay?.enabled);
   const packs = data?.packs || [];
   const allowed = (pack) => withinLimit(data?.limits, pack);
   // Mặc định là gói thứ ba, hoặc gói lớn nhất trong ba gói đầu còn nằm trong hạn mức
@@ -123,6 +151,11 @@ function TopUpContent({ onClose }) {
     if (!chosen || paying) return;
     setPaying(true);
     try {
+      if (sepayOn) {
+        const { order } = await createTopUpOrder(chosen.id);
+        setTransfer(order);
+        return;
+      }
       const { order } = await createPaymentOrder(chosen.id);
       go(order.checkoutUrl);
     } catch (failure) {
@@ -132,6 +165,12 @@ function TopUpContent({ onClose }) {
     } finally {
       setPaying(false);
     }
+  };
+
+  // Từ mã QR quay lại danh sách gói: tải lại để lịch sử và hạn mức đúng với đơn vừa xong
+  const leaveTransfer = () => {
+    setTransfer(null);
+    fetchAll();
   };
 
   const cancel = async (code) => {
@@ -159,7 +198,9 @@ function TopUpContent({ onClose }) {
       </div>
 
       <div className="overflow-y-auto px-5 py-4">
-        {!data ? (
+        {transfer ? (
+          <TransferPanel key={transfer.orderCode} order={transfer} onBack={leaveTransfer} />
+        ) : !data ? (
           error ? (
             <div className="space-y-3 py-6 text-center">
               <p className="text-sm text-(--gg-danger-text)">{error}</p>
@@ -208,24 +249,35 @@ function TopUpContent({ onClose }) {
               </div>
             ) : null}
 
-            {data.provider ? (
+            {data.provider || sepayOn ? (
               <button
                 type="button"
                 onClick={pay}
                 disabled={paying || !chosen}
                 className="gg-btn-primary w-full gap-2 px-4 py-3 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-60"
               >
-                <Lock className="h-4 w-4" />
+                {sepayOn ? <QrCode className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
                 {paying
-                  ? t("Đang tạo phiên thanh toán...")
+                  ? sepayOn
+                    ? t("Đang tạo đơn...")
+                    : t("Đang tạo phiên thanh toán...")
                   : chosen
-                    ? t("Thanh toán {amount}đ", { amount: number(chosen.amount) })
+                    ? sepayOn
+                      ? t("Tạo mã QR {amount}đ", { amount: number(chosen.amount) })
+                      : t("Thanh toán {amount}đ", { amount: number(chosen.amount) })
                     : t("Đã hết hạn mức nạp")}
               </button>
             ) : (
               <p className="text-sm text-(--gg-danger-text)">{t("Cổng thanh toán chưa được cấu hình. Vui lòng thử lại sau.")}</p>
             )}
-            {data.provider ? (
+            {sepayOn ? (
+              <p className="flex items-start gap-2 text-xs text-gg-muted">
+                <ShieldCheck className="h-4 w-4 shrink-0" />
+                {t("Chuyển khoản VietQR qua {bank}. GGCoin được cộng tự động ngay khi nhận được tiền, không cần chờ duyệt.", {
+                  bank: data.sepay.bankCode,
+                })}
+              </p>
+            ) : data.provider ? (
               <p className="flex items-start gap-2 text-xs text-gg-muted">
                 <ShieldCheck className="h-4 w-4 shrink-0" />
                 {t("Thanh toán an toàn qua {provider}. GGCoin được cộng tự động ngay khi cổng xác nhận, không cần chờ duyệt.", {
@@ -236,22 +288,29 @@ function TopUpContent({ onClose }) {
           </div>
         )}
 
-        {orders.length ? (
+        {!transfer && orders.length ? (
           <div className="mt-5">
             <p className="text-sm font-bold text-gg-text">{t("Đơn nạp gần đây")}</p>
             <ul className="mt-2 space-y-1">
               {orders.map((item) => {
-                const status = ORDER_STATUS[item.status] || ORDER_STATUS.pending;
+                const row = historyRow(item, sepayOn);
+                const status = row.status;
                 return (
                   <li key={item.orderCode} className="border border-gg-border px-3 py-2 text-sm">
                     <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       <span className="font-bold text-gg-text">
-                        {number(item.coin)} GGCoin · {number(item.amount)}đ
+                        {number(row.coins)} GGCoin · {number(row.amount)}đ
                       </span>
                       <span className="text-xs text-gg-muted">{new Date(item.createdAt).toLocaleString(intlLocale())}</span>
                       <span className={`ml-auto text-xs font-bold ${status.tone}`}>{t(status.label)}</span>
                     </span>
-                    {item.status === "pending" && item.checkoutUrl ? (
+                    {row.resumable ? (
+                      <span className="mt-1 flex gap-3 text-xs">
+                        <button type="button" onClick={() => setTransfer(item)} className="inline-flex items-center gap-1 font-bold text-(--gg-accent-text) underline">
+                          <QrCode className="h-3.5 w-3.5" /> {t("Xem mã QR")}
+                        </button>
+                      </span>
+                    ) : item.status === "pending" && item.checkoutUrl ? (
                       <span className="mt-1 flex gap-3 text-xs">
                         <button type="button" onClick={() => go(item.checkoutUrl)} className="inline-flex items-center gap-1 font-bold text-(--gg-accent-text) underline">
                           <ExternalLink className="h-3.5 w-3.5" /> {t("Tiếp tục thanh toán")}

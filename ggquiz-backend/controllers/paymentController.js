@@ -1,5 +1,6 @@
 // Nạp GGCoin qua cổng thanh toán (services/paymentService.js)
 const payments = require("../services/paymentService");
+const sepayTopUp = require("../services/sepayTopUpService");
 const { sendError } = require("../services/httpError");
 
 const handle = (label, action) => async (req, res) => {
@@ -10,7 +11,8 @@ const handle = (label, action) => async (req, res) => {
   }
 };
 
-exports.packs = handle("Payment packs error", (req) => payments.packs(req.user.id));
+// `sepay`: web dùng luồng chuyển khoản VietQR khi máy chủ đã cấu hình (không kèm số tài khoản ở đây)
+exports.packs = handle("Payment packs error", async (req) => ({ ...(await payments.packs(req.user.id)), sepay: sepayTopUp.publicInfo() }));
 exports.mine = handle("Payment orders error", (req) => payments.mine(req.user.id));
 exports.createOrder = handle("Create payment order error", (req) => payments.createOrder(req.user.id, req.body));
 exports.getOrder = handle("Get payment order error", (req) => payments.getOrder(req.user.id, req.params.code));

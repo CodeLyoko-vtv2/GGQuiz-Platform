@@ -9,6 +9,14 @@ export const ORDER_STATUS = {
   failed: { label: msg("Thất bại"), tone: "text-(--gg-danger-text)" },
 };
 
+// Đơn chuyển khoản VietQR (domain/topUpOrder.js): trạng thái viết hoa như máy chủ trả về
+export const TOPUP_STATUS = {
+  PENDING: ORDER_STATUS.pending,
+  PAID: ORDER_STATUS.paid,
+  CANCELLED: ORDER_STATUS.cancelled,
+  EXPIRED: ORDER_STATUS.expired,
+};
+
 export const isFinalStatus = (status) => status !== "pending";
 
 /**
