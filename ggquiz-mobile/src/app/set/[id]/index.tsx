@@ -13,6 +13,7 @@ import { definitionsOf, targetLanguagesOf } from "../../../../../ggquiz-web/src/
 import { handOf } from "../../../../../ggquiz-web/src/domain/cardHand.js";
 import { mediaUrl } from "../../../api/baseUrl";
 import { speechLocaleOf } from "../../../domain/speechLang";
+import { useAuth } from "../../../context/AuthContext";
 import { useRemote } from "../../../hooks/useRemote";
 import { useTheme } from "../../../context/SettingsContext";
 import { t } from "../../../i18n";
@@ -68,7 +69,7 @@ function SpeakButton({ card, set, flipped }: { card: CardData; set: StudySet; fl
   );
 }
 
-function Study({ set }: { set: StudySet }) {
+function Study({ set, canEdit }: { set: StudySet; canEdit: boolean }) {
   const p = useTheme();
   const toast = useToast();
   const cards = set.cards as CardData[];
@@ -142,8 +143,10 @@ function Study({ set }: { set: StudySet }) {
         <Button testID="btn-shuffle" title={session.shuffled ? t("Bỏ xáo") : t("Xáo bài")} variant="ghost" style={{ flex: 1 }} onPress={() => dispatch({ type: "shuffle", order: session.shuffled ? undefined : shuffle(cards) })} />
       </View>
       <Button title={t("Làm trắc nghiệm")} variant="secondary" onPress={() => router.push({ pathname: "/set/[id]/quiz", params: { id: String(set.id) } })} />
+      <Button testID="btn-duel" title={t("Đấu Trường Bài Ma Thuật")} variant="secondary" onPress={() => router.push({ pathname: "/set/[id]/duel", params: { id: String(set.id) } })} />
       <View style={{ height: 8 }} />
       <ToastOnSave setId={set.id} initial={Boolean(set.isSaved)} toast={toast} />
+      {canEdit ? <Button testID="btn-edit" title={t("Sửa bộ thẻ")} variant="ghost" onPress={() => router.push({ pathname: "/set/edit", params: { id: String(set.id) } })} /> : null}
     </Screen>
   );
 }
@@ -178,11 +181,13 @@ export default function SetScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, loading, error, reload } = useRemote(() => getDeck(id), [id]);
   useEffect(() => void recordDeckView(id), [id]);
+  const { user } = useAuth();
+  const canEdit = Boolean(data && user && (data.userId ?? data.user?.id) === user.id);
   const ready = useMemo(() => (data?.cards?.length ? data : null), [data]);
   return (
     <>
       <Stack.Screen options={{ title: data?.title ?? t("Bộ thẻ") }} />
-      {loading && !data ? <LoadingView /> : error && !data ? <ErrorView message={error} onRetry={reload} /> : ready ? <Study key={ready.id} set={ready} /> : <EmptyView icon="albums-outline" title={t("Bộ thẻ này chưa có thẻ nào.")} />}
+      {loading && !data ? <LoadingView /> : error && !data ? <ErrorView message={error} onRetry={reload} /> : ready ? <Study key={ready.id} set={ready} canEdit={canEdit} /> : <EmptyView icon="albums-outline" title={t("Bộ thẻ này chưa có thẻ nào.")} action={canEdit ? { title: t("Sửa bộ thẻ"), onPress: () => router.push({ pathname: "/set/edit", params: { id: String(id) } }) } : undefined} />}
     </>
   );
 }

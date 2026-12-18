@@ -50,13 +50,16 @@ function Navigator() {
         </Stack.Protected>
         <Stack.Protected guard={signedIn}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="set/edit" options={{ title: t("Tạo bộ thẻ") }} />
           <Stack.Screen name="set/[id]/index" options={{ title: t("Bộ thẻ") }} />
+          <Stack.Screen name="set/[id]/duel" options={{ title: t("Đấu Trường Bài Ma Thuật"), gestureEnabled: false }} />
           <Stack.Screen name="set/[id]/quiz" options={{ title: t("Trắc nghiệm") }} />
           <Stack.Screen name="exam/[id]/index" options={{ title: t("Bí kíp") }} />
           <Stack.Screen name="exam/[id]/take" options={{ title: t("Thi thử"), gestureEnabled: false }} />
           <Stack.Screen name="search" options={{ title: t("Tìm kiếm") }} />
           <Stack.Screen name="settings" options={{ title: t("Cài đặt") }} />
           <Stack.Screen name="notifications" options={{ title: t("Thông báo") }} />
+          <Stack.Screen name="achievements" options={{ title: t("Thành tích") }} />
           <Stack.Screen name="library" options={{ title: t("Hầm ngục cổ ngữ") }} />
           <Stack.Screen name="book/[id]" options={{ title: t("Sách") }} />
           <Stack.Screen name="u/[username]" options={{ title: t("Hồ sơ") }} />

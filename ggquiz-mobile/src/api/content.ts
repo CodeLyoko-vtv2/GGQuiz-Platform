@@ -98,3 +98,14 @@ export const getProgress = (username: string) => api.get<ProfileProgress>(`/prog
 
 export type PublicProfile = { user: Identity & { xp?: number; createdAt?: string }; studySets?: StudySet[]; exams?: Exam[] };
 export const getProfile = (username: string) => api.get<PublicProfile>(`/users/u/${encodeURIComponent(username)}`).then((r) => r.data);
+
+// ----- Tạo / sửa / xóa bộ thẻ -----
+type DeckPayload = ReturnType<typeof import("../domain/deckEditor").toPayload>;
+export const createDeck = (body: DeckPayload) => api.post<{ studySet: StudySet }>("/studysets", body).then((r) => r.data.studySet);
+export const updateDeck = (id: number, body: DeckPayload) => api.put<{ studySet: StudySet }>(`/studysets/${id}`, body).then((r) => r.data.studySet);
+export const deleteDeck = (id: number) => api.delete(`/studysets/${id}`).then((r) => r.data);
+
+export type AiDeckReply = { action: "ask"; message: string } | { action: "create"; draft: Parameters<typeof import("../domain/deckEditor").fromAiDraft>[0]; notice?: string };
+/** Siêu thú soạn bản nháp (không ghi vào máy chủ). Mỗi lần gọi tốn một lượt hỏi của Siêu thú. */
+export const draftDeckWithAi = (message: string, languages?: { source?: string; count?: number; targets?: string[] }) =>
+  api.post<AiDeckReply>("/ai/draft", { type: "studyset", message, history: [], attachments: [], ...(languages ? { languages } : {}) }, { timeout: 150000 }).then((r) => r.data);

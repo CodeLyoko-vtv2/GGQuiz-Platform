@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { FlatList, KeyboardAvoidingView, Platform, View } from "react-native";
 import { chat, getCompanions } from "../../api/extras";
-import { errorMessage } from "../../api/client";
-import { sanitizeHistory, wakeMinutes, withTurn, type Turn } from "../../domain/chatHistory";
+import { companionErrorMessage } from "../../api/errors";
+import { sanitizeHistory, withTurn, type Turn } from "../../domain/chatHistory";
 import { prefs } from "../../storage/session";
 import { useRemote } from "../../hooks/useRemote";
 import { useTheme } from "../../context/SettingsContext";
@@ -47,12 +47,9 @@ export default function PetScreen() {
       setHistory(next);
       prefs.set(HISTORY_KEY, JSON.stringify(next));
     } catch (err) {
-      const data = (err as { response?: { data?: { code?: string; wakeInMs?: number } } }).response?.data;
       setHistory(history);
       setText(message);
-      if (data?.code === "COMPANION_SLEEP") setError(t("Siêu thú đang ngủ, hãy quay lại sau {count} phút.", { count: wakeMinutes(data.wakeInMs ?? 0) }));
-      else if (data?.code === "COMPANION_QUOTA") setError(t("Hôm nay Siêu thú đã trả lời đủ số câu. Hãy quay lại vào ngày mai."));
-      else setError(errorMessage(err));
+      setError(companionErrorMessage(err));
     } finally {
       setSending(false);
     }

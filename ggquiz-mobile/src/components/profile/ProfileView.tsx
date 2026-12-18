@@ -1,4 +1,5 @@
 import { View } from "react-native";
+import { router } from "expo-router";
 import { getProgress, getProfile } from "../../api/content";
 import { useRemote } from "../../hooks/useRemote";
 import { useTheme } from "../../context/SettingsContext";
@@ -6,6 +7,7 @@ import { rankProgress } from "../../domain/rankProgress";
 import { t } from "../../i18n";
 import { AgentBadge, rankName } from "../ui/AgentBadge";
 import { AppText } from "../ui/AppText";
+import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { ErrorView, LoadingView } from "../ui/StateViews";
 import { DeckCard } from "../../app/(tabs)/decks";
@@ -44,6 +46,7 @@ export function ProfileView({ username }: { username: string }) {
         <AppText tone="muted" size={13}>{rank.next ? t("Còn {value} XP nữa để lên {rank}", { value: rank.remaining, rank: rankName(rank.next.id) }) : t("Bạn đã đạt hạng cao nhất!")}</AppText>
         {progress.data?.position ? <AppText tone="muted" size={13}>{t("Hạng #{value} toàn máy chủ", { value: progress.data.position })}</AppText> : null}
       </Card>
+      <Button testID="profile-achievements" title={t("Thành tích")} variant="secondary" onPress={() => router.push({ pathname: "/achievements", params: { username: user.username } })} />
       {profile.data?.studySets?.length ? (
         <View style={{ gap: 10 }}>
           <AppText bold size={18}>{t("Bộ thẻ công khai")}</AppText>

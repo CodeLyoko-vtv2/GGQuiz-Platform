@@ -1,5 +1,6 @@
 // Biến lỗi axios thành câu thân thiện đã dịch (phần phân loại thuần nằm ở domain/apiErrorKind.ts).
 import { t } from "../i18n";
+import { wakeMinutes } from "../domain/chatHistory";
 import { apiErrorKind, retryAfterMs, serverMessage, type ErrorLike } from "../domain/apiErrorKind";
 
 export { apiErrorKind };
@@ -26,4 +27,12 @@ export function errorMessage(error: unknown): string {
   if (kind === "tooLarge") return t("Dữ liệu gửi lên quá lớn.");
   if (kind === "server" && !serverText) return t("Máy chủ đang gặp sự cố. Hãy thử lại sau.");
   return serverText || (error as ErrorLike)?.message || t("Đã xảy ra lỗi. Vui lòng thử lại.");
+}
+
+/** Lỗi khi hỏi Siêu thú: ngủ (hết năng lượng) hoặc hết lượt trong ngày được nói riêng, còn lại như errorMessage. */
+export function companionErrorMessage(error: unknown): string {
+  const data = (error as { response?: { data?: { code?: string; wakeInMs?: number } } }).response?.data;
+  if (data?.code === "COMPANION_SLEEP") return t("Siêu thú đang ngủ, hãy quay lại sau {count} phút.", { count: wakeMinutes(data.wakeInMs ?? 0) });
+  if (data?.code === "COMPANION_QUOTA") return t("Hôm nay Siêu thú đã trả lời đủ số câu. Hãy quay lại vào ngày mai.");
+  return errorMessage(error);
 }

@@ -37,3 +37,17 @@ export type Lesson = { id: number; title: string; pdfPage?: number | null };
 export type Unit = { id: number; title: string; lessons?: Lesson[] };
 export type BookTree = Book & { totalPages?: number | null; units?: Unit[] };
 export const getBook = (id: string | number) => api.get<{ textbook: BookTree }>(`/curriculum/textbooks/${id}`).then((r) => r.data.textbook);
+
+import type { AchievementsResponse } from "../domain/achievements";
+export const getAchievements = (username: string) =>
+  api.get<AchievementsResponse>(`/achievements/u/${encodeURIComponent(username)}`).then((r) => r.data);
+
+/** Trò chơi bị khóa mở bằng Chìa khóa / VIP (mua trên web). 403 nghĩa là chưa mở khóa, không phải lỗi. */
+export const getGameAccess = (feature: string): Promise<{ allowed: boolean }> =>
+  api
+    .get<{ allowed: boolean }>(`/economy/games/${feature}/access`)
+    .then((r) => ({ allowed: Boolean(r.data.allowed) }))
+    .catch((error: { response?: { status?: number } }) => {
+      if (error?.response?.status === 403) return { allowed: false };
+      throw error;
+    });

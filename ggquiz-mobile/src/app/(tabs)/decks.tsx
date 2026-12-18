@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { FlatList, RefreshControl, View } from "react-native";
 import { router } from "expo-router";
+import { Button } from "../../components/ui/Button";
 import { listDecks, type ListFilter, type StudySet } from "../../api/content";
 import { useRemote } from "../../hooks/useRemote";
 import { useTheme } from "../../context/SettingsContext";
@@ -53,11 +54,12 @@ export default function DecksScreen() {
       ListHeaderComponent={
         <View style={{ gap: 10, paddingBottom: 4 }}>
           <Title>{t("Thẻ bài ma thuật")}</Title>
+          <Button testID="create-deck" title={t("Tạo bộ thẻ")} onPress={() => router.push("/set/edit")} />
           <SegmentedChips options={filters} value={filter} onChange={setFilter} />
           <TextField testID="deck-search" value={query} onChangeText={setQuery} placeholder={t("Tìm trong danh sách")} autoCapitalize="none" />
         </View>
       }
-      ListEmptyComponent={loading ? <LoadingView /> : error ? <ErrorView message={error} onRetry={reload} /> : <EmptyView icon="albums-outline" title={query ? t("Không tìm thấy kết quả phù hợp.") : t("Chưa có bộ thẻ nào.")} hint={query ? undefined : t("Tạo bộ thẻ trên web hoặc lưu bộ thẻ của người khác để học ở đây.")} />}
+      ListEmptyComponent={loading ? <LoadingView /> : error ? <ErrorView message={error} onRetry={reload} /> : <EmptyView icon="albums-outline" title={query ? t("Không tìm thấy kết quả phù hợp.") : t("Chưa có bộ thẻ nào.")} hint={query ? undefined : t("Tạo bộ thẻ mới hoặc lưu bộ thẻ của người khác để học ở đây.")} />}
       contentContainerStyle={{ padding: 16, gap: 10, flexGrow: 1 }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={p.accent} />}
       initialNumToRender={8}
