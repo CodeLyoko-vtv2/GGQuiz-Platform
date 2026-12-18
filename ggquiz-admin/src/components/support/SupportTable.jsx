@@ -23,8 +23,10 @@ export default function SupportTable({ path, rowsKey, columns, filters, params, 
 
   // Đổi bộ lọc thì về trang đầu; xử lý xong mục cuối của một trang thì lùi một trang
   useEffect(() => setPage(1), [paramsKey]);
+  // Cố ý chỉ chạy khi có dữ liệu mới: thêm `page` sẽ lùi trang ngay lúc người dùng vừa bấm sang trang chưa kịp tải
   useEffect(() => {
     if (data && !rows.length && page > 1) setPage(page - 1);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
 
   return (

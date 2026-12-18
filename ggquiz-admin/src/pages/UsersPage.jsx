@@ -35,8 +35,10 @@ export default function UsersPage() {
 
   const [searchKey, setSearchKey] = useState(0);
 
+  // Cố ý không phụ thuộc `q` và `load`: ô tìm kiếm chỉ chạy khi bấm Enter / nút tìm (searchKey), không gọi API mỗi phím gõ
   useEffect(() => {
     load();
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [page, pageSize, role, status, searchKey]);
 
   async function patch(id, body) {
