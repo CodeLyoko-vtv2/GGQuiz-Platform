@@ -1,5 +1,5 @@
 /** Xấp bài của một thẻ từ vựng: một lá thuật ngữ và mỗi định nghĩa một lá (hàm thuần túy). */
-import { MAX_TARGET_LANGUAGES, definitionImagesOf, definitionsOf } from "./cardLanguages";
+import { MAX_TARGET_LANGUAGES, definitionImagesOf, definitionsOf } from "./cardData";
 
 // Chỉ tách những nhãn từ loại quen thuộc; ngoặc khác (giải thích nghĩa) giữ nguyên trong nội dung
 const TAG =

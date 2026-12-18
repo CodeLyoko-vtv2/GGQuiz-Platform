@@ -1,27 +1,11 @@
 /** Ngôn ngữ và định nghĩa của thẻ ghi nhớ 1:n (hàm thuần túy). */
 import { getLanguageLabel, resolveBrowserLanguage } from "../data/languages";
 import { t } from "../i18n";
+import { MAX_TARGET_LANGUAGES, definitionsOf, definitionImagesOf, targetLanguagesOf } from "./cardData";
 
-export const MAX_TARGET_LANGUAGES = 4;
+export { MAX_TARGET_LANGUAGES, definitionsOf, definitionImagesOf, targetLanguagesOf };
+
 export const ALL_TARGETS = "all";
-
-/** Định nghĩa theo thứ tự ngôn ngữ đích. Dữ liệu cũ chỉ có `definition`. */
-export function definitionsOf(card) {
-  const list = Array.isArray(card?.definitions) ? card.definitions : [];
-  return list.length ? list : [card?.definition || ""];
-}
-
-/** Ảnh theo từng định nghĩa ("" là không có). Dữ liệu cũ chỉ có `image` của định nghĩa 1. */
-export function definitionImagesOf(card) {
-  const list = Array.isArray(card?.definitionImages) ? card.definitionImages : [];
-  return list.length ? list : [card?.image || ""];
-}
-
-/** Mã ngôn ngữ đích của học phần; "" là học phần cũ chưa khai báo. */
-export function targetLanguagesOf(studySet) {
-  const list = Array.isArray(studySet?.targetLanguages) ? studySet.targetLanguages : [];
-  return list.length ? list : [""];
-}
 
 export const languageName = (code, fallback = "") =>
   code ? getLanguageLabel(code, { placeholder: fallback || code }) : fallback;
