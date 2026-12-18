@@ -9,6 +9,7 @@ const bookshelves = require("../controllers/bookshelfController");
 const support = require("../controllers/supportController");
 const { uploadSingleFile } = require("../middleware/uploadMiddleware");
 const adminActivityMiddleware = require("../middleware/adminActivityMiddleware");
+const { authLimiters } = require("../middleware/rateLimit");
 
 const router = express.Router();
 
@@ -16,9 +17,10 @@ const router = express.Router();
 router.use(adminActivityMiddleware);
 
 // Cổng vào: không cần phiên; chỉ tài khoản Quản trị viên qua được (services/adminAuthService.js)
-router.post("/login", admin.login);
-router.post("/forgot-password", admin.forgotPassword);
-router.post("/reset-password", admin.resetPassword);
+const limit = authLimiters();
+router.post("/login", limit.failures, admin.login);
+router.post("/forgot-password", limit.mail, admin.forgotPassword);
+router.post("/reset-password", limit.failures, admin.resetPassword);
 
 // Chỉ còn vai trò Quản trị viên vào được khu vực quản trị (domain/roles.js)
 const staff = [authMiddleware, adminMiddleware()];

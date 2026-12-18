@@ -26,14 +26,28 @@ const companionRoutes = require("./routes/companionRoutes");
 const progressRoutes = require("./routes/progressRoutes");
 const roleplayRoutes = require("./routes/roleplayRoutes");
 const timeZoneMiddleware = require("./middleware/timeZoneMiddleware");
+const { jsonBody, bodyErrorHandler } = require("./middleware/jsonBody");
+const { isOriginAllowed } = require("./domain/cors");
 const { CARD_IMAGE_DIR } = require("./services/cardImageService");
 
 const app = express();
 
-// Middleware
-app.use(cors());
+// Chạy sau proxy (Nginx, Render, Railway...) thì đặt TRUST_PROXY=1 để giới hạn tần suất thấy IP thật của người dùng
+if (process.env.TRUST_PROXY) {
+  const trust = process.env.TRUST_PROXY;
+  app.set("trust proxy", /^\d+$/.test(trust) ? Number(trust) : trust === "true" ? true : trust);
+}
+
+// Chỉ origin trong FRONTEND_URL / ADMIN_URL / CORS_ORIGINS (và localhost khi phát triển) được đọc phản hồi từ trình duyệt.
+// Yêu cầu không có header Origin (Postman, mobile gốc, webhook) không bị chặn (xem domain/cors.js).
+const corsOptions = (extra = {}) => ({
+  ...extra,
+  origin: (origin, done) => done(null, isOriginAllowed(origin)),
+});
+app.use(cors(corsOptions()));
+// Thân JSON nhỏ theo mặc định, chỉ route cần mới được nới (domain/bodyLimits.js).
 // Giữ nguyên bytes của thân yêu cầu: webhook thanh toán ký trên đúng chuỗi cổng gửi tới
-app.use(express.json({ limit: "40mb", verify: (req, _res, buf) => { req.rawBody = buf; } }));
+app.use(jsonBody);
 app.use(timeZoneMiddleware);
 // Ảnh thẻ ghi nhớ. nosniff: trình duyệt không được tự đoán một tệp ảnh thành trang web
 app.use(
@@ -46,7 +60,7 @@ app.use(
 // Cho trình đọc PDF thấy các header này để tải sách theo từng đoạn thay vì cả tệp
 app.use(
   "/uploads/curriculum",
-  cors({ exposedHeaders: ["Accept-Ranges", "Content-Length", "Content-Range"] }),
+  cors(corsOptions({ exposedHeaders: ["Accept-Ranges", "Content-Length", "Content-Range"] })),
   express.static(path.join(__dirname, "uploads", "curriculum"))
 );
 
@@ -78,6 +92,9 @@ app.use("/api/roleplay", roleplayRoutes);
 app.use("/api/achievements", achievementRoutes);
 app.use("/api/leaderboard", leaderboardRoutes);
 app.use("/api/search", searchRoutes);
+
+// Lỗi thân yêu cầu (quá lớn, JSON hỏng) trả JSON thay vì trang HTML mặc định của Express
+app.use(bodyErrorHandler);
 
 const PORT = process.env.PORT || 5000;
 
