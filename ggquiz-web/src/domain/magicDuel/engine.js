@@ -27,15 +27,7 @@ import {
   TITAN_LOCKS,
 } from "./config.js";
 import { normalizeAnswer } from "../answerText.js";
-
-export function shuffle(items, random = Math.random) {
-  const next = [...items];
-  for (let i = next.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(random() * (i + 1));
-    [next[i], next[j]] = [next[j], next[i]];
-  }
-  return next;
-}
+import { shuffle } from "../shuffle.js";
 
 const fold = (text) => normalizeAnswer(text) || String(text).trim();
 

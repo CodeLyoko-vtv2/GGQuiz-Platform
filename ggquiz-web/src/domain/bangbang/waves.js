@@ -1,5 +1,6 @@
 /** Đội hình từng đợt quái và cỗ bài từ vựng cấp cho chúng. */
 import { BOSS_EVERY } from "./config.js";
+import { shuffle } from "../shuffle.js";
 
 export const isBossWave = (wave) => wave % BOSS_EVERY === 0;
 
@@ -14,15 +15,6 @@ export function planWave(wave, difficulty) {
     if (wave >= 2 && i % 3 === 2) return "swift";
     return "scout";
   });
-}
-
-export function shuffle(items, random = Math.random) {
-  const next = [...items];
-  for (let i = next.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(random() * (i + 1));
-    [next[i], next[j]] = [next[j], next[i]];
-  }
-  return next;
 }
 
 /**

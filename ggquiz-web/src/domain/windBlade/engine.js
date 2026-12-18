@@ -20,19 +20,11 @@ import { distance, inside, segmentDistance, segmentsCross } from "./geometry.js"
 import { damageByAbility, findEnemy, heal, hurtHero, isBoss, killEnemy } from "./combat.js";
 import { updateEnemies } from "./enemies.js";
 import { hitByTornado, nearestEnemy, releaseTornado, updateUlt, castSkill } from "./skills.js";
+import { shuffle } from "../shuffle.js";
 
 const EDGES = ["top", "right", "bottom", "left"];
 const SPAWN_MARGIN = 55;
 const HINT_COST = 30;
-
-export function shuffle(items, random = Math.random) {
-  const next = [...items];
-  for (let i = next.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(random() * (i + 1));
-    [next[i], next[j]] = [next[j], next[i]];
-  }
-  return next;
-}
 
 /** Hàng chờ từ của trận: tối đa MAX_CARDS thẻ, bộ ít thẻ thì lặp lại cho đủ MIN_WORDS. */
 export function buildQueue(words, random = Math.random) {

@@ -9,17 +9,9 @@ import {
   ARM_FAILSAFE, BURST, DIFFICULTIES, FIRST_SPAWN, FLASH_SECONDS, LANES, MAGAZINE, MILESTONES, PLAYER,
   RELOAD_SECONDS, SHIELD_ARMOR, SHOWCASE_DELAY, SKILL_IDS, SKILLS, SONAR_SECONDS, SPAWN_GAP, STORM_TARGETS,
 } from "./config.js";
+import { shuffle } from "../shuffle.js";
 
 const ENEMY_TYPES = ["striker", "sentinel"];
-
-export const shuffle = (items, random = Math.random) => {
-  const next = [...items];
-  for (let i = next.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(random() * (i + 1));
-    [next[i], next[j]] = [next[j], next[i]];
-  }
-  return next;
-};
 
 /** Số mạng cần đạt để múa bài. Bộ ít thẻ thì các mốc trùng nhau được gộp lại. */
 export const milestonesOf = (total) =>

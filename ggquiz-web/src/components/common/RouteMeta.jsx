@@ -36,7 +36,7 @@ const LABELS = {
 };
 
 const DESCRIPTION = () =>
-  t("GGQuiz: nền tảng học ngoại ngữ và luyện thi được game hóa, có thẻ bài từ vựng, bí kíp luyện đề, sách tương tác và Siêu thú hộ mệnh AI.");
+  t("GGQuiz: nền tảng học ngoại ngữ và luyện thi đa tiện ích cho mọi người học, có thẻ bài từ vựng, bí kíp luyện đề, sách tương tác và Siêu thú hộ mệnh AI.");
 
 /** Đặt document.title và thẻ meta description theo trang đang mở và ngôn ngữ giao diện. */
 function RouteMeta() {
