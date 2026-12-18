@@ -10,76 +10,17 @@ const { renderTranslatedPdf } = require("../services/translatedPdf");
 const { decodeHtmlEntities } = require("../services/htmlText");
 const { extractOfficeContent } = require("../services/officeText");
 const { extractUrls, readWebPage } = require("../services/webPage");
-const { LANG_NAMES } = require("../domain/languages");
+const { resolveLangCode, langDisplayName } = require("../domain/languages");
+const { splitIntoSentences, pickSentences, splitSentenceToCard } = require("../domain/aiCards");
+const { normalizeSuggestionList, extractJsonArray, mergeSuggestions, parseTranslateJson, parseImageLayout } = require("../domain/aiParsing");
+const { stripBase64Prefix, normalizeGeminiMime, officeType, toWebAddress } = require("../domain/aiAttachments");
+const { splitIntoChunks } = require("../domain/textChunking");
 const { companionName, personaPrompt } = require("../domain/companions");
-
-function splitIntoSentences(text) {
-  return String(text || "")
-    .replace(/\s+/g, " ")
-    .split(/(?<=[.!?。！？])\s+/)
-    .map((sentence) => sentence.trim())
-    .filter(Boolean)
-    .map((sentence) => sentence.replace(/[.!?。！？]+$/g, "").trim())
-    .filter((sentence) => sentence.length >= 12);
-}
-
-function pickSentences(sentences) {
-  if (sentences.length === 0) return [];
-
-  const shuffled = [...sentences].sort(() => Math.random() - 0.5);
-  const targetCount = Math.min(5, Math.max(3, shuffled.length));
-  const mediumPreferred = shuffled.filter(
-    (sentence) => sentence.length >= 20 && sentence.length <= 180
-  );
-
-  const pool = mediumPreferred.length >= 3 ? mediumPreferred : shuffled;
-  return pool.slice(0, Math.min(targetCount, pool.length));
-}
-
-function splitSentenceToCard(sentence) {
-  const words = sentence.split(" ").filter(Boolean);
-
-  if (words.length < 2) {
-    const mid = Math.max(1, Math.floor(sentence.length / 2));
-    return {
-      term: sentence.slice(0, mid).trim(),
-      definition: sentence.slice(mid).trim() || sentence.slice(0, mid).trim(),
-    };
-  }
-
-  const minCut = 1;
-  const maxCut = words.length - 1;
-  const cutAt = Math.floor(Math.random() * (maxCut - minCut + 1)) + minCut;
-
-  return {
-    term: words.slice(0, cutAt).join(" "),
-    definition: words.slice(cutAt).join(" "),
-  };
-}
 
 // Gửi thẳng âm thanh chỉ thử bấy nhiêu model, trong khoảng thời gian này, rồi chuyển sang chép lời
 const AUDIO_DIRECT_ATTEMPTS = 2;
 const AUDIO_DIRECT_BUDGET_MS = 15000;
 const AUDIO_DIRECT_TIMEOUT_MS = 20000;
-// Windows gán nhiều loại lạ (.aac thành audio/vnd.dlna.adts) nên đặt loại theo đuôi tệp
-const AUDIO_MIME_BY_EXTENSION = {
-  mp3: "audio/mp3", wav: "audio/wav", m4a: "audio/m4a", aac: "audio/aac", ogg: "audio/ogg", oga: "audio/ogg",
-  opus: "audio/ogg", flac: "audio/flac", aif: "audio/aiff", aiff: "audio/aiff", weba: "audio/webm", webm: "audio/webm",
-};
-
-const LANG_NAME_MAP = { auto: "tự nhận diện", ...LANG_NAMES };
-
-function resolveLangCode(raw, fallback = "auto") {
-  const code = String(raw || fallback).trim().toLowerCase();
-  if (!code) return fallback;
-  if (code === "auto" || code === "detect") return "auto";
-  return code.split("-")[0];
-}
-
-function langDisplayName(code) {
-  const normalized = resolveLangCode(code, "auto");
-  return LANG_NAME_MAP[normalized] || normalized;
-}
 
 async function fetchJson(url, { timeoutMs = 8000 } = {}) {
   const response = await withTimeout(fetch(url), timeoutMs, `Fetch timeout: ${url}`);
@@ -87,65 +28,6 @@ async function fetchJson(url, { timeoutMs = 8000 } = {}) {
     throw new Error(`HTTP ${response.status}`);
   }
   return response.json();
-}
-
-/** Chuẩn hóa mọi kiểu trả về của AI thành mảng tối đa 3 chuỗi. */
-function normalizeSuggestionList(value) {
-  if (value == null) return [];
-
-  if (Array.isArray(value)) {
-    return value
-      .map((item) => {
-        if (typeof item === "string") return item.trim();
-        if (item && typeof item === "object") {
-          return String(
-            item.text || item.word || item.suggestion || item.definition || item.meaning || ""
-          ).trim();
-        }
-        return String(item || "").trim();
-      })
-      .filter(Boolean)
-      .slice(0, 3);
-  }
-
-  if (typeof value === "object") {
-    return normalizeSuggestionList(
-      value.suggestions || value.data || value.items || value.results || value.meanings
-    );
-  }
-
-  const text = String(value).trim();
-  if (!text) return [];
-
-  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  const candidate = (fenced ? fenced[1] : text).trim();
-
-  try {
-    return normalizeSuggestionList(JSON.parse(candidate));
-  } catch {
-    // continue
-  }
-
-  const arrayMatch = candidate.match(/\[[\s\S]*\]/);
-  if (arrayMatch) {
-    try {
-      return normalizeSuggestionList(JSON.parse(arrayMatch[0]));
-    } catch {
-      // continue
-    }
-  }
-
-  // Plain text / bullet / numbered lines
-  const lines = candidate
-    .split(/\r?\n|,|;|\|/)
-    .map((line) => line.replace(/^\s*[-*•\d]+[.)]\s*/, "").replace(/^["']|["']$/g, "").trim())
-    .filter((line) => line && line.length < 120 && !/^[\[\{]/.test(line));
-
-  return lines.slice(0, 3);
-}
-
-function extractJsonArray(text) {
-  return normalizeSuggestionList(text);
 }
 
 async function askGeminiForArray(prompt) {
@@ -196,16 +78,6 @@ async function suggestTermsFromDatamuse(query) {
     .filter(Boolean);
 
   return mergeSuggestions(suggestions);
-}
-
-/** Gộp nhiều danh sách gợi ý, bỏ trùng (không phân biệt hoa thường), tối đa 3. */
-function mergeSuggestions(...lists) {
-  const unique = new Map();
-  for (const word of lists.flat()) {
-    const key = word.toLowerCase();
-    if (!unique.has(key)) unique.set(key, word);
-  }
-  return [...unique.values()].slice(0, 3);
 }
 
 /** Từ tiếng Anh phát âm gần giống — dự phòng khi các nguồn khác chưa đủ 3 từ. */
@@ -660,35 +532,6 @@ ${text}`;
   return null;
 }
 
-function stripBase64Prefix(value) {
-  const raw = String(value || "").trim();
-  const comma = raw.indexOf(",");
-  if (raw.startsWith("data:") && comma >= 0) return raw.slice(comma + 1);
-  return raw.replace(/\s+/g, "");
-}
-
-function normalizeGeminiMime(mimeType, kind, name) {
-  const mime = String(mimeType || "").toLowerCase();
-  const fileName = String(name || "").toLowerCase();
-
-  if (kind === "image" || mime.startsWith("image/")) {
-    if (mime === "image/jpg") return "image/jpeg";
-    return mime || "image/png";
-  }
-  if (kind === "audio" || mime.startsWith("audio/")) {
-    const known = AUDIO_MIME_BY_EXTENSION[fileName.split(".").pop()];
-    if (known) return known;
-    if (mime === "audio/mpeg") return "audio/mp3";
-    if (mime === "audio/x-wav" || mime === "audio/wave") return "audio/wav";
-    if (mime === "audio/x-m4a" || mime === "audio/mp4") return "audio/m4a";
-    return mime || "audio/mp3";
-  }
-  if (kind === "pdf" || mime === "application/pdf" || fileName.endsWith(".pdf")) {
-    return "application/pdf";
-  }
-  return mime || "application/octet-stream";
-}
-
 async function extractDocxText(base64Data) {
   const JSZip = require("jszip");
   const buffer = Buffer.from(stripBase64Prefix(base64Data), "base64");
@@ -718,14 +561,6 @@ const CHAT_BUDGET_MS = 85000;
 const OFFICE_LABELS = { docx: "Word", pptx: "PowerPoint", xlsx: "Excel" };
 // Câu hỏi ngắn kèm link mà có những từ này là đang hỏi về chính trang đó
 const ASKS_ABOUT_PAGE = /trang|link|đường dẫn|bài|web|nội dung|tóm tắt|page|article|url|summar/i;
-
-function officeType(name, mimeType) {
-  const extension = name.toLowerCase().match(/\.(docx|pptx|xlsx)$/)?.[1];
-  if (extension) return extension;
-  if (mimeType.includes("wordprocessingml")) return "docx";
-  if (mimeType.includes("presentationml")) return "pptx";
-  return mimeType.includes("spreadsheetml") ? "xlsx" : "";
-}
 
 async function describeOfficeFile(name, type, data, maxChars) {
   try {
@@ -1083,29 +918,6 @@ exports.translateText = async (req, res) => {
   }
 };
 
-function parseTranslateJson(text) {
-  const raw = String(text || "").trim();
-  if (!raw) return null;
-  const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  const candidate = (fenced ? fenced[1] : raw).trim();
-  const tryParse = (value) => {
-    try {
-      const parsed = JSON.parse(value);
-      if (!parsed || typeof parsed !== "object") return null;
-      return {
-        extractedText: String(parsed.extractedText || parsed.sourceText || "").trim(),
-        translatedText: String(parsed.translatedText || parsed.translation || "").trim(),
-        detectedSourceLang: parsed.detectedSourceLang
-          ? String(parsed.detectedSourceLang).split("-")[0].toLowerCase()
-          : null,
-      };
-    } catch {
-      return null;
-    }
-  };
-  return tryParse(candidate) || tryParse((candidate.match(/\{[\s\S]*\}/) || [])[0] || "");
-}
-
 /** Ghép các mảnh chữ của từng đoạn/ô trong XML của Office: mỗi đoạn một dòng. */
 function officeTextLines(xml, blockName, textName) {
   const textPattern = new RegExp(`<${textName}(?:\\s[^>]*)?>([^<]*)</${textName}>`, "g");
@@ -1169,83 +981,12 @@ async function extractOfficeText(name, mimeType, base64Data) {
   return "";
 }
 
-/** Địa chỉ http/https đã chuẩn hóa, hoặc "" nếu không phải đường link web. */
-function toWebAddress(raw) {
-  try {
-    const url = new URL(String(raw || "").trim());
-    return url.protocol === "http:" || url.protocol === "https:" ? url.toString() : "";
-  } catch {
-    return "";
-  }
-}
-
 // MyMemory từ chối truy vấn quá 500 byte UTF-8 (chữ có dấu, chữ Hán tốn 2-3 byte mỗi ký tự)
 const MYMEMORY_MAX_BYTES = 480;
 const GEMINI_BATCH_CHARS = 3500;
 // Chặn trên để một yêu cầu dịch không chạy vô hạn
 const LONG_TEXT_MAX_CHARS = 100000;
 const LONG_TEXT_BUDGET_MS = 150000;
-
-/** Điểm cắt đẹp nhất trong `limit` ký tự đầu: hết câu, rồi hết vế, rồi khoảng trắng. */
-function findBreakPoint(line, limit) {
-  const head = line.slice(0, limit);
-  const patterns = [/[.!?…]["'”’)\]]*\s+|[。！？]/g, /[,;:]\s+|[，、；：]/g, /\s+/g];
-  for (const pattern of patterns) {
-    let cut = 0;
-    for (const match of head.matchAll(pattern)) cut = match.index + match[0].length;
-    // Bỏ điểm cắt quá sát đầu đoạn, tránh vụn ra nhiều đoạn ngắn
-    if (cut > limit / 3) return cut;
-  }
-  // Chữ viết liền không dấu câu: cắt cứng, không xẻ đôi ký tự ngoài BMP
-  return /[\uD800-\uDBFF]/.test(head[limit - 1]) ? limit - 1 : limit;
-}
-
-const byteLength = (value) => Buffer.byteLength(value, "utf8");
-
-/** Số ký tự đầu của `line` nằm gọn trong `maxBytes` byte, không xẻ đôi ký tự. */
-function charsWithinBytes(line, maxBytes) {
-  let bytes = 0;
-  let count = 0;
-  for (const char of line) {
-    bytes += byteLength(char);
-    if (bytes > maxBytes) break;
-    count += char.length;
-  }
-  return count;
-}
-
-/**
- * Chia văn bản thành các đoạn không quá `maxBytes` byte. Mỗi đoạn kèm `joiner` (khoảng
- * trắng, xuống dòng đứng sau nó) để ghép bản dịch lại đúng bố cục ban đầu.
- */
-function splitIntoChunks(text, maxBytes) {
-  const pieces = [];
-  const parts = String(text).split(/(\s*\n\s*)/);
-
-  for (let i = 0; i < parts.length; i += 2) {
-    let line = parts[i];
-    while (byteLength(line) > maxBytes) {
-      const head = line.slice(0, findBreakPoint(line, charsWithinBytes(line, maxBytes))).trimEnd();
-      const rest = line.slice(head.length);
-      const joiner = rest.match(/^\s*/)[0];
-      pieces.push({ text: head, joiner });
-      line = rest.slice(joiner.length);
-    }
-    pieces.push({ text: line, joiner: parts[i + 1] || "" });
-  }
-
-  const chunks = [];
-  for (const piece of pieces) {
-    const last = chunks[chunks.length - 1];
-    if (last && byteLength(last.text + last.joiner + piece.text) <= maxBytes) {
-      last.text += last.joiner + piece.text;
-      last.joiner = piece.joiner;
-    } else {
-      chunks.push({ ...piece });
-    }
-  }
-  return chunks;
-}
 
 /** Chạy `worker` cho từng phần tử, tối đa `limit` việc cùng lúc. */
 async function runWithLimit(items, limit, worker) {
@@ -1415,48 +1156,6 @@ Không markdown, không giải thích.`;
   }
   if (lastError) throw lastError;
   return null;
-}
-
-/**
- * Đọc JSON bố cục chữ trong ảnh. Khung `box_2d` của Gemini là [ymin, xmin, ymax, xmax]
- * theo thang 0-1000; trả về tỉ lệ 0-1 để vẽ đè lên ảnh ở mọi kích thước. null: JSON hỏng.
- */
-function parseImageLayout(raw) {
-  const value = String(raw || "").trim();
-  let parsed;
-  try {
-    parsed = JSON.parse(value.replace(/^```(?:json)?\s*|\s*```$/gi, ""));
-  } catch {
-    return null;
-  }
-  const list = Array.isArray(parsed) ? parsed : parsed?.blocks;
-  if (!Array.isArray(list)) return null;
-
-  const blocks = [];
-  for (const item of list.slice(0, 300)) {
-    const box = Array.isArray(item?.box_2d) ? item.box_2d.map(Number) : [];
-    if (box.length !== 4 || !box.every(Number.isFinite)) continue;
-    const [top, left, bottom, right] = box.map((v) => Math.min(1000, Math.max(0, v)) / 1000);
-    const text = String(item.text || "").trim().slice(0, 3000);
-    const translation = String(item.translation || "").trim().slice(0, 3000) || text;
-    if (right <= left || bottom <= top || !translation) continue;
-    blocks.push({
-      box: { x: left, y: top, width: right - left, height: bottom - top },
-      text,
-      translation,
-      lines: Math.max(1, Math.round(Number(item.lines)) || 1),
-      align: ["center", "right"].includes(item.align) ? item.align : "left",
-      bold: item.bold === true,
-    });
-  }
-  // Có khối chữ mà không khối nào dùng được thì coi như hỏng, đừng báo "ảnh không có chữ"
-  if (list.length && !blocks.length) return null;
-
-  const detected = Array.isArray(parsed) ? null : parsed.detectedSourceLang;
-  return {
-    blocks,
-    detectedSourceLang: detected ? String(detected).split("-")[0].toLowerCase() : null,
-  };
 }
 
 /**

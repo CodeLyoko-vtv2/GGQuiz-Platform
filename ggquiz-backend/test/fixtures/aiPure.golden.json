@@ -1,0 +1,1017 @@
+[
+ {
+  "fn": "splitIntoSentences",
+  "args": [
+   "Xin chào các bạn. Hôm nay chúng ta học về thì hiện tại hoàn thành! Có phải bạn đã từng đến Đà Nẵng không? Ok. Đây là câu thứ tư khá dài để kiểm tra việc lọc câu theo độ dài tối thiểu. Câu cuối cùng nằm ở đây."
+  ],
+  "seed": null,
+  "result": [
+   "Xin chào các bạn",
+   "Hôm nay chúng ta học về thì hiện tại hoàn thành",
+   "Có phải bạn đã từng đến Đà Nẵng không",
+   "Đây là câu thứ tư khá dài để kiểm tra việc lọc câu theo độ dài tối thiểu",
+   "Câu cuối cùng nằm ở đây"
+  ]
+ },
+ {
+  "fn": "splitIntoSentences",
+  "args": [
+   ""
+  ],
+  "seed": null,
+  "result": []
+ },
+ {
+  "fn": "splitIntoSentences",
+  "args": [
+   null
+  ],
+  "seed": null,
+  "result": []
+ },
+ {
+  "fn": "splitIntoSentences",
+  "args": [
+   "Một câu duy nhất không có dấu chấm cuối nhưng đủ dài"
+  ],
+  "seed": null,
+  "result": [
+   "Một câu duy nhất không có dấu chấm cuối nhưng đủ dài"
+  ]
+ },
+ {
+  "fn": "splitIntoSentences",
+  "args": [
+   "日本語の文章はここにあります。 もう一つの文もあります！ 短い。"
+  ],
+  "seed": null,
+  "result": [
+   "日本語の文章はここにあります"
+  ]
+ },
+ {
+  "fn": "pickSentences",
+  "args": [
+   []
+  ],
+  "seed": 1,
+  "result": []
+ },
+ {
+  "fn": "pickSentences",
+  "args": [
+   [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "ccccccccccccccccccccccccc",
+    "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "ggggggggggggggg"
+   ]
+  ],
+  "seed": 7,
+  "result": [
+   "ccccccccccccccccccccccccc",
+   "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+  ]
+ },
+ {
+  "fn": "pickSentences",
+  "args": [
+   [
+    "xxxxxxxxxxxxx",
+    "yyyyyyyyyyyyyy"
+   ]
+  ],
+  "seed": 3,
+  "result": [
+   "yyyyyyyyyyyyyy",
+   "xxxxxxxxxxxxx"
+  ]
+ },
+ {
+  "fn": "splitSentenceToCard",
+  "args": [
+   "Tôi yêu việc học ngoại ngữ mỗi ngày"
+  ],
+  "seed": 11,
+  "result": {
+   "term": "Tôi",
+   "definition": "yêu việc học ngoại ngữ mỗi ngày"
+  }
+ },
+ {
+  "fn": "splitSentenceToCard",
+  "args": [
+   "Hello"
+  ],
+  "seed": 5,
+  "result": {
+   "term": "He",
+   "definition": "llo"
+  }
+ },
+ {
+  "fn": "splitSentenceToCard",
+  "args": [
+   "Hi there"
+  ],
+  "seed": 2,
+  "result": {
+   "term": "Hi",
+   "definition": "there"
+  }
+ },
+ {
+  "fn": "resolveLangCode",
+  "args": [
+   "EN-us"
+  ],
+  "seed": null,
+  "result": "en"
+ },
+ {
+  "fn": "resolveLangCode",
+  "args": [
+   "detect"
+  ],
+  "seed": null,
+  "result": "auto"
+ },
+ {
+  "fn": "resolveLangCode",
+  "args": [
+   ""
+  ],
+  "seed": null,
+  "result": "auto"
+ },
+ {
+  "fn": "resolveLangCode",
+  "args": [
+   null,
+   "vi"
+  ],
+  "seed": null,
+  "result": "vi"
+ },
+ {
+  "fn": "resolveLangCode",
+  "args": [
+   "  ZH-CN "
+  ],
+  "seed": null,
+  "result": "zh"
+ },
+ {
+  "fn": "langDisplayName",
+  "args": [
+   "en"
+  ],
+  "seed": null,
+  "result": "Tiếng Anh"
+ },
+ {
+  "fn": "langDisplayName",
+  "args": [
+   "auto"
+  ],
+  "seed": null,
+  "result": "tự nhận diện"
+ },
+ {
+  "fn": "langDisplayName",
+  "args": [
+   "xx-YY"
+  ],
+  "seed": null,
+  "result": "xx"
+ },
+ {
+  "fn": "langDisplayName",
+  "args": [
+   ""
+  ],
+  "seed": null,
+  "result": "tự nhận diện"
+ },
+ {
+  "fn": "normalizeSuggestionList",
+  "args": [
+   null
+  ],
+  "seed": null,
+  "result": []
+ },
+ {
+  "fn": "normalizeSuggestionList",
+  "args": [
+   [
+    "a ",
+    " b",
+    "",
+    "c",
+    "d"
+   ]
+  ],
+  "seed": null,
+  "result": [
+   "a",
+   "b",
+   "c"
+  ]
+ },
+ {
+  "fn": "normalizeSuggestionList",
+  "args": [
+   [
+    {
+     "text": "x"
+    },
+    {
+     "word": "y"
+    },
+    {
+     "definition": "z"
+    },
+    {
+     "meaning": "w"
+    },
+    42
+   ]
+  ],
+  "seed": null,
+  "result": [
+   "x",
+   "y",
+   "z"
+  ]
+ },
+ {
+  "fn": "normalizeSuggestionList",
+  "args": [
+   {
+    "suggestions": [
+     "s1",
+     "s2"
+    ]
+   }
+  ],
+  "seed": null,
+  "result": [
+   "s1",
+   "s2"
+  ]
+ },
+ {
+  "fn": "normalizeSuggestionList",
+  "args": [
+   {
+    "results": [
+     {
+      "suggestion": "r1"
+     }
+    ]
+   }
+  ],
+  "seed": null,
+  "result": [
+   "r1"
+  ]
+ },
+ {
+  "fn": "normalizeSuggestionList",
+  "args": [
+   "```json\n[\"alpha\", \"beta\"]\n```"
+  ],
+  "seed": null,
+  "result": [
+   "alpha",
+   "beta"
+  ]
+ },
+ {
+  "fn": "normalizeSuggestionList",
+  "args": [
+   "Kết quả: [\"một\", \"hai\", \"ba\", \"bốn\"] hết"
+  ],
+  "seed": null,
+  "result": [
+   "một",
+   "hai",
+   "ba"
+  ]
+ },
+ {
+  "fn": "normalizeSuggestionList",
+  "args": [
+   "1. apple\n2) banana\n- cherry\n* date"
+  ],
+  "seed": null,
+  "result": [
+   "apple",
+   "banana",
+   "- cherry"
+  ]
+ },
+ {
+  "fn": "normalizeSuggestionList",
+  "args": [
+   "red, green; blue | yellow"
+  ],
+  "seed": null,
+  "result": [
+   "red",
+   "green",
+   "blue"
+  ]
+ },
+ {
+  "fn": "normalizeSuggestionList",
+  "args": [
+   "   "
+  ],
+  "seed": null,
+  "result": []
+ },
+ {
+  "fn": "normalizeSuggestionList",
+  "args": [
+   {
+    "data": "[\"d1\"]"
+   }
+  ],
+  "seed": null,
+  "result": [
+   "d1"
+  ]
+ },
+ {
+  "fn": "normalizeSuggestionList",
+  "args": [
+   []
+  ],
+  "seed": null,
+  "result": []
+ },
+ {
+  "fn": "extractJsonArray",
+  "args": [
+   "```\n[\"q\",\"r\"]\n```"
+  ],
+  "seed": null,
+  "result": [
+   "q",
+   "r"
+  ]
+ },
+ {
+  "fn": "mergeSuggestions",
+  "args": [
+   [
+    "Apple",
+    "pear"
+   ],
+   [
+    "apple",
+    "Plum"
+   ],
+   [
+    "fig",
+    "kiwi"
+   ]
+  ],
+  "seed": null,
+  "result": [
+   "Apple",
+   "pear",
+   "Plum"
+  ]
+ },
+ {
+  "fn": "mergeSuggestions",
+  "args": [
+   [],
+   []
+  ],
+  "seed": null,
+  "result": []
+ },
+ {
+  "fn": "parseTranslateJson",
+  "args": [
+   "```json\n{\"extractedText\":\"Hi\",\"translatedText\":\"Chào\",\"detectedSourceLang\":\"EN-us\"}\n```"
+  ],
+  "seed": null,
+  "result": {
+   "extractedText": "Hi",
+   "translatedText": "Chào",
+   "detectedSourceLang": "en"
+  }
+ },
+ {
+  "fn": "parseTranslateJson",
+  "args": [
+   "{\"sourceText\":\"a\",\"translation\":\"b\"}"
+  ],
+  "seed": null,
+  "result": {
+   "extractedText": "a",
+   "translatedText": "b",
+   "detectedSourceLang": null
+  }
+ },
+ {
+  "fn": "parseTranslateJson",
+  "args": [
+   "Đây là: {\"translatedText\":\"ok\"} xong"
+  ],
+  "seed": null,
+  "result": {
+   "extractedText": "",
+   "translatedText": "ok",
+   "detectedSourceLang": null
+  }
+ },
+ {
+  "fn": "parseTranslateJson",
+  "args": [
+   ""
+  ],
+  "seed": null,
+  "result": null
+ },
+ {
+  "fn": "parseTranslateJson",
+  "args": [
+   "không phải json"
+  ],
+  "seed": null,
+  "result": null
+ },
+ {
+  "fn": "parseTranslateJson",
+  "args": [
+   "[1,2]"
+  ],
+  "seed": null,
+  "result": {
+   "extractedText": "",
+   "translatedText": "",
+   "detectedSourceLang": null
+  }
+ },
+ {
+  "fn": "parseTranslateJson",
+  "args": [
+   "null"
+  ],
+  "seed": null,
+  "result": null
+ },
+ {
+  "fn": "parseImageLayout",
+  "args": [
+   "{\"detectedSourceLang\":\"ja-JP\",\"blocks\":[{\"box_2d\":[100,200,300,600],\"text\":\"A\",\"translation\":\"B\",\"lines\":2.4,\"align\":\"center\",\"bold\":true}]}"
+  ],
+  "seed": null,
+  "result": {
+   "blocks": [
+    {
+     "box": {
+      "x": 0.2,
+      "y": 0.1,
+      "width": 0.39999999999999997,
+      "height": 0.19999999999999998
+     },
+     "text": "A",
+     "translation": "B",
+     "lines": 2,
+     "align": "center",
+     "bold": true
+    }
+   ],
+   "detectedSourceLang": "ja"
+  }
+ },
+ {
+  "fn": "parseImageLayout",
+  "args": [
+   "[{\"box_2d\":[0,0,2000,-5],\"text\":\"T\"},{\"box_2d\":[10,10,5,50],\"text\":\"bad\"},{\"box_2d\":[1,2],\"text\":\"short\"}]"
+  ],
+  "seed": null,
+  "result": null
+ },
+ {
+  "fn": "parseImageLayout",
+  "args": [
+   "```json\n{\"blocks\":[]}\n```"
+  ],
+  "seed": null,
+  "result": {
+   "blocks": [],
+   "detectedSourceLang": null
+  }
+ },
+ {
+  "fn": "parseImageLayout",
+  "args": [
+   "xyz"
+  ],
+  "seed": null,
+  "result": null
+ },
+ {
+  "fn": "parseImageLayout",
+  "args": [
+   "{\"blocks\":[{\"box_2d\":[5,5,4,4],\"text\":\"x\"}]}"
+  ],
+  "seed": null,
+  "result": null
+ },
+ {
+  "fn": "parseImageLayout",
+  "args": [
+   "{\"blocks\":[{\"box_2d\":[10,20,30,40],\"text\":\"only\",\"align\":\"weird\",\"lines\":\"n\"}]}"
+  ],
+  "seed": null,
+  "result": {
+   "blocks": [
+    {
+     "box": {
+      "x": 0.02,
+      "y": 0.01,
+      "width": 0.02,
+      "height": 0.019999999999999997
+     },
+     "text": "only",
+     "translation": "only",
+     "lines": 1,
+     "align": "left",
+     "bold": false
+    }
+   ],
+   "detectedSourceLang": null
+  }
+ },
+ {
+  "fn": "stripBase64Prefix",
+  "args": [
+   "data:image/png;base64,AAAA BBBB"
+  ],
+  "seed": null,
+  "result": "AAAA BBBB"
+ },
+ {
+  "fn": "stripBase64Prefix",
+  "args": [
+   " QUJD\nREVG "
+  ],
+  "seed": null,
+  "result": "QUJDREVG"
+ },
+ {
+  "fn": "stripBase64Prefix",
+  "args": [
+   null
+  ],
+  "seed": null,
+  "result": ""
+ },
+ {
+  "fn": "normalizeGeminiMime",
+  "args": [
+   "image/jpg",
+   "image",
+   "a.jpg"
+  ],
+  "seed": null,
+  "result": "image/jpeg"
+ },
+ {
+  "fn": "normalizeGeminiMime",
+  "args": [
+   "",
+   "image",
+   ""
+  ],
+  "seed": null,
+  "result": "image/png"
+ },
+ {
+  "fn": "normalizeGeminiMime",
+  "args": [
+   "audio/x-wav",
+   "audio",
+   "clip.wav"
+  ],
+  "seed": null,
+  "result": "audio/wav"
+ },
+ {
+  "fn": "normalizeGeminiMime",
+  "args": [
+   "audio/vnd.dlna.adts",
+   "audio",
+   "sound.aac"
+  ],
+  "seed": null,
+  "result": "audio/aac"
+ },
+ {
+  "fn": "normalizeGeminiMime",
+  "args": [
+   "audio/mpeg",
+   "audio",
+   "noext"
+  ],
+  "seed": null,
+  "result": "audio/mp3"
+ },
+ {
+  "fn": "normalizeGeminiMime",
+  "args": [
+   "audio/mp4",
+   "",
+   "x"
+  ],
+  "seed": null,
+  "result": "audio/m4a"
+ },
+ {
+  "fn": "normalizeGeminiMime",
+  "args": [
+   "",
+   "audio",
+   ""
+  ],
+  "seed": null,
+  "result": "audio/mp3"
+ },
+ {
+  "fn": "normalizeGeminiMime",
+  "args": [
+   "application/octet-stream",
+   "pdf",
+   "A.PDF"
+  ],
+  "seed": null,
+  "result": "application/pdf"
+ },
+ {
+  "fn": "normalizeGeminiMime",
+  "args": [
+   "",
+   "",
+   "doc.pdf"
+  ],
+  "seed": null,
+  "result": "application/pdf"
+ },
+ {
+  "fn": "normalizeGeminiMime",
+  "args": [
+   "text/plain",
+   "",
+   "a.txt"
+  ],
+  "seed": null,
+  "result": "text/plain"
+ },
+ {
+  "fn": "normalizeGeminiMime",
+  "args": [
+   null,
+   null,
+   null
+  ],
+  "seed": null,
+  "result": "application/octet-stream"
+ },
+ {
+  "fn": "officeType",
+  "args": [
+   "Bai.DOCX",
+   ""
+  ],
+  "seed": null,
+  "result": "docx"
+ },
+ {
+  "fn": "officeType",
+  "args": [
+   "x",
+   "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+  ],
+  "seed": null,
+  "result": "pptx"
+ },
+ {
+  "fn": "officeType",
+  "args": [
+   "x",
+   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  ],
+  "seed": null,
+  "result": "xlsx"
+ },
+ {
+  "fn": "officeType",
+  "args": [
+   "x",
+   "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+  ],
+  "seed": null,
+  "result": "docx"
+ },
+ {
+  "fn": "officeType",
+  "args": [
+   "x.txt",
+   "text/plain"
+  ],
+  "seed": null,
+  "result": ""
+ },
+ {
+  "fn": "toWebAddress",
+  "args": [
+   "https://example.com/a?b=1"
+  ],
+  "seed": null,
+  "result": "https://example.com/a?b=1"
+ },
+ {
+  "fn": "toWebAddress",
+  "args": [
+   "ftp://example.com"
+  ],
+  "seed": null,
+  "result": ""
+ },
+ {
+  "fn": "toWebAddress",
+  "args": [
+   "not a url"
+  ],
+  "seed": null,
+  "result": ""
+ },
+ {
+  "fn": "toWebAddress",
+  "args": [
+   " http://x.org "
+  ],
+  "seed": null,
+  "result": "http://x.org/"
+ },
+ {
+  "fn": "toWebAddress",
+  "args": [
+   null
+  ],
+  "seed": null,
+  "result": ""
+ },
+ {
+  "fn": "findBreakPoint",
+  "args": [
+   "Hello world. This is a test, with commas; and more words here.",
+   40
+  ],
+  "seed": null,
+  "result": 29
+ },
+ {
+  "fn": "findBreakPoint",
+  "args": [
+   "abcdefghijklmnopqrstuvwxyz",
+   10
+  ],
+  "seed": null,
+  "result": 10
+ },
+ {
+  "fn": "findBreakPoint",
+  "args": [
+   "这是一个很长的句子。第二句也在这里，没错",
+   12
+  ],
+  "seed": null,
+  "result": 10
+ },
+ {
+  "fn": "findBreakPoint",
+  "args": [
+   "😀😀😀😀😀😀😀😀",
+   5
+  ],
+  "seed": null,
+  "result": 4
+ },
+ {
+  "fn": "findBreakPoint",
+  "args": [
+   "a, b, c, d, e, f, g",
+   9
+  ],
+  "seed": null,
+  "result": 9
+ },
+ {
+  "fn": "charsWithinBytes",
+  "args": [
+   "Tiếng Việt có dấu",
+   10
+  ],
+  "seed": null,
+  "result": 8
+ },
+ {
+  "fn": "charsWithinBytes",
+  "args": [
+   "这是一个很长的句子，用来测试按字节切分的逻辑。每个汉字占三个字节！日本語の文章もここにあります。",
+   10
+  ],
+  "seed": null,
+  "result": 3
+ },
+ {
+  "fn": "charsWithinBytes",
+  "args": [
+   "abc",
+   100
+  ],
+  "seed": null,
+  "result": 3
+ },
+ {
+  "fn": "charsWithinBytes",
+  "args": [
+   "😀😀😀",
+   9
+  ],
+  "seed": null,
+  "result": 4
+ },
+ {
+  "fn": "splitIntoChunks",
+  "args": [
+   "Học ngoại ngữ cần kiên trì mỗi ngày, đừng bỏ cuộc khi gặp khó khăn; hãy luyện nghe, nói, đọc, viết đều đặn. Chữ có dấu tốn hai hoặc ba byte. Học ngoại ngữ cần kiên trì mỗi ngày, đừng bỏ cuộc khi gặp khó khăn; hãy luyện nghe, nói, đọc, viết đều đặn. Chữ có dấu tốn hai hoặc ba byte. Học ngoại ngữ cần kiên trì mỗi ngày, đừng bỏ cuộc khi gặp khó khăn; hãy luyện nghe, nói, đọc, viết đều đặn. Chữ có dấu tốn hai hoặc ba byte. Học ngoại ngữ cần kiên trì mỗi ngày, đừng bỏ cuộc khi gặp khó khăn; hãy luyện nghe, nói, đọc, viết đều đặn. Chữ có dấu tốn hai hoặc ba byte. ",
+   120
+  ],
+  "seed": null,
+  "result": [
+   {
+    "text": "Học ngoại ngữ cần kiên trì mỗi ngày, đừng bỏ cuộc khi gặp khó khăn; hãy luyện nghe, nói,",
+    "joiner": " "
+   },
+   {
+    "text": "đọc, viết đều đặn. Chữ có dấu tốn hai hoặc ba byte.",
+    "joiner": " "
+   },
+   {
+    "text": "Học ngoại ngữ cần kiên trì mỗi ngày, đừng bỏ cuộc khi gặp khó khăn; hãy luyện nghe, nói,",
+    "joiner": " "
+   },
+   {
+    "text": "đọc, viết đều đặn. Chữ có dấu tốn hai hoặc ba byte.",
+    "joiner": " "
+   },
+   {
+    "text": "Học ngoại ngữ cần kiên trì mỗi ngày, đừng bỏ cuộc khi gặp khó khăn; hãy luyện nghe, nói,",
+    "joiner": " "
+   },
+   {
+    "text": "đọc, viết đều đặn. Chữ có dấu tốn hai hoặc ba byte.",
+    "joiner": " "
+   },
+   {
+    "text": "Học ngoại ngữ cần kiên trì mỗi ngày, đừng bỏ cuộc khi gặp khó khăn; hãy luyện nghe, nói,",
+    "joiner": " "
+   },
+   {
+    "text": "đọc, viết đều đặn. Chữ có dấu tốn hai hoặc ba byte. ",
+    "joiner": ""
+   }
+  ]
+ },
+ {
+  "fn": "splitIntoChunks",
+  "args": [
+   "这是一个很长的句子，用来测试按字节切分的逻辑。每个汉字占三个字节！日本語の文章もここにあります。这是一个很长的句子，用来测试按字节切分的逻辑。每个汉字占三个字节！日本語の文章もここにあります。这是一个很长的句子，用来测试按字节切分的逻辑。每个汉字占三个字节！日本語の文章もここにあります。",
+   90
+  ],
+  "seed": null,
+  "result": [
+   {
+    "text": "这是一个很长的句子，用来测试按字节切分的逻辑。",
+    "joiner": ""
+   },
+   {
+    "text": "每个汉字占三个字节！日本語の文章もここにあります。",
+    "joiner": ""
+   },
+   {
+    "text": "这是一个很长的句子，用来测试按字节切分的逻辑。",
+    "joiner": ""
+   },
+   {
+    "text": "每个汉字占三个字节！日本語の文章もここにあります。",
+    "joiner": ""
+   },
+   {
+    "text": "这是一个很长的句子，用来测试按字节切分的逻辑。",
+    "joiner": ""
+   },
+   {
+    "text": "每个汉字占三个字节！日本語の文章もここにあります。",
+    "joiner": ""
+   }
+  ]
+ },
+ {
+  "fn": "splitIntoChunks",
+  "args": [
+   "Dòng một.\n\nDòng hai ngắn.\n  Dòng ba cũng ngắn.",
+   480
+  ],
+  "seed": null,
+  "result": [
+   {
+    "text": "Dòng một.\n\nDòng hai ngắn.\n  Dòng ba cũng ngắn.",
+    "joiner": ""
+   }
+  ]
+ },
+ {
+  "fn": "splitIntoChunks",
+  "args": [
+   "",
+   50
+  ],
+  "seed": null,
+  "result": [
+   {
+    "text": "",
+    "joiner": ""
+   }
+  ]
+ },
+ {
+  "fn": "splitIntoChunks",
+  "args": [
+   "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   50
+  ],
+  "seed": null,
+  "result": [
+   {
+    "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "joiner": ""
+   },
+   {
+    "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "joiner": ""
+   },
+   {
+    "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "joiner": ""
+   }
+  ]
+ },
+ {
+  "fn": "splitIntoChunks",
+  "args": [
+   "Một câu. Hai câu! Ba câu? Một câu. Hai câu! Ba câu? Một câu. Hai câu! Ba câu? Một câu. Hai câu! Ba câu? Một câu. Hai câu! Ba câu? Một câu. Hai câu! Ba câu? Một câu. Hai câu! Ba câu? Một câu. Hai câu! Ba câu? ",
+   60
+  ],
+  "seed": null,
+  "result": [
+   {
+    "text": "Một câu. Hai câu! Ba câu? Một câu. Hai câu!",
+    "joiner": " "
+   },
+   {
+    "text": "Ba câu? Một câu. Hai câu! Ba câu? Một câu.",
+    "joiner": " "
+   },
+   {
+    "text": "Hai câu! Ba câu? Một câu. Hai câu! Ba câu?",
+    "joiner": " "
+   },
+   {
+    "text": "Một câu. Hai câu! Ba câu? Một câu. Hai câu!",
+    "joiner": " "
+   },
+   {
+    "text": "Ba câu? Một câu. Hai câu! Ba câu? ",
+    "joiner": ""
+   }
+  ]
+ }
+]
