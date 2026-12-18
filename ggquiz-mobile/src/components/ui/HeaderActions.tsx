@@ -1,13 +1,14 @@
 import { Platform, Pressable, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import * as Haptics from "expo-haptics";
+import { nextThemeStyle, themeStyleOf, themeStylePosition, THEME_STYLES } from "../../../../shared/uiStyles.js";
 import { useSettings } from "../../context/SettingsContext";
 import { t } from "../../i18n";
 import { useToast } from "./Toast";
 
 /** Nút "Phong cách" (xoay vòng mọi phong cách, như web) và Sáng/Tối. */
 export function HeaderActions() {
-  const { palette: p, mode, cycleStyle, setModeChoice, style, styleName } = useSettings();
+  const { palette: p, mode, cycleStyle, setModeChoice, style } = useSettings();
   const toast = useToast();
   const tap = () => {
     if (Platform.OS !== "web") Haptics.selectionAsync().catch(() => {});
@@ -22,7 +23,8 @@ export function HeaderActions() {
         onPress={() => {
           tap();
           cycleStyle();
-          toast.show(t("Phong cách {name}", { name: style === "valorant" ? "Fantasy" : "Valorant" }) || styleName);
+          const next = nextThemeStyle(style);
+          toast.show(`${t("Phong cách {name}", { name: themeStyleOf(next)?.name ?? next })} (${themeStylePosition(next)}/${THEME_STYLES.length})`);
         }}
         style={{ padding: 8 }}
       >

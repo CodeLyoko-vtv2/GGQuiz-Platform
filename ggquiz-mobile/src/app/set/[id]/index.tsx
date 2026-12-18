@@ -2,6 +2,7 @@ import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import * as Speech from "expo-speech";
+import { Image } from "expo-image";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { completeDeck, getDeck, recordDeckView, saveDeck, type Card as CardData, type StudySet } from "../../../api/content";
 import { errorMessage } from "../../../api/client";
@@ -9,6 +10,8 @@ import { errorMessage } from "../../../api/client";
 import { createSession, sessionReducer, sortingCounts } from "../../../../../ggquiz-web/src/domain/studySession.js";
 import { shuffle } from "../../../../../ggquiz-web/src/domain/shuffle.js";
 import { definitionsOf, targetLanguagesOf } from "../../../../../ggquiz-web/src/domain/cardData.js";
+import { handOf } from "../../../../../ggquiz-web/src/domain/cardHand.js";
+import { mediaUrl } from "../../../api/baseUrl";
 import { speechLocaleOf } from "../../../domain/speechLang";
 import { useRemote } from "../../../hooks/useRemote";
 import { useTheme } from "../../../context/SettingsContext";
@@ -22,28 +25,46 @@ import { EmptyView, ErrorView, LoadingView } from "../../../components/ui/StateV
 
 type Session = ReturnType<typeof createSession>;
 
+type HandCard = { role: "term" | "definition"; text: string; partOfSpeech: string; image: string };
+
 function CardFace({ card, set, flipped }: { card: CardData; set: StudySet; flipped: boolean }) {
   const p = useTheme();
-  const targets = targetLanguagesOf(set) as string[];
-  const definitions = definitionsOf(card) as string[];
-  const speak = (text: string, lang?: string | null) => {
-    Speech.stop();
-    Speech.speak(text, { language: speechLocaleOf(lang) });
-  };
+  // Xấp bài của web (domain/cardHand.js): tách "(n)" khỏi chữ, quyết định ảnh nào thuộc lá nào
+  const hand = handOf(card, { sourceLanguage: set.sourceLanguage, targets: targetLanguagesOf(set), frontFace: "term" }) as HandCard[];
+  const shown = flipped ? hand.filter((item) => item.role === "definition") : hand.filter((item) => item.role === "term");
   return (
     <View testID="card-face" style={{ backgroundColor: p.panel, borderColor: flipped ? p.accent2 : p.accent, borderWidth: 2, borderRadius: p.radius + 4, minHeight: 260, padding: 20, justifyContent: "center", gap: 14 }}>
       <AppText tone="muted" size={12} bold style={{ textTransform: "uppercase", letterSpacing: 1 }}>{flipped ? t("Định nghĩa") : t("Thuật ngữ")}</AppText>
-      {!flipped ? (
-        <AppText testID="card-term" bold size={28}>{card.term}</AppText>
-      ) : (
-        definitions.map((definition, index) => (
-          <AppText key={index} testID={`card-definition-${index}`} size={targets.length > 1 ? 20 : 24} bold={index === 0}>{definition || "—"}</AppText>
-        ))
-      )}
-      <Pressable accessibilityRole="button" accessibilityLabel={t("Nghe phát âm")} hitSlop={12} onPress={() => speak(flipped ? definitions[0] : card.term, flipped ? targets[0] : set.sourceLanguage)} style={{ alignSelf: "flex-end", padding: 6 }}>
-        <Ionicons name="volume-high-outline" size={24} color={p.accentText} />
-      </Pressable>
+      {shown.map((item, index) => (
+        <View key={index} style={{ gap: 8 }}>
+          {item.image ? <Image testID="card-image" source={{ uri: mediaUrl(item.image) }} style={{ width: "100%", height: 130 }} contentFit="contain" accessibilityLabel={item.text} /> : null}
+          <AppText testID={flipped ? `card-definition-${index}` : "card-term"} bold={!flipped || index === 0} size={flipped ? (shown.length > 1 ? 20 : 24) : 28}>{item.text || "—"}</AppText>
+          {item.partOfSpeech ? <AppText tone="muted" size={13}>{item.partOfSpeech}</AppText> : null}
+        </View>
+      ))}
     </View>
+  );
+}
+
+/** Nút loa nằm NGOÀI lá bài (anh em, không lồng trong nút lật) để không có nút trong nút trên web. */
+function SpeakButton({ card, set, flipped }: { card: CardData; set: StudySet; flipped: boolean }) {
+  const p = useTheme();
+  const targets = targetLanguagesOf(set) as string[];
+  const definitions = definitionsOf(card) as string[];
+  return (
+    <Pressable
+      testID="btn-speak"
+      accessibilityRole="button"
+      accessibilityLabel={t("Nghe phát âm")}
+      hitSlop={12}
+      onPress={() => {
+        Speech.stop();
+        Speech.speak(flipped ? definitions[0] : card.term, { language: speechLocaleOf(flipped ? targets[0] : set.sourceLanguage) });
+      }}
+      style={{ position: "absolute", right: 14, bottom: 12, padding: 6 }}
+    >
+      <Ionicons name="volume-high-outline" size={24} color={p.accentText} />
+    </Pressable>
   );
 }
 
@@ -104,9 +125,12 @@ function Study({ set }: { set: StudySet }) {
         <AppText testID="study-progress" tone="muted">{t("Thẻ {current}/{total}", { current: session.index + 1, total: session.deck.length })} · {t("Đã biết")} {counts.known} · {t("Đang học")} {counts.learning}</AppText>
       </View>
       {card ? (
-        <SwipeCard onTap={() => setFlipped((v) => !v)} onSwipe={(direction) => decide(direction === "right" ? "known" : "learning")}>
-          <CardFace card={card} set={set} flipped={flipped} />
-        </SwipeCard>
+        <View>
+          <SwipeCard onTap={() => setFlipped((v) => !v)} onSwipe={(direction) => decide(direction === "right" ? "known" : "learning")}>
+            <CardFace card={card} set={set} flipped={flipped} />
+          </SwipeCard>
+          <SpeakButton card={card} set={set} flipped={flipped} />
+        </View>
       ) : null}
       <AppText tone="muted" size={13} style={{ textAlign: "center" }}>{t("Chạm để lật · vuốt phải: đã biết · vuốt trái: đang học")}</AppText>
       <View style={{ flexDirection: "row", gap: 10 }}>

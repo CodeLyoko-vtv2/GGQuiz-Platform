@@ -36,6 +36,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" options={{ title: t("Đại sảnh"), tabBarIcon: icon("trophy", "trophy-outline") }} />
       <Tabs.Screen name="decks" options={{ title: t("Thẻ bài"), tabBarIcon: icon("albums", "albums-outline") }} />
       <Tabs.Screen name="exams" options={{ title: t("Bí kíp"), tabBarIcon: icon("document-text", "document-text-outline") }} />
+      <Tabs.Screen name="pet" options={{ title: t("Siêu thú"), tabBarIcon: icon("paw", "paw-outline") }} />
       <Tabs.Screen name="me" options={{ title: t("Tôi"), tabBarIcon: icon("person-circle", "person-circle-outline") }} />
     </Tabs>
   );

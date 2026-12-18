@@ -5,7 +5,7 @@ import { checkUsername, register } from "../../api/auth";
 import { errorMessage } from "../../api/client";
 import { dateOfBirthError, displayNameError, emailError, formatDateInput, normalizeUsername, passwordError, usernameError } from "../../domain/authForm";
 import { fieldErrorText } from "../../i18n/fieldErrors";
-import { passwordStrength } from "@web/domain/passwordStrength.js";
+import { passwordStrength } from "../../../../ggquiz-web/src/domain/passwordStrength.js";
 import { t } from "../../i18n";
 import { AuthShell } from "../../components/ui/AuthShell";
 import { AppText } from "../../components/ui/AppText";

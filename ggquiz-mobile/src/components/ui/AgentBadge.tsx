@@ -1,5 +1,5 @@
 import { View } from "react-native";
-import { RANK_TIERS } from "@shared/rules/ranks.js";
+import { RANK_TIERS } from "../../../../shared/rules/ranks.js";
 import { useTheme } from "../../context/SettingsContext";
 import { t } from "../../i18n";
 import { AppText } from "./AppText";

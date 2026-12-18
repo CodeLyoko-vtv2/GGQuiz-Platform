@@ -1,11 +1,12 @@
-import { ScrollView } from "react-native";
+import { View } from "react-native";
 import { useTheme } from "../../context/SettingsContext";
 import { AppText } from "./AppText";
 
+/** Hàng lựa chọn dạng chip. Tự xuống dòng (không cuộn ngang) nên không có chip bị che ở màn hình 320–360px. */
 export function SegmentedChips<T extends string>({ options, value, onChange }: { options: { id: T; label: string }[]; value: T; onChange: (id: T) => void }) {
   const p = useTheme();
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ flexGrow: 0 }}>
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
       {options.map((option) => (
         <AppText
           key={option.id}
@@ -20,6 +21,6 @@ export function SegmentedChips<T extends string>({ options, value, onChange }: {
           {option.label}
         </AppText>
       ))}
-    </ScrollView>
+    </View>
   );
 }

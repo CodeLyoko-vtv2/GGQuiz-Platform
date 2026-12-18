@@ -56,6 +56,9 @@ function Navigator() {
           <Stack.Screen name="exam/[id]/take" options={{ title: t("Thi thử"), gestureEnabled: false }} />
           <Stack.Screen name="search" options={{ title: t("Tìm kiếm") }} />
           <Stack.Screen name="settings" options={{ title: t("Cài đặt") }} />
+          <Stack.Screen name="notifications" options={{ title: t("Thông báo") }} />
+          <Stack.Screen name="library" options={{ title: t("Hầm ngục cổ ngữ") }} />
+          <Stack.Screen name="book/[id]" options={{ title: t("Sách") }} />
           <Stack.Screen name="u/[username]" options={{ title: t("Hồ sơ") }} />
         </Stack.Protected>
       </Stack>

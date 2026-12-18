@@ -18,7 +18,7 @@ import { useToast } from "../components/ui/Toast";
 import { STYLES } from "../theme/palettes";
 
 export default function SettingsScreen() {
-  const { language, setLanguage, modeChoice, setModeChoice, style, cycleStyle } = useSettings();
+  const { language, setLanguage, modeChoice, setModeChoice, style, setStyle } = useSettings();
   const { signOut } = useAuth();
   const toast = useToast();
   const [current, setCurrent] = useState("");
@@ -71,7 +71,7 @@ export default function SettingsScreen() {
       <Title>{t("Giao diện")}</Title>
       <Card style={{ gap: 10 }}>
         <AppText bold>{t("Phong cách")}</AppText>
-        <SegmentedChips options={STYLES.map((s) => ({ id: s.id, label: s.name }))} value={style} onChange={() => cycleStyle()} />
+        <SegmentedChips options={STYLES.map((s) => ({ id: s.id, label: s.name }))} value={style} onChange={setStyle} />
         <AppText bold>{t("Sáng / Tối")}</AppText>
         <SegmentedChips options={modes} value={modeChoice} onChange={setModeChoice} />
         <AppText bold>{t("Ngôn ngữ hệ thống")}</AppText>

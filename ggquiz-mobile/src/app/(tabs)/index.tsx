@@ -43,6 +43,10 @@ export default function HomeScreen() {
     <View style={{ gap: 10, paddingBottom: 6 }}>
       <Title>{t("Đại sảnh huyền thoại")}</Title>
       {user ? <AppText tone="muted">{t("Xin chào {name}!", { name: user.displayName })}</AppText> : null}
+      <Card testID="open-library" onPress={() => router.push("/library")} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+        <AppText bold>{t("Hầm ngục cổ ngữ")}</AppText>
+        <AppText tone="accent" bold>{t("Xem sách")} ›</AppText>
+      </Card>
       <View style={{ flexDirection: "row", gap: 8 }}>
         {tabs.map((tab) => (
           <AppText

@@ -1,7 +1,7 @@
 // Bốn bảng màu = 2 phong cách × sáng/tối. Giá trị chép từ ggquiz-web/src/styles/theme.css
 // (khối [data-style][data-theme]); danh sách phong cách lấy từ shared/uiStyles.js nên thêm
 // phong cách mới ở đó thì mobile tự có nút xoay vòng, chỉ cần thêm bảng màu ở đây.
-import { THEME_STYLES, normalizeThemeStyle } from "@shared/uiStyles.js";
+import { THEME_STYLES, normalizeThemeStyle } from "../../../shared/uiStyles.js";
 
 export type ThemeMode = "light" | "dark";
 export type StyleId = "valorant" | "fantasy";

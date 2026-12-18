@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useColorScheme } from "react-native";
 import * as Localization from "expo-localization";
-import { nextThemeStyle, normalizeThemeStyle, themeStyleOf, themeStylePosition, THEME_STYLES } from "@shared/uiStyles.js";
+import { nextThemeStyle, normalizeThemeStyle, themeStyleOf, themeStylePosition, THEME_STYLES } from "../../../shared/uiStyles.js";
 import { paletteOf, type Palette, type StyleId, type ThemeMode } from "../theme/palettes";
 import { prefs } from "../storage/session";
 import { setLocale, useLocale } from "../i18n";
@@ -20,8 +20,11 @@ type Settings = {
   modeChoice: ModeChoice;
   mode: ThemeMode;
   language: LocaleCode;
+  /** Ngôn ngữ đã nạp xong từ điển (khác `language` trong khoảnh khắc đang tải). */
+  locale: LocaleCode;
   palette: Palette;
   cycleStyle: () => void;
+  setStyle: (style: StyleId) => void;
   setModeChoice: (mode: ModeChoice) => void;
   setLanguage: (code: LocaleCode) => void;
   /** Dùng sau khi đăng nhập: nạp lựa chọn đã lưu trên tài khoản nếu máy này chưa chọn. */
@@ -33,9 +36,10 @@ const Ctx = createContext<Settings | null>(null);
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const system = useColorScheme();
-  useLocale();
+  // Đổi ngôn ngữ phải làm mọi màn hình vẽ lại: `locale` nằm trong giá trị context nên mọi nơi dùng useSettings/useTheme đều cập nhật
+  const locale = useLocale();
   const [ready, setReady] = useState(false);
-  const [style, setStyle] = useState<StyleId>("valorant");
+  const [style, setStyleState] = useState<StyleId>("valorant");
   const [modeChoice, setModeState] = useState<ModeChoice>("system");
   const [language, setLanguageState] = useState<LocaleCode>(DEFAULT_LOCALE);
   const [explicit, setExplicit] = useState({ mode: false, language: false });
@@ -48,7 +52,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       const code = (savedLanguage as LocaleCode | null) ?? deviceLanguage;
       await setLocale(code);
       if (!alive) return;
-      setStyle(normalizeThemeStyle(savedStyle) as StyleId);
+      setStyleState(normalizeThemeStyle(savedStyle) as StyleId);
       if (savedMode === "light" || savedMode === "dark" || savedMode === "system") setModeState(savedMode);
       setLanguageState(code);
       setExplicit({ mode: Boolean(savedMode), language: Boolean(savedLanguage) });
@@ -66,11 +70,16 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   };
 
   const cycleStyle = useCallback(() => {
-    setStyle((current) => {
+    setStyleState((current) => {
       const next = nextThemeStyle(current) as StyleId;
       prefs.set(KEYS.style, next);
       return next;
     });
+  }, []);
+
+  const setStyle = useCallback((next: StyleId) => {
+    setStyleState(normalizeThemeStyle(next) as StyleId);
+    prefs.set(KEYS.style, next);
   }, []);
 
   const setModeChoice = useCallback((choice: ModeChoice) => {
@@ -108,13 +117,15 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       modeChoice,
       mode,
       language,
+      locale,
       palette: paletteOf(style, mode),
       cycleStyle,
+      setStyle,
       setModeChoice,
       setLanguage,
       adoptAccount,
     }),
-    [ready, style, modeChoice, mode, language, cycleStyle, setModeChoice, setLanguage, adoptAccount],
+    [ready, style, modeChoice, mode, language, locale, cycleStyle, setStyle, setModeChoice, setLanguage, adoptAccount],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

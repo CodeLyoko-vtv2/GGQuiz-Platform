@@ -6,9 +6,7 @@
     "allowJs": true,
     "checkJs": false,
     "paths": {
-      "@/*": ["./src/*"],
-      "@shared/*": ["../shared/*"],
-      "@web/*": ["../ggquiz-web/src/*"]
+      "@/*": ["./src/*"]
     }
   },
   "include": ["src/**/*.ts", "src/**/*.tsx", "scripts/**/*.ts", ".expo/types/**/*.ts", "expo-env.d.ts", "types/**/*.d.ts"]
