@@ -1,0 +1,6 @@
+{
+  "name": "ggquiz-shared",
+  "private": true,
+  "type": "module",
+  "description": "Luật nghiệp vụ thuần (không I/O, không import ngoài) dùng chung cho backend, web, admin và mobile."
+}

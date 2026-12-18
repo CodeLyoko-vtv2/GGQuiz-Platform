@@ -2,10 +2,7 @@
 // Web có danh sách lựa chọn riêng (ggquiz-web/src/domain/examMeta.js); máy chủ nhận cả giá trị tự nhập ("Khác").
 
 // Khối / lớp nhận cả nội dung tự nhập ("TOEIC", "Đại học"...); chuỗi rỗng = "Tự chọn"
-const GRADE_MAX_LENGTH = 50;
-const SUBJECT_MAX_LENGTH = 60;
-const MIN_DURATION = 5;
-const MAX_DURATION = 300;
+const { GRADE_MAX_LENGTH, SUBJECT_MAX_LENGTH, MIN_DURATION, MAX_DURATION } = require("../../shared/rules/examMeta.js");
 
 const collapse = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
 

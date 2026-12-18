@@ -11,11 +11,10 @@ export const OTHER = "Khác";
 // "Tự chọn": không gắn khối / lớp (lưu chuỗi rỗng); với Tạo tự động là để Siêu thú hộ mệnh tự chọn
 export const ANY = "";
 
-// Máy chủ cũng giới hạn đúng các độ dài / khoảng này (ggquiz-backend/domain/examMeta.js)
-export const GRADE_MAX_LENGTH = 50;
-export const SUBJECT_MAX_LENGTH = 60;
-export const MIN_DURATION = 5;
-export const MAX_DURATION = 300;
+// Máy chủ cũng giới hạn đúng các độ dài / khoảng này: cùng một bản ở shared/rules/examMeta.js
+import { GRADE_MAX_LENGTH, SUBJECT_MAX_LENGTH, MIN_DURATION, MAX_DURATION } from "../../../shared/rules/examMeta.js";
+
+export { GRADE_MAX_LENGTH, SUBJECT_MAX_LENGTH, MIN_DURATION, MAX_DURATION };
 export const MIN_QUESTION_COUNT = 1;
 // Siêu thú hộ mệnh soạn mới tối đa 100 câu một lượt (MAX_QUESTIONS, ggquiz-backend/domain/examDraft.js)
 export const MAX_QUESTION_COUNT = 100;

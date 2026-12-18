@@ -2,15 +2,13 @@
 // nhãn hiển thị nằm ở web (domain/support.js) và admin, đổi mã thì sửa cả ba nơi.
 const { HttpError } = require("../services/httpError");
 
-const REPORT_REASONS = ["offensive_identity", "bad_content", "harassment", "cheating_spam", "other"];
-const FEEDBACK_CATEGORIES = ["bug", "feature", "idea"];
-const SUPPORT_STATUSES = ["pending", "resolved", "dismissed"];
+const {
+  REPORT_REASONS, FEEDBACK_CATEGORIES, SUPPORT_STATUSES, MAX_EVIDENCE, MAX_EVIDENCE_MB,
+} = require("../../shared/rules/support.js");
 
 const MAX_TEXT = 2000;
 const MIN_FEEDBACK = 8;
 const MIN_REPORT_DETAIL = 8;
-const MAX_EVIDENCE = 4;
-const MAX_EVIDENCE_MB = 5;
 /** Số lần gửi tối đa của một tài khoản trong một giờ, cho mỗi loại: ảnh chiếm đĩa nên không để gửi vô hạn. */
 const HOURLY_LIMIT = 10;
 

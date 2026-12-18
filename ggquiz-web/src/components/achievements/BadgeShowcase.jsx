@@ -34,7 +34,7 @@ function BadgeShowcase({ username }) {
     };
   }, [username]);
 
-  if (data?.user.username !== username) return null;
+  if (data?.user?.username !== username) return null;
   const shown = pick(data.unlocked, data.featured);
 
   return (

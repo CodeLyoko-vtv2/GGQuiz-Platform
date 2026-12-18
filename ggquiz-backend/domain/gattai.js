@@ -1,8 +1,8 @@
 // Gattai: hợp thể đúng 5 Siêu thú hộ mệnh vào 5 vị trí của một siêu robot, rồi tách rời được.
-// Hàm thuần túy (kiểm thử: test/gattai.test.js). Web lặp lại phần hiển thị ở ggquiz-web/src/domain/gattai.js.
+// Hàm thuần túy (kiểm thử: test/gattai.test.js). Vị trí, giá, hệ số cộng hưởng và cách đặt tên nằm ở
+// shared/rules/gattai.js; web thêm phần lắp ráp hiển thị ở ggquiz-web/src/domain/gattai.js.
+const { GATTAI_SLOTS, GATTAI_PRICE, RESONANCE, gattaiName } = require("../../shared/rules/gattai.js");
 
-/** Thứ tự vị trí cũng là thứ tự ghép tên. */
-const GATTAI_SLOTS = ["head", "rightArm", "leftArm", "rightLeg", "leftLeg"];
 const SLOT_TITLES = {
   head: "Đầu",
   rightArm: "Tay phải",
@@ -11,14 +11,6 @@ const SLOT_TITLES = {
   leftLeg: "Chân trái",
 };
 
-const GATTAI_PRICE = 1600;
-const NAME_PREFIX = "Hợp Thể:";
-
-/**
- * Cộng hưởng Gattai: thưởng học tập nhiều hơn (XP, GGCoin), hồi năng lượng trò chuyện nhanh hơn
- * và thêm dung lượng trên tổng của 5 thành phần.
- */
-const RESONANCE = { xp: 1.2, coin: 1.5, regen: 2, capacity: 1.3 };
 
 /**
  * Đọc yêu cầu hợp thể. Nhận { head, rightArm, ... } hoặc mảng 5 id theo thứ tự vị trí.
@@ -42,26 +34,6 @@ function readSlots(raw) {
     return { error: "Mỗi Siêu thú chỉ lắp được vào một vị trí" };
   }
   return { slots };
-}
-
-const words = (name) => String(name || "").trim().split(/\s+/).filter(Boolean);
-const keyOf = (word) => word.normalize("NFC").toLocaleLowerCase("vi");
-
-/**
- * Tên chiến thần hợp thể: từ đầu tiên trong tên của từng thành phần, theo thứ tự vị trí.
- * Hai tên cùng từ đầu ("Huyết Dơi Hầu Cận", "Huyết Dơi Bá Tước") thì tên sau lấy từ kế tiếp chưa dùng,
- * nên không lặp chữ: "Hợp Thể: Huyết Dơi ...". Tên hết từ mới thì bỏ qua.
- */
-function gattaiName(names) {
-  const used = new Set();
-  const picked = [];
-  for (const name of names) {
-    const word = words(name).find((item) => !used.has(keyOf(item)));
-    if (!word) continue;
-    used.add(keyOf(word));
-    picked.push(word);
-  }
-  return `${NAME_PREFIX} ${picked.join(" ")}`.trim();
 }
 
 /** Loài theo thứ tự vị trí, để dựng tên và hình (khe nào thiếu thì bỏ). */

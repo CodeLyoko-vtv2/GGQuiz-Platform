@@ -1,6 +1,7 @@
-// Backend, web và admin là ba dự án npm độc lập nên mỗi nơi giữ một bản luật (XP, hạng, Siêu thú, mã báo cáo...).
-// CLAUDE.md dặn "đổi cả hai nơi"; kiểm thử này biến lời dặn đó thành lỗi đỏ khi hai bản lệch nhau.
-// Chỉ so phần LUẬT (số, mã, thứ tự); phần hiển thị riêng của web (tranh, hiệu ứng, nhãn) cố ý khác.
+// Luật dùng chung (hạng, XP, Siêu thú, mã báo cáo, chấm điểm, phòng thi...) nằm MỘT nơi: shared/rules/*.js.
+// Backend nạp thẳng từ đó; web thêm lớp hiển thị (tên đã dịch, khung ảnh, nhãn) lên trên; admin còn nhãn riêng.
+// Kiểm thử này bảo đảm các lớp hiển thị không lệch khỏi luật gốc (id, mã, mốc, số XP), và backend / web / admin
+// vẫn nối đúng vào shared. Phần hiển thị riêng của web (tranh, hiệu ứng) cố ý không so.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { register } = require("node:module");
@@ -156,4 +157,25 @@ test("phòng thi trực tiếp: điều kiện chặn bắt đầu / kết thúc
     }
   }
   for (const state of states) assert.deepEqual(web.liveExamBlocks(state), b.liveExamBlocks(state), JSON.stringify(state));
+});
+
+test("shared/: backend nạp đúng luật gốc, không còn bản chép riêng", async () => {
+  const load = (name) => import(pathToFileURL(path.join(ROOT, "shared", "rules", `${name}.js`)).href);
+  assert.equal(backend("ranks").RANKS, (await load("ranks")).RANK_TIERS);
+  assert.equal(backend("agents").AGENTS_CATALOG, (await load("agents")).AGENT_TIERS);
+  assert.equal(backend("rewards").REWARDS, (await load("rewards")).REWARDS);
+  assert.equal(backend("support").REPORT_REASONS, (await load("support")).REPORT_REASONS);
+  assert.equal(backend("gattai").GATTAI_SLOTS, (await load("gattai")).GATTAI_SLOTS);
+  assert.equal(backend("liveExamGuards").liveExamBlocks, (await load("liveExamGuards")).liveExamBlocks);
+  assert.equal(backend("examScoringEngine").scoreExam, (await load("examScoringEngine")).scoreExam);
+});
+
+test("shared/: không import gì ngoài shared (để mobile và Node dùng thẳng được)", async () => {
+  const fs = require("node:fs");
+  const dir = path.join(ROOT, "shared", "rules");
+  for (const file of fs.readdirSync(dir)) {
+    const source = fs.readFileSync(path.join(dir, file), "utf8");
+    const imports = [...source.matchAll(/^\s*(?:import|export)\s[^;]*?from\s+["']([^"']+)["']/gm)].map((match) => match[1]);
+    assert.deepEqual(imports.filter((spec) => !spec.startsWith("./")), [], `${file} import ngoài shared`);
+  }
 });

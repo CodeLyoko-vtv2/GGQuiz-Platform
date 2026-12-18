@@ -3,17 +3,21 @@
 // `fx` là kiểu hào quang trên bệ đá (styles/agents.css).
 import { msg } from "../i18n";
 import { rankIndex } from "./ranks";
+import { AGENT_TIERS } from "../../../shared/rules/agents.js";
 
-export const AGENTS_CATALOG = [
-  { id: "jett", name: "Jett", tier: "IRON", fx: "wind", element: msg("Lốc gió") },
-  { id: "phoenix", name: "Phoenix", tier: "BRONZE", fx: "fire", element: msg("Ngọn lửa") },
-  { id: "sage", name: "Sage", tier: "SILVER", fx: "crystal", element: msg("Băng ngọc") },
-  { id: "cypher", name: "Cypher", tier: "GOLD", fx: "scan", element: msg("Lưới quét") },
-  { id: "reyna", name: "Reyna", tier: "PLATINUM", fx: "soul", element: msg("Linh hồn") },
-  { id: "killjoy", name: "Killjoy", tier: "EMERALD", fx: "tech", element: msg("Tia điện") },
-  { id: "raze", name: "Raze", tier: "DIAMOND", fx: "blast", element: msg("Thuốc nổ") },
-  { id: "omen", name: "Omen", tier: "MASTER", fx: "shadow", element: msg("Sương bóng tối") },
-];
+// id, tên và hạng mở khóa lấy từ shared/rules/agents.js; ở đây thêm kiểu hào quang và nguyên tố (có dịch).
+const LOOKS = {
+  jett: { fx: "wind", element: msg("Lốc gió") },
+  phoenix: { fx: "fire", element: msg("Ngọn lửa") },
+  sage: { fx: "crystal", element: msg("Băng ngọc") },
+  cypher: { fx: "scan", element: msg("Lưới quét") },
+  reyna: { fx: "soul", element: msg("Linh hồn") },
+  killjoy: { fx: "tech", element: msg("Tia điện") },
+  raze: { fx: "blast", element: msg("Thuốc nổ") },
+  omen: { fx: "shadow", element: msg("Sương bóng tối") },
+};
+
+export const AGENTS_CATALOG = AGENT_TIERS.map((agent) => ({ ...agent, ...LOOKS[agent.id] }));
 
 export const findAgent = (id) => AGENTS_CATALOG.find((agent) => agent.id === id) || AGENTS_CATALOG[0];
 export const isAgentUnlocked = (agent, rankTier) => rankIndex(rankTier) >= rankIndex(agent.tier);
