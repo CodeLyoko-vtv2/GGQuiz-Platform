@@ -35,6 +35,7 @@ import BreadStage from "./translate/BreadStage";
 import BreadSlice from "./translate/BreadSlice";
 import { msg, t } from "../i18n";
 import ThematicLoader from "./common/ThematicLoader";
+import { isSupportedImage, normalizeTranslateSuggestions, toWebUrl, googleTranslatePageUrl } from "../domain/translateInput";
 
 const TABS = [
   { id: "text", get label() { return t("Văn bản"); }, icon: Type },
@@ -49,64 +50,11 @@ const CONTENT_TIMEOUT = 180000;
 const NEED_TARGET = msg("Hãy chọn ngôn ngữ đích ở thanh phía trên.");
 
 const IMAGE_ACCEPT = "image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp";
-const IMAGE_TYPES = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp"]);
 
-// Kéo thả và dán không đi qua `accept` nên phải kiểm tra lại ở đây
-function isSupportedImage(file) {
-  const type = String(file?.type || "").toLowerCase();
-  return type ? IMAGE_TYPES.has(type) : /\.(jpe?g|png|webp)$/i.test(file?.name || "");
-}
 // Ảnh được thu nhỏ trước khi gửi nên chỉ chặn tệp quá khổ
 const IMAGE_MAX_BYTES = 20 * 1024 * 1024;
 const DOC_ACCEPT =
   ".docx,.pdf,.pptx,.xlsx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain";
-
-function normalizeTranslateSuggestions(payload) {
-  const list = Array.isArray(payload)
-    ? payload
-    : Array.isArray(payload?.suggestions)
-      ? payload.suggestions
-      : [];
-  return list
-    .map((item) => {
-      if (typeof item === "string") {
-        return { text: item.trim(), translation: "" };
-      }
-      const text = String(item?.text || item?.word || "").trim();
-      const translation = String(item?.translation || item?.meaning || "").trim();
-      return text ? { text, translation } : null;
-    })
-    .filter(Boolean)
-    .slice(0, 6);
-}
-
-/** Địa chỉ web hợp lệ (tự thêm https:// khi chỉ gõ tên miền), nếu không thì chuỗi rỗng. */
-function toWebUrl(value) {
-  const raw = String(value || "").trim();
-  if (!raw || /\s/.test(raw)) return "";
-  try {
-    const url = new URL(/^[a-z][a-z\d+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`);
-    return /^https?:$/.test(url.protocol) && url.hostname.includes(".") && !url.username
-      ? url.href
-      : "";
-  } catch {
-    return "";
-  }
-}
-
-// Google Dịch dùng mã khác ở vài ngôn ngữ
-const GOOGLE_LANG_CODES = { zh: "zh-CN", he: "iw" };
-
-/** Đường dẫn mở `url` đã được Google Dịch dịch theo cặp ngôn ngữ đang chọn. */
-function googleTranslatePageUrl(url, sourceLang, targetLang) {
-  const params = new URLSearchParams({
-    sl: GOOGLE_LANG_CODES[sourceLang] || sourceLang,
-    tl: GOOGLE_LANG_CODES[targetLang] || targetLang,
-    hl: "vi",
-    u: url,
-  });
-  return `https://translate.google.com/translate?${params}`;
-}
 
 function warnIncomplete(data) {
   if (data.truncated) {

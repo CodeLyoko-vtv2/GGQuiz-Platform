@@ -29,6 +29,8 @@ import useFormDraft from "../hooks/useFormDraft";
 import useSetLanguages from "../hooks/useSetLanguages";
 import { msg, t } from "../i18n";
 import ThematicLoader from "../components/common/ThematicLoader";
+import { withDefinition, hasCardContent } from "../domain/cardEditing";
+import { normalizeSuggestions } from "../domain/suggestionPayload";
 
 const OLD_SERVER_MESSAGE = msg("Máy chủ đang chạy bản cũ nên chưa lưu được nhiều định nghĩa. Hãy khởi động lại backend rồi lưu lại.");
 const OLD_SERVER_IMAGE_MESSAGE = msg("Máy chủ đang chạy bản cũ nên chưa lưu được ảnh của định nghĩa 2–4. Hãy cập nhật cơ sở dữ liệu, khởi động lại backend rồi lưu lại.");
@@ -45,19 +47,6 @@ function createEmptyCard(entering = false) {
     entering,
   };
 }
-
-const withDefinition = (definitions, column, value) =>
-  Array.from({ length: Math.max(definitions.length, column + 1) }, (_, i) =>
-    i === column ? value : definitions[i] || ""
-  );
-
-const hasCardContent = (card) =>
-  Boolean(
-    card.term.trim() ||
-      card.definitions.some((value) => value.trim()) ||
-      card.definitionImages.some(Boolean) ||
-      card.termImage
-  );
 
 function initialLanguages(studySet) {
   if (studySet) {
@@ -101,42 +90,6 @@ function highlightMatch(text, query) {
       {value.slice(index + q.length)}
     </>
   );
-}
-
-function normalizeSuggestions(payload) {
-  if (payload == null) return [];
-  const raw = Array.isArray(payload)
-    ? payload
-    : Array.isArray(payload.suggestions)
-      ? payload.suggestions
-      : Array.isArray(payload.data)
-        ? payload.data
-        : typeof payload === "string"
-          ? (() => {
-              try {
-                const parsed = JSON.parse(payload);
-                return Array.isArray(parsed) ? parsed : [];
-              } catch {
-                return payload
-                  .split(/\r?\n|,/)
-                  .map((line) => line.trim())
-                  .filter(Boolean);
-              }
-            })()
-          : [];
-
-  return raw
-    .map((item) => {
-      if (typeof item === "string") return item.trim();
-      if (item && typeof item === "object") {
-        return String(
-          item.text || item.word || item.suggestion || item.definition || item.meaning || ""
-        ).trim();
-      }
-      return String(item || "").trim();
-    })
-    .filter(Boolean)
-    .slice(0, 3);
 }
 
 function SuggestionList({
