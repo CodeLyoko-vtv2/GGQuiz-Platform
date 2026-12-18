@@ -43,7 +43,7 @@ npm start
 npx tsc --noEmit
 ```
 
-`ggquiz-backend` and `ggquiz-web` have `npm test` (`node:test`, files in `test/`), which covers only pure modules (`domain/`, payment signing). Web tests import files directly in Node, so a tested web module must not import `../i18n` or other extensionless paths (that is why `domain/companionLook.js` and `domain/passwordStrength.js` are separate). Admin and mobile have no tests. Verify UI changes with lint, build and by running the app.
+`ggquiz-backend` and `ggquiz-web` have `npm test` (`node:test`, files in `test/`), which covers only pure modules (`domain/`, payment signing). Web tests import files directly in Node, so a tested web module must not import `../i18n` or other extensionless paths (that is why `domain/companionLook.js` and `domain/passwordStrength.js` are separate). `ggquiz-backend/test/domain.sync.test.js` fails when a rule copied between backend, web and admin (ranks, XP table, agents, companions, report codes, exam scoring, live room guards) drifts apart; when you change one copy, that test tells you if the other was missed (web modules load through `test/helpers/webModuleHook.mjs`, which stubs `../i18n`). Shared pure helpers that games run in Node live once in web `domain/` (`domain/shuffle.js`). Admin and mobile have no tests. Verify UI changes with lint, build and by running the app.
 
 ## Configuration
 
