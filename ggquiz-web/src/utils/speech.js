@@ -2,7 +2,7 @@ import { speechLocale } from "../data/languages";
 import { t } from "../i18n";
 import { duckBgm } from "./bgm";
 
-const API_BASE = "http://localhost:5000/api";
+const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 // Google TTS chỉ nhận đoạn ngắn nên văn bản dài được đọc nối tiếp từng đoạn
 const SPEECH_CHUNK_CHARS = 200;
 

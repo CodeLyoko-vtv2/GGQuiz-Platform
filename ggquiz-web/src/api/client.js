@@ -2,8 +2,10 @@ import axios from "axios";
 import { activeTimeZone } from "../utils/timeZonePreference";
 import { t } from "../i18n";
 
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+
 const api = axios.create({
-  baseURL: "http://localhost:5000/api",
+  baseURL: API_URL,
   headers: {
     "Content-Type": "application/json",
   },
@@ -131,9 +133,7 @@ export function getStoredUser() {
   }
 }
 
-export const API_ORIGIN = (
-  import.meta.env.VITE_API_URL || "http://localhost:5000/api"
-).replace(/\/api\/?$/, "");
+export const API_ORIGIN = API_URL.replace(/\/api\/?$/, "");
 
 export function mediaUrl(path) {
   if (!path) return "";
