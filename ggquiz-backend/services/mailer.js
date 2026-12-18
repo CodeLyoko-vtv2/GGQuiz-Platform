@@ -13,7 +13,10 @@ function isMailConfigured() {
   return Boolean(process.env.SMTP_HOST || (process.env.SMTP_EMAIL && process.env.SMTP_PASSWORD));
 }
 
-function createTransport() {
+// Số kết nối SMTP mở cùng lúc khi gửi thư cho nhiều người
+const MAIL_CONNECTIONS = 3;
+
+function createTransport(options = {}) {
   const auth = process.env.SMTP_PASSWORD
     ? { user: process.env.SMTP_EMAIL, pass: process.env.SMTP_PASSWORD }
     : undefined;
@@ -26,13 +29,14 @@ function createTransport() {
       secure: port === 465,
       auth,
       ...timeouts,
+      ...options,
     });
   }
-  return nodemailer.createTransport({ service: "gmail", auth, ...timeouts });
+  return nodemailer.createTransport({ service: "gmail", auth, ...timeouts, ...options });
 }
 
-async function send({ to, subject, text, body }) {
-  await createTransport().sendMail({
+async function send({ to, subject, text, body }, transport = createTransport()) {
+  await transport.sendMail({
     from: `"GGQuiz" <${process.env.SMTP_EMAIL || "no-reply@ggquiz.local"}>`,
     to,
     subject,
@@ -41,14 +45,21 @@ async function send({ to, subject, text, body }) {
   });
 }
 
-function sendVerificationEmail(to, name, verifyUrl) {
+/** Thư xác nhận đăng ký: mã OTP 6 số (nhập ở trang Xác nhận email) và liên kết dự phòng, cùng hạn 24 giờ. */
+function sendVerificationEmail(to, name, verifyUrl, code) {
   return send({
     to,
-    subject: "Xác nhận email tài khoản GGQuiz",
-    text: `Xin chào ${name}, mở liên kết sau để kích hoạt tài khoản GGQuiz (có hiệu lực 24 giờ): ${verifyUrl}`,
+    subject: code ? `${code} là mã xác nhận tài khoản GGQuiz` : "Xác nhận email tài khoản GGQuiz",
+    text: [
+      `Xin chào ${name},`,
+      code ? `Mã xác nhận tài khoản GGQuiz của bạn là ${code} (có hiệu lực 24 giờ).` : "",
+      `Hoặc mở liên kết sau để kích hoạt tài khoản: ${verifyUrl}`,
+    ].filter(Boolean).join("\n"),
     body: `
       <h1 style="color: #8e97fd; margin: 0 0 12px;">Chào mừng đến với GGQuiz!</h1>
-      <p style="color: #cbd5e1; line-height: 1.6;">Xin chào <strong>${escapeHtml(name)}</strong>, hãy xác nhận email để kích hoạt tài khoản. Liên kết có hiệu lực 24 giờ.</p>
+      <p style="color: #cbd5e1; line-height: 1.6;">Xin chào <strong>${escapeHtml(name)}</strong>, nhập mã sau vào trang Xác nhận email để kích hoạt tài khoản. Mã có hiệu lực 24 giờ.</p>
+      ${code ? `<p style="text-align: center; font-size: 32px; font-weight: bold; letter-spacing: 8px; margin: 24px 0;">${escapeHtml(code)}</p>` : ""}
+      <p style="color: #cbd5e1; line-height: 1.6;">Hoặc bấm nút bên dưới:</p>
       <p style="text-align: center; margin: 28px 0;">
         <a href="${escapeHtml(verifyUrl)}" style="display: inline-block; background: #8e97fd; color: #121216; text-decoration: none; padding: 14px 28px; font-weight: bold;">Xác nhận email</a>
       </p>
@@ -71,12 +82,11 @@ function sendResetCode(to, name, code, minutes) {
 }
 
 // Mọi giá trị do người dùng nhập (tên, tiêu đề, mô tả) đều được escape trước khi đưa vào HTML
-function sendShareEmail(to, { senderName, kind, title, description, meta, url, isPrivate }) {
+function shareMessage({ senderName, kind, title, description, meta, url, isPrivate }) {
   const privateNote = isPrivate
     ? "Nội dung này đang ở chế độ Riêng tư nên bạn có thể chưa mở được cho tới khi người gửi chuyển sang chia sẻ."
     : "";
-  return send({
-    to,
+  return {
     subject: `${senderName} đã chia sẻ ${kind} "${title}" trên GGQuiz`,
     text: [
       `${senderName} đã chia sẻ ${kind} với bạn trên GGQuiz.`,
@@ -103,7 +113,21 @@ function sendShareEmail(to, { senderName, kind, title, description, meta, url, i
       </p>
       <p style="color: #94a3b8; font-size: 13px; word-break: break-all;">Nếu nút không hoạt động, mở liên kết sau:<br/>${escapeHtml(url)}</p>
       <p style="color: #64748b; font-size: 12px;">Bạn nhận được thư này vì có người nhập địa chỉ của bạn để chia sẻ. Nếu không quen người gửi, hãy bỏ qua.</p>`,
-  });
+  };
 }
 
-module.exports = { isMailConfigured, sendVerificationEmail, sendResetCode, sendShareEmail };
+/**
+ * Gửi cùng một thư chia sẻ cho từng người (không lộ địa chỉ của nhau), qua vài kết nối dùng lại.
+ * Trả về kết quả kiểu Promise.allSettled theo đúng thứ tự người nhận.
+ */
+async function sendShareEmails(recipients, content) {
+  const transport = createTransport({ pool: true, maxConnections: MAIL_CONNECTIONS });
+  const message = shareMessage(content);
+  try {
+    return await Promise.allSettled(recipients.map((to) => send({ to, ...message }, transport)));
+  } finally {
+    transport.close();
+  }
+}
+
+module.exports = { isMailConfigured, sendVerificationEmail, sendResetCode, sendShareEmails };

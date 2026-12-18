@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
+import { t } from "../i18n";
 
 function readUsed(storageKey) {
   if (!storageKey) return [];
@@ -28,7 +29,7 @@ function useSpeakingAttempts(storageKey = null) {
     try {
       localStorage.setItem(storageKey, JSON.stringify([...usedRef.current]));
     } catch {
-      toast.error("Trình duyệt không cho lưu trạng thái thu âm. Đừng tải lại trang khi đang thi.", {
+      toast.error(t("Trình duyệt không cho lưu trạng thái thu âm. Đừng tải lại trang khi đang thi."), {
         id: "speaking-storage",
       });
     }

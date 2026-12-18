@@ -2,10 +2,11 @@ import { useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { practiceErrorMessage, submitPractice } from "../api/examApi";
 import { scoreExam } from "../domain/examScoringEngine";
+import { t } from "../i18n";
 
 /**
  * Chấm một bài thi thử: trình duyệt chấm ngay phần có đáp án, rồi máy chủ ghi nhận lượt thi
- * và cho Trợ thủ chấm phần tự luận.
+ * và cho Siêu thú hộ mệnh chấm phần tự luận.
  *
  * `grade`: { result, comments, overallComment, error, fromServer }
  */
@@ -32,7 +33,7 @@ export default function usePracticeGrading(examId) {
       const message = practiceErrorMessage(error);
       // Không có câu tự luận thì điểm trên máy đã đủ, chỉ báo là chưa ghi được lượt thi
       if (local.pendingCount) setGrade((current) => ({ ...current, error: message }));
-      else toast.error(`Chưa ghi nhận được lượt thi: ${message}`, { id: "practice-record" });
+      else toast.error(t("Chưa ghi nhận được lượt thi: {message}", { message }), { id: "practice-record" });
     } finally {
       setGrading(false);
     }

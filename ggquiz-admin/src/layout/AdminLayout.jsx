@@ -1,47 +1,68 @@
-import { useMemo } from "react";
-import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Avatar, Breadcrumb, Dropdown, Layout, Menu } from "antd";
+import { useEffect, useMemo, useState } from "react";
+import { Link, Outlet, useLocation } from "react-router-dom";
+import { Breadcrumb, Layout, Menu } from "antd";
 import {
   AlertOutlined,
   BookOutlined,
-  CrownOutlined,
   DashboardOutlined,
-  LogoutOutlined,
+  HistoryOutlined,
+  SafetyCertificateOutlined,
   TeamOutlined,
   UserOutlined,
+  WalletOutlined,
 } from "@ant-design/icons";
 import { useAuth } from "../auth/AuthContext";
-import UserIdentityBadge from "../components/UserIdentityBadge";
+import GGQuizLogo from "../components/brand/GGQuizLogo";
+import QuickControls from "../components/QuickControls";
+import AccountMenu from "../components/AccountMenu";
+import AdminGuide from "../components/AdminGuide";
 
 const { Header, Sider, Content } = Layout;
 
+// adminOnly: khớp các route chỉ dành cho ADMIN ở backend (routes/adminRoutes.js)
 const ITEMS = [
   { key: "/", icon: <DashboardOutlined />, label: "Tổng quan" },
-  { key: "/curriculum", icon: <BookOutlined />, label: "Giáo trình" },
-  { key: "/users", icon: <TeamOutlined />, label: "Người dùng" },
-  { key: "/upgrades", icon: <CrownOutlined />, label: "Quản lý Nâng cấp" },
-  { key: "/reports", icon: <AlertOutlined />, label: "Báo cáo" },
+  { key: "/curriculum", icon: <BookOutlined />, label: "Hầm ngục cổ ngữ & Sách" },
+  { key: "/users", icon: <TeamOutlined />, label: "Người dùng", adminOnly: true },
+  { key: "/admins", icon: <SafetyCertificateOutlined />, label: "Quản trị viên", adminOnly: true },
+  { key: "/top-ups", icon: <WalletOutlined />, label: "Nạp GGCoin", adminOnly: true },
+  { key: "/reports", icon: <AlertOutlined />, label: "Báo cáo", adminOnly: true },
+  { key: "/activity", icon: <HistoryOutlined />, label: "Nhật ký hoạt động" },
 ];
 
+// Trang không nằm trên thanh bên nhưng vẫn cần tiêu đề
+const EXTRA_TITLES = { "/profile": "Hồ sơ của tôi" };
 const TITLES = {
   "/": "Tổng quan",
-  "/curriculum": "Quản lý giáo trình",
+  "/curriculum": "Hầm ngục cổ ngữ & Sách",
   "/users": "Quản lý người dùng",
-  "/upgrades": "Quản lý Nâng cấp",
-  "/reports": "Báo cáo & vi phạm",
+  "/admins": "Quản trị viên",
+  "/top-ups": "Nạp GGCoin",
+  "/reports": "Báo cáo & phản hồi",
+  "/activity": "Nhật ký hoạt động",
+  ...EXTRA_TITLES,
 };
 
+const sectionOf = (pathname) =>
+  Object.keys(TITLES)
+    .sort((a, b) => b.length - a.length)
+    .find((key) => (key === "/" ? pathname === "/" : pathname.startsWith(key))) || "/";
+
 export default function AdminLayout() {
-  const { user, logout, isAdmin } = useAuth();
+  const { isAdmin } = useAuth();
+  // Thanh bên thu gọn (màn hình hẹp) chỉ còn chỗ cho biểu trưng
+  const [collapsed, setCollapsed] = useState(false);
   const location = useLocation();
-  const navigate = useNavigate();
-  const selected = ITEMS.find((item) =>
-    item.key === "/" ? location.pathname === "/" : location.pathname.startsWith(item.key)
-  )?.key || "/";
+  const section = sectionOf(location.pathname);
+  const title = TITLES[section] || "Trang";
+
+  useEffect(() => {
+    document.title = `${title} · GGQuiz Admin`;
+  }, [title]);
 
   const menuItems = useMemo(
     () =>
-      ITEMS.filter((item) => isAdmin || !["/users", "/upgrades", "/reports"].includes(item.key)).map((item) => ({
+      ITEMS.filter((item) => isAdmin || !item.adminOnly).map(({ adminOnly: _adminOnly, ...item }) => ({
         ...item,
         label: <Link to={item.key}>{item.label}</Link>,
       })),
@@ -50,15 +71,18 @@ export default function AdminLayout() {
 
   return (
     <Layout className="admin-layout">
-      <Sider className="admin-sider" width={236} breakpoint="sm" collapsedWidth={72}>
-        <div className="admin-logo">
-          <img src="/logo-icon.png" alt="" />
-          GGQuiz <span>Admin</span>
-        </div>
+      <Sider className="admin-sider" width={244} breakpoint="sm" collapsedWidth={72} onCollapse={setCollapsed}>
+        <Link to="/" className="admin-logo" aria-label="GGQuiz Admin - Tổng quan">
+          <GGQuizLogo size={34} title="GGQuiz" />
+          {collapsed ? null : (
+            <span>
+              GGQuiz <em>Admin</em>
+            </span>
+          )}
+        </Link>
         <Menu
-          theme="dark"
           mode="inline"
-          selectedKeys={[selected]}
+          selectedKeys={[section]}
           items={menuItems}
           style={{ background: "transparent", borderInlineEnd: 0 }}
         />
@@ -67,36 +91,21 @@ export default function AdminLayout() {
         <Header className="admin-header">
           <Breadcrumb
             items={[
-              { title: "Quản trị" },
-              { title: TITLES[selected] || "Trang" },
+              { title: <Link to="/">Quản trị</Link> },
+              { title: EXTRA_TITLES[section] ? <><UserOutlined /> {title}</> : title },
             ]}
           />
-          <Dropdown
-            menu={{
-              items: [
-                {
-                  key: "logout",
-                  icon: <LogoutOutlined />,
-                  label: "Đăng xuất",
-                  onClick: () => {
-                    logout();
-                    navigate("/login");
-                  },
-                },
-              ],
-            }}
-          >
-            <div className="admin-user">
-              <Avatar src={user?.avatar || undefined} icon={<UserOutlined />} />
-              <div className="admin-user-meta">
-                <UserIdentityBadge user={user} fallback="Admin" />
-                <div className="admin-user-role">{user?.role}</div>
-              </div>
-            </div>
-          </Dropdown>
+          <div className="admin-header-actions">
+            <AdminGuide />
+            <QuickControls />
+            <AccountMenu />
+          </div>
         </Header>
         <Content className="admin-content">
-          <Outlet />
+          {/* Khóa theo đường dẫn để mỗi lần đổi trang chạy lại hiệu ứng hiện dần */}
+          <div key={location.pathname} className="admin-page">
+            <Outlet />
+          </div>
         </Content>
       </Layout>
     </Layout>

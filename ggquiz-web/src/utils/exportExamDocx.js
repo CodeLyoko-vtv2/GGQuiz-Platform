@@ -120,7 +120,7 @@ function buildHeader(exam) {
                 size: SIZE_TITLE,
                 alignment: AlignmentType.CENTER,
               }),
-              para((exam?.title || "Đề thi").toUpperCase(), {
+              para((exam?.title || "Bí kíp").toUpperCase(), {
                 bold: true,
                 size: SIZE_TITLE,
                 alignment: AlignmentType.CENTER,

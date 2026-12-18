@@ -1,26 +1,47 @@
-import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import { Lock } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import api, { getApiErrorMessage, getStoredUser } from "../../api/client";
-import GradeField from "../../components/exams/GradeField";
-import { joinGrade, splitGrade } from "../../utils/examGrades";
-import ExamPrivacyModal from "../../components/exams/ExamPrivacyModal";
-import { visibilityLabel } from "../../utils/examVisibility";
+import ExamEditorForm from "../../components/exams/editor/ExamEditorForm";
+import ConfirmDialog from "../../components/common/ConfirmDialog";
+import useExamEditor, { examToValues } from "../../hooks/useExamEditor";
+import { findTextMismatches, questionsToSections } from "../../domain/examSections";
+import { t } from "../../i18n";
+import ThematicLoader from "../../components/common/ThematicLoader";
 
+/** Câu soạn bằng chữ không đọc lại được y như cũ: nhắc người dùng kiểm tra trước khi lưu. */
+function MismatchNotice({ numbers }) {
+  if (!numbers.length) return null;
+  return (
+    <div className="mb-4 flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="status">
+      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+      <p>
+        {t("Hãy kiểm tra lại câu {numbers} trước khi lưu: nội dung có dòng trông giống đáp án hoặc lời giải nên có thể được đọc khác đi.", {
+          numbers: numbers.slice(0, 12).join(", ") + (numbers.length > 12 ? "…" : ""),
+        })}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * "Chỉnh sửa bí kíp": cùng form với "Tạo bí kíp" (ExamEditorForm), nạp sẵn toàn bộ bí kíp kể cả câu hỏi.
+ * Máy chủ giữ id các câu không đổi nên kết quả thi cũ vẫn trỏ đúng câu (domain/examQuestionSync.js).
+ */
 function EditExam() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const meId = getStoredUser()?.id;
+  const editor = useExamEditor();
+  const { reset } = editor;
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [durationMinutes, setDurationMinutes] = useState(45);
-  const [gradeOption, setGradeOption] = useState("Lớp 10");
-  const [customGrade, setCustomGrade] = useState("");
-  const [visibility, setVisibility] = useState(null);
-  const [privacyOpen, setPrivacyOpen] = useState(false);
+  const [mismatches, setMismatches] = useState([]);
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  // Giá trị lúc mở trang (JSON) để biết người dùng đã sửa gì chưa
+  const [initialSnapshot, setInitialSnapshot] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -32,18 +53,19 @@ function EditExam() {
         const exam = data.exam;
         if (!exam) throw new Error("missing");
         if (meId == null || Number(meId) !== Number(exam.userId)) {
-          toast.error("Chỉ người tạo đề mới được chỉnh sửa.");
+          toast.error(t("Chỉ người tạo bí kíp mới được chỉnh sửa."));
           navigate(`/exams/${id}`, { replace: true });
           return;
         }
         if (cancelled) return;
-        setTitle(exam.title || "");
-        setDescription(exam.description || "");
-        setDurationMinutes(exam.durationMinutes || 45);
-        const parsedGrade = splitGrade(exam.grade);
-        setGradeOption(parsedGrade.option);
-        setCustomGrade(parsedGrade.custom);
-        setVisibility(exam.visibility || null);
+        const questions = exam.questions || [];
+        const sections = questionsToSections(questions, {
+          fallbackTitle: (index) => t("Phần {number}", { number: index + 1 }),
+        });
+        const values = examToValues(exam, sections);
+        setInitialSnapshot(JSON.stringify(values));
+        reset(values);
+        setMismatches(findTextMismatches(questions, sections));
       } catch (err) {
         if (!cancelled) {
           toast.error(getApiErrorMessage(err));
@@ -58,41 +80,40 @@ function EditExam() {
     return () => {
       cancelled = true;
     };
-  }, [id, meId, navigate]);
+  }, [id, meId, navigate, reset]);
 
-  const handleSubmit = async (event) => {
-    event.preventDefault();
-    if (saving) return;
-    if (!title.trim()) {
-      toast.error("Vui lòng nhập tên đề thi.");
+  const dirty = useMemo(
+    () => !loading && JSON.stringify(editor.values) !== initialSnapshot,
+    [editor.values, loading, initialSnapshot]
+  );
+
+  // Mở từ trang chi tiết thì lùi về đúng trang đó (trang tự tải lại dữ liệu mới), không chồng thêm lịch sử
+  const fromDetail = Boolean(location.state?.fromDetail) && window.history.state?.idx > 0;
+  const leave = () => (fromDetail ? navigate(-1) : navigate(`/exams/${id}`, { replace: true }));
+
+  const handleBack = () => {
+    if (dirty) {
+      setLeaveOpen(true);
       return;
     }
-    if (!visibility) {
-      toast.error("Hãy chọn quyền riêng tư trước khi lưu.");
-      setPrivacyOpen(true);
-      return;
-    }
+    leave();
+  };
 
-    const grade = joinGrade(gradeOption, customGrade);
-    if (!grade) {
-      toast.error("Vui lòng nhập khối / lớp.");
-      return;
-    }
-
+  const handleSave = async (payload) => {
     setSaving(true);
     try {
-      await api.put(`/exams/${id}`, {
-        title: title.trim(),
-        description: description.trim(),
-        grade,
-        durationMinutes: Number(durationMinutes) || 45,
-        visibility,
-      });
-      toast.success("Đã cập nhật đề thi.");
-      navigate(`/exams/${id}`);
+      const { data } = await api.put(`/exams/${id}`, payload);
+      if (!data.questionsUpdated) {
+        // Máy chủ phiên bản cũ chỉ lưu thông tin chung và bỏ qua phần câu hỏi
+        toast.error(t("Đã lưu thông tin chung nhưng máy chủ chưa hỗ trợ sửa câu hỏi. Hãy cập nhật máy chủ rồi lưu lại."));
+        setSaving(false);
+        return;
+      }
+      toast.success(t("Đã cập nhật bí kíp."));
+      // Thay trang sửa bằng trang chi tiết: "Quay lại" ở trang chi tiết không vòng về form sửa
+      leave();
     } catch (err) {
       toast.error(getApiErrorMessage(err));
-    } finally {
       setSaving(false);
     }
   };
@@ -100,110 +121,40 @@ function EditExam() {
   if (loading) {
     return (
       <div className="bg-gray-50 px-8 py-12">
-        <p className="text-center text-sm text-gray-500">Đang tải đề thi...</p>
+        <ThematicLoader size="page" label={t("Đang tải bí kíp...")} />
       </div>
     );
   }
 
-  const shareUrl = `${window.location.origin}/exams/${id}`;
-
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-gg-bg px-4 py-8 text-gg-text sm:px-8">
-      <form onSubmit={handleSubmit} className="mx-auto max-w-3xl">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-extrabold text-gray-900">Chỉnh sửa đề thi</h1>
-            <p className="mt-1 text-sm text-gray-500">
-              Cập nhật thông tin chung và quyền riêng tư. Nội dung câu hỏi giữ nguyên.
-            </p>
-          </div>
-          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setPrivacyOpen(true)}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700 shadow-sm hover:bg-slate-50"
-            >
-              <Lock className="h-4 w-4" />
-              {visibility ? visibilityLabel(visibility) : "Quyền riêng tư"}
-            </button>
-            <button
-              type="submit"
-              disabled={saving || !visibility}
-              className="rounded-xl bg-purple-600 px-5 py-3 text-sm font-bold text-white shadow-md hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {saving ? "Đang lưu..." : "Lưu thay đổi"}
-            </button>
-          </div>
-        </div>
-
-        <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-          <label className="block">
-            <span className="mb-1.5 block text-sm font-semibold text-gray-700">
-              Tên đề thi
-            </span>
-            <input
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 outline-none focus:border-purple-500 focus:bg-white focus:ring-2 focus:ring-purple-200"
-              required
-            />
-          </label>
-          <label className="mt-4 block">
-            <span className="mb-1.5 block text-sm font-semibold text-gray-700">
-              Mô tả đề thi
-            </span>
-            <textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              rows={3}
-              className="w-full resize-y rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 outline-none focus:border-purple-500 focus:bg-white focus:ring-2 focus:ring-purple-200"
-            />
-          </label>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <label>
-              <span className="mb-1.5 block text-sm font-semibold text-gray-700">
-                Thời gian làm bài (phút)
-              </span>
-              <input
-                type="number"
-                min={5}
-                max={300}
-                value={durationMinutes}
-                onChange={(e) => setDurationMinutes(e.target.value)}
-                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 outline-none focus:border-purple-500 focus:bg-white focus:ring-2 focus:ring-purple-200"
-              />
-            </label>
-            <GradeField
-              option={gradeOption}
-              custom={customGrade}
-              onOptionChange={setGradeOption}
-              onCustomChange={setCustomGrade}
-            />
-          </div>
-        </section>
-
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-          <Link to={`/exams/${id}`} className="text-sm font-semibold text-slate-500 hover:text-slate-800">
-            Hủy
-          </Link>
-          <button
-            type="submit"
-            disabled={saving || !visibility}
-            className="rounded-xl bg-purple-600 px-8 py-3 text-sm font-bold text-white shadow-md hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {saving ? "Đang lưu..." : "Lưu thay đổi"}
-          </button>
-        </div>
-      </form>
-      <ExamPrivacyModal
-        open={privacyOpen}
-        value={visibility}
-        onClose={() => setPrivacyOpen(false)}
-        onConfirm={setVisibility}
-        shareUrl={shareUrl}
+    <>
+      <ExamEditorForm
+        editor={editor}
+        action="edit"
+        heading={t("Chỉnh sửa bí kíp")}
+        description={t("Sửa thông tin chung, phần thi, đề bài và từng câu hỏi. Câu không đổi vẫn giữ kết quả thi cũ.")}
+        submitLabel={t("Lưu bí kíp")}
+        busyLabel={t("Đang lưu...")}
+        busy={saving}
+        onSave={handleSave}
+        onBack={handleBack}
+        notice={<MismatchNotice numbers={mismatches} />}
+        shareUrl={`${window.location.origin}/exams/${id}`}
       />
-    </div>
+      <ConfirmDialog
+        open={leaveOpen}
+        tone="danger"
+        title={t("Bỏ các thay đổi chưa lưu?")}
+        message={t("Những gì bạn vừa sửa trong bí kíp này sẽ mất nếu rời trang bây giờ.")}
+        cancelLabel={t("Tiếp tục chỉnh sửa")}
+        confirmLabel={t("Bỏ thay đổi")}
+        onCancel={() => setLeaveOpen(false)}
+        onConfirm={() => {
+          setLeaveOpen(false);
+          leave();
+        }}
+      />
+    </>
   );
 }
 

@@ -11,7 +11,7 @@ const TAKEN_WHERE = { OR: [{ startedAt: { not: null } }, { status: "submitted" }
  * Đề bị quản trị ẩn: chỉ chủ đề và người đã thi thật đề đó.
  */
 async function assertCanOpenExam(exam, userId) {
-  if (!canView(exam, userId)) throw new HttpError(403, "Đề thi này ở chế độ riêng tư");
+  if (!canView(exam, userId)) throw new HttpError(403, "Bí kíp này ở chế độ riêng tư");
   if (!isHiddenFrom(exam, userId)) return;
 
   // Không có userId thì không truy vấn: Prisma bỏ qua điều kiện undefined
@@ -21,7 +21,7 @@ async function assertCanOpenExam(exam, userId) {
       where: { userId, session: { examId: exam.id }, ...TAKEN_WHERE },
       select: { id: true },
     }));
-  if (!taken) throw new HttpError(403, "Đề thi này đã bị quản trị viên ẩn");
+  if (!taken) throw new HttpError(403, "Bí kíp này đã bị quản trị viên ẩn");
 }
 
 module.exports = { TAKEN_WHERE, assertCanOpenExam };

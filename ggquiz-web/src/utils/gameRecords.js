@@ -1,5 +1,6 @@
 // Kỷ lục cá nhân của các trò chơi, lưu trên trình duyệt theo tài khoản và học phần.
 import { getStoredUser } from "../api/client";
+import { intlLocale } from "../i18n";
 
 const storageKey = () => `gg_game_records_${getStoredUser()?.id || "guest"}`;
 
@@ -44,7 +45,7 @@ export function saveRecord(setId, gameId, { score, accuracy, maxCombo, timeMs })
   };
 }
 
-export const formatScore = (value) => Number(value || 0).toLocaleString("vi-VN");
+export const formatScore = (value) => Number(value || 0).toLocaleString(intlLocale());
 
 /** 83456 → "01:23.45" */
 export function formatTime(ms) {

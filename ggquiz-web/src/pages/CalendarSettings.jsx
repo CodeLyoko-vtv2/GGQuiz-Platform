@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
-import { ArrowLeft, Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
+import BackButton from "../components/common/BackButton";
 import ColorPicker from "../components/planner/ColorPicker";
+import TimeZoneSettings from "../components/planner/TimeZoneSettings";
 import {
   CALENDAR_COLORS,
-  defaultCalendarName,
+  calendarName,
   loadPlannerState,
   updatePlannerState,
 } from "../utils/plannerStore";
+import { t } from "../i18n";
 
 function CalendarSettings() {
   const [state, setState] = useState(() => loadPlannerState());
@@ -39,7 +42,7 @@ function CalendarSettings() {
       return;
     }
     if (selected) {
-      setName(selected.name);
+      setName(calendarName(selected));
       setDescription(selected.description || "");
       setColor(selected.color);
     }
@@ -60,7 +63,7 @@ function CalendarSettings() {
 
   const handleSave = () => {
     if (!name.trim()) {
-      toast.error("Vui lòng nhập tên lịch.");
+      toast.error(t("Vui lòng nhập tên lịch."));
       return;
     }
     if (mode === "create") {
@@ -78,7 +81,7 @@ function CalendarSettings() {
           },
         ],
       }));
-      toast.success("Đã tạo lịch.");
+      toast.success(t("Đã tạo lịch."));
       setMode("edit");
       setSelectedId(id);
       return;
@@ -87,19 +90,25 @@ function CalendarSettings() {
       ...prev,
       calendars: prev.calendars.map((item) =>
         item.id === selectedId
-          ? { ...item, name: name.trim(), description: description.trim(), color }
+          ? {
+              ...item,
+              // Không đổi tên thì giữ tên đã lưu, để lịch có sẵn vẫn theo ngôn ngữ đang dùng
+              name: name.trim() === calendarName(item) ? item.name : name.trim(),
+              description: description.trim(),
+              color,
+            }
           : item
       ),
       events: prev.events.map((item) =>
         item.calendarId === selectedId ? { ...item, color } : item
       ),
     }));
-    toast.success("Đã lưu lịch.");
+    toast.success(t("Đã lưu lịch."));
   };
 
   const handleDelete = () => {
     if (!selected || selected.isDefault) return;
-    const ok = window.confirm("Xóa lịch này? Sự kiện thuộc lịch sẽ chuyển về lịch mặc định.");
+    const ok = window.confirm(t("Xóa lịch này? Sự kiện thuộc lịch sẽ chuyển về lịch mặc định."));
     if (!ok) return;
     const fallback =
       state.calendars.find((item) => item.isDefault)?.id || state.calendars[0]?.id;
@@ -110,7 +119,7 @@ function CalendarSettings() {
         item.calendarId === selected.id ? { ...item, calendarId: fallback } : item
       ),
     }));
-    toast.success("Đã xóa lịch.");
+    toast.success(t("Đã xóa lịch."));
     setSelectedId(fallback);
     setMode("edit");
   };
@@ -121,14 +130,8 @@ function CalendarSettings() {
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-gg-bg text-gg-text">
       <div className="border-b border-slate-200 px-4 py-3 sm:px-6">
-        <Link
-          to="/schedule"
-          className="inline-flex items-center gap-2 text-sm font-bold text-slate-700 hover:text-slate-900"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Quay về
-        </Link>
-        <h1 className="mt-2 text-xl font-extrabold text-slate-900">Cài đặt lịch</h1>
+        <BackButton to="/schedule" />
+        <h1 className="mt-2 text-xl font-extrabold text-slate-900">{t("Cài đặt lịch")}</h1>
       </div>
 
       <div className="mx-auto flex max-w-6xl flex-col lg:flex-row">
@@ -143,11 +146,11 @@ function CalendarSettings() {
             }`}
           >
             <Plus className="h-4 w-4" />
-            Tạo lịch mới
+            {t("Tạo lịch mới")}
           </button>
 
           <p className="mt-5 mb-2 px-1 text-[11px] font-bold tracking-wide text-slate-400 uppercase">
-            Lịch mặc định
+            {t("Lịch mặc định")}
           </p>
           {defaultCal ? (
             <button
@@ -163,12 +166,12 @@ function CalendarSettings() {
                 className="h-3.5 w-3.5 rounded-sm"
                 style={{ backgroundColor: defaultCal.color }}
               />
-              {defaultCal.name || defaultCalendarName()}
+              {calendarName(defaultCal)}
             </button>
           ) : null}
 
           <p className="mt-5 mb-2 px-1 text-[11px] font-bold tracking-wide text-slate-400 uppercase">
-            Lịch tùy chỉnh
+            {t("Lịch tùy chỉnh")}
           </p>
           <ul className="space-y-1">
             {customCals.map((cal) => (
@@ -186,38 +189,39 @@ function CalendarSettings() {
                     className="h-3.5 w-3.5 rounded-sm"
                     style={{ backgroundColor: cal.color }}
                   />
-                  {cal.name}
+                  {calendarName(cal)}
                 </button>
               </li>
             ))}
           </ul>
         </aside>
 
-        <section className="min-w-0 flex-1 p-5 sm:p-8">
+        {/* Đệm đáy để còn cuộn ô Múi giờ lên cao, danh sách có chỗ mở xuống */}
+        <section className="min-w-0 flex-1 p-5 pb-80 sm:p-8 sm:pb-80">
           <div className="mx-auto max-w-xl">
             <div className="flex items-start gap-4">
               <ColorPicker value={color} onChange={setColor} />
               <div className="min-w-0 flex-1">
                 <label className="block">
                   <span className="mb-1.5 block text-sm font-semibold text-slate-700">
-                    Tên lịch
+                    {t("Tên lịch")}
                   </span>
                   <input
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder={mode === "create" ? "Lịch mới" : "Tên lịch"}
+                    placeholder={mode === "create" ? t("Lịch mới") : t("Tên lịch")}
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:bg-white"
                   />
                 </label>
                 <label className="mt-4 block">
                   <span className="mb-1.5 block text-sm font-semibold text-slate-700">
-                    Mô tả
+                    {t("Mô tả")}
                   </span>
                   <textarea
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     rows={4}
-                    placeholder="Mô tả ngắn cho lịch này"
+                    placeholder={t("Mô tả ngắn cho lịch này")}
                     className="w-full resize-y rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:bg-white"
                   />
                 </label>
@@ -232,12 +236,12 @@ function CalendarSettings() {
                   className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-bold text-red-600 hover:bg-red-100"
                 >
                   <Trash2 className="h-4 w-4" />
-                  Xóa
+                  {t("Xóa")}
                 </button>
               ) : (
                 <span className="text-xs text-slate-400">
                   {mode === "edit" && selected?.isDefault
-                    ? "Lịch mặc định không thể xóa."
+                    ? t("Lịch mặc định không thể xóa.")
                     : ""}
                 </span>
               )}
@@ -246,9 +250,11 @@ function CalendarSettings() {
                 onClick={handleSave}
                 className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-700"
               >
-                {mode === "create" ? "Tạo lịch" : "Lưu"}
+                {mode === "create" ? t("Tạo lịch") : t("Lưu")}
               </button>
             </div>
+
+            <TimeZoneSettings />
           </div>
         </section>
       </div>

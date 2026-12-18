@@ -2,6 +2,12 @@ import api from "./client";
 
 const data = (promise) => promise.then((response) => response.data);
 
+export const listBookshelves = () => data(api.get("/admin/bookshelves")).then((body) => body.bookshelves || []);
+export const createBookshelf = (values) => data(api.post("/admin/bookshelves", values));
+export const updateBookshelf = (id, values) => data(api.put(`/admin/bookshelves/${id}`, values));
+export const moveBookshelf = (id, direction) => data(api.post(`/admin/bookshelves/${id}/move`, { direction }));
+export const deleteBookshelf = (id) => data(api.delete(`/admin/bookshelves/${id}`));
+
 export const listTextbooks = (params) =>
   data(api.get("/admin/textbooks", { params })).then((body) => body.textbooks || []);
 export const getTextbook = (id) => data(api.get(`/admin/textbooks/${id}`)).then((body) => body.textbook);

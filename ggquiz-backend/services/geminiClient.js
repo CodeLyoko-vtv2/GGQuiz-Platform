@@ -30,6 +30,59 @@ function withTimeout(promise, ms, label = "timeout") {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
+/** JSON trong câu trả lời của model (chịu được rào ``` và chữ thừa); null nếu không đọc được. */
+function parseJson(text) {
+  const raw = String(text || "")
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/, "");
+  try {
+    return JSON.parse(raw);
+  } catch {
+    const match = raw.match(/\{[\s\S]*\}/);
+    if (!match) return null;
+    try {
+      return JSON.parse(match[0]);
+    } catch {
+      return null;
+    }
+  }
+}
+
+/**
+ * Hỏi Gemini lấy JSON, thử lần lượt các model trong `budgetMs` tính từ `startedAt`.
+ * `accept(data)` trả kết quả đã chuẩn hóa, hoặc null để thử model kế tiếp.
+ * Trả về { output, error }; output là null khi không model nào cho kết quả dùng được.
+ */
+async function generateJson(
+  genAI,
+  { system, contents, accept, temperature = 0.4, maxOutputTokens = 8192, startedAt = Date.now(), budgetMs, attemptMs, label }
+) {
+  let lastError = null;
+  for (const modelName of GEMINI_MODELS) {
+    const left = budgetMs - (Date.now() - startedAt);
+    if (left < 5000) break;
+    try {
+      const model = genAI.getGenerativeModel({ model: modelName, systemInstruction: system });
+      const result = await withTimeout(
+        model.generateContent({
+          contents,
+          generationConfig: { temperature, maxOutputTokens, responseMimeType: "application/json" },
+        }),
+        Math.min(left, attemptMs),
+        `Gemini timeout (${modelName})`
+      );
+      const output = accept(parseJson(result?.response?.text?.()));
+      if (output) return { output, error: null };
+      console.warn(`Gemini ${label} ${modelName}: kết quả không dùng được`);
+    } catch (error) {
+      lastError = error;
+      console.warn(`Gemini ${label} failed (${modelName}):`, error.message);
+    }
+  }
+  return { output: null, error: lastError };
+}
+
 const isAudioPart = (part) => Boolean(part.inlineData?.mimeType.startsWith("audio/"));
 
 /**
@@ -72,6 +125,8 @@ module.exports = {
   TRANSCRIBE_MODEL,
   getGenAI,
   withTimeout,
+  parseJson,
+  generateJson,
   isAudioPart,
   transcribeAudioParts,
 };

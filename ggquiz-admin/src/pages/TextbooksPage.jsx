@@ -4,24 +4,34 @@ import { Alert, Button, Card, Input, Popconfirm, Select, Space, Switch, Table, T
 import { DeleteOutlined, EditOutlined, FileImageOutlined, PlusOutlined } from "@ant-design/icons";
 import { useAuth } from "../auth/AuthContext";
 import { mediaUrl } from "../api/client";
-import { deleteTextbook, listTextbooks, updateTextbook } from "../api/curriculumApi";
+import { deleteTextbook, listBookshelves, listTextbooks, updateTextbook } from "../api/curriculumApi";
 import TextbookFormModal from "../components/curriculum/TextbookFormModal";
-import { GRADES } from "../domain/textbook";
+import { gradeChoices, gradeFilterOptions, matchesGrade } from "../domain/bookGrades";
+import { STATUS_OPTIONS } from "../domain/publishStatus";
+import { bookTypeOf } from "../domain/textbook";
 import useRemote from "../hooks/useRemote";
 import { runAction } from "../utils/runAction";
 
-export default function TextbooksPage() {
+/** Thẻ "Sách" của trang Hầm ngục cổ ngữ. */
+export default function TextbooksPanel() {
   const navigate = useNavigate();
   const { isAdmin } = useAuth();
   const [params, setParams] = useSearchParams();
   const grade = params.get("grade") || "";
   const q = params.get("q") || "";
   const published = params.get("published") || "";
+  const bookshelfId = params.get("shelf") || "";
   const { data, error, loading, reload, setData } = useRemote(
-    useCallback(() => listTextbooks({ grade, q, published }), [grade, q, published])
+    useCallback(() => listTextbooks({ q, published, bookshelfId }), [q, published, bookshelfId])
   );
+  // Khối lớp lọc ngay trên danh sách đã tải: mỗi tên tự nhập có trong đó thành một lựa chọn riêng
+  const books = data || [];
+  const grades = gradeChoices([...books.map((book) => book.grade), grade]);
+  const visible = books.filter((book) => matchesGrade(book, grade));
+  const { data: shelves } = useRemote(listBookshelves);
   const [editing, setEditing] = useState(null); // { book } khi đang mở form
   const [busyId, setBusyId] = useState(null);
+  const unshelved = books.filter((book) => !book.bookshelfId).length;
   // Chữ đang gõ giữ riêng, chỉ đưa lên địa chỉ khi nhấn Enter; địa chỉ đổi thì ô đổi theo
   const [search, setSearch] = useState(q);
   const [shownQuery, setShownQuery] = useState(q);
@@ -66,13 +76,26 @@ export default function TextbooksPage() {
           </Link>
           <div>
             <Typography.Text type="secondary">
-              {book.subtitle} · {book.subject}
+              {bookTypeOf(book.subtitle)} · {book.subject}
             </Typography.Text>
           </div>
         </>
       ),
     },
-    { title: "Khối", dataIndex: "grade", width: 90 },
+    { title: "Khối", dataIndex: "grade", width: 120 },
+    {
+      title: "Kệ sách",
+      width: 160,
+      render: (_, book) =>
+        book.bookshelf ? (
+          book.bookshelf.title
+        ) : (
+          // Dữ liệu cũ từ trước khi kệ sách là bắt buộc
+          <Button size="small" danger onClick={() => setEditing({ book })}>
+            Chọn kệ sách
+          </Button>
+        ),
+    },
     { title: "Mục lục", dataIndex: "unitCount", width: 100, render: (count) => `${count || 0} Unit` },
     {
       title: "PDF",
@@ -121,10 +144,7 @@ export default function TextbooksPage() {
 
   return (
     <div>
-      <Space style={{ width: "100%", justifyContent: "space-between", marginBottom: 16 }} wrap>
-        <Typography.Title level={3} style={{ margin: 0 }}>
-          Quản lý giáo trình
-        </Typography.Title>
+      <Space style={{ width: "100%", justifyContent: "flex-end", marginBottom: 16 }} wrap>
         <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditing({ book: null })}>
           Thêm sách
         </Button>
@@ -133,21 +153,27 @@ export default function TextbooksPage() {
       <Card className="page-card">
         <Space wrap style={{ marginBottom: 16 }}>
           <Select
-            style={{ width: 160 }}
+            style={{ width: 190 }}
             value={grade}
             onChange={(value) => filter("grade", value)}
             aria-label="Lọc theo khối lớp"
-            options={[{ value: "", label: "Tất cả khối lớp" }, ...GRADES.map((value) => ({ value, label: value }))]}
+            options={gradeFilterOptions(grades)}
           />
           <Select
             style={{ width: 170 }}
             value={published}
             onChange={(value) => filter("published", value)}
             aria-label="Lọc theo trạng thái"
+            options={STATUS_OPTIONS}
+          />
+          <Select
+            style={{ width: 200 }}
+            value={bookshelfId}
+            onChange={(value) => filter("shelf", value)}
+            aria-label="Lọc theo kệ sách"
             options={[
-              { value: "", label: "Mọi trạng thái" },
-              { value: "true", label: "Đang công bố" },
-              { value: "false", label: "Bản nháp" },
+              { value: "", label: "Mọi kệ sách" },
+              ...(shelves || []).map((shelf) => ({ value: String(shelf.id), label: shelf.title })),
             ]}
           />
           <Input.Search
@@ -155,22 +181,31 @@ export default function TextbooksPage() {
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             allowClear
-            placeholder="Tìm theo tên sách, nhấn Enter"
+            placeholder="Tìm theo tên sách"
+            aria-label="Tìm theo tên sách"
             onSearch={(value) => filter("q", value.trim())}
           />
         </Space>
 
+        {unshelved ? (
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginBottom: 16 }}
+            message={`${unshelved} cuốn sách cũ chưa thuộc kệ nào. Bấm “Chọn kệ sách” ở cột Kệ sách để xếp lên kệ.`}
+          />
+        ) : null}
         {error ? (
           <Alert type="error" showIcon message={error} action={<Button onClick={reload}>Thử lại</Button>} style={{ marginBottom: 16 }} />
         ) : null}
         <Table
           rowKey="id"
           loading={loading}
-          dataSource={data || []}
+          dataSource={visible}
           columns={columns}
           pagination={{ pageSize: 10, hideOnSinglePage: true }}
-          scroll={{ x: 900 }}
-          locale={{ emptyText: grade || q || published ? "Không có sách phù hợp" : "Chưa có sách nào. Bấm “Thêm sách” để bắt đầu." }}
+          scroll={{ x: 1060 }}
+          locale={{ emptyText: grade || q || published || bookshelfId ? "Không có sách phù hợp" : "Chưa có sách nào. Bấm “Thêm sách” để bắt đầu." }}
         />
       </Card>
 

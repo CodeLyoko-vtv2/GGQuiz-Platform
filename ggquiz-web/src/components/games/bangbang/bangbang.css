@@ -1,0 +1,239 @@
+/* "Chiến Cơ Huyền Thoại": chỉ dùng token --gg-* nên tự theo phong cách và sáng / tối. */
+
+/* ---------- Thẻ giới thiệu trên trang Bộ thẻ ---------- */
+/* ---------- Thiết lập ---------- */
+.gg-bang-tank {
+  padding: 0.75rem;
+  text-align: center;
+}
+
+.gg-bang-tank[aria-pressed="false"] img {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+.gg-bang-tank[aria-pressed="true"] {
+  border-color: var(--gg-accent);
+  background: color-mix(in srgb, var(--gg-accent) 9%, var(--gg-panel));
+}
+
+.gg-bang-tank__check {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: flex;
+  height: 1.4rem;
+  width: 1.4rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--gg-border);
+  border-radius: var(--gg-radius);
+}
+
+.gg-bang-tank[aria-pressed="true"] .gg-bang-tank__check {
+  border-color: var(--gg-accent);
+  background: var(--gg-accent);
+  color: var(--gg-on-accent);
+}
+
+.gg-bang-choice {
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.6rem 0.5rem;
+  text-align: center;
+}
+
+.gg-bang-select {
+  min-width: 0;
+  width: 100%;
+  border: 1px solid var(--gg-border);
+  border-radius: var(--gg-radius);
+  background: var(--gg-input);
+  color: var(--gg-text);
+  padding: 0.45rem 0.6rem;
+  font-size: 0.95rem;
+}
+
+.gg-bang-select:focus-visible {
+  outline: 2px solid var(--gg-accent-2);
+  outline-offset: 1px;
+}
+
+/* ---------- Bảng điều khiển dưới sân ---------- */
+.gg-bang-dock {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas:
+    "voice voice"
+    "squad items";
+  align-items: stretch;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border-top: 1px solid var(--gg-border);
+  background: var(--gg-bg);
+}
+
+@media (min-width: 1000px) {
+  .gg-bang-dock {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "squad voice items";
+  }
+}
+
+.gg-bang-squad {
+  grid-area: squad;
+  display: flex;
+  min-width: 0;
+  gap: 0.35rem;
+}
+
+.gg-bang-voice {
+  grid-area: voice;
+  min-width: 0;
+  padding: 0.5rem 0.65rem;
+}
+
+/* Lời khen / động viên ngay dưới câu vừa nghe */
+.gg-bang-hint {
+  animation: gg-bang-hint 0.32s ease-out;
+}
+.gg-bang-hint[data-tone="hit"] {
+  color: var(--gg-accent-text);
+}
+.gg-bang-hint[data-tone="near"] {
+  color: var(--gg-muted);
+}
+@keyframes gg-bang-hint {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gg-bang-hint {
+    animation: none;
+  }
+}
+
+.gg-bang-items {
+  grid-area: items;
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 0.35rem;
+}
+
+.gg-bang-ult {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 6.5rem;
+  flex-direction: column;
+  gap: 0.15rem;
+  overflow: hidden;
+  padding: 0.3rem 0.25rem;
+}
+
+@media (min-width: 1000px) {
+  .gg-bang-ult {
+    width: 5.75rem;
+    flex: none;
+  }
+}
+
+/* Thanh nộ dâng từ đáy nút */
+.gg-bang-ult__rage {
+  position: absolute;
+  inset: auto 0 0 0;
+  background: color-mix(in srgb, var(--tank) 38%, transparent);
+  transition: height 0.25s;
+}
+
+.gg-bang-ult > :not(.gg-bang-ult__rage) {
+  position: relative;
+}
+
+.gg-bang-ult > kbd.gg-bang-key,
+.gg-bang-item > kbd.gg-bang-key {
+  position: absolute;
+  top: 0.15rem;
+  left: 0.15rem;
+}
+
+.gg-bang-ult__name {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 0.65rem;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.gg-bang-ult[data-ready="true"] {
+  border-color: var(--gg-accent);
+  opacity: 1;
+  animation: gg-bang-ready 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes gg-bang-ready {
+  to {
+    box-shadow: inset 0 0 14px var(--gg-accent);
+  }
+}
+
+.gg-bang-item {
+  position: relative;
+  min-width: 3.25rem;
+  min-height: 2.6rem;
+}
+
+.gg-bang-item__count {
+  position: absolute;
+  right: 0.2rem;
+  bottom: 0;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.gg-bang-key {
+  border: 1px solid var(--gg-border);
+  background: var(--gg-bg);
+  color: var(--gg-muted);
+  padding: 0 0.25rem;
+  font-family: var(--gg-font-mono);
+  font-size: 0.6rem;
+  line-height: 0.9rem;
+}
+
+/* Màn cảm ứng không có bàn phím thì ẩn gợi ý phím */
+@media (hover: none) {
+  .gg-bang-key {
+    display: none;
+  }
+}
+
+.gg-bang-radar {
+  --level: 0;
+  display: flex;
+  height: 2.25rem;
+  width: 2.25rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--gg-border);
+  border-radius: 9999px;
+  color: var(--gg-muted);
+}
+
+.gg-bang-radar[data-listening="true"] {
+  border-color: var(--gg-accent-2);
+  color: var(--gg-accent-2-text);
+  box-shadow: 0 0 0 calc(2px + var(--level) * 9px) color-mix(in srgb, var(--gg-accent-2) 30%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gg-bang-ult[data-ready="true"] {
+    animation: none;
+  }
+}

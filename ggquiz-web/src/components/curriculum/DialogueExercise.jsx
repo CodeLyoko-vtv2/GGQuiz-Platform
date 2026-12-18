@@ -1,4 +1,5 @@
 import { Square, Volume2 } from "lucide-react";
+import { t } from "../../i18n";
 
 const lineItem = (item, index, exerciseId) => ({
   url: item.audioUrl,
@@ -24,7 +25,7 @@ function DialogueExercise({ exercise, translate, player }) {
     <div>
       <button type="button" onClick={playAll} className="gg-btn mb-3 px-3 py-1.5 text-sm">
         {playingAll ? <Square className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-        {playingAll ? "Dừng" : "Nghe cả bài"}
+        {playingAll ? t("Dừng") : t("Nghe cả bài")}
       </button>
       <ul className="space-y-1">
         {exercise.items.map((item, index) => {
@@ -37,10 +38,10 @@ function DialogueExercise({ exercise, translate, player }) {
                 onClick={() => player.play(key, [lineItem(item, index, exercise.id)])}
                 className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center border transition ${
                   active
-                    ? "border-gg-accent bg-gg-accent text-[#121216]"
+                    ? "border-gg-accent bg-gg-accent text-gg-on-accent"
                     : "border-gg-border text-gg-accent hover:border-gg-accent"
                 }`}
-                aria-label={active ? "Dừng đọc câu này" : `Nghe câu ${index + 1}`}
+                aria-label={active ? t("Dừng đọc câu này") : t("Nghe câu {value}", { value: index + 1 })}
               >
                 <Volume2 className="h-4 w-4" />
               </button>

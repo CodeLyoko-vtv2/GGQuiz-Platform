@@ -1,0 +1,297 @@
+/*
+ * Balo hành trang. Màu là mỹ thuật cố định của từng mẫu nên khai báo ở đây, không theo token giao diện.
+ * Mở nắp trong 350ms: nắp úp ép dẹt về bản lề (nửa đầu), rồi nắp lật dựng lên từ bản lề (nửa sau).
+ */
+.gg-pack {
+  --pk-ease: cubic-bezier(0.55, 0, 0.3, 1.2);
+  --pk-half: 175ms;
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+/* —— Màu từng mẫu: balo da (Fantasy) —— */
+[data-style="fantasy"] .gg-pack {
+  --pk-metal-hi: #ffe9a8;
+  --pk-metal: #c8933a;
+  --pk-metal-lo: #7a4f14;
+  --pk-trim: #e7c171;
+  --pk-stitch: #f3d9a4;
+  --pk-glow: #ffe27a;
+  --pk-glow-2: #a867f0;
+  --pk-paper: #f4e3bd;
+  --pk-ink: #6b3f12;
+}
+
+[data-style="fantasy"] .gg-pack[data-variant="classic"] {
+  --pk-hi: #b57a45;
+  --pk-mid: #87512b;
+  --pk-lo: #52301a;
+  --pk-gem: #4fd8e0;
+}
+
+[data-style="fantasy"] .gg-pack[data-variant="forest"] {
+  --pk-hi: #4f9a67;
+  --pk-mid: #2c6e47;
+  --pk-lo: #163f2a;
+  --pk-gem: #ffd35c;
+}
+
+[data-style="fantasy"] .gg-pack[data-variant="azure"] {
+  --pk-hi: #4f7fc4;
+  --pk-mid: #2d5592;
+  --pk-lo: #17305a;
+  --pk-gem: #9fe8ff;
+}
+
+[data-style="fantasy"] .gg-pack[data-variant="ember"] {
+  --pk-hi: #c0495a;
+  --pk-mid: #8e2638;
+  --pk-lo: #541320;
+  --pk-gem: #ffc1d0;
+}
+
+/* —— Balo chiến thuật (Valorant) —— */
+[data-style="valorant"] .gg-pack {
+  --pk-metal: #5b6776;
+  --pk-stitch: rgb(236 232 225 / 0.35);
+  --pk-paper: #ece8e1;
+  --pk-ink: #0f1923;
+  --pk-glow: #18e0b8;
+  --pk-glow-2: #ff4655;
+}
+
+[data-style="valorant"] .gg-pack[data-variant="classic"] {
+  --pk-hi: #3a414b;
+  --pk-mid: #23282f;
+  --pk-lo: #101317;
+  --pk-trim: #ff4655;
+  --pk-gem: #ff4655;
+}
+
+[data-style="valorant"] .gg-pack[data-variant="forest"] {
+  --pk-hi: #7b8457;
+  --pk-mid: #59603c;
+  --pk-lo: #343a24;
+  --pk-trim: #e3c46a;
+  --pk-gem: #e3c46a;
+}
+
+[data-style="valorant"] .gg-pack[data-variant="azure"] {
+  --pk-hi: #1f8f96;
+  --pk-mid: #14626f;
+  --pk-lo: #0a3340;
+  --pk-trim: #5ff2d6;
+  --pk-gem: #5ff2d6;
+}
+
+[data-style="valorant"] .gg-pack[data-variant="ember"] {
+  --pk-hi: #9aa5b3;
+  --pk-mid: #6d7886;
+  --pk-lo: #414a56;
+  --pk-trim: #ffb454;
+  --pk-gem: #ffb454;
+}
+
+/* —— Chất liệu —— */
+.gg-pack__stop-hi { stop-color: var(--pk-hi); }
+.gg-pack__stop-mid { stop-color: var(--pk-mid); }
+.gg-pack__stop-lo { stop-color: var(--pk-lo); }
+.gg-pack__stop-metal-hi { stop-color: var(--pk-metal-hi); }
+.gg-pack__stop-metal { stop-color: var(--pk-metal); }
+.gg-pack__stop-metal-lo { stop-color: var(--pk-metal-lo); }
+.gg-pack__stop-glow { stop-color: var(--pk-glow); stop-opacity: 0.95; }
+.gg-pack__stop-glow-mid { stop-color: var(--pk-glow-2); stop-opacity: 0.55; }
+.gg-pack__stop-glow-end { stop-color: var(--pk-glow-2); stop-opacity: 0; }
+
+.gg-pack__shadow { fill: rgb(0 0 0 / 0.28); }
+.gg-pack__edge { stroke: rgb(0 0 0 / 0.45); stroke-width: 1.5; stroke-linejoin: round; }
+.gg-pack__lining { fill: var(--pk-lo); stroke: var(--pk-trim); stroke-width: 2; stroke-linejoin: round; }
+.gg-pack__mouth { fill: rgb(8 6 10 / 0.92); }
+.gg-pack__mouth-rim { fill: none; stroke: var(--pk-trim); stroke-width: 2.5; stroke-linejoin: round; }
+.gg-pack__strap-line { fill: none; stroke: var(--pk-lo); stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
+.gg-pack__stitch { fill: none; stroke: var(--pk-stitch); stroke-width: 1.3; stroke-dasharray: 4 3.5; }
+.gg-pack__trim { fill: none; stroke: var(--pk-trim); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.gg-pack__metal { fill: var(--pk-metal-fill, var(--pk-metal)); stroke: rgb(0 0 0 / 0.45); }
+.gg-pack__metal-hole { fill: var(--pk-lo); }
+.gg-pack__engrave { stroke: var(--pk-metal-lo); stroke-width: 1.2; }
+.gg-pack__gem { fill: var(--pk-gem); }
+.gg-pack__gem-shine { fill: rgb(255 255 255 / 0.45); }
+.gg-pack__bedroll { fill: var(--pk-trim); stroke: rgb(0 0 0 / 0.4); }
+.gg-pack__weave { fill: rgb(255 255 255 / 0.05); }
+.gg-pack__camo { display: none; }
+.gg-pack[data-variant="forest"] .gg-pack__camo { display: inline; }
+.gg-pack__camo-dark { fill: rgb(20 26 10 / 0.45); }
+.gg-pack__camo-light { fill: rgb(214 205 160 / 0.28); }
+.gg-pack__webbing { fill: none; stroke: var(--pk-lo); stroke-width: 6; }
+.gg-pack__bartack { stroke: var(--pk-stitch); stroke-width: 1.4; }
+.gg-pack__patch { fill: rgb(0 0 0 / 0.35); stroke: var(--pk-trim); stroke-width: 1.2; }
+.gg-pack__chevron { fill: none; stroke: var(--pk-trim); stroke-width: 2.2; }
+.gg-pack__code {
+  fill: #ece8e1;
+  font-family: var(--gg-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-anchor: middle;
+}
+.gg-pack__lock { fill: var(--pk-metal); stroke: var(--pk-gem); stroke-width: 1.6; }
+.gg-pack__lock-core { fill: var(--pk-gem); }
+.gg-pack__lock-halo { fill: var(--pk-gem); opacity: 0.18; }
+
+/* —— Học liệu bên trong —— */
+.gg-pack__card { fill: var(--pk-glow-2); stroke: var(--pk-paper); stroke-width: 2; }
+.gg-pack__ink { fill: var(--pk-paper); }
+.gg-pack__paper { fill: var(--pk-paper); }
+.gg-pack__roll { fill: var(--pk-trim); stroke: rgb(0 0 0 / 0.35); }
+.gg-pack__ebook { fill: var(--pk-ink); stroke: var(--pk-glow); stroke-width: 1.5; }
+.gg-pack__screen { fill: var(--pk-paper); }
+.gg-pack__ink-line { stroke: var(--pk-ink); stroke-width: 1.8; fill: none; }
+
+/* —— Đóng / mở —— */
+.gg-pack__flap,
+.gg-pack__lid {
+  transform-origin: 100px 70px;
+  transform-box: view-box;
+}
+
+/* Đóng lại: nắp dựng hạ trước, nắp úp phủ xuống sau, khóa cài cuối cùng */
+.gg-pack__flap { transition: transform var(--pk-half) var(--pk-ease) var(--pk-half); }
+.gg-pack__lid { transform: scaleY(0); opacity: 0; transition: transform var(--pk-half) ease-in, opacity 0s linear var(--pk-half); }
+.gg-pack__clasp {
+  transform-origin: 100px 120px;
+  transform-box: view-box;
+  transition: transform 160ms var(--pk-ease) 300ms, opacity 120ms ease 300ms;
+}
+.gg-pack__glow,
+.gg-pack__radar { opacity: 0; transition: opacity 200ms ease; }
+.gg-pack__radar { fill: none; stroke: var(--pk-glow); stroke-width: 1.4; }
+.gg-pack__loot {
+  opacity: 0;
+  transform: translateY(22px);
+  transition: transform 260ms cubic-bezier(0.34, 1.4, 0.64, 1), opacity 160ms ease;
+}
+
+.gg-pack[data-open="true"] .gg-pack__clasp {
+  transform: translateY(14px) rotate(9deg);
+  opacity: 0;
+  transition: transform 140ms var(--pk-ease), opacity 120ms ease 60ms;
+}
+.gg-pack[data-open="true"] .gg-pack__flap {
+  transform: scaleY(0);
+  transition: transform var(--pk-half) ease-in;
+}
+.gg-pack[data-open="true"] .gg-pack__lid {
+  transform: scaleY(1);
+  opacity: 1;
+  transition: transform var(--pk-half) var(--pk-ease) var(--pk-half), opacity 0s linear var(--pk-half);
+}
+.gg-pack[data-open="true"] .gg-pack__glow,
+.gg-pack[data-open="true"] .gg-pack__radar { opacity: 1; transition: opacity 300ms ease var(--pk-half); }
+.gg-pack[data-open="true"] .gg-pack__loot {
+  opacity: 1;
+  transform: translateY(0);
+  transition: transform 320ms cubic-bezier(0.34, 1.4, 0.64, 1) 200ms, opacity 160ms ease 200ms;
+}
+.gg-pack[data-open="true"] .gg-pack__radar { animation: gg-pack-ping 1.4s ease-in-out 350ms infinite; }
+
+@keyframes gg-pack-ping {
+  50% { opacity: 0.25; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gg-pack * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* —— Thẻ balo trong danh sách —— */
+.gg-packcard {
+  position: relative;
+  height: 100%;
+}
+
+.gg-packcard__hit {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  padding: 1rem 1rem 1.1rem;
+  text-align: center;
+  border: 1px solid var(--gg-border);
+  border-radius: var(--gg-radius);
+  background:
+    radial-gradient(120% 70% at 50% 30%, color-mix(in srgb, var(--gg-accent) 10%, transparent), transparent 70%),
+    var(--gg-panel);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.gg-packcard__hit:is(:hover, :focus-visible) {
+  border-color: var(--gg-accent);
+  box-shadow: 0 14px 30px rgb(0 0 0 / 0.18);
+}
+
+.gg-packcard__hit:focus-visible {
+  outline: 2px solid var(--gg-accent-2);
+  outline-offset: 2px;
+}
+
+.gg-packcard__art {
+  display: block;
+  width: min(100%, 190px);
+  margin-bottom: 0.75rem;
+  transition: transform 0.25s ease;
+}
+
+.gg-packcard__hit:is(:hover, :focus-visible) .gg-packcard__art {
+  transform: translateY(-4px);
+}
+
+.gg-packcard__hit[data-foot] { padding-bottom: 2.75rem; }
+
+/* Chân thẻ: người tạo bên trái, "Xem chi tiết" bên phải; chỉ tên người tạo bấm được */
+.gg-packcard__foot {
+  position: absolute;
+  right: 1rem;
+  bottom: 0.875rem;
+  left: 1rem;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+.gg-packcard__foot a { pointer-events: auto; }
+
+.gg-packcard__menu {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  z-index: 2;
+}
+
+/* Thanh tiến độ dùng chung cho thẻ balo và đầu bản đồ */
+.gg-xp {
+  display: block;
+  width: 100%;
+  height: 8px;
+  overflow: hidden;
+  border: 1px solid var(--gg-border);
+  border-radius: var(--gg-radius);
+  background: var(--gg-input);
+}
+
+.gg-xp > span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--gg-accent), var(--gg-accent-2));
+  transition: width 0.4s ease;
+}
+
+[data-style="valorant"] .gg-xp > span {
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 12px, transparent 12px 14px);
+  mask: repeating-linear-gradient(90deg, #000 0 12px, transparent 12px 14px);
+}

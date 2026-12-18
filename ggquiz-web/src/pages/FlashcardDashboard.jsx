@@ -1,24 +1,54 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import {
-  Bookmark,
-  Eye,
-  Layers3,
-  User,
-} from "lucide-react";
-import api, { getApiErrorMessage, getStoredUser } from "../api/client";
-import { AuthorName } from "../components/profile/UserIdentityBadge";
-import LibraryFilterDropdown from "../components/LibraryFilterDropdown";
+import { useNavigate } from "react-router-dom";
+import { Decks } from "../components/icons";
+import { getApiErrorMessage, getStoredUser } from "../api/client";
+import { listDecks } from "../api/listApi";
+import DeckStack from "../components/flashcards/DeckStack";
+import LibraryFilterDropdown, { LIBRARY_FILTERS } from "../components/LibraryFilterDropdown";
 import QuickCreateMenu from "../components/common/QuickCreateMenu";
-import ResourceActionMenu from "../components/common/ResourceActionMenu";
-import StatBadge from "../components/common/StatBadge";
+import ResourceActionDropdown from "../components/common/ResourceActionDropdown";
+import HudDivider from "../components/common/HudDivider";
+import { FEATURES } from "../domain/features";
+import { t } from "../i18n";
+import ThematicLoader from "../components/common/ThematicLoader";
+import useZoomOpen from "../hooks/useZoomOpen";
+import { playUiSound } from "../utils/uiSound";
+import TourButton from "../components/tour/TourButton";
+import useAutoTour from "../components/tour/useAutoTour";
+import LocalSearch from "../components/common/LocalSearch";
+import NoMatch from "../components/common/NoMatch";
+import ListToolbar from "../components/common/ListToolbar";
+import SortDropdown from "../components/common/SortDropdown";
+import { activeSort, deckSortOptions, sortItems } from "../domain/listSort";
+import useTermMatches from "../hooks/useTermMatches";
+import useRememberedChoice from "../hooks/useRememberedChoice";
+import useRecentRank from "../hooks/useRecentRank";
+import PageHeader from "../components/common/PageHeader";
+import { authorFields, matcher } from "../domain/textSearch";
+
+const FILTER_KEYS = LIBRARY_FILTERS.map((option) => option.key);
+
+const loadRecentDecks = () => listDecks("recent");
 
 function FlashcardDashboard() {
-  const [filter, setFilter] = useState("all");
+  const [filter, setFilter] = useRememberedChoice("decks.filter", { fallback: "all", allowed: FILTER_KEYS });
   const [studySets, setStudySets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useRememberedChoice("decks.sort");
+  const termMatches = useTermMatches(query);
   const myId = getStoredUser()?.id;
+  const navigate = useNavigate();
+  const { opening, open: zoomOpen } = useZoomOpen({ duration: 440, maxScale: 1.9 });
+
+  useAutoTour("decks", !loading);
+
+  const openSet = (set, element) => {
+    if (opening) return;
+    playUiSound("dive");
+    zoomOpen(set.id, element, () => navigate(`/set/${set.id}`, { state: { fromZoom: true } }));
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -27,11 +57,9 @@ function FlashcardDashboard() {
       setLoading(true);
       setError("");
       try {
-        const { data } = await api.get("/studysets/dashboard", {
-          params: { filter },
-        });
+        const list = await listDecks(filter);
         if (!cancelled) {
-          setStudySets(data.studySets || []);
+          setStudySets(list);
         }
       } catch (err) {
         if (!cancelled) {
@@ -54,45 +82,50 @@ function FlashcardDashboard() {
   const removeSet = (setId) => setStudySets((list) => list.filter((item) => item.id !== setId));
 
   // Ở bộ lọc "Đã lưu", thẻ vừa bỏ lưu được ẩn đi; lưu lỗi thì tự hiện lại
-  const visibleSets = filter === "saved" ? studySets.filter((item) => item.isSaved) : studySets;
+  const filtered = filter === "saved" ? studySets.filter((item) => item.isSaved) : studySets;
+  const matches = matcher(query);
+  const found = query
+    ? filtered.filter((set) => matches(set.title, set.description, ...authorFields(set.user)) || termMatches.ids.has(set.id))
+    : filtered;
+  const sortOptions = deckSortOptions(filter);
+  const sortKey = activeSort(sortOptions, sort);
+  const rank = useRecentRank(loadRecentDecks, sortKey === "recent");
+  // Chưa biết thứ tự đã mở thì chưa vẽ lưới, tránh thẻ nhảy chỗ ngay sau đó
+  const ordering = loading || (sortKey === "recent" && !rank);
+  const visibleSets = sortItems(found, sortKey, { rank });
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-gg-bg px-4 py-8 text-gg-text sm:px-8">
-      {/* Header */}
-      <header className="mx-auto flex max-w-6xl flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-            Thẻ ghi nhớ
-          </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base">
-            Khám phá học phần từ cộng đồng, lưu lại những bộ thẻ hữu ích, ôn lại
-            những gì bạn vừa xem và tự do sáng tạo bộ thẻ của riêng mình — học
-            nhanh hơn mỗi ngày.
-          </p>
-        </div>
-        <QuickCreateMenu
-          tool="studyset"
-          className="flex shrink-0 flex-col"
-          buttonClassName="inline-flex items-center justify-center gap-2 rounded-xl bg-purple-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-purple-700"
-        />
-      </header>
-
-      {/* Filter */}
-      <div className="mx-auto mt-8 max-w-6xl">
-        <LibraryFilterDropdown value={filter} onChange={setFilter} />
+    <div className="min-h-[calc(100vh-4rem)] overflow-x-clip bg-gg-bg px-4 py-8 text-gg-text sm:px-8">
+      <div className="mx-auto max-w-6xl">
+        <PageHeader
+          title={FEATURES.decks.label}
+          description={t("Lật mở những bộ thẻ từ cộng đồng hoặc tự tay chế tác bộ bài của riêng bạn, để mỗi lá bài lật lên là thêm một phép thuật ghi nhớ.")}
+        >
+          <TourButton id="decks" />
+          <div className="flex flex-col" data-tour="deck-create">
+            <QuickCreateMenu
+              tool="studyset"
+              className="flex flex-col"
+              buttonClassName="gg-btn-primary px-5 py-3 text-sm"
+            />
+          </div>
+        </PageHeader>
       </div>
 
+      {/* Filter */}
+      <HudDivider className="mx-auto mt-6 max-w-6xl" />
+      <ListToolbar
+        className="mx-auto mt-4 max-w-6xl"
+        search={<LocalSearch onSearch={setQuery} placeholder={t("Tìm theo tên, mô tả, thuật ngữ, tác giả...")} />}
+      >
+        <LibraryFilterDropdown value={filter} onChange={setFilter} />
+        <SortDropdown value={sortKey} onChange={setSort} options={sortOptions} />
+      </ListToolbar>
+
       {/* Grid */}
-      <div className="mx-auto mt-6 max-w-6xl">
-        {loading && (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div
-                key={i}
-                className="h-40 animate-pulse rounded-2xl bg-slate-200/70"
-              />
-            ))}
-          </div>
+      <div className="mx-auto mt-6 max-w-6xl" data-tour="deck-list">
+        {ordering && (
+          <ThematicLoader label={t("Đang tải bộ thẻ...")} />
         )}
 
         {!loading && error && (
@@ -101,76 +134,55 @@ function FlashcardDashboard() {
           </div>
         )}
 
-        {!loading && !error && visibleSets.length === 0 && (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white/70 px-6 py-14 text-center">
-            <Layers3 className="mx-auto h-10 w-10 text-slate-300" />
+        {!loading && !error && query && visibleSets.length === 0 && filtered.length > 0 &&
+          (termMatches.pending ? <ThematicLoader label={t("Đang tìm kiếm...")} /> : <NoMatch query={query} />)}
+
+        {!loading && !error && filtered.length === 0 && (
+          <div className="gg-empty px-6 py-14 text-center">
+            <Decks className="mx-auto h-10 w-10 text-slate-300" />
             <p className="mt-3 text-base font-semibold text-slate-800">
-              {filter === "saved" && "Bạn chưa lưu học phần nào"}
-              {filter === "recent" && "Chưa có lịch sử xem gần đây"}
-              {filter === "created" && "Bạn chưa tạo học phần nào"}
-              {filter === "all" && "Chưa có học phần nào trong hệ thống"}
+              {filter === "saved" && t("Bạn chưa lưu bộ thẻ nào")}
+              {filter === "created" && t("Bạn chưa tạo bộ thẻ nào")}
+              {filter === "all" && t("Chưa có bộ thẻ nào trong hệ thống")}
             </p>
             <p className="mt-1 text-sm text-slate-500">
               {filter === "created" || filter === "all"
-                ? "Hãy tạo học phần đầu tiên để bắt đầu học."
-                : "Duyệt mục Tất cả và lưu hoặc mở học phần bạn quan tâm."}
+                ? t("Hãy tạo bộ thẻ đầu tiên để bắt đầu học.")
+                : t("Duyệt mục Tất cả và lưu hoặc mở bộ thẻ bạn quan tâm.")}
             </p>
             {(filter === "created" || filter === "all") && (
               <QuickCreateMenu
                 tool="studyset"
                 className="mt-5 inline-block"
-                buttonClassName="inline-flex items-center gap-2 rounded-xl bg-purple-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-purple-700"
+                buttonClassName="gg-btn-primary px-4 py-2.5 text-sm"
               />
             )}
           </div>
         )}
 
-        {!loading && !error && visibleSets.length > 0 && (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {visibleSets.map((set) => (
-              <div key={set.id} className="relative flex">
-              <div className="group relative flex min-w-0 flex-1 flex-col rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:border-purple-200 hover:shadow-md">
-                  <Link to={`/set/${set.id}`} aria-label={set.title} className="absolute inset-0" />
-                <h2 className="pr-10 text-base font-bold leading-snug [overflow-wrap:anywhere] text-slate-900 group-hover:text-purple-800">
-                  {set.title}
-                </h2>
-                {set.description ? (
-                  <p className="mt-1.5 line-clamp-2 text-sm text-slate-500">
-                    {set.description}
-                  </p>
-                ) : (
-                  <p className="mt-1.5 text-sm italic text-slate-400">
-                    Chưa có mô tả
-                  </p>
+        {!ordering && !error && visibleSets.length > 0 && (
+          <ul className="grid grid-cols-1 gap-x-7 gap-y-8 px-1 pt-3 sm:grid-cols-2 lg:grid-cols-3">
+            {visibleSets.map((set, index) => (
+              <DeckStack
+                key={set.id}
+                tourId={index === 0 ? "deck-first" : undefined}
+                set={set}
+                index={index}
+                opening={opening}
+                onOpen={openSet}
+                renderMenu={(onOpenChange) => (
+                  <ResourceActionDropdown
+                    type="studyset"
+                    resource={set}
+                    isOwner={Boolean(myId) && Number(myId) === set.userId}
+                    onChange={(patch) => patchSet(set.id, patch)}
+                    onDeleted={() => removeSet(set.id)}
+                    onOpenChange={onOpenChange}
+                  />
                 )}
-
-                <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-4 text-xs text-slate-500">
-                  <StatBadge icon={Layers3} value={set.cardCount} label="thuật ngữ" />
-                  <StatBadge icon={Eye} value={set.viewCount} label="lượt xem" />
-                  <StatBadge icon={Bookmark} value={set.saveCount} label="lượt lưu" active={set.isSaved} />
-                </div>
-                <div className="mt-3 flex items-end justify-between gap-3">
-                  <p className="inline-flex min-w-0 items-center gap-1.5 text-xs text-slate-500">
-                    <User className="h-3.5 w-3.5 shrink-0" />
-                    <AuthorName user={set.user} className="truncate" />
-                  </p>
-                  <span className="shrink-0 text-sm font-semibold text-purple-600 transition group-hover:text-purple-700">
-                    Xem chi tiết ➔
-                  </span>
-                </div>
-              </div>
-              <div className="absolute top-3 right-3">
-                <ResourceActionMenu
-                  type="studyset"
-                  resource={set}
-                  isOwner={Boolean(myId) && Number(myId) === set.userId}
-                  onChange={(patch) => patchSet(set.id, patch)}
-                  onDeleted={() => removeSet(set.id)}
-                />
-              </div>
-              </div>
+              />
             ))}
-          </div>
+          </ul>
         )}
       </div>
     </div>

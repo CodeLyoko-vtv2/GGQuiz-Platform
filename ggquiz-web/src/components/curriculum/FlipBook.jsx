@@ -1,5 +1,6 @@
 import { useEffect, useImperativeHandle, useRef } from "react";
 import BookFlip from "../../utils/bookFlip";
+import { needsLining, pageOfSheet, sheetOfPage } from "../../utils/bookSheets";
 import { openPages } from "../../utils/lessonPageMatcher";
 import { playPageFlip } from "../../utils/pageFlipSound";
 import { createPageImages } from "../../utils/pdfPageImages";
@@ -15,6 +16,14 @@ function createPageElement(number) {
   image.alt = `Trang ${number}`;
   image.draggable = false;
   page.append(image);
+  return page;
+}
+
+// Mặt trong bìa sau: giấy trắng, không nội dung, không số trang
+function createLiningElement() {
+  const page = document.createElement("div");
+  page.className = "gg-flip-page gg-flip-page--lining";
+  page.setAttribute("aria-hidden", "true");
   return page;
 }
 
@@ -62,6 +71,7 @@ function FlipBook({ ref, pdf, page, pageWidth, pageHeight, spread, onPageChange 
 
   // Mỗi khổ sách (cỡ trang, một hay hai trang) là một cuốn page-flip riêng
   useEffect(() => {
+    const host = hostRef.current;
     const images = imagesRef.current;
     const total = pdf.numPages;
     const layout = { spread, numPages: total };
@@ -70,7 +80,7 @@ function FlipBook({ ref, pdf, page, pageWidth, pageHeight, spread, onPageChange 
     const root = document.createElement("div");
     root.style.width = `${pageWidth * (spread ? 2 : 1)}px`;
     root.style.height = `${pageHeight}px`;
-    hostRef.current.append(root);
+    host.append(root);
 
     const elements = Array.from({ length: total }, (_, index) => {
       const element = createPageElement(index + 1);
@@ -79,11 +89,13 @@ function FlipBook({ ref, pdf, page, pageWidth, pageHeight, spread, onPageChange 
     });
     elementsRef.current = elements;
     reportedRef.current = [];
+    const sheets = [...elements];
+    if (needsLining(total, spread)) sheets.splice(total - 1, 0, createLiningElement());
 
     const book = new BookFlip(root, {
       width: pageWidth,
       height: pageHeight,
-      startPage: Math.min(latestRef.current.page, total) - 1,
+      startPage: sheetOfPage(Math.min(latestRef.current.page, total), total, spread),
       showCover: true,
       autoSize: false,
       flippingTime: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : FLIP_TIME,
@@ -103,26 +115,42 @@ function FlipBook({ ref, pdf, page, pageWidth, pageHeight, spread, onPageChange 
     let ready = false;
     book.on("flip", ({ data }) => {
       if (!ready || book.disposed) return;
-      const left = data + 1;
+      const left = pageOfSheet(data, total);
       book.prepare(left);
       const { page: current, onPageChange: report } = latestRef.current;
       if (silentRef.current || openPages(current, layout).includes(left)) return;
       reportedRef.current.push(left);
       report(left);
     });
+    // CSS dời sách theo data-closed để bìa đang đóng nằm giữa vùng đọc
+    const place = (step) => {
+      host.dataset.closed = book.closedSide(step);
+    };
     book.on("changeState", ({ data }) => {
-      if (data === "flipping" && !book.disposed) playPageFlip();
+      if (book.disposed) return;
+      // Dời ngay khi bắt đầu lật, sách trượt cùng nhịp với trang giấy
+      if (data === "flipping") {
+        playPageFlip();
+        place(book.flipStep());
+      } else if (data === "read") place();
     });
 
     // Kéo tay rồi thả thì thư viện không báo "flipping": tự nghe lúc thả, khi trang đã qua gáy.
     // Bắt ở pha capture để chạy trước bộ nghe của thư viện.
     const release = () => {
       if (book.getState() !== "user_fold") return;
-      if (book.getFlipController().getCalculation()?.getPosition().x <= 0) playPageFlip();
+      if (book.getFlipController().getCalculation()?.getPosition().x > 0) return;
+      playPageFlip();
+      place(book.flipStep());
     };
-    book.loadFromHTML(elements);
+    book.loadFromHTML(sheets);
     ready = true;
-    book.prepare(openPages(book.getCurrentPageIndex() + 1, layout)[0]);
+    book.prepare(openPages(pageOfSheet(book.getCurrentPageIndex(), total), layout)[0]);
+    // Lúc mới dựng thì đặt thẳng vào chỗ, không trượt
+    host.dataset.instant = "";
+    place();
+    host.getBoundingClientRect();
+    delete host.dataset.instant;
     window.addEventListener("mouseup", release, true);
     window.addEventListener("touchend", release, true);
     bookRef.current = book;
@@ -149,12 +177,13 @@ function FlipBook({ ref, pdf, page, pageWidth, pageHeight, spread, onPageChange 
 
     const layout = { spread, numPages: pdf.numPages };
     const target = Math.min(page, pdf.numPages);
-    if (openPages(book.getCurrentPageIndex() + 1, layout).includes(target)) return;
+    if (openPages(pageOfSheet(book.getCurrentPageIndex(), pdf.numPages), layout).includes(target)) return;
     book.prepare(openPages(target, layout)[0]);
-    book.goTo(target - 1);
+    book.goTo(sheetOfPage(target, pdf.numPages, spread));
   }, [page, pdf, spread]);
 
-  // Gáy sách luôn ở giữa khung như sách thật đặt trên bàn: bìa trước nằm bên phải, bìa sau bên trái
+  // Khung luôn rộng đủ hai trang. Đang đóng thì bìa trước nằm nửa phải, bìa sau nửa trái,
+  // và cả khung được dời (data-closed trong index.css) để bìa vào chính giữa
   return (
     <div
       ref={hostRef}

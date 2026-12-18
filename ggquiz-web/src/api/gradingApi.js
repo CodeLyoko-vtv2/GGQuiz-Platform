@@ -1,6 +1,6 @@
 import api from "./client";
 
-// Máy chủ cho Trợ thủ tối đa khoảng hai phút để chấm phần tự luận
+// Máy chủ cho Siêu thú hộ mệnh tối đa khoảng hai phút để chấm phần tự luận
 const SUGGEST_TIMEOUT_MS = 150000;
 
 // Chấm thi luôn nằm trong phạm vi một đề

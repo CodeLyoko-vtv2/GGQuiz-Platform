@@ -3,15 +3,16 @@ import { formatPoints, formatTen } from "../../utils/scoreFormat";
 import { formatDateTime } from "../../utils/dateFormat";
 import SpeakingRecorder from "../exams/SpeakingRecorder";
 import ScoreInput from "./ScoreInput";
+import { t } from "../../i18n";
 
 /** Khung nhắc yêu cầu phúc khảo đang chờ xử lý. */
 export function ReviewRequestNote({ request, target }) {
   return (
-    <div className="border border-rose-300 bg-rose-50 px-4 py-3 dark:border-rose-500/40 dark:bg-rose-500/10">
-      <p className="text-xs font-bold tracking-wide text-rose-700 uppercase dark:text-rose-300">
-        Cần phúc khảo {target} · {formatDateTime(request.createdAt)}
+    <div className="gg-tone gg-tone--warn px-4 py-3">
+      <p className="gg-tone__label text-xs font-bold tracking-wide uppercase">
+        {t("Cần phúc khảo {target} · {formatDateTime}", { target, formatDateTime: formatDateTime(request.createdAt) })}
       </p>
-      <p className="mt-1 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{request.reason}</p>
+      <p className="gg-tone__body mt-1 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{request.reason}</p>
     </div>
   );
 }
@@ -44,32 +45,30 @@ function ScorePanel({
   return (
     <div className="space-y-4">
       {requests.map((request) => (
-        <ReviewRequestNote key={request.id} request={request} target={`câu ${number}`} />
+        <ReviewRequestNote key={request.id} request={request} target={t("câu {number}", { number })} />
       ))}
 
       <div className="border border-gg-border bg-gg-bg px-4 py-3">
-        <p className="text-sm font-extrabold">Trọng số tối đa: {formatPoints(weight.questionMax)} điểm</p>
+        <p className="text-sm font-extrabold">{t("Trọng số tối đa: {formatPoints} điểm", { formatPoints: formatPoints(weight.questionMax) })}</p>
         <p className="mt-1 text-xs text-gg-muted">
-          Đề bài {weight.groupNumber} ({weight.groupSize} câu): {formatPoints(weight.groupMax)} điểm ·{" "}
-          {weight.partTitle}: {formatPoints(weight.partMax)} điểm
+          {t("Đề bài {groupNumber} ({groupSize} câu): {formatPoints} điểm · {partTitle}: {formatPoints2} điểm", { groupNumber: weight.groupNumber, groupSize: weight.groupSize, formatPoints: formatPoints(weight.groupMax), partTitle: weight.partTitle, formatPoints2: formatPoints(weight.partMax) })}
         </p>
       </div>
 
       {quit ? (
-        <p className="text-sm text-gg-muted">Thí sinh bỏ cuộc nên câu này nhận 0 điểm.</p>
+        <p className="text-sm text-gg-muted">{t("Thí sinh bỏ cuộc nên câu này nhận 0 điểm.")}</p>
       ) : info.isManual ? (
         scoreInput
       ) : (
         <div className="space-y-3">
           <p className="text-sm">
             {info.overridden ? (
-              <>Chấm lại {formatTen(info.score10)}/10</>
+              <>{t("Chấm lại {formatTen}/10", { formatTen: formatTen(info.score10) })}</>
             ) : (
               <>
-                Chấm tự động: <span className="font-bold">{info.isCorrect ? "Đúng" : info.answered ? "Sai" : "Bỏ trống"}</span>
+                {t("Chấm tự động:")}{" "}<span className="font-bold">{info.isCorrect ? t("Đúng") : info.answered ? t("Sai") : t("Bỏ trống")}</span>
               </>
-            )}{" "}
-            · {formatPoints(info.earned)} / {formatPoints(info.maxScore)} điểm
+            )}{" "}{t("· {formatPoints} / {formatPoints2} điểm", { formatPoints: formatPoints(info.earned), formatPoints2: formatPoints(info.maxScore) })}
           </p>
           {appeal ? (
             <label className="flex items-center gap-2 text-sm font-semibold">
@@ -82,7 +81,7 @@ function ScorePanel({
                   )
                 }
               />
-              Chấm lại câu này theo phúc khảo
+              {t("Chấm lại câu này theo phúc khảo")}
             </label>
           ) : null}
           {item.override ? scoreInput : null}
@@ -90,31 +89,31 @@ function ScorePanel({
       )}
 
       {suggestion ? (
-        <div className="border border-indigo-200 bg-indigo-50 px-4 py-3 dark:border-indigo-500/30 dark:bg-indigo-500/10">
-          <p className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wide text-indigo-700 uppercase dark:text-indigo-300">
+        <div className="gg-tone gg-tone--accent px-4 py-3">
+          <p className="gg-tone__label inline-flex items-center gap-1.5 text-xs font-bold tracking-wide uppercase">
             <Sparkles className="h-3.5 w-3.5" />
-            Trợ thủ gợi ý: {formatTen(suggestion.score)}/10
+            {t("Siêu thú hộ mệnh gợi ý: {formatTen}/10", { formatTen: formatTen(suggestion.score) })}
           </p>
           {suggestion.comment ? (
-            <p className="mt-1 text-sm whitespace-pre-wrap">{suggestion.comment}</p>
+            <p className="gg-tone__body mt-1 text-sm whitespace-pre-wrap">{suggestion.comment}</p>
           ) : null}
           {readOnly ? null : (
             <button type="button" onClick={onApplySuggestion} className="gg-btn mt-2 px-3 py-1.5 text-xs">
-              Dùng điểm gợi ý
+              {t("Dùng điểm gợi ý")}
             </button>
           )}
         </div>
       ) : null}
 
       <label className="block">
-        <span className="mb-1.5 block text-sm font-bold">Nhận xét câu {number}</span>
+        <span className="mb-1.5 block text-sm font-bold">{t("Nhận xét câu {number}", { number })}</span>
         <textarea
           value={item.comment}
           onChange={(event) => onChange({ comment: event.target.value })}
           disabled={readOnly}
           maxLength={4000}
           rows={4}
-          placeholder="Nhận xét về ý tưởng, ngữ pháp, phát âm..."
+          placeholder={t("Nhận xét về ý tưởng, ngữ pháp, phát âm...")}
           className="w-full resize-y border border-gg-border px-3 py-2 text-sm outline-none focus:border-indigo-500 disabled:opacity-60"
         />
       </label>
@@ -122,12 +121,12 @@ function ScorePanel({
       {readOnly ? (
         item.voiceComment?.dataUrl ? (
           <audio controls src={item.voiceComment.dataUrl} className="w-full">
-            Trình duyệt không hỗ trợ audio.
+            {t("Trình duyệt không hỗ trợ audio.")}
           </audio>
         ) : null
       ) : (
         <div>
-          <p className="mb-1.5 text-sm font-bold">Thu âm nhận xét</p>
+          <p className="mb-1.5 text-sm font-bold">{t("Thu âm nhận xét")}</p>
           <SpeakingRecorder
             key={question.id}
             value={item.voiceComment}
@@ -140,7 +139,7 @@ function ScorePanel({
               className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-rose-600 hover:underline"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              Xóa ghi âm nhận xét
+              {t("Xóa ghi âm nhận xét")}
             </button>
           ) : null}
         </div>

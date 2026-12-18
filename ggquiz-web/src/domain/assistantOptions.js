@@ -1,36 +1,96 @@
 /**
- * Tùy chọn nhanh khi nhờ Trợ thủ soạn học phần / đề thi (hàm thuần túy).
- * Mọi lựa chọn đều không bắt buộc: bỏ trống thì Trợ thủ tự chọn theo yêu cầu bằng chữ.
+ * Tùy chọn nhanh khi nhờ Siêu thú hộ mệnh soạn học phần / đề thi (hàm thuần túy).
+ * Mọi lựa chọn đều không bắt buộc: bỏ trống thì Siêu thú hộ mệnh tự chọn theo yêu cầu bằng chữ.
  */
 
 import { languageName, MAX_TARGET_LANGUAGES } from "./cardLanguages";
+import { gradeLabel, subjectLabel } from "./dataLabels";
+import {
+  ANY,
+  GRADE_PRESETS,
+  OTHER,
+  SUBJECT_PRESETS,
+  emptyChoice,
+  joinChoice,
+  joinDuration,
+  joinQuestionCount,
+  splitChoice,
+} from "./examMeta";
+import { EXAM_FORMATS } from "../utils/examFormats";
+import { vietnameseLanguageName } from "../data/languages";
+import { msg, t } from "../i18n";
 
 export const TARGET_COUNTS = Array.from({ length: MAX_TARGET_LANGUAGES }, (_, i) => i + 1);
-export const LEVELS = ["Cơ bản / A1–A2", "Trung cấp / B1–B2", "Nâng cao / C1", "Chuyên ngành"];
+// Giá trị giữ tiếng Việt vì được gửi cho Siêu thú hộ mệnh; nơi hiển thị gọi t()
+export const LEVELS = [
+  msg("Cơ bản / A1–A2"),
+  msg("Trung cấp / B1–B2"),
+  msg("Nâng cao / C1"),
+  msg("Chuyên ngành"),
+];
 export const CARD_COUNTS = [10, 15, 20, 30];
 
-export const EXAM_GRADES = [
-  ...Array.from({ length: 12 }, (_, i) => `Lớp ${i + 1}`),
-  "Đại học",
-  "TOEIC",
-  "IELTS",
-  "Khác",
-];
-export const DURATIONS = [15, 30, 45, 60, 90];
-export const QUESTION_COUNTS = [10, 15, 20, 40, 50];
+/**
+ * Dạng câu của Tạo tự động = đúng 10 dạng của Tạo thủ công (EXAM_FORMATS). `hint` nói cho Siêu thú hộ mệnh biết
+ * dạng đó ứng với `type` nào trong JSON bản nháp (ggquiz-backend/controllers/contentDraftController.js).
+ */
+const KIND_HINTS = {
+  mcq: "trắc nghiệm thông thường (type mcq)",
+  pronunciation: "trắc nghiệm phát âm (type pronunciation)",
+  cloze: "đọc điền từ (type cloze, có passage)",
+  reading: "đọc hiểu (type reading, có passage)",
+  listening_tf: "nghe True/False (type listening_tf, có script)",
+  listening_mcq: "nghe trắc nghiệm (type listening, có script)",
+  word_form: "điền dạng đúng của từ (type word_form)",
+  sentence_rewrite: "viết lại câu (type sentence_rewrite)",
+  writing: "viết luận (type writing)",
+  speaking: "nói (type speaking)",
+};
 
-/** `hint` nói cho Trợ thủ biết dạng đó ứng với loại câu nào trong đề. */
-export const QUESTION_KINDS = [
-  { id: "mcq", label: "Trắc nghiệm", hint: "trắc nghiệm (type mcq)" },
-  { id: "reading", label: "Đọc hiểu", hint: "đọc hiểu (type reading)" },
-  { id: "listening", label: "Nghe", hint: "nghe hiểu (type listening, có script)" },
-  { id: "fill", label: "Điền từ", hint: "điền từ (type cloze hoặc word_form)" },
-  { id: "writing", label: "Viết luận", hint: "viết luận (type writing)" },
-  { id: "speaking", label: "Nói", hint: "nói (type speaking)" },
+export const QUESTION_KINDS = EXAM_FORMATS.map((format) => ({
+  id: format.id,
+  get label() {
+    return format.name;
+  },
+  hint: KIND_HINTS[format.id],
+}));
+
+// Dạng của các tin nhắn cũ trong lịch sử, chỉ để tóm tắt và gửi lại đúng như trước
+const LEGACY_KINDS = [
+  { id: "listening", get label() { return t("Nghe"); }, hint: "nghe hiểu (type listening, có script)" },
+  { id: "fill", get label() { return t("Điền từ"); }, hint: "điền từ (type cloze hoặc word_form)" },
 ];
 
 const kindsOf = (options) =>
-  QUESTION_KINDS.filter((kind) => options?.kinds?.includes(kind.id));
+  [...QUESTION_KINDS, ...LEGACY_KINDS].filter((kind) => options?.kinds?.includes(kind.id));
+
+/**
+ * Các ô chọn có mục "Khác" giữ hai thứ: `<key>Choice` (trạng thái trên form, { option, custom }) và `<key>`
+ * (giá trị đã chốt gửi cho Siêu thú hộ mệnh; undefined = để Siêu thú tự chọn). Tin nhắn cũ chỉ có `<key>`.
+ */
+const CHOICE_READERS = {
+  grade: (choice) => joinChoice(choice) || undefined,
+  subject: (choice) => joinChoice(choice) || undefined,
+  duration: (choice) => joinDuration(choice) || undefined,
+  count: (choice) => joinQuestionCount(choice) || undefined,
+};
+
+export function examChoiceOf(options, key) {
+  const saved = options?.[`${key}Choice`];
+  if (saved) return saved;
+  const value = options?.[key];
+  if (value == null || value === "") return emptyChoice(ANY);
+  if (key === "grade") return splitChoice(value, GRADE_PRESETS);
+  if (key === "subject") return splitChoice(value, SUBJECT_PRESETS);
+  return { option: String(value), custom: "" };
+}
+
+export function withExamChoice(options, key, choice) {
+  return { ...options, [`${key}Choice`]: choice, [key]: CHOICE_READERS[key](choice) };
+}
+
+const usableGrade = (grade) => (grade && grade !== OTHER ? grade : "");
+const clip = (value, max) => String(value || "").trim().slice(0, max);
 
 export function toggleKind(options, kindId) {
   const kinds = options?.kinds || [];
@@ -63,11 +123,11 @@ function languageSummary(options) {
     const names = targets.map((code) => languageName(code, "?")).join(", ");
     return `${languageName(options.sourceLanguage, "?")} → ${names}`;
   }
-  return options.targetCount ? `${options.targetCount} ngôn ngữ đích` : "";
+  return options.targetCount ? t("{count} ngôn ngữ đích", { count: options.targetCount }) : "";
 }
 
 function languageLines(options) {
-  const named = (code) => `${languageName(code)} (${code})`;
+  const named = (code) => `${vietnameseLanguageName(code)} (${code})`;
   const targets = chosenTargets(options);
   return [
     options.sourceLanguage ? `Ngôn ngữ nguồn (thuật ngữ): ${named(options.sourceLanguage)}` : "",
@@ -86,28 +146,33 @@ export function optionsSummary(tool, options) {
   const parts =
     tool === "exam"
       ? [
-          options.grade,
-          options.duration ? `${options.duration} phút` : "",
+          clip(options.title, 60),
+          usableGrade(options.grade) ? gradeLabel(options.grade) : "",
+          options.subject ? subjectLabel(options.subject) : "",
+          options.duration ? t("{count} phút", { count: options.duration }) : "",
           kindsOf(options)
             .map((kind) => kind.label)
             .join(", "),
-          options.count ? `${options.count} câu` : "",
+          options.count ? t("{count} câu", { count: options.count }) : "",
         ]
       : [
           languageSummary(options),
-          options.level,
-          options.count ? `${options.count} thẻ` : "",
+          options.level ? t(options.level) : "",
+          options.count ? t("{count} thẻ", { count: options.count }) : "",
         ];
   return parts.filter(Boolean).join(" · ");
 }
 
-/** Đoạn yêu cầu gửi kèm tin nhắn cho Trợ thủ. */
+/** Đoạn yêu cầu gửi kèm tin nhắn cho Siêu thú hộ mệnh. */
 export function optionsInstruction(tool, options) {
   if (!options) return "";
   const lines =
     tool === "exam"
       ? [
-          options.grade && options.grade !== "Khác" ? `Khối / lớp: ${options.grade}` : "",
+          clip(options.title, 200) ? `Tên bí kíp (dùng đúng tên này): ${clip(options.title, 200)}` : "",
+          clip(options.description, 500) ? `Mô tả bí kíp: ${clip(options.description, 500)}` : "",
+          options.subject ? `Môn học: ${options.subject}` : "",
+          usableGrade(options.grade) ? `Khối / lớp: ${options.grade}` : "",
           options.duration ? `Thời gian làm bài: ${options.duration} phút` : "",
           kindsOf(options).length
             ? `Dạng câu hỏi (chỉ dùng các dạng này): ${kindsOf(options)
@@ -128,12 +193,15 @@ export function optionsInstruction(tool, options) {
   return filled.length ? `Tùy chọn đã chọn:\n${filled.map((line) => `- ${line}`).join("\n")}` : "";
 }
 
-/** Khối và thời gian là giá trị cố định: đặt thẳng vào bản nháp để không phụ thuộc Trợ thủ. */
+/** Tên, mô tả, môn, khối và thời gian là giá trị cố định: đặt thẳng vào bản nháp để không phụ thuộc Siêu thú hộ mệnh. */
 export function applyOptionsToDraft(tool, draft, options) {
   if (tool !== "exam" || !options) return draft;
   return {
     ...draft,
-    ...(options.grade && options.grade !== "Khác" ? { grade: options.grade } : {}),
+    ...(clip(options.title, 200) ? { title: clip(options.title, 200) } : {}),
+    ...(clip(options.description, 500) ? { description: clip(options.description, 500) } : {}),
+    ...(options.subject ? { subject: options.subject } : {}),
+    ...(usableGrade(options.grade) ? { grade: options.grade } : {}),
     ...(options.duration ? { durationMinutes: options.duration } : {}),
   };
 }

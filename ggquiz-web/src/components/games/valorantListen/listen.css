@@ -1,0 +1,407 @@
+/* "Javalorant": HUD chỉ dùng token --gg-* nên tự theo phong cách và sáng / tối.
+   Chữ và khung đè lên ảnh chiến trường dùng nền tối cố định cho dễ đọc. */
+
+/* ---------- Thiết lập và ô nhập ---------- */
+.gg-listen-choice {
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.6rem 0.5rem;
+  text-align: center;
+}
+
+.gg-listen-field {
+  min-width: 0;
+  width: 100%;
+  border: 1px solid var(--gg-border);
+  border-radius: var(--gg-radius);
+  background: var(--gg-input);
+  color: var(--gg-text);
+  padding: 0.45rem 0.6rem;
+  font-size: 0.95rem;
+}
+
+.gg-listen-field:focus-visible {
+  outline: 2px solid var(--gg-accent-2);
+  outline-offset: 1px;
+}
+
+.gg-listen-command {
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.gg-listen-command[data-wrong] {
+  border-color: var(--gg-accent);
+}
+
+.gg-listen-command[data-wrong="1"] {
+  animation: gg-listen-shake-a 0.3s;
+}
+
+.gg-listen-command[data-wrong="0"] {
+  animation: gg-listen-shake-b 0.3s;
+}
+
+@keyframes gg-listen-shake-a {
+  25% {
+    transform: translateX(-7px);
+  }
+  75% {
+    transform: translateX(7px);
+  }
+}
+
+@keyframes gg-listen-shake-b {
+  25% {
+    transform: translateX(-7px);
+  }
+  75% {
+    transform: translateX(7px);
+  }
+}
+
+/* ---------- HUD ---------- */
+.gg-listen-progress {
+  position: relative;
+  height: 6px;
+  background: var(--gg-border);
+}
+
+.gg-listen-progress span {
+  display: block;
+  height: 100%;
+  background: var(--gg-accent);
+  transition: width 0.3s;
+}
+
+.gg-listen-progress i {
+  position: absolute;
+  top: 0;
+  width: 2px;
+  height: 100%;
+  background: var(--gg-text);
+}
+
+.gg-listen-avatar {
+  height: 3.25rem;
+  width: 3.25rem;
+  flex-shrink: 0;
+  object-fit: cover;
+  object-position: top;
+  border: 2px solid var(--gg-accent);
+  border-radius: var(--gg-radius);
+  background: var(--gg-art-bg, #0f1923);
+}
+
+.gg-listen-bar {
+  height: 0.55rem;
+  flex: 1;
+  background: var(--gg-border);
+  border-radius: var(--gg-radius);
+  overflow: hidden;
+}
+
+.gg-listen-bar span {
+  display: block;
+  height: 100%;
+  transition: width 0.3s;
+}
+
+.gg-listen-tools {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  min-width: 0;
+}
+
+/* Màn hẹp: một dải cuộn ngang để sân đấu còn chỗ khi bàn phím ảo mở */
+@media (max-width: 639px) {
+  .gg-listen-avatar {
+    display: none;
+  }
+
+  .gg-listen-tools {
+    flex-wrap: nowrap;
+    flex-basis: 100%;
+    justify-content: flex-start;
+    overflow-x: auto;
+  }
+
+  .gg-listen-tools .gg-btn-primary {
+    white-space: nowrap;
+  }
+}
+
+.gg-listen-skill {
+  position: relative;
+  flex-shrink: 0;
+  flex-direction: column;
+  height: 3.25rem;
+  width: 3.5rem;
+  gap: 0;
+  overflow: hidden;
+}
+
+.gg-listen-skill__fill {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  background: color-mix(in srgb, var(--gg-accent) 22%, transparent);
+  transition: height 0.3s;
+}
+
+.gg-listen-skill[data-ready="true"] {
+  border-color: var(--gg-accent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--gg-accent) 55%, transparent);
+}
+
+.gg-listen-skill[data-ready="false"] {
+  opacity: 0.55;
+}
+
+.gg-listen-action {
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 3rem;
+  height: 3.25rem;
+  padding-inline: 0.4rem;
+}
+
+/* ---------- Thông báo đè lên sân ---------- */
+.gg-listen-banner {
+  position: absolute;
+  top: 12%;
+  left: 50%;
+  z-index: 5;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  border-block: 2px solid var(--gg-accent);
+  background: rgb(11 18 28 / 0.82);
+  padding: 0.3rem 2rem;
+  font-family: var(--gg-font-display);
+  font-size: clamp(1.4rem, 4vw, 2.4rem);
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #ffffff;
+  pointer-events: none;
+  animation: gg-listen-pop 0.35s ease-out;
+}
+
+.gg-listen-banner[data-ace="true"] {
+  font-size: clamp(2.2rem, 8vw, 4.5rem);
+  color: var(--gg-hero-accent);
+  text-shadow: 0 0 24px var(--gg-accent);
+}
+
+@keyframes gg-listen-pop {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) scale(1.8);
+  }
+}
+
+.gg-listen-reveal {
+  position: absolute;
+  left: 0.75rem;
+  bottom: 0.75rem;
+  z-index: 5;
+  max-width: min(60%, 28rem);
+  overflow-wrap: anywhere;
+  border-left: 4px solid #ff4655;
+  background: rgb(11 18 28 / 0.86);
+  padding: 0.45rem 0.75rem;
+  font-size: 0.9rem;
+  color: #ffffff;
+  pointer-events: none;
+}
+
+.gg-listen-reveal[data-ok="true"] {
+  border-left-color: #2ee6a8;
+}
+
+/* ---------- Múa thẻ bài ---------- */
+.gg-listen-showcase {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  overflow-y: auto;
+  padding: 0.75rem;
+  background: radial-gradient(ellipse at center, rgb(40 24 80 / 0.94), rgb(6 10 18 / 0.98));
+  animation: gg-listen-fade 0.3s;
+}
+
+@keyframes gg-listen-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.gg-listen-showcase__btn {
+  color: #ffffff;
+  border-color: rgb(255 255 255 / 0.5);
+}
+
+/* Chữ trắng khi rê chuột vì nền màn múa luôn tối */
+.gg-listen-showcase__btn:hover {
+  background: rgb(255 255 255 / 0.12);
+  color: #ffffff;
+}
+
+.gg-listen-stage {
+  flex: 1;
+  min-height: 13rem;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 1200px;
+  container-type: size;
+}
+
+/* Lá bài tỉ lệ 5:7 vừa với phần sân khấu còn lại */
+.gg-listen-flip {
+  position: relative;
+  height: min(100cqh, 26rem, 126cqw);
+  aspect-ratio: 5 / 7;
+  transform-style: preserve-3d;
+  animation: gg-listen-flip 0.7s cubic-bezier(0.2, 0.8, 0.25, 1) both;
+}
+
+@keyframes gg-listen-flip {
+  from {
+    transform: translateY(40px) scale(0.75) rotateY(180deg) rotateZ(-8deg);
+  }
+}
+
+.gg-listen-face {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  backface-visibility: hidden;
+}
+
+.gg-listen-face--front {
+  display: flex;
+  flex-direction: column;
+  border: 3px solid var(--gg-accent);
+  border-radius: max(var(--gg-radius), 10px);
+  background: var(--gg-panel);
+  color: var(--gg-text);
+  text-align: center;
+  box-shadow: 0 0 34px color-mix(in srgb, var(--gg-accent) 65%, transparent);
+}
+
+.gg-listen-face__body {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  justify-content: safe center;
+  overflow-y: auto;
+  padding: 0.9rem 0.8rem;
+}
+
+.gg-listen-face__say {
+  height: 2.25rem;
+  width: 2.25rem;
+  margin: 0 auto 0.6rem;
+  flex-shrink: 0;
+}
+
+.gg-listen-face--back {
+  object-fit: contain;
+  transform: rotateY(180deg);
+}
+
+.gg-listen-fan {
+  display: flex;
+  max-width: 100%;
+  flex-shrink: 0;
+  justify-content: center;
+  padding: 0.75rem 1rem 1.75rem;
+}
+
+.gg-listen-fan[data-scroll="true"] {
+  justify-content: flex-start;
+  overflow-x: auto;
+  padding-block: 0.5rem;
+}
+
+.gg-listen-mini {
+  height: 5.5rem;
+  width: 4rem;
+  flex-shrink: 0;
+  margin-inline: -0.35rem;
+  transform-origin: bottom center;
+  border-radius: 6px;
+  overflow: hidden;
+  transition: translate 0.2s;
+}
+
+.gg-listen-fan[data-scroll="true"] .gg-listen-mini {
+  margin-inline: 0.2rem;
+}
+
+.gg-listen-mini img,
+.gg-listen-mini__term {
+  height: 100%;
+  width: 100%;
+}
+
+.gg-listen-mini img {
+  object-fit: cover;
+}
+
+.gg-listen-mini__term {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.1rem;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  border: 1px solid var(--gg-accent);
+  border-radius: 6px;
+  background: var(--gg-panel);
+  color: var(--gg-text);
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.gg-listen-mini[aria-current="true"] {
+  position: relative;
+  z-index: 1;
+  translate: 0 -0.6rem;
+  outline: 2px solid #ffffff;
+}
+
+/* Màn hình thấp (laptop, điện thoại ngang): thu quạt bài lại */
+@media (max-height: 800px) {
+  .gg-listen-mini {
+    height: 4.2rem;
+    width: 3.3rem;
+  }
+
+  .gg-listen-fan {
+    padding-block: 0.6rem 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gg-listen-flip,
+  .gg-listen-banner,
+  .gg-listen-showcase,
+  .gg-listen-command[data-wrong] {
+    animation: none;
+  }
+}

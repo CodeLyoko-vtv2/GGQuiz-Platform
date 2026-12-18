@@ -15,7 +15,7 @@ exports.saveResult = async (req, res) => {
     }
 
     if (!Number.isInteger(studySetId) || studySetId <= 0) {
-      return res.status(400).json({ message: "ID học phần không hợp lệ" });
+      return res.status(400).json({ message: "ID bộ thẻ không hợp lệ" });
     }
 
     const scoreNum = Number(score);
@@ -38,11 +38,11 @@ exports.saveResult = async (req, res) => {
     });
 
     if (!studySet) {
-      return res.status(404).json({ message: "Không tìm thấy học phần" });
+      return res.status(404).json({ message: "Không tìm thấy bộ thẻ" });
     }
 
     if (!canView(studySet, userId)) {
-      return res.status(403).json({ message: "Bạn không có quyền truy cập học phần này" });
+      return res.status(403).json({ message: "Bạn không có quyền truy cập bộ thẻ này" });
     }
 
     const result = await prisma.quizResult.create({
@@ -75,7 +75,7 @@ exports.getLeaderboard = async (req, res) => {
     const studySetId = Number(req.params.id);
 
     if (!Number.isInteger(studySetId) || studySetId <= 0) {
-      return res.status(400).json({ message: "ID học phần không hợp lệ" });
+      return res.status(400).json({ message: "ID bộ thẻ không hợp lệ" });
     }
 
     const studySet = await prisma.studySet.findUnique({
@@ -84,11 +84,11 @@ exports.getLeaderboard = async (req, res) => {
     });
 
     if (!studySet) {
-      return res.status(404).json({ message: "Không tìm thấy học phần" });
+      return res.status(404).json({ message: "Không tìm thấy bộ thẻ" });
     }
 
     if (!canView(studySet, req.user?.id)) {
-      return res.status(403).json({ message: "Bạn không có quyền truy cập học phần này" });
+      return res.status(403).json({ message: "Bạn không có quyền truy cập bộ thẻ này" });
     }
 
     const results = await prisma.quizResult.findMany({

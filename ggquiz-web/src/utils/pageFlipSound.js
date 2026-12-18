@@ -1,3 +1,4 @@
+import { sfxOutput } from "./soundSettings";
 /**
  * Tiếng lật giấy tổng hợp bằng Web Audio, không cần tệp âm thanh.
  * Bật/tắt được nhớ trong localStorage (mặc định bật).
@@ -82,14 +83,15 @@ export function preparePageFlipSound() {
   return () => events.forEach((name) => window.removeEventListener(name, open, true));
 }
 
-export function playPageFlip() {
+/** `gain`: 0.35 khi lật trang trong trình đọc; nhỏ hơn cho tiếng sột soạt lúc rê chuột qua sách. */
+export function playPageFlip({ gain = 0.35, length = 1 } = {}) {
   try {
     const ctx = audioContext();
     if (!ctx) return;
 
     const now = ctx.currentTime;
     // Mỗi lần lệch đi một chút để không nghe như phát lại
-    const duration = 0.42 + Math.random() * 0.1;
+    const duration = (0.42 + Math.random() * 0.1) * length;
     const source = ctx.createBufferSource();
     source.buffer = rustleBuffer(ctx, duration);
 
@@ -105,9 +107,9 @@ export function playPageFlip() {
     bandpass.frequency.exponentialRampToValueAtTime(1500, now + duration);
 
     const volume = ctx.createGain();
-    volume.gain.value = 0.35;
+    volume.gain.value = gain;
 
-    source.connect(highpass).connect(bandpass).connect(volume).connect(ctx.destination);
+    source.connect(highpass).connect(bandpass).connect(volume).connect(sfxOutput(ctx));
     source.start(now);
   } catch {
     // Không phát được tiếng thì thôi, sách vẫn lật bình thường

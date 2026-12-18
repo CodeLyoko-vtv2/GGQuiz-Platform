@@ -2,13 +2,25 @@
 <html lang="vi">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" href="/logo-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/logo-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="GGQuiz Admin: quản trị Hầm ngục cổ ngữ, người dùng, nạp GGCoin và báo cáo vi phạm." />
+    <meta name="robots" content="noindex, nofollow" />
+    <script>
+      // Tô nền trước khi mã ứng dụng tải xong để chế độ tối không nháy trắng
+      try {
+        var light = localStorage.getItem("admin_theme") === "light";
+        var fantasy = localStorage.getItem("admin_ui_style") === "fantasy";
+        document.documentElement.style.background = light ? (fantasy ? "#f7f3e8" : "#ece8e1") : fantasy ? "#0e101a" : "#0f1923";
+      } catch (e) {
+        document.documentElement.style.background = "#0f1923";
+      }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Rajdhani:wght@500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&family=Philosopher:wght@400;700&display=swap"
       rel="stylesheet"
     />
     <title>GGQuiz Admin - Bảng điều khiển</title>

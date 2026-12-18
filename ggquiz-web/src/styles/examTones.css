@@ -1,0 +1,58 @@
+/*
+ * Khung ghi chú có sắc thái (đúng / sai / cảnh báo / nhấn) cho Kết quả thi, Chấm thi và phúc khảo.
+ * Nền và viền pha sắc thái với nền của chế độ đang chọn; chữ nội dung luôn là --gg-text, nhãn là chữ sắc thái
+ * (--gg-ok-text, --gg-danger-text...) đã được chọn đủ tương phản cho cả 4 tổ hợp phong cách × Sáng / Tối.
+ * Nằm trong @layer components nên tiện ích Tailwind (viền, bo góc) vẫn ghi đè được.
+ * Thay cho các cặp `text-x-950 dark:text-x-100`: thang 50–200 bị theme.css ánh xạ thành màu nền nên chữ chìm.
+ */
+@layer components {
+  .gg-tone {
+    --tone: var(--gg-accent-text);
+    border: 1px solid color-mix(in srgb, var(--tone) 40%, var(--gg-border));
+    background: color-mix(in srgb, var(--tone) 10%, var(--gg-panel));
+    color: var(--gg-text);
+  }
+
+  .gg-tone--accent {
+    --tone: var(--gg-accent-text);
+  }
+
+  .gg-tone--ok {
+    --tone: var(--gg-ok-text);
+  }
+
+  .gg-tone--danger {
+    --tone: var(--gg-danger-text);
+  }
+
+  .gg-tone--warn {
+    --tone: var(--gg-warn-text);
+  }
+
+  .gg-tone--muted {
+    --tone: var(--gg-muted);
+  }
+
+  /* Nhãn in hoa phía trên ("Nhận xét chung", "Lời giải chi tiết"...) và chữ nhấn mạnh trong khung */
+  .gg-tone__label,
+  .gg-tone__strong {
+    color: var(--tone);
+  }
+
+  .gg-tone__body {
+    color: var(--gg-text);
+  }
+
+  /* Chip nhỏ (trạng thái câu): chữ sắc thái trên nền nhạt, không viền */
+  .gg-tone--chip {
+    border-color: transparent;
+    color: var(--tone);
+    font-weight: 700;
+  }
+}
+
+/* Câu thí sinh đã thêm vào đơn phúc khảo / câu đang được phúc khảo (outline: không đụng bóng đổ của thẻ) */
+.gg-tone-ring {
+  outline: 2px solid color-mix(in srgb, var(--gg-warn-text) 75%, transparent);
+  outline-offset: 2px;
+}

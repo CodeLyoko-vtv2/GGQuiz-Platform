@@ -1,3 +1,15 @@
+const { saveCardImages } = require("../services/cardImageService");
+const { sendError } = require("../services/httpError");
+const { resolveImageLink } = require("../services/imageLinkService");
+
+exports.resolveImageLink = async (req, res) => {
+  try {
+    return res.json(await resolveImageLink(req.query.url));
+  } catch (error) {
+    return sendError(res, error, "Không đọc được ảnh từ đường link này", "Resolve image link error");
+  }
+};
+
 const PIXABAY_API_KEY = process.env.PIXABAY_API_KEY;
 const PEXELS_API_KEY = process.env.PEXELS_API_KEY;
 const UNSPLASH_ACCESS_KEY = process.env.UNSPLASH_ACCESS_KEY;
@@ -150,5 +162,13 @@ exports.searchImages = async (req, res) => {
   } catch (error) {
     console.error("Image search error:", error);
     return res.status(500).json({ message: "Không tìm được ảnh gợi ý" });
+  }
+};
+
+exports.uploadCardImages = async (req, res) => {
+  try {
+    return res.status(201).json({ urls: await saveCardImages(req.files) });
+  } catch (error) {
+    return sendError(res, error, "Không lưu được ảnh", "Upload card images error");
   }
 };

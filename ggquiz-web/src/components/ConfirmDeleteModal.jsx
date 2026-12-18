@@ -1,5 +1,7 @@
 import { useEffect } from "react";
 import { Trash2 } from "lucide-react";
+import { t } from "../i18n";
+import ThematicLoader from "./common/ThematicLoader";
 
 function ConfirmDeleteModal({ title, itemName, warning, loading, onCancel, onConfirm }) {
   useEffect(() => {
@@ -22,7 +24,7 @@ function ConfirmDeleteModal({ title, itemName, warning, loading, onCancel, onCon
         aria-modal="true"
         aria-label={title}
         onClick={(event) => event.stopPropagation()}
-        className="w-full max-w-md rounded-2xl bg-white p-6 text-center shadow-2xl"
+        className="gg-dialog w-full max-w-md p-6 text-center shadow-2xl"
       >
         <div className="mb-4 flex justify-center">
           <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-red-50 text-red-600">
@@ -44,7 +46,7 @@ function ConfirmDeleteModal({ title, itemName, warning, loading, onCancel, onCon
             onClick={onCancel}
             className="rounded-full bg-gray-100 px-5 py-2.5 text-sm font-semibold text-gray-700 transition hover:bg-gray-200 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Hủy
+            {t("Hủy")}
           </button>
           <button
             type="button"
@@ -52,7 +54,8 @@ function ConfirmDeleteModal({ title, itemName, warning, loading, onCancel, onCon
             onClick={onConfirm}
             className="rounded-full bg-red-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {loading ? "Đang xóa..." : "Xóa"}
+            {loading ? <ThematicLoader size="inline" className="mr-2" /> : null}
+            {loading ? t("Đang xóa...") : t("Xóa")}
           </button>
         </div>
       </div>

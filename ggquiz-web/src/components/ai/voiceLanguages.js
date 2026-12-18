@@ -10,7 +10,14 @@ export const DEFAULT_VOICE_LANG = "vi";
 export const VOICE_LANGUAGES = [
   ...POPULAR_LANGUAGES,
   ...ALL_LANGUAGES.filter((item) => !POPULAR_LANGUAGES.some((popular) => popular.code === item.code)),
-].map((item) => ({ ...item, locale: LOCALES[item.code] || item.code }));
+].map((item) => ({
+  code: item.code,
+  locale: LOCALES[item.code] || item.code,
+  // Không dùng {...item}: sẽ đóng băng tên theo ngôn ngữ lúc nạp module
+  get name() {
+    return item.name;
+  },
+}));
 
 export function findVoiceLanguage(code) {
   return (

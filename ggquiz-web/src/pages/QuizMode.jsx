@@ -16,15 +16,9 @@ import {
   practiceDefinition,
   targetLanguagesOf,
 } from "../domain/cardLanguages";
-
-function shuffle(array) {
-  const result = [...array];
-  for (let i = result.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [result[i], result[j]] = [result[j], result[i]];
-  }
-  return result;
-}
+import { t } from "../i18n";
+import ThematicLoader from "../components/common/ThematicLoader";
+import { shuffle } from "../domain/shuffle";
 
 /** Đáp án lấy theo ngôn ngữ đích đã chọn; "tất cả" thì ghi rõ tên từng ngôn ngữ. */
 function buildQuizQuestions(cards, targets, choice) {
@@ -34,7 +28,7 @@ function buildQuizQuestions(cards, targets, choice) {
 
   const textOf = (card) => practiceDefinition(card, targets, choice, { labelled: true });
   const uniqueDefs = [...new Set(cards.map(textOf).filter(Boolean))];
-  const fillers = ["Không có dữ liệu", "Đáp án phụ A", "Đáp án phụ B", "Đáp án phụ C"];
+  const fillers = [t("Không có dữ liệu"), t("Đáp án phụ A"), t("Đáp án phụ B"), t("Đáp án phụ C")];
 
   return shuffle(cards).map((card) => {
     const answer = textOf(card);
@@ -45,7 +39,7 @@ function buildQuizQuestions(cards, targets, choice) {
       if (!distractors.includes(filler) && filler !== answer) {
         distractors.push(filler);
       } else {
-        distractors.push(`Lựa chọn ${distractors.length + 1}`);
+        distractors.push(t("Lựa chọn {value}", { value: distractors.length + 1 }));
       }
     }
 
@@ -147,7 +141,7 @@ function QuizMode() {
     if (!finished || total === 0 || resultSavedRef.current) return;
 
     resultSavedRef.current = true;
-    setSaveStatus("Đang lưu điểm lên bảng xếp hạng...");
+    setSaveStatus(t("Đang lưu điểm lên bảng xếp hạng..."));
 
     if (!victoryPlayedRef.current) {
       victoryPlayedRef.current = true;
@@ -161,7 +155,7 @@ function QuizMode() {
         accuracy,
       })
       .then(() => {
-        setSaveStatus("Đã lưu điểm vào bảng xếp hạng!");
+        setSaveStatus(t("Đã lưu điểm vào bảng xếp hạng!"));
       })
       .catch((err) => {
         resultSavedRef.current = false;
@@ -203,9 +197,7 @@ function QuizMode() {
 
   if (loading) {
     return (
-      <div className="bg-gray-50 px-8 py-12">
-        <p className="text-center text-sm text-gray-500">Đang chuẩn bị bài luyện thi...</p>
-      </div>
+      <ThematicLoader size="page" label={t("Đang chuẩn bị bài luyện thi...")} />
     );
   }
 
@@ -222,12 +214,12 @@ function QuizMode() {
   if (total === 0) {
     return (
       <div className="bg-gray-50 px-8 py-12 text-center">
-        <p className="text-sm text-gray-500">Học phần chưa có thẻ để luyện thi.</p>
+        <p className="text-sm text-gray-500">{t("Bộ thẻ chưa có thẻ để luyện thi.")}</p>
         <Link
           to={`/set/${id}`}
           className="mt-4 inline-block font-semibold text-purple-600 hover:text-purple-700"
         >
-          Quay về Học phần
+          {t("Quay về Bộ thẻ")}
         </Link>
       </div>
     );
@@ -245,19 +237,19 @@ function QuizMode() {
           <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-full bg-yellow-100">
             <Trophy className="h-10 w-10 text-yellow-500" />
           </div>
-          <h1 className="text-3xl font-extrabold text-gray-900">Hoàn thành!</h1>
+          <h1 className="text-3xl font-extrabold text-gray-900">{t("Hoàn thành!")}</h1>
           <p className="mt-2 text-sm text-gray-500">{studySet?.title}</p>
 
           <div className="mt-8 grid grid-cols-2 gap-4">
             <div className="rounded-2xl bg-purple-50 px-4 py-5">
-              <p className="text-xs font-bold tracking-wide text-purple-600 uppercase">Điểm số</p>
+              <p className="text-xs font-bold tracking-wide text-purple-600 uppercase">{t("Điểm số")}</p>
               <p className="mt-2 text-3xl font-black text-gray-900">
                 {score}/{total}
               </p>
             </div>
             <div className="rounded-2xl bg-green-50 px-4 py-5">
               <p className="text-xs font-bold tracking-wide text-green-600 uppercase">
-                Độ chính xác
+                {t("Độ chính xác")}
               </p>
               <p className="mt-2 text-3xl font-black text-gray-900">{accuracy}%</p>
             </div>
@@ -274,14 +266,14 @@ function QuizMode() {
               className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-purple-600 px-5 py-3 font-bold text-white transition hover:bg-purple-700"
             >
               <RotateCcw className="h-4 w-4" />
-              Thi lại
+              {t("Thi lại")}
             </button>
             <button
               type="button"
               onClick={() => navigate(`/set/${id}`)}
               className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-5 py-3 font-bold text-gray-800 transition hover:bg-gray-50"
             >
-              Quay về Học phần
+              {t("Quay về Bộ thẻ")}
             </button>
           </div>
         </motion.div>
@@ -291,28 +283,30 @@ function QuizMode() {
 
   const targets = targetLanguagesOf(studySet);
   const choiceName =
-    choice === ALL_TARGETS ? "tất cả ngôn ngữ" : languageName(targets[choice]);
+    choice === ALL_TARGETS ? t("tất cả ngôn ngữ") : languageName(targets[choice]);
 
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-gg-bg px-8 py-8 text-gg-text">
       <div className="mx-auto max-w-3xl">
         {targets.length > 1 ? (
-          <div role="group" aria-label="Luyện theo ngôn ngữ" className="mb-4 flex flex-wrap items-center gap-2">
-            <span className="text-sm font-semibold text-gray-600">Luyện theo:</span>
+          <div role="group" aria-label={t("Luyện theo ngôn ngữ")} className="mb-4 flex flex-wrap items-center gap-2">
+            <span className="text-sm font-semibold text-gray-600">{t("Luyện theo:")}</span>
             {[...targets.keys(), ALL_TARGETS].map((value) => (
               <button
                 key={value}
                 type="button"
-                onClick={() => value !== choice && startQuiz(studySet, value)}
+                onClick={() => {
+                  if (value !== choice) startQuiz(studySet, value);
+                }}
                 aria-pressed={choice === value}
-                title="Đổi ngôn ngữ sẽ bắt đầu lại bài"
+                title={t("Đổi ngôn ngữ sẽ bắt đầu lại bài")}
                 className={`rounded-full border px-3 py-1.5 text-sm font-semibold transition ${
                   choice === value
                     ? "border-purple-600 bg-purple-600 text-white"
                     : "border-gray-200 bg-white text-gray-700 hover:border-purple-300"
                 }`}
               >
-                {value === ALL_TARGETS ? "Tất cả" : definitionName(targets[value], value, targets.length)}
+                {value === ALL_TARGETS ? t("Tất cả") : definitionName(targets[value], value, targets.length)}
               </button>
             ))}
           </div>
@@ -320,7 +314,7 @@ function QuizMode() {
         <div className="mb-2 flex items-center justify-between text-sm font-semibold text-gray-600">
           <span className="inline-flex items-center gap-2">
             <Zap className="h-4 w-4 text-purple-600" />
-            Luyện thi
+            {t("Luyện thi")}
           </span>
           <span>
             {currentIndex + 1}/{total}
@@ -344,7 +338,7 @@ function QuizMode() {
 
         <div className="rounded-2xl border border-gray-200 bg-white p-8 shadow-sm">
           <p className="text-xs font-bold tracking-widest text-purple-600 uppercase">
-            Thuật ngữ nghĩa là gì?{choiceName ? ` · ${choiceName}` : ""}
+            {t("Thuật ngữ nghĩa là gì?")}{choiceName ? ` · ${choiceName}` : ""}
           </p>
           <h2 className="mt-3 text-3xl font-extrabold text-gray-900">{currentQuestion.term}</h2>
         </div>
@@ -384,8 +378,8 @@ function QuizMode() {
         {selected !== null ? (
           <p className="mt-5 text-center text-sm font-medium text-gray-500">
             {selected === currentQuestion.correctAnswer
-              ? "Chính xác! Chuyển câu tiếp theo..."
-              : "Chưa đúng. Đáp án đúng đã được tô xanh..."}
+              ? t("Chính xác! Chuyển câu tiếp theo...")
+              : t("Chưa đúng. Đáp án đúng đã được tô xanh...")}
           </p>
         ) : null}
       </div>

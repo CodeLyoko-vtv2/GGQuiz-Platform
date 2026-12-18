@@ -1,5 +1,6 @@
 import { ArrowLeft, CheckCircle2, ClipboardCheck, Hourglass } from "lucide-react";
 import { formatPoints } from "../../utils/scoreFormat";
+import { t } from "../../i18n";
 
 function ScoreRing({ score, maxScore }) {
   const percent = maxScore > 0 ? Math.max(0, Math.min(100, (score / maxScore) * 100)) : 0;
@@ -9,7 +10,7 @@ function ScoreRing({ score, maxScore }) {
   return (
     <div className="relative mx-auto h-36 w-36">
       <svg className="h-full w-full -rotate-90" viewBox="0 0 120 120" aria-hidden="true">
-        <circle cx="60" cy="60" r={radius} fill="none" stroke="#e2e8f0" strokeWidth="10" />
+        <circle cx="60" cy="60" r={radius} fill="none" stroke="var(--gg-border)" strokeWidth="10" />
         <circle
           cx="60"
           cy="60"
@@ -24,7 +25,7 @@ function ScoreRing({ score, maxScore }) {
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <p className="text-3xl font-black tabular-nums text-slate-900">{formatPoints(score)}</p>
-        <p className="text-[11px] font-semibold text-slate-400">trên {maxScore} điểm</p>
+        <p className="text-[11px] font-semibold text-slate-400">{t("trên {maxScore} điểm", { maxScore })}</p>
       </div>
     </div>
   );
@@ -48,9 +49,9 @@ function ExamFinishScreen({
   durationLabel,
   lengthLabel,
   notice = null,
-  reviewLabel = "Xem lại bài đã nộp và đáp án",
+  reviewLabel = t("Xem lại bài đã nộp và đáp án"),
   onReview,
-  backLabel = "Quay về chi tiết đề thi",
+  backLabel = t("Về chi tiết đề thi"),
   onBack,
 }) {
   const pending = mode === "pending";
@@ -69,16 +70,15 @@ function ExamFinishScreen({
         )}
 
         <h1 className={`mt-5 text-2xl font-black sm:text-3xl ${quit ? "text-slate-800" : "text-emerald-600"}`}>
-          {quit ? "Đã thoát bài thi" : "Nộp bài thành công!"}
+          {quit ? t("Đã thoát bài thi") : t("Nộp bài thành công!")}
         </h1>
         {title ? <p className="mt-1 text-sm font-medium text-slate-500">{title}</p> : null}
 
         {quit ? (
-          <p className="mt-4 text-sm leading-relaxed text-slate-600">Bạn đã thoát bài thi nên nhận 0 điểm.</p>
+          <p className="mt-4 text-sm leading-relaxed text-slate-600">{t("Bạn đã thoát bài thi nên nhận 0 điểm.")}</p>
         ) : pending ? (
           <p className="mt-4 text-sm leading-relaxed text-slate-600">
-            Bài làm của bạn đã được ghi nhận và đang chờ giáo viên chấm điểm. Bạn sẽ nhận thông báo khi
-            kết quả được công bố.
+            {t("Bài làm của bạn đã được ghi nhận và đang chờ giáo viên chấm điểm. Bạn sẽ nhận thông báo khi kết quả được công bố.")}
           </p>
         ) : null}
 
@@ -90,7 +90,7 @@ function ExamFinishScreen({
             {correct + wrong > 0 ? (
               <div className="mt-5 grid grid-cols-2 gap-3">
                 <div className="rounded-2xl bg-emerald-50 px-4 py-4">
-                  <p className="text-[11px] font-bold tracking-wide text-emerald-600 uppercase">Đúng</p>
+                  <p className="text-[11px] font-bold tracking-wide text-emerald-600 uppercase">{t("Đúng")}</p>
                   <p className="mt-1 text-2xl font-black text-emerald-700">{correct}</p>
                 </div>
                 <div className="rounded-2xl bg-rose-50 px-4 py-4">
@@ -118,18 +118,18 @@ function ExamFinishScreen({
 
         {pending && !quit ? (
           <div className="mt-6 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4 text-left">
-            <p className="mb-3 text-xs font-bold tracking-wide text-slate-500 uppercase">Tóm tắt bài làm</p>
+            <p className="mb-3 text-xs font-bold tracking-wide text-slate-500 uppercase">{t("Tóm tắt bài làm")}</p>
             <dl className="space-y-2.5 text-sm">
               <div className="flex items-start justify-between gap-3">
-                <dt className="text-slate-500">Thời gian nộp bài</dt>
+                <dt className="text-slate-500">{t("Thời gian nộp bài")}</dt>
                 <dd className="font-semibold text-slate-800">{submittedAt || "—"}</dd>
               </div>
               <div className="flex items-start justify-between gap-3">
-                <dt className="text-slate-500">Tổng thời gian làm bài</dt>
+                <dt className="text-slate-500">{t("Tổng thời gian làm bài")}</dt>
                 <dd className="font-semibold text-slate-800">{durationLabel || "—"}</dd>
               </div>
               <div className="flex items-start justify-between gap-3">
-                <dt className="text-slate-500">Chiều dài bài làm</dt>
+                <dt className="text-slate-500">{t("Chiều dài bài làm")}</dt>
                 <dd className="font-semibold text-slate-800">{lengthLabel || "—"}</dd>
               </div>
             </dl>

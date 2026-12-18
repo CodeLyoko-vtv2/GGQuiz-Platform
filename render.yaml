@@ -1,0 +1,60 @@
+# Render Blueprint cho ggquiz-backend.
+# Cố ý KHÔNG đặt rootDir: backend nạp luật dùng chung bằng require("../../shared/rules/..."),
+# nên cả repo phải còn nguyên và các lệnh tự cd vào ggquiz-backend.
+# Mọi giá trị nhạy cảm dùng sync: false, nhập tay trên dashboard.render.com, không ghi vào Git.
+services:
+  - type: web
+    name: ggquiz-backend
+    runtime: node
+    plan: starter # gói free ngủ sau 15 phút không có request, webhook SePay có thể bị trễ
+    branch: feat/sepay-topup
+    buildCommand: cd ggquiz-backend && npm ci && npx prisma generate
+    startCommand: cd ggquiz-backend && node server.js
+    healthCheckPath: /
+    autoDeploy: false
+    envVars:
+      - key: NODE_VERSION
+        value: 22.12.0
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: PAYMENT_PROVIDER
+        value: mock # luồng cổng thanh toán không dùng; nạp tiền đi qua VietQR + SePay
+      - key: PUPPETEER_CACHE_DIR
+        value: /opt/render/project/src/.cache/puppeteer
+      - key: SEPAY_BANK_CODE
+        value: TPBank
+      - key: SEPAY_PAYMENT_PREFIX
+        value: GGQ
+      - key: SEPAY_ORDER_TTL_MINUTES
+        value: "15"
+      # --- Nhập tay trên Render (sync: false) ---
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: ADMIN_URL
+        sync: false
+      - key: BACKEND_URL
+        sync: false
+      - key: SEPAY_BANK_ACCOUNT
+        sync: false
+      - key: SEPAY_ACCOUNT_HOLDER
+        sync: false
+      - key: SEPAY_WEBHOOK_SECRET
+        sync: false
+      - key: SMTP_EMAIL
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false

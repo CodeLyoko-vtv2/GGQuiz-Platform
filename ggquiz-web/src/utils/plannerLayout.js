@@ -3,7 +3,7 @@
  * bắt đầu gần nhau thì chia cột đứng cạnh nhau, bắt đầu muộn hơn thì gối đầu lên
  * thẻ trước (lùi vào một chút) mà không che tiêu đề của thẻ nằm dưới.
  */
-import { dateKey, startOfDay } from "./plannerRecurrence";
+import { addDays, dateKey, startOfDay } from "./plannerRecurrence";
 
 const MINUTE = 60000;
 // Lưới giờ cao 50px mỗi giờ. Phần đầu thẻ cần lộ ra: tiêu đề + giờ (~32px),
@@ -86,6 +86,7 @@ export function layoutDay(segments) {
 
 /**
  * Vị trí của mọi sự kiện có giờ: { [id]: { [YYYY-MM-DD]: { left, right, z } } }.
+ * `start` / `end` của buổi truyền vào là giờ hiển thị (xem plannerDisplay).
  * Sự kiện kéo qua nửa đêm có một vị trí riêng ở mỗi ngày.
  */
 export function layoutTimedEvents(occurrences) {
@@ -97,8 +98,7 @@ export function layoutTimedEvents(occurrences) {
     const end = Math.max(new Date(item.end || item.start).getTime(), start + 1);
     let day = startOfDay(start);
     while (day.getTime() < end) {
-      const next = new Date(day);
-      next.setDate(next.getDate() + 1);
+      const next = addDays(day, 1);
       const key = dateKey(day);
       if (!days.has(key)) days.set(key, []);
       days.get(key).push({

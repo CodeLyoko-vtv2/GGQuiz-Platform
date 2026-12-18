@@ -6,13 +6,13 @@ exports.listTextbooks = async (req, res) => {
   try {
     return res.json({ textbooks: await curriculum.listPublished() });
   } catch (error) {
-    return sendError(res, error, "Không thể tải giáo trình", "List textbooks error");
+    return sendError(res, error, "Không thể tải Hầm ngục cổ ngữ", "List textbooks error");
   }
 };
 
 exports.getTextbook = async (req, res) => {
   try {
-    return res.json({ textbook: await curriculum.getPublished(req.params.id) });
+    return res.json({ textbook: await curriculum.getPublished(req.params.id, req.user?.id) });
   } catch (error) {
     return sendError(res, error, "Không thể tải sách", "Get textbook error");
   }

@@ -6,11 +6,11 @@ const { IDENTITY_SELECT } = require("./users");
 const { presentStudySet, readLanguages, readCards } = require("../domain/studySetContent");
 
 const CARDS_IN_ORDER = { orderBy: [{ position: "asc" }, { id: "asc" }] };
-const NOT_FOUND = "Không tìm thấy học phần";
+const NOT_FOUND = "Không tìm thấy bộ thẻ";
 
 function readTitle(value) {
   const title = String(value || "").trim();
-  if (!title) throw new HttpError(400, "Vui lòng nhập tiêu đề học phần");
+  if (!title) throw new HttpError(400, "Vui lòng nhập tiêu đề bộ thẻ");
   return title;
 }
 
@@ -31,18 +31,17 @@ function checked(result) {
 const cardData = ({ id: _id, ...card }) => card;
 
 async function getForViewer(rawId, viewerId) {
-  const id = parseId(rawId, "ID học phần");
+  const id = parseId(rawId, "ID bộ thẻ");
   const studySet = await prisma.studySet.findUnique({
     where: { id },
     include: {
-      // Ảnh đại diện để hiện cụm "Tạo bởi" ở trang chi tiết (chỉ 1 người nên nhẹ)
-      user: { select: { ...IDENTITY_SELECT, avatar: true } },
+      user: { select: IDENTITY_SELECT },
       cards: CARDS_IN_ORDER,
     },
   });
   if (!studySet) throw new HttpError(404, NOT_FOUND);
   // Lưu ý: thông báo không được chứa "đăng nhập"/"token", web sẽ hiểu là hết phiên
-  if (!canView(studySet, viewerId)) throw new HttpError(403, "Bạn không có quyền truy cập học phần này");
+  if (!canView(studySet, viewerId)) throw new HttpError(403, "Bạn không có quyền truy cập bộ thẻ này");
 
   const save = viewerId
     ? await prisma.studySetSave.findUnique({
@@ -55,7 +54,7 @@ async function getForViewer(rawId, viewerId) {
 async function create(userId, body = {}) {
   const title = readTitle(body.title);
   const visibility = parseVisibility(body.visibility);
-  if (!visibility) throw new HttpError(400, "Vui lòng chọn quyền riêng tư cho học phần");
+  if (!visibility) throw new HttpError(400, "Vui lòng chọn quyền riêng tư cho bộ thẻ");
   requireCards(body.cards);
   const languages = checked(readLanguages(body));
   const { cards } = checked(readCards(body.cards, languages.targetLanguages));
@@ -75,7 +74,7 @@ async function create(userId, body = {}) {
 }
 
 async function update(userId, rawId, body = {}) {
-  const id = parseId(rawId, "ID học phần");
+  const id = parseId(rawId, "ID bộ thẻ");
   const title = readTitle(body.title);
   requireCards(body.cards);
   // Không gửi thì giữ nguyên quyền hiện tại
@@ -84,7 +83,7 @@ async function update(userId, rawId, body = {}) {
 
   const existing = await prisma.studySet.findUnique({ where: { id }, include: { cards: true } });
   if (!existing) throw new HttpError(404, NOT_FOUND);
-  if (existing.userId !== userId) throw new HttpError(403, "Bạn không có quyền chỉnh sửa học phần này");
+  if (existing.userId !== userId) throw new HttpError(403, "Bạn không có quyền chỉnh sửa bộ thẻ này");
 
   const languages = checked(readLanguages(body, existing));
   const saved = new Map(existing.cards.map((card) => [card.id, card]));

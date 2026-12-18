@@ -4,47 +4,15 @@ const { countVisibleItems } = require("../services/visibility");
 const userService = require("../services/userService");
 const { sendError } = require("../services/httpError");
 const { formatUser } = require("../domain/userProfile");
+const accountDeletion = require("../services/accountDeletionService");
 
 const prisma = new PrismaClient();
-
-function rankFromXp(xp) {
-  const tiers = [
-    { id: "iron", name: "Sắt", min: 0, next: 100 },
-    { id: "bronze", name: "Đồng", min: 100, next: 300 },
-    { id: "silver", name: "Bạc", min: 300, next: 700 },
-    { id: "gold", name: "Vàng", min: 700, next: 1500 },
-    { id: "plat", name: "Bạch Kim", min: 1500, next: 3000 },
-    { id: "diamond", name: "Kim Cương", min: 3000, next: 6000 },
-    { id: "challenger", name: "Challenger", min: 6000, next: null },
-  ];
-  let current = tiers[0];
-  tiers.forEach((tier) => {
-    if (xp >= tier.min) current = tier;
-  });
-  const span = current.next ? current.next - current.min : 1;
-  const progress = current.next ? Math.min(100, Math.round(((xp - current.min) / span) * 100)) : 100;
-  return { ...current, xp, progress };
-}
-
-function buildBadges({ studySetCount, quizAttemptCount, examCount, averageAccuracy, xp }) {
-  return [
-    { id: "rookie", name: "Tân binh", hint: "Tạo tài khoản GGQuiz", earned: true },
-    { id: "collector", name: "Nhà sưu tập", hint: "Tạo 3 bộ thẻ", earned: studySetCount >= 3 },
-    { id: "examinee", name: "Thí sinh", hint: "Tạo hoặc làm 1 đề thi", earned: examCount + quizAttemptCount >= 1 },
-    { id: "sniper", name: "Xạ thủ", hint: "Độ chính xác ≥ 80%", earned: averageAccuracy >= 80 },
-    { id: "elite", name: "Cao thủ", hint: "Đạt rank Vàng", earned: xp >= 700 },
-  ];
-}
 
 exports.getMe = async (req, res) => {
   try {
     const user = await prisma.user.findUnique({ where: { id: req.user.id } });
     if (!user) return res.status(404).json({ message: "Không tìm thấy người dùng" });
-    const pending = await prisma.upgradeRequest.findFirst({
-      where: { userId: user.id, status: "pending" },
-      select: { id: true },
-    });
-    return res.json({ user: formatUser({ ...user, upgradePending: Boolean(pending) }) });
+    return res.json({ user: formatUser(user) });
   } catch (error) {
     console.error("Get me error:", error);
     return res.status(500).json({ message: "Không thể tải hồ sơ" });
@@ -98,33 +66,12 @@ exports.changePassword = async (req, res) => {
   }
 };
 
+/** Yêu cầu xóa tài khoản (mật khẩu + từ khóa); xóa hẳn sau 7 ngày nếu không đăng nhập lại. */
 exports.deleteMe = async (req, res) => {
   try {
-    const confirm = String(req.body.confirm || "").trim().toUpperCase();
-    if (confirm !== "XOA" && confirm !== "XÓA") {
-      return res.status(400).json({ message: "Gõ XÓA để xác nhận xóa tài khoản" });
-    }
-    await prisma.user.delete({ where: { id: req.user.id } });
-    return res.json({ message: "Tài khoản đã được xóa" });
+    return res.json(await accountDeletion.requestDeletion(req.user.id, req.body));
   } catch (error) {
-    console.error("Delete me error:", error);
-    return res.status(500).json({ message: "Không thể xóa tài khoản" });
-  }
-};
-
-exports.sendFeedback = async (req, res) => {
-  try {
-    const message = String(req.body.message || "").trim();
-    if (message.length < 8) {
-      return res.status(400).json({ message: "Nội dung phản hồi cần ít nhất 8 ký tự" });
-    }
-    await prisma.feedback.create({
-      data: { userId: req.user.id, message: message.slice(0, 2000) },
-    });
-    return res.status(201).json({ message: "Cảm ơn bạn đã gửi phản hồi" });
-  } catch (error) {
-    console.error("Feedback error:", error);
-    return res.status(500).json({ message: "Không gửi được phản hồi" });
+    return sendError(res, error, "Không thể xóa tài khoản", "Delete me error");
   }
 };
 
@@ -136,41 +83,15 @@ exports.getUserStats = async (req, res) => {
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user) return res.status(404).json({ message: "Không tìm thấy người dùng" });
 
-    const [studySetCount, quizAttemptCount, examCount, quizAggregates] = await Promise.all([
+    const [studySetCount, quizAttemptCount, examCount] = await Promise.all([
       prisma.studySet.count({ where: { userId } }),
       prisma.quizResult.count({ where: { userId } }),
       prisma.exam.count({ where: { userId } }),
-      prisma.quizResult.aggregate({
-        where: { userId },
-        _avg: { score: true, accuracy: true },
-      }),
     ]);
-
-    const averageScore =
-      quizAggregates._avg.score != null ? Math.round(quizAggregates._avg.score * 10) / 10 : 0;
-    const averageAccuracy =
-      quizAggregates._avg.accuracy != null ? Math.round(quizAggregates._avg.accuracy * 10) / 10 : 0;
-    const xp = studySetCount * 40 + quizAttemptCount * 25 + examCount * 50;
-    const rank = rankFromXp(xp);
 
     return res.status(200).json({
       user: formatUser(user),
-      stats: {
-        studySetCount,
-        quizAttemptCount,
-        examCount,
-        averageScore,
-        averageAccuracy,
-        xp,
-        rank,
-        badges: buildBadges({
-          studySetCount,
-          quizAttemptCount,
-          examCount,
-          averageAccuracy,
-          xp,
-        }),
-      },
+      stats: { studySetCount, quizAttemptCount, examCount, xp: user.xp, rankTier: user.rankTier },
     });
   } catch (error) {
     console.error("Get user stats error:", error);
@@ -180,7 +101,7 @@ exports.getUserStats = async (req, res) => {
 
 // ───────────── Hồ sơ công khai theo id (liên kết cũ và thư mục) ─────────────
 
-/** GET /users/:id — danh tính, ảnh đại diện và trạng thái hồ sơ (ai cũng xem được). */
+/** GET /users/:id — danh tính, agent và hạng (ai cũng xem được). */
 exports.getPublicProfile = async (req, res) => {
   try {
     const { user } = await userService.findProfileById(req.params.id, req.user?.id);
@@ -193,34 +114,34 @@ exports.getPublicProfile = async (req, res) => {
 /** GET /users/:id/studysets — học phần công khai của người dùng; chính chủ thấy tất cả. */
 exports.getProfileStudySets = async (req, res) => {
   try {
-    const profile = await userService.findOpenProfileById(req.params.id, req.user?.id);
+    const profile = await userService.findProfileById(req.params.id, req.user?.id);
     return res.json({ studySets: await userService.listProfileStudySets(profile) });
   } catch (error) {
-    return sendError(res, error, "Không thể tải danh sách học phần", "Get profile study sets error");
+    return sendError(res, error, "Không thể tải danh sách bộ thẻ", "Get profile study sets error");
   }
 };
 
 /** GET /users/:id/exams — đề thi công khai của người dùng; chính chủ thấy cả đề riêng tư. */
 exports.getProfileExams = async (req, res) => {
   try {
-    const profile = await userService.findOpenProfileById(req.params.id, req.user?.id);
+    const profile = await userService.findProfileById(req.params.id, req.user?.id);
     return res.json({ exams: await userService.listProfileExams(profile) });
   } catch (error) {
-    return sendError(res, error, "Không thể tải danh sách đề thi", "Get profile exams error");
+    return sendError(res, error, "Không thể tải danh sách bí kíp", "Get profile exams error");
   }
 };
 
 /** GET /users/:id/folders — thư mục công khai của người dùng; chính chủ thấy tất cả. */
 exports.getProfileFolders = async (req, res) => {
   try {
-    const access = await userService.findOpenProfileById(req.params.id, req.user?.id);
+    const access = await userService.findProfileById(req.params.id, req.user?.id);
 
     const where = { userId: access.owner.id };
     if (!access.isOwner) where.visibility = "public";
 
     const folders = await prisma.folder.findMany({
       where,
-      include: { items: { select: { itemType: true, refId: true } } },
+      include: { items: { select: { itemType: true, refId: true, variant: true } } },
       orderBy: { updatedAt: "desc" },
     });
     const counts = await countVisibleItems(prisma, folders, req.user?.id);
@@ -229,12 +150,13 @@ exports.getProfileFolders = async (req, res) => {
       folders: folders.map((folder) => ({
         id: folder.id,
         title: folder.name,
+        backpack: folder.backpack,
         visibility: folder.visibility,
         updatedAt: folder.updatedAt,
         itemCount: counts.get(folder.id) || 0,
       })),
     });
   } catch (error) {
-    return sendError(res, error, "Không thể tải danh sách thư mục", "Get profile folders error");
+    return sendError(res, error, "Không thể tải danh sách hành trang", "Get profile folders error");
   }
 };

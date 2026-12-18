@@ -3,6 +3,7 @@ const prisma = require("./prisma");
 const { HttpError, parseId } = require("./httpError");
 const sessions = require("./examSessionService");
 const notifications = require("./notificationService");
+const progress = require("./progressService");
 const { essayItemsFrom, gradeEssays } = require("./essayGradingService");
 const { normalizeAnswers } = require("../domain/examAnswers");
 const { scoreSubmission, breakdownOf } = require("../domain/participantScoring");
@@ -129,14 +130,14 @@ function summaryOf(session, participants) {
 
 /** Các đợt thi của một đề; chỉ người tạo đề xem được. */
 async function listHostedSessions(examId, hostId) {
-  const id = parseId(examId, "Mã đề thi");
+  const id = parseId(examId, "Mã bí kíp");
   const exam = await prisma.exam.findUnique({
     where: { id },
     select: { id: true, title: true, grade: true, userId: true },
   });
-  if (!exam) throw new HttpError(404, "Không tìm thấy đề thi");
+  if (!exam) throw new HttpError(404, "Không tìm thấy bí kíp");
   if (exam.userId !== hostId) {
-    throw new HttpError(403, "Chỉ người tạo đề mới chấm được bài thi của đề này");
+    throw new HttpError(403, "Chỉ người tạo bí kíp mới chấm được bài thi của bí kíp này");
   }
   const where = { hostId, examId: id };
 
@@ -187,6 +188,8 @@ async function getSessionOverview(target, hostId) {
       id: participant.id,
       displayName: participant.user?.displayName || "Thí sinh",
       username: participant.user?.username || "",
+      selectedAgent: participant.user?.selectedAgent,
+      rankTier: participant.user?.rankTier,
       status: sessions.displayStatus(participant, session),
       finished,
       published,
@@ -237,6 +240,8 @@ async function getParticipantSheet(target, hostId) {
       id: participant.id,
       displayName: participant.user?.displayName || "Thí sinh",
       username: participant.user?.username || "",
+      selectedAgent: participant.user?.selectedAgent,
+      rankTier: participant.user?.rankTier,
       status: participant.status,
       submittedAt: participant.submittedAt,
       violationCount: participant.violationCount || 0,
@@ -338,6 +343,8 @@ async function saveParticipantGrade(target, hostId, body = {}) {
       }),
     ]),
   ]);
+  // Phúc khảo có thể đưa bài lên mức đạt; bài đã thưởng rồi thì không thưởng lại
+  await progress.onLiveResult(participant, result);
   return {
     message: "Đã cập nhật điểm phúc khảo và gửi thông báo cho thí sinh",
     ...(await getParticipantSheet(target, hostId)),
@@ -410,13 +417,15 @@ async function publishSession(target, hostId) {
     ),
   ]);
 
+  for (const { participant, result } of targets) await progress.onLiveResult(participant, result);
+
   return {
     message: `Đã công bố kết quả và gửi thông báo cho ${targets.length} thí sinh`,
     ...(await getSessionOverview(target, hostId)),
   };
 }
 
-/** Trợ thủ gợi ý điểm cho các câu tự luận của một bài; không lưu, giáo viên xem rồi quyết định. */
+/** Siêu thú AI gợi ý điểm cho các câu tự luận của một bài; không lưu, giáo viên xem rồi quyết định. */
 async function suggestGrades(target, hostId) {
   const session = await loadOwned(target, hostId);
   const participant = requireFinished(session, target.participantId);

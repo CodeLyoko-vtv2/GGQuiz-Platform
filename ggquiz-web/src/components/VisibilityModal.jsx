@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link2, X } from "lucide-react";
 import toast from "react-hot-toast";
+import { t } from "../i18n";
 
 /**
  * Hộp thoại "Quyền riêng tư" dùng chung cho đề thi, học phần và thư mục.
@@ -40,7 +41,7 @@ function VisibilityModal({
 
   const handleDone = () => {
     if (!draft) {
-      toast.error("Hãy chọn một quyền riêng tư trước khi xác nhận.");
+      toast.error(t("Hãy chọn một quyền riêng tư trước khi xác nhận."));
       return;
     }
     onConfirm(draft);
@@ -54,9 +55,9 @@ function VisibilityModal({
     }
     try {
       await navigator.clipboard.writeText(shareUrl);
-      toast.success("Đã sao chép đường liên kết.");
+      toast.success(t("Đã sao chép đường liên kết."));
     } catch {
-      toast.error("Không thể sao chép liên kết. Hãy thử lại.");
+      toast.error(t("Không thể sao chép liên kết. Hãy thử lại."));
     }
   };
 
@@ -64,25 +65,25 @@ function VisibilityModal({
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/50 px-4 backdrop-blur-sm">
       <button
         type="button"
-        aria-label="Đóng"
+        aria-label={t("Đóng")}
         className="absolute inset-0 cursor-default"
         onClick={onClose}
       />
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Quyền riêng tư"
-        className="relative max-h-[calc(100vh-2rem)] w-full max-w-md overflow-y-auto rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl sm:p-7"
+        aria-label={t("Quyền riêng tư")}
+        className="gg-dialog relative max-h-[calc(100vh-2rem)] w-full max-w-md overflow-y-auto p-6 shadow-2xl sm:p-7"
       >
         <button
           type="button"
           onClick={onClose}
           className="absolute top-4 right-4 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-          aria-label="Đóng"
+          aria-label={t("Đóng")}
         >
           <X className="h-4 w-4" />
         </button>
-        <h2 className="text-lg font-extrabold text-slate-900">Quyền riêng tư</h2>
+        <h2 className="text-lg font-extrabold text-slate-900">{t("Quyền riêng tư")}</h2>
         <p className="mt-1 text-sm text-slate-500">{description}</p>
 
         <div className="mt-5 space-y-2">
@@ -122,7 +123,7 @@ function VisibilityModal({
           className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100"
         >
           <Link2 className="h-4 w-4" />
-          Sao chép đường liên kết
+          {t("Sao chép đường liên kết")}
         </button>
 
         <button

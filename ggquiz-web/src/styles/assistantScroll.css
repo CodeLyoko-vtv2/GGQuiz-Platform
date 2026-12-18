@@ -1,0 +1,648 @@
+/*
+ * Khung Siêu thú hộ mệnh dạng cuộn thả xuống, có dơi cơ khí ngậm ở mép trên.
+ * Fantasy: trục thư gỗ / đồng và giấy da. Valorant: thanh phát sáng và màng hologram vát góc 45°.
+ * `data-phase` trên .gg-scroll do components/ai/useScrollPhase.js đặt; thời lượng phải khớp.
+ */
+
+/* —— Bảng màu của dơi —— */
+:root,
+[data-style="valorant"][data-theme] {
+  --gg-bat-gold: #f2c14e;
+  --gg-bat-gold-edge: #9a6b12;
+  --gg-bat-body: #161a22;
+  --gg-bat-membrane: #222834;
+  --gg-bat-trace: #ff4655;
+  --gg-bat-eye: #ff4655;
+  --gg-bat-core: #18e0b8;
+}
+
+[data-style="fantasy"][data-theme] {
+  --gg-bat-gold: #f0c766;
+  --gg-bat-gold-edge: #8a6414;
+  --gg-bat-body: #1b1626;
+  --gg-bat-membrane: #2a2140;
+  --gg-bat-trace: #d8c9a3;
+  --gg-bat-eye: #ff3b4e;
+  --gg-bat-core: #9b7bff;
+}
+
+/* —— Hình vẽ —— */
+.gg-bat {
+  display: block;
+  overflow: visible;
+}
+.gg-bat__membrane {
+  fill: var(--gg-bat-membrane);
+  stroke: var(--gg-bat-gold-edge);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.gg-bat__trace {
+  fill: none;
+  stroke: var(--gg-bat-trace);
+  stroke-width: 1.6;
+  opacity: 0.85;
+}
+.gg-bat__node {
+  fill: var(--gg-bat-trace);
+}
+.gg-bat__bone {
+  fill: none;
+  stroke: var(--gg-bat-gold);
+  stroke-width: 7;
+  stroke-linejoin: miter;
+}
+.gg-bat__claw,
+.gg-bat__plate,
+.gg-bat__joint {
+  fill: var(--gg-bat-gold);
+  stroke: var(--gg-bat-gold-edge);
+  stroke-width: 1.5;
+}
+.gg-bat__head {
+  fill: var(--gg-bat-body);
+  stroke: var(--gg-bat-gold);
+  stroke-width: 4;
+  stroke-linejoin: miter;
+}
+.gg-bat__shade {
+  fill: var(--gg-bat-body);
+}
+.gg-bat__eye {
+  fill: var(--gg-bat-eye);
+}
+.gg-bat__eyes {
+  filter: drop-shadow(0 0 4px var(--gg-bat-eye));
+}
+.gg-bat__glint {
+  stroke: #fff;
+  stroke-width: 1.8;
+  opacity: 0.75;
+}
+.gg-bat__core {
+  fill: var(--gg-bat-core);
+  stroke: var(--gg-bat-gold);
+  stroke-width: 2;
+}
+.gg-bat__fang {
+  fill: var(--gg-bat-gold);
+  stroke: var(--gg-bat-gold-edge);
+  stroke-width: 1.5;
+}
+.gg-bat__paper {
+  fill: #f2e3bd;
+  stroke: var(--gg-bat-gold-edge);
+  stroke-width: 1.5;
+}
+.gg-bat__ink {
+  stroke: #7a5c2e;
+  stroke-width: 1.8;
+}
+.gg-bat__wood {
+  fill: #a9762a;
+  stroke: #5d3f12;
+  stroke-width: 1.5;
+}
+.gg-bat__capsule {
+  fill: var(--gg-bat-body);
+  stroke: var(--gg-bat-trace);
+  stroke-width: 2.5;
+}
+.gg-bat__beam {
+  stroke: var(--gg-bat-core);
+  stroke-width: 3;
+  filter: drop-shadow(0 0 3px var(--gg-bat-core));
+}
+[data-style="valorant"] .gg-bat__cargo--scroll,
+[data-style="fantasy"] .gg-bat__cargo--holo {
+  display: none;
+}
+
+/* —— Đập cánh: góc xoay quanh khớp vai + co ngang để giả góc nghiêng —— */
+.gg-bat__wing--left {
+  transform-origin: 99px 56px;
+}
+.gg-bat__wing--right {
+  transform-origin: 141px 56px;
+}
+
+@keyframes gg-bat-flap-l {
+  0%,
+  100% {
+    transform: rotate(17deg) scaleX(1);
+  }
+  50% {
+    transform: rotate(-24deg) scaleX(0.66);
+  }
+}
+@keyframes gg-bat-flap-r {
+  0%,
+  100% {
+    transform: rotate(-17deg) scaleX(1);
+  }
+  50% {
+    transform: rotate(24deg) scaleX(0.66);
+  }
+}
+@keyframes gg-bat-bob {
+  0%,
+  100% {
+    transform: translateY(3px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+/* Phanh khi đến nơi: giang rộng một nhịp rồi thu về */
+@keyframes gg-bat-brake-l {
+  0% {
+    transform: rotate(-22deg) scaleX(0.7);
+  }
+  50% {
+    transform: rotate(13deg) scaleX(1.13);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes gg-bat-brake-r {
+  0% {
+    transform: rotate(22deg) scaleX(0.7);
+  }
+  50% {
+    transform: rotate(-13deg) scaleX(1.13);
+  }
+  100% {
+    transform: none;
+  }
+}
+/* Đang đậu: thỉnh thoảng mới khẽ vỗ */
+@keyframes gg-bat-rest-l {
+  0%,
+  76%,
+  100% {
+    transform: none;
+  }
+  82% {
+    transform: rotate(10deg) scaleX(0.97);
+  }
+  89% {
+    transform: rotate(-11deg) scaleX(0.84);
+  }
+  95% {
+    transform: rotate(3deg);
+  }
+}
+@keyframes gg-bat-rest-r {
+  0%,
+  76%,
+  100% {
+    transform: none;
+  }
+  82% {
+    transform: rotate(-10deg) scaleX(0.97);
+  }
+  89% {
+    transform: rotate(11deg) scaleX(0.84);
+  }
+  95% {
+    transform: rotate(-3deg);
+  }
+}
+@keyframes gg-bat-breathe {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+@keyframes gg-bat-blink {
+  0%,
+  44%,
+  52%,
+  100% {
+    opacity: 1;
+  }
+  48% {
+    opacity: 0.15;
+  }
+}
+
+.gg-bat[data-state="fly"] .gg-bat__wing--left {
+  animation: gg-bat-flap-l 0.17s ease-in-out infinite;
+}
+.gg-bat[data-state="fly"] .gg-bat__wing--right {
+  animation: gg-bat-flap-r 0.17s ease-in-out infinite;
+}
+.gg-bat[data-state="fly"] .gg-bat__bob {
+  animation: gg-bat-bob 0.17s ease-in-out infinite;
+}
+.gg-bat[data-state="brake"] .gg-bat__wing--left {
+  animation: gg-bat-brake-l 0.4s ease-out both;
+}
+.gg-bat[data-state="brake"] .gg-bat__wing--right {
+  animation: gg-bat-brake-r 0.4s ease-out both;
+}
+.gg-bat[data-state="idle"] .gg-bat__wing--left {
+  animation: gg-bat-rest-l 4.8s ease-in-out infinite;
+}
+.gg-bat[data-state="idle"] .gg-bat__wing--right {
+  animation: gg-bat-rest-r 4.8s ease-in-out infinite;
+}
+.gg-bat[data-state="idle"] .gg-bat__bob {
+  animation: gg-bat-breathe 3.2s ease-in-out infinite;
+}
+.gg-bat[data-state="idle"] .gg-bat__eyes {
+  animation: gg-bat-blink 3.6s ease-in-out infinite;
+}
+/* Siêu thú hộ mệnh đang soạn câu trả lời */
+.gg-bat[data-state="busy"] .gg-bat__wing--left {
+  animation: gg-bat-flap-l 0.9s ease-in-out infinite;
+}
+.gg-bat[data-state="busy"] .gg-bat__wing--right {
+  animation: gg-bat-flap-r 0.9s ease-in-out infinite;
+}
+.gg-bat[data-state="busy"] .gg-bat__bob {
+  animation: gg-bat-bob 0.9s ease-in-out infinite;
+}
+.gg-bat[data-state="busy"] .gg-bat__eyes {
+  animation: gg-bat-blink 0.9s ease-in-out infinite;
+}
+.gg-bat[data-state="cheer"] .gg-bat__wing--left {
+  animation: gg-bat-flap-l 0.34s ease-in-out 3;
+}
+.gg-bat[data-state="cheer"] .gg-bat__wing--right {
+  animation: gg-bat-flap-r 0.34s ease-in-out 3;
+}
+.gg-bat[data-state="tap"] .gg-bat__wing--left {
+  animation: gg-bat-flap-l 0.45s ease-in-out 1;
+}
+.gg-bat[data-state="tap"] .gg-bat__wing--right {
+  animation: gg-bat-flap-r 0.45s ease-in-out 1;
+}
+.gg-bat[data-state="tap"] .gg-bat__bob {
+  animation: gg-bat-bob 0.45s ease-in-out 1;
+}
+
+/* —— Khung cuộn —— */
+.gg-scroll {
+  --gg-rod: 14px;
+  visibility: visible;
+}
+.gg-scroll[data-phase="closed"] {
+  visibility: hidden;
+}
+
+/* Nền che trang phía sau, chỉ hiện khi cuộn đã thả */
+.gg-scroll::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--gg-bg);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+.gg-scroll:is([data-phase="unfurling"], [data-phase="open"])::before {
+  opacity: 1;
+}
+
+/* Chỗ đậu: nằm đè lên trục trên để răng nanh ngậm vào trục */
+.gg-perch {
+  position: relative;
+  z-index: 4;
+  height: 58px;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+.gg-perch__flyer {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  width: 148px;
+  height: 79px;
+  margin-left: -74px;
+}
+.gg-perch__bat {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  filter: drop-shadow(0 4px 5px rgb(0 0 0 / 0.35));
+}
+/* Chỉ phần thân nhận bấm; đầu cánh trải rộng không được che nút trong khung */
+.gg-scroll:is([data-phase="open"], [data-phase="unfurling"]) .gg-perch__bat::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 27%;
+  left: 27%;
+  height: 64%;
+  pointer-events: auto;
+}
+.gg-perch__bat:focus-visible {
+  outline: 2px solid var(--gg-accent-2);
+  outline-offset: -2px;
+}
+
+/* Đường bay: từ mép phải lượn xuống rồi vút lên đúng giữa mép trên */
+@keyframes gg-bat-arrive {
+  0% {
+    transform: translate(270px, 150px) rotate(-16deg) scale(0.6);
+  }
+  45% {
+    transform: translate(90px, 56px) rotate(-12deg) scale(0.86);
+  }
+  76% {
+    transform: translate(-24px, -2px) rotate(-6deg) scale(1.04);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes gg-bat-leave {
+  0% {
+    transform: none;
+  }
+  20% {
+    transform: translate(-16px, 6px) rotate(8deg);
+  }
+  100% {
+    transform: translate(280px, 36px) rotate(16deg) scale(0.66);
+  }
+}
+.gg-scroll[data-phase="flying"] .gg-perch__flyer {
+  animation: gg-bat-arrive 0.6s cubic-bezier(0.3, 0.55, 0.35, 1) both;
+}
+.gg-scroll[data-phase="leaving"] .gg-perch__flyer {
+  animation: gg-bat-leave 0.46s cubic-bezier(0.55, 0, 0.85, 0.5) both;
+}
+
+.gg-scroll__body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Phần thả xuống: mép dưới của vùng nhìn thấy luôn trùng với trục dưới */
+.gg-scroll__reveal {
+  position: absolute;
+  inset: 0 0 var(--gg-rod);
+  /* Giữ z-index của nội dung ở trong cuộn, không cho vẽ đè lên hai trục */
+  isolation: isolate;
+  clip-path: inset(0 0 100% 0);
+}
+.gg-scroll[data-phase="open"] .gg-scroll__reveal {
+  clip-path: none;
+}
+@keyframes gg-unfurl {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes gg-rod-down {
+  from {
+    top: 0;
+  }
+  to {
+    top: calc(100% - var(--gg-rod));
+  }
+}
+.gg-scroll[data-phase="unfurling"] .gg-scroll__reveal {
+  animation: gg-unfurl 0.5s cubic-bezier(0.3, 0.7, 0.3, 1) both;
+}
+.gg-scroll[data-phase="furling"] .gg-scroll__reveal {
+  animation: gg-unfurl 0.34s cubic-bezier(0.6, 0, 0.8, 0.6) reverse both;
+}
+
+.gg-scroll__sheet,
+.gg-scroll__page {
+  height: 100%;
+}
+.gg-scroll__page {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  background-color: var(--gg-panel);
+}
+
+.gg-scroll__rod {
+  position: relative;
+  z-index: 3;
+  height: var(--gg-rod);
+  flex-shrink: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.gg-scroll:is([data-phase="unfurling"], [data-phase="open"], [data-phase="furling"]) .gg-scroll__rod {
+  opacity: 1;
+}
+.gg-scroll__rod--top {
+  margin-bottom: calc(var(--gg-rod) / -2);
+}
+.gg-scroll__rod--bottom {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+}
+.gg-scroll[data-phase="open"] .gg-scroll__rod--bottom {
+  top: calc(100% - var(--gg-rod));
+}
+.gg-scroll[data-phase="unfurling"] .gg-scroll__rod--bottom {
+  animation: gg-rod-down 0.5s cubic-bezier(0.3, 0.7, 0.3, 1) both;
+}
+.gg-scroll[data-phase="furling"] .gg-scroll__rod--bottom {
+  animation: gg-rod-down 0.34s cubic-bezier(0.6, 0, 0.8, 0.6) reverse both;
+}
+/* Trục trên mở rộng từ cuộn dơi vừa mang tới */
+@keyframes gg-rod-spread {
+  from {
+    transform: scaleX(0.28);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.gg-scroll[data-phase="unfurling"] .gg-scroll__rod--top {
+  animation: gg-rod-spread 0.22s ease-out both;
+}
+
+/* —— Fantasy: trục thư gỗ, đầu đồng; giấy da viền vàng đôi —— */
+[data-style="fantasy"] .gg-scroll__rod {
+  margin-inline: 8px;
+  border-radius: 3px;
+  background: linear-gradient(to bottom, #f7dfa0 0%, #c89b3c 35%, #8a5f1e 75%, #5d3f12 100%);
+  box-shadow: 0 3px 7px rgb(0 0 0 / 0.35);
+}
+[data-style="fantasy"] .gg-scroll__rod--top {
+  margin-bottom: calc(var(--gg-rod) / -2);
+}
+[data-style="fantasy"] .gg-scroll__rod::before,
+[data-style="fantasy"] .gg-scroll__rod::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  width: 12px;
+  height: calc(var(--gg-rod) + 6px);
+  border-radius: 6px;
+  background: radial-gradient(circle at 35% 30%, #ffeeb8, #c89b3c 45%, #5d3f12);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.4);
+}
+[data-style="fantasy"] .gg-scroll__rod::before {
+  left: -8px;
+}
+[data-style="fantasy"] .gg-scroll__rod::after {
+  right: -8px;
+}
+[data-style="fantasy"] .gg-scroll__sheet {
+  position: relative;
+  margin: 0 12px;
+  height: 100%;
+  border-inline: 2px solid var(--gg-accent-2);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.3);
+}
+/* Nét vàng trong và bốn góc chạm khắc; phủ lên trên nhưng không chặn bấm */
+[data-style="fantasy"] .gg-scroll__sheet::before {
+  content: "";
+  position: absolute;
+  inset: 0 4px;
+  z-index: 2;
+  pointer-events: none;
+  border-inline: 1px solid color-mix(in srgb, var(--gg-accent-2) 55%, transparent);
+}
+[data-style="fantasy"] .gg-scroll__sheet::after {
+  content: "";
+  position: absolute;
+  inset: 8px 6px 4px;
+  z-index: 2;
+  pointer-events: none;
+  background: var(--gg-accent-2);
+  -webkit-mask: var(--gg-orn-tl) top left / 22px 22px no-repeat, var(--gg-orn-tr) top right / 22px 22px no-repeat,
+    var(--gg-orn-bl) bottom left / 22px 22px no-repeat, var(--gg-orn-br) bottom right / 22px 22px no-repeat;
+  mask: var(--gg-orn-tl) top left / 22px 22px no-repeat, var(--gg-orn-tr) top right / 22px 22px no-repeat,
+    var(--gg-orn-bl) bottom left / 22px 22px no-repeat, var(--gg-orn-br) bottom right / 22px 22px no-repeat;
+}
+[data-style="fantasy"] .gg-scroll__page {
+  background-color: var(--gg-parchment);
+  background-image:
+    radial-gradient(ellipse 90% 45% at 50% 0%, color-mix(in srgb, var(--gg-accent) 12%, transparent), transparent 70%),
+    radial-gradient(ellipse 130% 90% at 50% 50%, transparent 55%, color-mix(in srgb, var(--gg-accent-2) 24%, transparent)),
+    repeating-linear-gradient(to bottom, transparent 0 27px, color-mix(in srgb, var(--gg-accent-2) 10%, transparent) 27px 28px);
+  padding-inline: 4px;
+}
+
+/* —— Valorant: thanh phát sáng công nghệ; màng hologram vát góc 45° —— */
+[data-style="valorant"] .gg-scroll {
+  --gg-chamfer: polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% calc(100% - 16px), calc(100% - 16px) 100%,
+    16px 100%, 0 calc(100% - 16px), 0 16px);
+}
+[data-style="valorant"] .gg-scroll__rod {
+  margin-inline: 4px;
+  background:
+    linear-gradient(var(--gg-accent), var(--gg-accent)) center / calc(100% - 48px) 3px no-repeat,
+    linear-gradient(var(--gg-accent-2), var(--gg-accent-2)) left 10px center / 8px 6px no-repeat,
+    linear-gradient(var(--gg-accent-2), var(--gg-accent-2)) right 10px center / 8px 6px no-repeat,
+    linear-gradient(to bottom, #2b3948, #0f1923);
+  box-shadow: inset 0 0 7px color-mix(in srgb, var(--gg-accent) 80%, transparent);
+  clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 7px 100%, 0 50%);
+}
+[data-style="valorant"] .gg-scroll__sheet {
+  margin: 0 8px;
+  padding: 1.5px;
+  background: color-mix(in srgb, var(--gg-accent) 75%, var(--gg-panel));
+  clip-path: var(--gg-chamfer);
+}
+[data-style="valorant"] .gg-scroll__page {
+  clip-path: var(--gg-chamfer);
+  background-image:
+    repeating-linear-gradient(to bottom, color-mix(in srgb, var(--gg-accent-2) 6%, transparent) 0 1px, transparent 1px 4px),
+    radial-gradient(ellipse 90% 40% at 50% 0%, color-mix(in srgb, var(--gg-accent) 14%, transparent), transparent 70%),
+    linear-gradient(to right, var(--gg-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--gg-line) 1px, transparent 1px);
+  background-size: auto, auto, 32px 32px, 32px 32px;
+}
+
+/* Màn hình thấp: dơi nhỏ lại để nhường chỗ cho khung chat */
+@media (max-height: 640px) {
+  .gg-perch {
+    height: 44px;
+  }
+  .gg-perch__flyer {
+    top: 2px;
+    width: 112px;
+    height: 60px;
+    margin-left: -56px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gg-bat * {
+    animation: none !important;
+  }
+}
+
+/* —— Nút Siêu thú trên cổ thư; vị trí cố định góc dưới bên phải do .gg-dock (mangaBubble.css) lo —— */
+.gg-launcher {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+/* Trang có nút chính nằm cuối nội dung (lưu, tạo...): chừa chỗ để cuộn hết là nút nổi không đè lên */
+.gg-launcher-clear {
+  padding-bottom: 7rem;
+}
+/* Trang học thẻ vừa khít màn hình, thanh điều khiển nằm ngay góc phải dưới: màn chưa đủ rộng thì nâng Siêu thú lên trên */
+@media (max-width: 1359px) {
+  body:has(.gg-study) .gg-dock {
+    bottom: calc(4.75rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* —— Biểu tượng đầu dơi trên thanh điều hướng —— */
+.gg-bat-icon {
+  overflow: visible;
+}
+.gg-bat-icon__wing--left {
+  transform-origin: 5px 12px;
+}
+.gg-bat-icon__wing--right {
+  transform-origin: 19px 12px;
+}
+@keyframes gg-bat-icon-flap-l {
+  50% {
+    transform: rotate(-22deg) scaleX(0.75);
+  }
+}
+@keyframes gg-bat-icon-flap-r {
+  50% {
+    transform: rotate(22deg) scaleX(0.75);
+  }
+}
+.gg-nav:hover .gg-bat-icon__wing--left {
+  animation: gg-bat-icon-flap-l 0.32s ease-in-out 2;
+}
+.gg-nav:hover .gg-bat-icon__wing--right {
+  animation: gg-bat-icon-flap-r 0.32s ease-in-out 2;
+}
+.gg-nav:hover .gg-bat-icon__eye {
+  fill: var(--gg-bat-eye);
+  filter: drop-shadow(0 0 2px var(--gg-bat-eye));
+}
+@media (prefers-reduced-motion: reduce) {
+  .gg-nav:hover .gg-bat-icon__wing {
+    animation: none;
+  }
+}

@@ -1,0 +1,198 @@
+/*
+ * Chi tiết HUD của phong cách: chốt góc chữ L, đường ◇──◇, sọc chéo banner, đầu thẻ đặc vụ,
+ * kim cương ở thanh điều hướng. Phần tử trang trí ẩn mặc định, từng phong cách tự bật.
+ */
+
+/* —— Đầu thẻ kiểu đặc vụ —— */
+.gg-agent__art {
+  display: none;
+}
+
+[data-style="valorant"] .gg-agent__art {
+  --pad: 1.25rem;
+  --step: 14px;
+  position: relative;
+  display: block;
+  flex-shrink: 0;
+  height: 88px;
+  margin: calc(-1 * var(--pad)) calc(-1 * var(--pad)) 1rem;
+  overflow: hidden;
+  background:
+    repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.05) 0 2px, transparent 2px 10px),
+    linear-gradient(115deg, transparent 58%, color-mix(in srgb, var(--gg-accent) 38%, transparent) 58% 74%, transparent 74%),
+    var(--gg-art-bg);
+  color: #ece8e1;
+  /* Mép dưới: nửa trái cao hơn một bậc, nối nhau bằng đường vát 45° */
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--step)), 62% calc(100% - var(--step)), calc(62% - var(--step)) 100%, 0 100%);
+}
+
+[data-style="valorant"] .gg-agent__art::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: calc(62% - var(--step));
+  height: 3px;
+  background: var(--gg-accent);
+}
+
+.gg-agent__mark {
+  position: absolute;
+  right: 3.25rem;
+  bottom: 0.15rem;
+  font-family: var(--gg-font-display);
+  font-size: 6.5rem;
+  font-weight: 800;
+  line-height: 0.8;
+  letter-spacing: -0.01em;
+  color: rgb(236 232 225 / 0.1);
+}
+
+.gg-agent__tag {
+  position: absolute;
+  left: 1rem;
+  top: 0.85rem;
+  font-family: var(--gg-font-mono);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: #ece8e1;
+  opacity: 0.75;
+}
+
+.gg-agent__art > svg.gg-agent__icon {
+  position: absolute;
+  left: 1rem;
+  bottom: 1.6rem;
+  width: 1.75rem;
+  height: 1.75rem;
+  color: var(--gg-accent);
+}
+
+/* Đầu thẻ đã có biểu tượng thì bỏ ô biểu tượng cũ */
+[data-style="valorant"] .gg-agent .gg-agent-hide {
+  display: none;
+}
+
+/* Nút "⋯" nằm trên mảng tối nên đổi sang chữ sáng */
+[data-style="valorant"] .gg-agent-menu > button {
+  color: #ece8e1;
+}
+
+/* —— Đường phân cách ◇──◇ —— */
+.gg-divider {
+  position: relative;
+  display: flex;
+  height: 12px;
+  align-items: center;
+  justify-content: center;
+}
+
+.gg-divider::before,
+.gg-divider::after,
+.gg-divider__gem {
+  content: "";
+  position: absolute;
+}
+
+.gg-divider::before {
+  left: 8px;
+  right: 8px;
+  height: 1px;
+  background: var(--gg-border-strong);
+}
+
+.gg-divider::after {
+  left: 0;
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--gg-accent);
+  transform: rotate(45deg);
+  box-shadow: none;
+}
+
+.gg-divider__gem {
+  right: 0;
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--gg-accent);
+  transform: rotate(45deg);
+}
+
+[data-style="fantasy"] .gg-divider::before {
+  background: linear-gradient(to right, transparent, var(--gg-accent-2) 25%, var(--gg-accent-2) 75%, transparent);
+}
+
+[data-style="fantasy"] .gg-divider::after,
+[data-style="fantasy"] .gg-divider__gem {
+  border-color: var(--gg-accent-2);
+  background: var(--gg-accent-2);
+}
+
+/* —— Chốt góc ⌜ ⌝ ⌞ ⌟ cho khung lớn (kệ sách, khung đăng nhập, thẻ Landing) —— */
+.gg-corners {
+  position: relative;
+}
+
+[data-style="valorant"] .gg-corners::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  --c: var(--gg-accent);
+  --l: 18px;
+  background:
+    linear-gradient(var(--c), var(--c)) left top / var(--l) 2px,
+    linear-gradient(var(--c), var(--c)) left top / 2px var(--l),
+    linear-gradient(var(--c), var(--c)) right top / var(--l) 2px,
+    linear-gradient(var(--c), var(--c)) right top / 2px var(--l),
+    linear-gradient(var(--c), var(--c)) left bottom / var(--l) 2px,
+    linear-gradient(var(--c), var(--c)) left bottom / 2px var(--l),
+    linear-gradient(var(--c), var(--c)) right bottom / var(--l) 2px,
+    linear-gradient(var(--c), var(--c)) right bottom / 2px var(--l);
+  background-repeat: no-repeat;
+}
+
+/* —— Thanh điều hướng: nhãn in hoa và kim cương cạnh tiêu đề khi rê chuột / đang chọn —— */
+[data-style="valorant"] .gg-nav__label {
+  font-family: var(--gg-font-display);
+  font-size: 0.94rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+[data-style="valorant"] .gg-nav::after {
+  content: "";
+  margin-left: -5px;
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  background: var(--gg-accent);
+  transform: rotate(45deg) scale(0);
+  transition: transform 0.15s ease;
+}
+
+/* Thu gọn: không có nhãn nên kim cương nép ở góc */
+[data-style="valorant"] .gg-nav:not(:has(> .gg-nav__label))::after {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 5px;
+  height: 5px;
+}
+
+[data-style="valorant"] .gg-nav:is(:hover, :focus-visible, [data-active="true"], [aria-current="page"])::after {
+  transform: rotate(45deg) scale(1);
+}
+
+[data-style="valorant"] .gg-nav[data-featured="true"]::after {
+  background: var(--gg-accent-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-style="valorant"] .gg-nav::after {
+    transition: none;
+  }
+}

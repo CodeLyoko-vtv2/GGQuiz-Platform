@@ -1,18 +1,15 @@
 const { PrismaClient } = require("@prisma/client");
+const progress = require("../services/progressService");
 const { gradePractice } = require("../services/practiceService");
 const { IDENTITY_SELECT } = require("../services/users");
 const examList = require("../services/examListService");
 const { assertCanOpenExam } = require("../services/examAccess");
 const { sendError, parseId } = require("../services/httpError");
+const { resolveQuestionType, formatExam } = require("../domain/examPresenter");
+const { readGrade, readSubject, readDuration } = require("../domain/examMeta");
+const { planQuestionSync } = require("../domain/examQuestionSync");
 
 const prisma = new PrismaClient();
-
-// Khối / lớp nhận cả nội dung tự nhập ("TOEIC", "Đại học"...) khi người dùng chọn "Khác"
-const GRADE_MAX_LENGTH = 50;
-
-function isValidGrade(grade) {
-  return grade.length > 0 && grade.length <= GRADE_MAX_LENGTH;
-}
 
 const VISIBILITY_OPTIONS = new Set(["public", "private", "unlisted"]);
 
@@ -28,72 +25,12 @@ function parseVisibility(raw, { required = false } = {}) {
   return VISIBILITY_OPTIONS.has(value) ? value : null;
 }
 
-const QUESTION_FORMATS = new Set([
-  "mcq",
-  "pronunciation",
-  "cloze",
-  "reading",
-  "listening_tf",
-  "listening_mcq",
-  "word_form",
-  "sentence_rewrite",
-  "writing",
-  "speaking",
-]);
-
 function stripHtml(value) {
   return String(value || "")
     .replace(/<[^>]+>/g, " ")
     .replace(/&nbsp;/gi, " ")
     .replace(/\s+/g, " ")
     .trim();
-}
-
-function resolveQuestionType(question) {
-  const raw = String(question?.type || "").toLowerCase();
-  if (raw === "standard") return "mcq";
-  if (raw === "listening") return "listening_mcq";
-  if (QUESTION_FORMATS.has(raw)) return raw;
-  if (question?.audioUrl) return "listening_mcq";
-  if (question?.passage) return "reading";
-  return "mcq";
-}
-
-function formatQuestion(question) {
-  return {
-    id: question.id,
-    prompt: question.prompt,
-    type: resolveQuestionType(question),
-    audioUrl: question.audioUrl,
-    passage: question.passage,
-    options: Array.isArray(question.options) ? question.options : [],
-    correctKey: question.correctKey || "",
-    explanation: question.explanation || "",
-    meta: question.meta && typeof question.meta === "object" ? question.meta : {},
-  };
-}
-
-function formatExam(exam, { includeQuestions = false, isSaved = false } = {}) {
-  return {
-    id: exam.id,
-    title: exam.title,
-    description: exam.description || "",
-    grade: exam.grade,
-    durationMinutes: exam.durationMinutes,
-    attemptCount: exam.attemptCount || 0,
-    downloadCount: exam.downloadCount || 0,
-    saveCount: exam.saveCount || 0,
-    createdAt: exam.createdAt,
-    lastAccessedAt: exam.lastAccessedAt,
-    userId: exam.userId,
-    user: exam.user || null,
-    isSaved: Boolean(isSaved),
-    visibility: exam.visibility || "public",
-    questionCount: exam._count?.questions ?? exam.questions?.length ?? 0,
-    questions: includeQuestions
-      ? (exam.questions || []).map(formatQuestion)
-      : undefined,
-  };
 }
 
 function normalizeQuestions(questions) {
@@ -142,6 +79,83 @@ function normalizeQuestions(questions) {
     .filter((question) => stripHtml(question.prompt));
 }
 
+const CHOICE4_TYPES = new Set(["mcq", "pronunciation", "cloze", "reading", "listening_mcq"]);
+
+/** Kiểm tra câu hỏi đã chuẩn hóa (bổ sung True/False mặc định cho câu nghe Đúng/Sai). Trả về lỗi hoặc null. */
+function validateQuestions(questions) {
+  if (questions.length === 0) return "Cần ít nhất một câu hỏi";
+  for (const [index, question] of questions.entries()) {
+    const n = index + 1;
+    if (CHOICE4_TYPES.has(question.type)) {
+      if (question.options.length !== 4 || question.options.some((opt) => !opt.text)) {
+        return `Câu ${n}: hãy điền đủ 4 đáp án A–D`;
+      }
+      if (!question.options.some((opt) => opt.key === question.correctKey)) {
+        return `Câu ${n}: đáp án đúng không hợp lệ`;
+      }
+    }
+    if (question.type === "listening_tf") {
+      if (question.options.length < 2) {
+        question.options = [
+          { key: "A", text: "True" },
+          { key: "B", text: "False" },
+        ];
+      }
+      if (!["A", "B"].includes(question.correctKey)) {
+        question.correctKey = "A";
+      }
+    }
+    if (question.type === "word_form" && !question.correctKey) {
+      return `Câu ${n}: hãy nhập đáp án dạng từ`;
+    }
+  }
+  return null;
+}
+
+/** Thông tin chung gửi lên (chỉ các trường có mặt). Trả về { data } hoặc { error }. */
+function readExamFields(body, { creating = false } = {}) {
+  const data = {};
+  if (creating || body?.title != null) {
+    const title = String(body?.title || "").trim();
+    if (!title) return { error: "Vui lòng nhập tên bí kíp" };
+    data.title = title;
+  }
+  if (creating || body?.description != null) {
+    data.description = String(body?.description || "").trim() || null;
+  }
+  if (body?.grade != null) {
+    const grade = readGrade(body.grade);
+    if (grade === null) return { error: "Khối / lớp không hợp lệ" };
+    data.grade = grade;
+  } else if (creating) {
+    // Máy khách cũ không gửi khối lớp: giữ mặc định cũ. Chuỗi rỗng là "Tự chọn".
+    data.grade = "Lớp 10";
+  }
+  if (creating || body?.subject !== undefined) {
+    const subject = readSubject(body?.subject);
+    if (subject === undefined) return { error: "Môn học không hợp lệ" };
+    data.subject = subject;
+  }
+  if (creating || body?.durationMinutes != null) {
+    const durationMinutes = readDuration(body?.durationMinutes);
+    if (durationMinutes === null) return { error: "Thời gian làm bài không hợp lệ" };
+    data.durationMinutes = durationMinutes;
+  }
+  if (creating || body?.visibility != null) {
+    const visibility = parseVisibility(body?.visibility, { required: true });
+    if (!visibility) {
+      return {
+        error: creating ? "Vui lòng chọn quyền riêng tư trước khi tạo bí kíp" : "Quyền riêng tư không hợp lệ",
+      };
+    }
+    data.visibility = visibility;
+  }
+  return { data };
+}
+
+// Phòng thi đang mở (chờ hoặc đang tính giờ) thì không sửa câu hỏi: thí sinh đang làm đúng bộ câu này
+const OPEN_SESSION_STATUSES = ["lobby", "live"];
+
 exports.listExams = async (req, res) => {
   try {
     const viewerId = req.user?.id;
@@ -164,21 +178,20 @@ exports.getExamById = async (req, res) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) {
-      return res.status(400).json({ message: "ID đề thi không hợp lệ" });
+      return res.status(400).json({ message: "ID bí kíp không hợp lệ" });
     }
 
     const exam = await prisma.exam.findUnique({
       where: { id },
       include: {
-        // Ảnh đại diện cho cụm "Tạo bởi" ở trang chi tiết
-        user: { select: { ...IDENTITY_SELECT, avatar: true } },
+        user: { select: IDENTITY_SELECT },
         questions: { orderBy: { sortOrder: "asc" } },
         _count: { select: { questions: true } },
       },
     });
 
     if (!exam) {
-      return res.status(404).json({ message: "Không tìm thấy đề thi" });
+      return res.status(404).json({ message: "Không tìm thấy bí kíp" });
     }
 
     const viewerId = req.user?.id;
@@ -217,75 +230,20 @@ exports.createExam = async (req, res) => {
       return res.status(401).json({ message: "Chưa đăng nhập" });
     }
 
-    const title = String(req.body?.title || "").trim();
-    const description = String(req.body?.description || "").trim();
-    const grade = String(req.body?.grade || "Lớp 10").trim();
-    const durationMinutes = Number(req.body?.durationMinutes);
+    const fields = readExamFields(req.body, { creating: true });
+    if (fields.error) {
+      return res.status(400).json({ message: fields.error });
+    }
+
     const questions = normalizeQuestions(req.body?.questions);
-    const visibility = parseVisibility(req.body?.visibility, { required: true });
-
-    if (!title) {
-      return res.status(400).json({ message: "Vui lòng nhập tên đề thi" });
-    }
-
-    if (!visibility) {
-      return res.status(400).json({
-        message: "Vui lòng chọn quyền riêng tư trước khi tạo đề thi",
-      });
-    }
-
-    if (!isValidGrade(grade)) {
-      return res.status(400).json({ message: "Khối / lớp không hợp lệ" });
-    }
-
-    if (!Number.isInteger(durationMinutes) || durationMinutes < 5 || durationMinutes > 300) {
-      return res.status(400).json({ message: "Thời gian làm bài không hợp lệ" });
-    }
-
-    if (questions.length === 0) {
-      return res.status(400).json({ message: "Cần ít nhất một câu hỏi" });
-    }
-
-    for (const [index, question] of questions.entries()) {
-      const n = index + 1;
-      const choice4 = ["mcq", "pronunciation", "cloze", "reading", "listening_mcq"];
-      if (choice4.includes(question.type)) {
-        if (question.options.length !== 4 || question.options.some((opt) => !opt.text)) {
-          return res.status(400).json({
-            message: `Câu ${n}: hãy điền đủ 4 đáp án A–D`,
-          });
-        }
-        if (!question.options.some((opt) => opt.key === question.correctKey)) {
-          return res.status(400).json({
-            message: `Câu ${n}: đáp án đúng không hợp lệ`,
-          });
-        }
-      }
-      if (question.type === "listening_tf") {
-        if (question.options.length < 2) {
-          question.options = [
-            { key: "A", text: "True" },
-            { key: "B", text: "False" },
-          ];
-        }
-        if (!["A", "B"].includes(question.correctKey)) {
-          question.correctKey = "A";
-        }
-      }
-      if (question.type === "word_form" && !question.correctKey) {
-        return res.status(400).json({
-          message: `Câu ${n}: hãy nhập đáp án dạng từ`,
-        });
-      }
+    const invalid = validateQuestions(questions);
+    if (invalid) {
+      return res.status(400).json({ message: invalid });
     }
 
     const exam = await prisma.exam.create({
       data: {
-        title,
-        description: description || null,
-        grade,
-        durationMinutes,
-        visibility,
+        ...fields.data,
         userId,
         questions: {
           create: questions,
@@ -299,8 +257,9 @@ exports.createExam = async (req, res) => {
     });
 
     return res.status(201).json({
-      message: "Tạo đề thi thành công",
+      message: "Tạo bí kíp thành công",
       exam: formatExam(exam, { includeQuestions: true }),
+      reward: await progress.onExamSaved(userId, exam),
     });
   } catch (error) {
     console.error("Create exam error:", error);
@@ -318,12 +277,12 @@ exports.toggleSaveExam = async (req, res) => {
     }
 
     if (!Number.isInteger(id) || id <= 0) {
-      return res.status(400).json({ message: "ID đề thi không hợp lệ" });
+      return res.status(400).json({ message: "ID bí kíp không hợp lệ" });
     }
 
     const exam = await prisma.exam.findUnique({ where: { id } });
     if (!exam) {
-      return res.status(404).json({ message: "Không tìm thấy đề thi" });
+      return res.status(404).json({ message: "Không tìm thấy bí kíp" });
     }
 
     const existing = await prisma.examSave.findUnique({
@@ -374,10 +333,11 @@ exports.toggleSaveExam = async (req, res) => {
         select: { saveCount: true },
       });
       saveCount = updated?.saveCount ?? 1;
+      await progress.onSaveCount(exam.userId, "exam");
     }
 
     return res.status(200).json({
-      message: isSaved ? "Đã lưu đề thi" : "Đã bỏ lưu đề thi",
+      message: isSaved ? "Đã lưu bí kíp" : "Đã bỏ lưu bí kíp",
       isSaved,
       saveCount,
       examId: id,
@@ -392,7 +352,7 @@ exports.recordExamDownload = async (req, res) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) {
-      return res.status(400).json({ message: "ID đề thi không hợp lệ" });
+      return res.status(400).json({ message: "ID bí kíp không hợp lệ" });
     }
 
     const exam = await prisma.exam.findUnique({
@@ -400,7 +360,7 @@ exports.recordExamDownload = async (req, res) => {
       select: { id: true, userId: true, visibility: true, hidden: true },
     });
     if (!exam) {
-      return res.status(404).json({ message: "Không tìm thấy đề thi" });
+      return res.status(404).json({ message: "Không tìm thấy bí kíp" });
     }
     await assertCanOpenExam(exam, req.user?.id);
 
@@ -424,59 +384,75 @@ exports.updateExam = async (req, res) => {
     const id = Number(req.params.id);
     if (!userId) return res.status(401).json({ message: "Chưa đăng nhập" });
     if (!Number.isInteger(id) || id <= 0) {
-      return res.status(400).json({ message: "ID đề thi không hợp lệ" });
+      return res.status(400).json({ message: "ID bí kíp không hợp lệ" });
     }
 
     const exam = await prisma.exam.findUnique({ where: { id } });
-    if (!exam) return res.status(404).json({ message: "Không tìm thấy đề thi" });
+    if (!exam) return res.status(404).json({ message: "Không tìm thấy bí kíp" });
     if (exam.userId !== userId) {
-      return res.status(403).json({ message: "Chỉ người tạo đề mới được chỉnh sửa" });
+      return res.status(403).json({ message: "Chỉ người tạo bí kíp mới được chỉnh sửa" });
     }
 
-    const data = {};
-    if (req.body?.title != null) {
-      const title = String(req.body.title).trim();
-      if (!title) return res.status(400).json({ message: "Vui lòng nhập tên đề thi" });
-      data.title = title;
-    }
-    if (req.body?.description != null) {
-      data.description = String(req.body.description).trim() || null;
-    }
-    if (req.body?.grade != null) {
-      const grade = String(req.body.grade).trim();
-      if (!isValidGrade(grade)) {
-        return res.status(400).json({ message: "Khối / lớp không hợp lệ" });
+    const fields = readExamFields(req.body);
+    if (fields.error) return res.status(400).json({ message: fields.error });
+
+    // Có gửi "questions" thì đồng bộ cả câu hỏi (trang "Chỉnh sửa bí kíp" dùng chung form với "Tạo bí kíp")
+    const sendsQuestions = Array.isArray(req.body?.questions);
+    let plan = null;
+    if (sendsQuestions) {
+      const questions = normalizeQuestions(req.body.questions);
+      const invalid = validateQuestions(questions);
+      if (invalid) return res.status(400).json({ message: invalid });
+      const current = await prisma.examQuestion.findMany({
+        where: { examId: id },
+        orderBy: { sortOrder: "asc" },
+      });
+      plan = planQuestionSync(current, questions);
+      if (plan.changed) {
+        const open = await prisma.liveExamSession.count({
+          where: { examId: id, status: { in: OPEN_SESSION_STATUSES } },
+        });
+        if (open > 0) {
+          return res.status(409).json({
+            code: "EXAM_SESSION_OPEN",
+            message:
+              "Bí kíp đang có phòng thi mở. Hãy kết thúc hoặc hủy phòng thi trước khi sửa câu hỏi.",
+          });
+        }
       }
-      data.grade = grade;
-    }
-    if (req.body?.durationMinutes != null) {
-      const durationMinutes = Number(req.body.durationMinutes);
-      if (!Number.isInteger(durationMinutes) || durationMinutes < 5 || durationMinutes > 300) {
-        return res.status(400).json({ message: "Thời gian làm bài không hợp lệ" });
-      }
-      data.durationMinutes = durationMinutes;
-    }
-    if (req.body?.visibility != null) {
-      const visibility = parseVisibility(req.body.visibility, { required: true });
-      if (!visibility) {
-        return res.status(400).json({ message: "Quyền riêng tư không hợp lệ" });
-      }
-      data.visibility = visibility;
     }
 
-    const updated = await prisma.exam.update({
-      where: { id },
-      data,
-      include: {
-        user: { select: IDENTITY_SELECT },
-        questions: { orderBy: { sortOrder: "asc" } },
-        _count: { select: { questions: true } },
-      },
-    });
+    const updated = await prisma.$transaction(async (tx) => {
+      if (plan?.changed) {
+        if (plan.deletes.length) {
+          await tx.examQuestion.deleteMany({ where: { examId: id, id: { in: plan.deletes } } });
+        }
+        for (const { id: questionId, data } of plan.updates) {
+          await tx.examQuestion.update({ where: { id: questionId }, data });
+        }
+        if (plan.creates.length) {
+          await tx.examQuestion.createMany({
+            data: plan.creates.map((question) => ({ ...question, examId: id })),
+          });
+        }
+      }
+      return tx.exam.update({
+        where: { id },
+        data: fields.data,
+        include: {
+          user: { select: IDENTITY_SELECT },
+          questions: { orderBy: { sortOrder: "asc" } },
+          _count: { select: { questions: true } },
+        },
+      });
+    }, { timeout: 30_000 });
 
     return res.json({
-      message: "Đã cập nhật đề thi",
+      message: "Đã cập nhật bí kíp",
       exam: formatExam(updated, { includeQuestions: true }),
+      // Web dựa vào cờ này để biết máy chủ đã nhận phần câu hỏi (máy chủ cũ bỏ qua "questions")
+      questionsUpdated: sendsQuestions,
+      reward: await progress.onExamSaved(userId, updated),
     });
   } catch (error) {
     console.error("Update exam error:", error);
@@ -490,28 +466,28 @@ exports.deleteExam = async (req, res) => {
     const id = Number(req.params.id);
     if (!userId) return res.status(401).json({ message: "Chưa đăng nhập" });
     if (!Number.isInteger(id) || id <= 0) {
-      return res.status(400).json({ message: "ID đề thi không hợp lệ" });
+      return res.status(400).json({ message: "ID bí kíp không hợp lệ" });
     }
 
     const exam = await prisma.exam.findUnique({ where: { id } });
-    if (!exam) return res.status(404).json({ message: "Không tìm thấy đề thi" });
+    if (!exam) return res.status(404).json({ message: "Không tìm thấy bí kíp" });
     if (exam.userId !== userId) {
-      return res.status(403).json({ message: "Chỉ người tạo đề mới được xóa" });
+      return res.status(403).json({ message: "Chỉ người tạo bí kíp mới được xóa" });
     }
 
     await prisma.exam.delete({ where: { id } });
-    return res.json({ message: "Đã xóa đề thi" });
+    return res.json({ message: "Đã xóa bí kíp" });
   } catch (error) {
     console.error("Delete exam error:", error);
     return res.status(500).json({ message: "Lỗi máy chủ" });
   }
 };
 
-/** Nộp bài thi thử: chấm ngay theo thang 10, tự luận do Trợ thủ chấm. */
+/** Nộp bài thi thử: chấm ngay theo thang 10, tự luận do AI chấm. */
 exports.submitPractice = async (req, res) => {
   try {
     const payload = await gradePractice({
-      examId: parseId(req.params.id, "ID đề thi"),
+      examId: parseId(req.params.id, "ID bí kíp"),
       userId: req.user.id,
       answers: req.body?.answers,
       regrade: Boolean(req.body?.regrade),

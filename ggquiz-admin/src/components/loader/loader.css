@@ -1,0 +1,364 @@
+/*
+ * ThematicLoader. Hai màu --load-a / --load-b theo phong cách và chế độ sáng tối.
+ * Cùng bộ luật với ggquiz-web/src/styles/loader.css: sửa thì sửa cả hai.
+ */
+
+.gg-loader {
+  --load-a: #ff4655;
+  --load-b: #18e0b8;
+}
+
+/* Nền sáng cần sắc Radianite đậm hơn mới thấy rõ */
+[data-style="valorant"][data-theme="light"] .gg-loader {
+  --load-b: #00a383;
+}
+
+[data-style="fantasy"] .gg-loader {
+  --load-a: #c89b3c;
+  --load-b: #7c69ef;
+}
+
+[data-style="fantasy"][data-theme="light"] .gg-loader {
+  --load-b: #5b46e8;
+}
+
+.gg-loader--section,
+.gg-loader--page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+  padding: 2.5rem 1rem;
+  text-align: center;
+}
+
+.gg-loader--page {
+  min-height: 60vh;
+}
+
+/* Đặt cuối nhóm: màu trong nút phải theo chữ của nút */
+.gg-loader.gg-loader--inline {
+  --load-a: currentColor;
+  --load-b: currentColor;
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: -0.2em;
+}
+
+.gg-loader__stage {
+  position: relative;
+  display: flex;
+  padding: 0.85rem;
+}
+
+.gg-loader__glyph {
+  width: 3.5rem;
+  height: 3.5rem;
+  overflow: visible;
+}
+
+.gg-loader--inline .gg-loader__glyph {
+  width: 100%;
+  height: 100%;
+}
+
+.gg-loader__label {
+  margin: 0;
+  color: var(--gg-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+/* —— Valorant: HUD chiến thuật —— */
+.gg-loader__spin,
+.gg-loader__core {
+  transform-origin: 24px 24px;
+}
+
+.gg-loader__spin {
+  animation: gg-load-snap 1.6s cubic-bezier(0.75, 0, 0.2, 1) infinite;
+}
+
+.gg-loader__half--left {
+  fill: var(--load-a);
+  animation: gg-load-split-left 1.6s cubic-bezier(0.75, 0, 0.2, 1) infinite;
+}
+
+.gg-loader__half--right {
+  fill: var(--load-b);
+  animation: gg-load-split-right 1.6s cubic-bezier(0.75, 0, 0.2, 1) infinite;
+}
+
+.gg-loader__core {
+  fill: var(--gg-text);
+  animation: gg-load-core 0.8s ease-in-out infinite alternate;
+}
+
+.gg-loader--inline .gg-loader__core {
+  fill: currentColor;
+}
+
+/* Khung chốt góc ⌜ ⌝ ⌞ ⌟ */
+[data-style="valorant"] .gg-loader__stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  --line: linear-gradient(var(--gg-muted), var(--gg-muted));
+  background:
+    var(--line) left top / 12px 2px,
+    var(--line) left top / 2px 12px,
+    var(--line) right top / 12px 2px,
+    var(--line) right top / 2px 12px,
+    var(--line) left bottom / 12px 2px,
+    var(--line) left bottom / 2px 12px,
+    var(--line) right bottom / 12px 2px,
+    var(--line) right bottom / 2px 12px;
+  background-repeat: no-repeat;
+  animation: gg-load-lock 1.6s ease-in-out infinite;
+}
+
+/* Thanh nạp năng lượng vát góc với vệt laser quét qua */
+.gg-loader__bar {
+  position: relative;
+  display: block;
+  width: min(13rem, 70vw);
+  height: 6px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--gg-muted) 25%, transparent);
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+}
+
+.gg-loader__bar span {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, var(--load-b) 45%, var(--load-a) 85%, #fff);
+  animation: gg-load-scan 1.2s cubic-bezier(0.6, 0, 0.4, 1) infinite;
+}
+
+[data-style="valorant"] .gg-loader__label {
+  font-family: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* —— Fantasy: ấn ký cổ ngữ —— */
+.gg-loader__ring {
+  fill: none;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform-origin: 32px 32px;
+}
+
+.gg-loader__ring--outer {
+  stroke: var(--load-a);
+  animation: gg-load-turn 7s linear infinite;
+}
+
+.gg-loader__ring--inner {
+  stroke: var(--load-b);
+  animation: gg-load-turn 3.5s linear infinite reverse;
+}
+
+.gg-loader--inline .gg-loader__ring {
+  stroke-width: 5;
+}
+
+.gg-loader--inline .gg-loader__ring--outer circle {
+  stroke-dasharray: 40 18;
+}
+
+.gg-loader__gem {
+  fill: var(--load-b);
+  stroke: var(--load-a);
+  stroke-width: 1;
+  transform-origin: 32px 32px;
+  animation: gg-load-core 1.4s ease-in-out infinite alternate;
+}
+
+.gg-loader__spark {
+  fill: var(--load-a);
+  animation: gg-load-spark 1.55s ease-in-out infinite;
+}
+
+[data-style="fantasy"] .gg-loader__glyph {
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--load-b) 55%, transparent));
+}
+
+[data-style="fantasy"] .gg-loader--section .gg-loader__glyph,
+[data-style="fantasy"] .gg-loader--page .gg-loader__glyph {
+  width: 4.5rem;
+  height: 4.5rem;
+}
+
+[data-style="fantasy"] .gg-loader__label {
+  font-family: var(--gg-font-display);
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+}
+
+@keyframes gg-load-snap {
+  0% {
+    transform: rotate(0deg);
+  }
+  45%,
+  55% {
+    transform: rotate(180deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes gg-load-split-left {
+  0%,
+  50%,
+  100% {
+    transform: translateX(0);
+  }
+  25%,
+  75% {
+    transform: translateX(-3px);
+  }
+}
+
+@keyframes gg-load-split-right {
+  0%,
+  50%,
+  100% {
+    transform: translateX(0);
+  }
+  25%,
+  75% {
+    transform: translateX(3px);
+  }
+}
+
+@keyframes gg-load-core {
+  from {
+    opacity: 0.45;
+    transform: scale(0.75);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+@keyframes gg-load-lock {
+  0%,
+  100% {
+    inset: 0;
+  }
+  50% {
+    inset: 5px;
+  }
+}
+
+@keyframes gg-load-scan {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(225%);
+  }
+}
+
+@keyframes gg-load-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes gg-load-spark {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* Giảm chuyển động: đứng yên, chỉ còn nhịp mờ tỏ để biết là đang chạy */
+@media (prefers-reduced-motion: reduce) {
+  .gg-loader * {
+    animation: none !important;
+  }
+
+  .gg-loader__stage::before {
+    animation: none !important;
+  }
+
+  .gg-loader__bar span {
+    width: 100%;
+  }
+
+  .gg-loader__glyph {
+    animation: gg-load-spark 2s ease-in-out infinite !important;
+  }
+}
+
+/* —— antd: chỉ báo của Spin / Table giữ hai màu thương hiệu —— */
+.ant-spin .gg-loader.ant-spin-dot {
+  --load-a: #ff4655;
+  --load-b: #18e0b8;
+  width: 1em;
+  height: 1em;
+}
+
+[data-style="valorant"][data-theme="light"] .ant-spin .gg-loader.ant-spin-dot {
+  --load-b: #00a383;
+}
+
+[data-style="fantasy"] .ant-spin .gg-loader.ant-spin-dot {
+  --load-a: #c89b3c;
+  --load-b: #7c69ef;
+}
+
+[data-style="fantasy"][data-theme="light"] .ant-spin .gg-loader.ant-spin-dot {
+  --load-b: #5b46e8;
+}
+
+/* Vòng quay mặc định của antd (nút đang xử lý, ô chọn, tải tệp) đổi theo phong cách */
+.anticon.anticon-loading {
+  position: relative;
+  width: 1em;
+  height: 1em;
+}
+
+.anticon.anticon-loading svg {
+  visibility: hidden;
+}
+
+.anticon.anticon-loading::after {
+  content: "";
+  position: absolute;
+  inset: 0.12em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-bottom-color: transparent;
+  animation: gg-load-diamond 1.4s cubic-bezier(0.75, 0, 0.2, 1) infinite;
+}
+
+[data-style="fantasy"] .anticon.anticon-loading::after {
+  border-style: dashed;
+  border-radius: 50%;
+  border-color: currentColor;
+  animation: gg-load-turn 2.4s linear infinite;
+}
+
+@keyframes gg-load-diamond {
+  from {
+    transform: rotate(45deg);
+  }
+  to {
+    transform: rotate(405deg);
+  }
+}

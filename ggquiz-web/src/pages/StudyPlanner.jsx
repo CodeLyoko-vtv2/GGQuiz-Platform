@@ -5,19 +5,27 @@ import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import interactionPlugin from "@fullcalendar/interaction";
-import viLocale from "@fullcalendar/core/locales/vi";
+import { CALENDAR_LOCALES } from "../utils/fullCalendarLocales";
 import { ChevronLeft, ChevronRight, Plus, Settings } from "lucide-react";
 import ConfirmDeleteModal from "../components/ConfirmDeleteModal";
 import EventDetailPopover from "../components/planner/EventDetailPopover";
 import EventEditorModal from "../components/planner/EventEditorModal";
 import MiniMonthCalendar from "../components/planner/MiniMonthCalendar";
+import CheckInPanel from "../components/planner/CheckInPanel";
+import { dayClassNames } from "../domain/dayMarks";
+import { useUserSettings } from "../context/UserSettingsContext";
+import useEconomy from "../hooks/useEconomy";
 import PlannerEventCard from "../components/planner/PlannerEventCard";
 import useHoverDetail, { anchorOf } from "../components/planner/useHoverDetail";
 import RecurrenceScopeModal from "../components/planner/RecurrenceScopeModal";
 import ViewDropdown from "../components/planner/ViewDropdown";
 import YearView from "../components/planner/YearView";
+import useTimeZone from "../hooks/useTimeZone";
+import { occurrencesInView, toDisplay } from "../utils/plannerDisplay";
 import { MIN_EVENT_HEIGHT, layoutTimedEvents } from "../utils/plannerLayout";
-import { expandEvents, recurrenceLabel } from "../utils/plannerRecurrence";
+import { addDays, recurrenceLabel } from "../utils/plannerRecurrence";
+import { activeTimeZone } from "../utils/timeZonePreference";
+import { DAY_MS, fromWall, toWall } from "../utils/zonedTime";
 import {
   SCOPE_ALL,
   SCOPE_FOLLOWING,
@@ -32,25 +40,34 @@ import {
 import {
   defaultCalendarName,
   defaultNotification,
+  calendarName,
   emptyRecurrence,
   loadPlannerState,
   newEventId,
   updatePlannerState,
 } from "../utils/plannerStore";
+import { getLocale, msg, t } from "../i18n";
+import { monthTitle } from "../utils/calendarGrid";
+import { readableTextOn } from "../utils/readableText";
 
-const EDIT_SERIES_TITLE = "Chỉnh sửa sự kiện lặp lại";
+const EDIT_SERIES_TITLE = msg("Chỉnh sửa sự kiện lặp lại");
 
 const VIEW_OPTIONS = [
-  { id: "timeGridDay", label: "Ngày" },
-  { id: "timeGridWeek", label: "Tuần" },
-  { id: "dayGridMonth", label: "Tháng" },
-  { id: "year", label: "Năm" },
+  { id: "timeGridDay", get label() { return t("Ngày"); } },
+  { id: "timeGridWeek", get label() { return t("Tuần"); } },
+  { id: "dayGridMonth", get label() { return t("Tháng"); } },
+  { id: "year", get label() { return t("Năm"); } },
 ];
 
 function formatMonthTitle(date) {
   if (!date) return "";
-  return `Tháng ${date.getMonth() + 1}, ${date.getFullYear()}`;
+  return monthTitle(date.getUTCMonth(), date.getUTCFullYear());
 }
+
+const HOUR_MS = 60 * 60 * 1000;
+
+/** Giờ đồng hồ hiện tại ở múi giờ đang xem (wall date, xem utils/zonedTime). */
+const wallNow = (timeZone) => toWall(new Date(), timeZone);
 
 function calendarColor(state, calendarId) {
   return state.calendars.find((item) => item.id === calendarId)?.color || "#039BE5";
@@ -64,13 +81,26 @@ function targetOf(occurrence) {
   };
 }
 
-// Các tài liệu gửi sang Thời khóa biểu qua "Thêm vào lịch" (?studySet=&title= hoặc ?exam=&title=)
+// Các tài liệu gửi sang Thời khóa biểu qua "Thêm vào lịch" (?<loại>=<id>&title=)
 const CALENDAR_SOURCES = [
-  { param: "studySet", path: "/set", prefix: "Học ", fallback: "Học phần thẻ ghi nhớ" },
-  { param: "exam", path: "/exams", prefix: "Làm bài: ", fallback: "Đề thi" },
+  { param: "studySet", path: "/set", get prefix() { return t("Học "); }, get fallback() {
+return t("Bộ thẻ bài ma thuật");
+} },
+  { param: "exam", path: "/exams", get prefix() { return t("Làm bài: "); }, get fallback() {
+return t("Bí kíp");
+} },
+  { param: "shelf", path: "/curriculum/shelves", get prefix() { return t("Đọc sách ở kệ: "); }, get fallback() {
+return t("Kệ sách");
+} },
+  { param: "book", path: "/curriculum", get prefix() { return t("Đọc sách: "); }, get fallback() {
+return t("Sách");
+} },
+  { param: "backpack", path: "/folder", get prefix() { return t("Chinh phục: "); }, get fallback() {
+return t("Hành trang");
+} },
 ];
 
-/** Sự kiện điền sẵn khi mở từ "Thêm vào lịch" của một học phần hoặc đề thi. */
+/** Sự kiện điền sẵn khi mở từ "Thêm vào lịch" của một học liệu. */
 function linkedDraft(params) {
   const source = CALENDAR_SOURCES.find((item) => /^\d+$/.test(params.get(item.param) || ""));
   if (!source) return null;
@@ -79,10 +109,11 @@ function linkedDraft(params) {
   const name = params.get("title")?.trim() || source.fallback;
   const { calendars } = loadPlannerState();
   const calendar = calendars.find((item) => item.isDefault) || calendars[0];
-  const start = new Date();
-  start.setHours(start.getHours() + 1, 0, 0, 0);
-  const end = new Date(start);
-  end.setHours(end.getHours() + 1);
+  const timeZone = activeTimeZone();
+  const nextHour = wallNow(timeZone);
+  nextHour.setUTCHours(nextHour.getUTCHours() + 1, 0, 0, 0);
+  const start = fromWall(nextHour, timeZone);
+  const end = new Date(start.getTime() + HOUR_MS);
 
   return {
     id: null,
@@ -90,6 +121,7 @@ function linkedDraft(params) {
     start: start.toISOString(),
     end: end.toISOString(),
     allDay: false,
+    timeZone,
     calendarId: calendar?.id,
     note: "",
     attachment: {
@@ -107,13 +139,24 @@ function StudyPlanner() {
   const calendarRef = useRef(null);
   const layoutRef = useRef(null);
   const [searchParams, setSearchParams] = useSearchParams();
+  const { timeZone } = useTimeZone();
+  const { user } = useUserSettings();
+  const economy = useEconomy();
+  const checkedDays = economy.data?.checkIn.days;
+  const flameDays = economy.data?.checkIn.flames;
+  // Ngày đã điểm danh, ngày đã luyện hội thoại và sinh nhật để đánh dấu lên mọi kiểu lịch
+  const marks = useMemo(
+    () => ({ checked: new Set(checkedDays), flames: new Set(flameDays), birthday: user?.dateOfBirth || "" }),
+    [checkedDays, flameDays, user?.dateOfBirth]
+  );
   const [state, setState] = useState(() => loadPlannerState());
   const [currentView, setCurrentView] = useState("timeGridWeek");
   // currentDate: kỳ đang xem ở lịch chính; miniMonth: tháng đang lật ở lịch nhỏ;
   // selectedDate: ngày đang chọn, chỉ đổi khi người dùng tự chọn ngày (hoặc bấm "Hôm nay")
-  const [currentDate, setCurrentDate] = useState(() => new Date());
-  const [miniMonth, setMiniMonth] = useState(() => new Date());
-  const [selectedDate, setSelectedDate] = useState(() => new Date());
+  // Cả ba là wall date theo múi giờ đang xem
+  const [currentDate, setCurrentDate] = useState(() => wallNow(activeTimeZone()));
+  const [miniMonth, setMiniMonth] = useState(() => wallNow(activeTimeZone()));
+  const [selectedDate, setSelectedDate] = useState(() => wallNow(activeTimeZone()));
   const [enabled, setEnabled] = useState(() =>
     Object.fromEntries(loadPlannerState().calendars.map((c) => [c.id, true]))
   );
@@ -125,11 +168,8 @@ function StudyPlanner() {
   const [deleteRequest, setDeleteRequest] = useState(null); // xác nhận xóa sự kiện đơn
   const skipSelectRef = useRef(false);
   const [range, setRange] = useState(() => {
-    const start = new Date();
-    start.setDate(start.getDate() - 7);
-    const end = new Date();
-    end.setDate(end.getDate() + 21);
-    return { start, end };
+    const now = wallNow(activeTimeZone());
+    return { start: addDays(now, -7), end: addDays(now, 21) };
   });
 
   useEffect(() => {
@@ -166,33 +206,34 @@ function StudyPlanner() {
   );
   const colorOf = useCallback((id) => calendarColor(state, id), [state]);
 
+  // Mốc UTC để sửa / xóa; bản giờ hiển thị chỉ dùng cho giao diện
   const occurrences = useMemo(
-    () => expandEvents(enabledEvents, range.start, range.end),
+    () => occurrencesInView(enabledEvents, range.start, range.end),
     [enabledEvents, range]
   );
 
   const visibleEvents = useMemo(() => {
-    const layouts = layoutTimedEvents(occurrences);
-    return occurrences.map((item) => ({
+    const shown = occurrences.map((item) => toDisplay(item, timeZone));
+    const layouts = layoutTimedEvents(shown);
+    return shown.map((item) => ({
       id: item.id,
       title: item.title,
       start: item.start,
       end: item.end,
       allDay: Boolean(item.allDay),
-      backgroundColor: calendarColor(state, item.calendarId),
-      borderColor: calendarColor(state, item.calendarId),
       extendedProps: {
+        color: calendarColor(state, item.calendarId),
         attachment: item.attachment || null,
         layout: layouts[item.id] || null,
       },
     }));
-  }, [state, occurrences]);
+  }, [state, occurrences, timeZone]);
 
   const findOccurrence = (id) => occurrences.find((item) => item.id === id);
 
   const getApi = () => calendarRef.current?.getApi?.();
 
-  // FullCalendar chỉ đo lại khi cửa sổ đổi cỡ; mở/đóng Trợ thủ hay thu gọn menu chỉ đổi
+  // FullCalendar chỉ đo lại khi cửa sổ đổi cỡ; mở/đóng Siêu thú hộ mệnh hay thu gọn menu chỉ đổi
   // bề ngang vùng chứa nên phải tự báo cho lịch tính lại các cột.
   useEffect(() => {
     const el = layoutRef.current;
@@ -222,12 +263,12 @@ function StudyPlanner() {
     showDate(date);
   };
 
-  const goToday = () => selectDate(new Date());
+  const goToday = () => selectDate(wallNow(timeZone));
 
   const shiftPeriod = (delta) => {
     if (isYearView) {
       const next = new Date(currentDate);
-      next.setFullYear(next.getFullYear() + delta);
+      next.setUTCFullYear(next.getUTCFullYear() + delta);
       showDate(next);
     } else if (delta < 0) {
       getApi()?.prev();
@@ -255,15 +296,16 @@ function StudyPlanner() {
     getApi()?.changeView("timeGridDay", date);
   };
 
-  const openCreateAt = (start, end, allDay = false) => {
+  const openCreateAt = (startWall, endWall, allDay = false) => {
     const calendar =
       state.calendars.find((item) => item.isDefault) || state.calendars[0];
     setModal({
       id: null,
       title: "",
-      start: start.toISOString(),
-      end: end.toISOString(),
+      start: fromWall(startWall, timeZone).toISOString(),
+      end: fromWall(endWall, timeZone).toISOString(),
       allDay,
+      timeZone,
       calendarId: calendar?.id,
       note: "",
       attachment: null,
@@ -285,6 +327,7 @@ function StudyPlanner() {
       start: occurrence.start,
       end: occurrence.end,
       allDay: Boolean(occurrence.allDay),
+      timeZone: occurrence.timeZone,
       calendarId: occurrence.calendarId,
       note: occurrence.note,
       attachment: occurrence.attachment,
@@ -308,8 +351,8 @@ function StudyPlanner() {
       }));
       setModal(null);
       // Chuyển lịch tới ngày của sự kiện mới để thấy ngay, kể cả khi ở tuần khác
-      showDate(new Date(after.start));
-      toast.success("Đã tạo sự kiện");
+      showDate(new Date(toDisplay(after, timeZone).start));
+      toast.success(t("Đã tạo sự kiện"));
       return;
     }
 
@@ -317,28 +360,28 @@ function StudyPlanner() {
     const found = resolveOccurrence(loadPlannerState().events, target);
     if (!found) {
       setModal(null);
-      toast.error("Sự kiện này không còn tồn tại.");
+      toast.error(t("Sự kiện này không còn tồn tại."));
       return;
     }
 
     const finish = (scope) => {
       applyEdit(target, { before, after }, scope);
       setModal(null);
-      toast.success("Đã cập nhật sự kiện");
+      toast.success(t("Đã cập nhật sự kiện"));
     };
     if (!found.series) {
       finish();
       return;
     }
 
-    const changes = describeChanges(before, after);
+    const changes = describeChanges(before, after, found.series.timeZone);
     if (!hasChanges(changes)) {
       setModal(null);
       return;
     }
     // Bấm Hủy ở hộp thoại này thì quay lại form đang sửa
     setScopeRequest({
-      title: EDIT_SERIES_TITLE,
+      title: t(EDIT_SERIES_TITLE),
       scopes: editScopes(changes),
       onConfirm: finish,
     });
@@ -356,12 +399,12 @@ function StudyPlanner() {
       setDeleteRequest(null);
       setDetail(null);
       setModal(null);
-      toast.success("Đã xóa sự kiện");
+      toast.success(t("Đã xóa sự kiện"));
     };
 
     if (found.series) {
       setScopeRequest({
-        title: "Xóa sự kiện lặp lại",
+        title: t("Xóa sự kiện lặp lại"),
         scopes: [SCOPE_THIS, SCOPE_FOLLOWING, SCOPE_ALL],
         onConfirm: remove,
       });
@@ -404,8 +447,8 @@ function StudyPlanner() {
         navigate(`/exams/${attachment.id}`);
         return;
       }
-      toast.success(`Mở học phần: ${attachment.title}`);
-      navigate("/library");
+      toast.success(t("Mở bộ thẻ: {title}", { title: attachment.title }));
+      navigate("/inventory");
     },
     [navigate]
   );
@@ -429,8 +472,9 @@ function StudyPlanner() {
 
     const { start, allDay } = info.event;
     // Kéo giữa hàng "Cả ngày" và lưới giờ thì FullCalendar không có mốc kết thúc
-    const end =
-      info.event.end || new Date(start.getTime() + (allDay ? 86400000 : 3600000));
+    const end = info.event.end || new Date(start.getTime() + (allDay ? DAY_MS : HOUR_MS));
+    // Lịch trả về giờ hiển thị: ngày cả ngày thuộc múi giờ sự kiện, giờ cụ thể thuộc múi đang xem
+    const zone = allDay ? occurrence.timeZone : timeZone;
     const before = {
       title: occurrence.title,
       start: occurrence.start,
@@ -445,8 +489,8 @@ function StudyPlanner() {
     };
     const after = {
       ...before,
-      start: start.toISOString(),
-      end: end.toISOString(),
+      start: fromWall(start, zone, occurrence.start).toISOString(),
+      end: fromWall(end, zone, occurrence.end).toISOString(),
       allDay,
     };
 
@@ -455,11 +499,11 @@ function StudyPlanner() {
       return;
     }
     setScopeRequest({
-      title: EDIT_SERIES_TITLE,
-      scopes: editScopes(describeChanges(before, after)),
+      title: t(EDIT_SERIES_TITLE),
+      scopes: editScopes(describeChanges(before, after, found.series.timeZone)),
       onConfirm: (scope) => {
         applyEdit(target, { before, after }, scope);
-        toast.success("Đã cập nhật sự kiện");
+        toast.success(t("Đã cập nhật sự kiện"));
       },
       onCancel: info.revert,
     });
@@ -472,6 +516,11 @@ function StudyPlanner() {
   const detailCalendar =
     detailOccurrence &&
     state.calendars.find((item) => item.id === detailOccurrence.calendarId);
+  const recurrenceText = detailSeries
+    ? recurrenceLabel(detailSeries.recurrence, toWall(detailSeries.start, detailSeries.timeZone)) +
+      (detailSeries.timeZone === timeZone ? "" : t(" · theo giờ {timeZone}", { timeZone: detailSeries.timeZone }))
+    : "";
+  const today = wallNow(timeZone);
   // Ẩn khung chi tiết khi một hộp thoại khác đang mở
   const showDetail = detailOccurrence && !modal && !scopeRequest && !deleteRequest;
 
@@ -483,41 +532,43 @@ function StudyPlanner() {
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-gg-bg px-3 py-4 text-gg-text sm:px-6">
       <div ref={layoutRef} className="mx-auto flex max-w-[1400px] flex-col gap-4 lg:flex-row">
-        <aside className="w-full shrink-0 space-y-3 lg:w-[220px] lg:max-w-[220px]">
+        <aside className="w-full shrink-0 space-y-3 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:w-[220px] lg:max-w-[220px] lg:self-start lg:overflow-y-auto lg:pb-1">
           <button
             type="button"
             onClick={() => {
-              const start = new Date();
-              start.setMinutes(0, 0, 0);
-              const end = new Date(start);
-              end.setHours(end.getHours() + 1);
-              openCreateAt(start, end);
+              const start = wallNow(timeZone);
+              start.setUTCMinutes(0, 0, 0);
+              openCreateAt(start, new Date(start.getTime() + HOUR_MS));
             }}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-blue-700"
+            className="gg-btn-primary w-full px-4 py-2.5 text-sm"
           >
             <Plus className="h-4 w-4" />
-            Tạo sự kiện
+            {t("Tạo sự kiện")}
           </button>
 
-          <div className="rounded-xl border border-gray-200 bg-white px-2 py-1.5 shadow-sm">
+          <div className="gg-planner-panel px-2 py-1.5">
             {/* Giữ nguyên chế độ xem, chỉ chuyển tới kỳ chứa ngày vừa bấm */}
             <MiniMonthCalendar
               month={miniMonth}
               selected={selectedDate}
+              today={today}
+              marks={marks}
               onSelect={selectDate}
               onMonthChange={setMiniMonth}
             />
           </div>
 
-          <div className="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
-            <p className="mb-2 text-[11px] font-bold tracking-wide text-gray-400 uppercase">
-              Lịch của tôi
+          <CheckInPanel economy={economy} />
+
+          <div className="gg-planner-panel p-3">
+            <p className="mb-2 font-display text-xs font-bold tracking-[0.12em] text-gg-muted uppercase">
+              {t("Lịch của tôi")}
             </p>
             <ul className="space-y-1">
               {state.calendars.map((cal) => (
                 <li key={cal.id}>
                   <label
-                    className="group relative flex cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1 text-[13px] font-medium text-gray-700 hover:bg-gray-50"
+                    className="group relative flex cursor-pointer items-center gap-2 px-1.5 py-1 text-[13px] font-medium text-gg-text hover:bg-gg-accent/10"
                     title={cal.description?.trim() || undefined}
                   >
                     <input
@@ -526,14 +577,11 @@ function StudyPlanner() {
                       onChange={(e) =>
                         setEnabled((prev) => ({ ...prev, [cal.id]: e.target.checked }))
                       }
-                      className="accent-blue-600"
-                    />
-                    <span
-                      className="h-3 w-3 rounded-sm"
-                      style={{ backgroundColor: cal.color }}
+                      className="gg-cal-check"
+                      style={{ "--cal": cal.color, "--cal-ink": readableTextOn(cal.color) }}
                     />
                     <span className="truncate">
-                      {cal.isDefault ? cal.name || defaultCalendarName() : cal.name}
+                      {calendarName(cal)}
                     </span>
                     {cal.description?.trim() ? (
                       <span className="pointer-events-none absolute top-full left-2 z-30 mt-1 hidden w-52 rounded-lg bg-slate-900 px-2.5 py-1.5 text-[11px] leading-snug font-normal text-white shadow-lg group-hover:block">
@@ -547,36 +595,36 @@ function StudyPlanner() {
           </div>
         </aside>
 
-        <section className="min-w-0 flex-1 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm sm:p-4">
-          <div className="mb-3 flex flex-col gap-3 border-b border-gray-100 pb-3 sm:flex-row sm:items-center sm:justify-between">
+        <section className="gg-planner-panel min-w-0 flex-1 p-3 sm:p-4">
+          <div className="mb-3 flex flex-col gap-3 border-b border-gg-border pb-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={goToday}
-                className="rounded-xl border border-gray-200 px-3 py-2 text-sm font-bold text-gray-700 transition hover:bg-gray-50"
+                className="gg-tool px-3 py-2 text-sm font-bold"
               >
-                Hôm nay
+                {t("Hôm nay")}
               </button>
               <div className="flex items-center gap-1">
                 <button
                   type="button"
                   onClick={goPrev}
-                  className="rounded-xl border border-gray-200 p-2 text-gray-600 hover:bg-gray-50"
-                  aria-label="Trước"
+                  className="gg-tool p-2"
+                  aria-label={t("Trước")}
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
                 <button
                   type="button"
                   onClick={goNext}
-                  className="rounded-xl border border-gray-200 p-2 text-gray-600 hover:bg-gray-50"
-                  aria-label="Sau"
+                  className="gg-tool p-2"
+                  aria-label={t("Sau")}
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
               </div>
-              <h1 className="text-lg font-extrabold text-gray-900 sm:text-xl">
-                {isYearView ? currentDate.getFullYear() : formatMonthTitle(currentDate)}
+              <h1 className="font-display text-lg font-extrabold text-gg-text sm:text-xl">
+                {isYearView ? currentDate.getUTCFullYear() : formatMonthTitle(currentDate)}
               </h1>
             </div>
 
@@ -588,29 +636,38 @@ function StudyPlanner() {
               />
               <Link
                 to="/schedule/settings"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-bold text-gray-700 hover:bg-gray-50"
+                className="gg-tool gap-1.5 px-3 py-2 text-xs font-bold"
               >
                 <Settings className="h-4 w-4" />
-                Cài đặt lịch
+                {t("Cài đặt lịch")}
               </Link>
             </div>
           </div>
 
           {isYearView ? (
             <YearView
-              year={currentDate.getFullYear()}
+              year={currentDate.getUTCFullYear()}
               selected={selectedDate}
+              today={today}
+              timeZone={timeZone}
               events={enabledEvents}
               colorOf={colorOf}
+              marks={marks}
               onSelectDay={openDay}
             />
           ) : (
           <div className="gg-planner-calendar">
+            {/* Lịch chạy ở chế độ UTC và nhận sẵn giờ hiển thị của múi giờ đang xem */}
             <FullCalendar
+              key={timeZone}
               ref={calendarRef}
+              timeZone="UTC"
+              now={() => wallNow(timeZone).toISOString()}
               plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
               initialView={currentView}
               initialDate={currentDate}
+              dayCellClassNames={(arg) => dayClassNames(arg.date, marks)}
+              dayHeaderClassNames={(arg) => (arg.view.type === "dayGridMonth" ? [] : dayClassNames(arg.date, marks))}
               headerToolbar={false}
               height="auto"
               expandRows
@@ -631,8 +688,8 @@ function StudyPlanner() {
               slotMinTime="00:00:00"
               slotMaxTime="24:00:00"
               allDaySlot
-              allDayText="Cả ngày"
-              locale={viLocale}
+              allDayText={t("Cả ngày")}
+              locale={CALENDAR_LOCALES[getLocale()]}
               slotLabelFormat={{
                 hour: "numeric",
                 minute: "2-digit",
@@ -685,6 +742,7 @@ function StudyPlanner() {
         open={Boolean(modal)}
         initial={modal}
         calendars={state.calendars}
+        viewTimeZone={timeZone}
         onClose={() => setModal(null)}
         onSave={saveEvent}
         onDelete={() =>
@@ -696,16 +754,13 @@ function StudyPlanner() {
         <EventDetailPopover
           key={detail.id}
           anchor={detail.anchor}
-          event={detailOccurrence}
+          event={toDisplay(detailOccurrence, timeZone)}
+          today={today}
           calendar={{
-            name: detailCalendar?.name || defaultCalendarName(),
+            name: calendarName(detailCalendar) || defaultCalendarName(),
             color: calendarColor(state, detailOccurrence.calendarId),
           }}
-          recurrenceText={
-            detailSeries
-              ? recurrenceLabel(detailSeries.recurrence, detailSeries.start)
-              : ""
-          }
+          recurrenceText={recurrenceText}
           autoFocus={!detail.hover}
           onMouseEnter={hover.cancel}
           onMouseLeave={hover.scheduleClose}
@@ -729,9 +784,9 @@ function StudyPlanner() {
 
       {deleteRequest ? (
         <ConfirmDeleteModal
-          title="Xóa sự kiện?"
+          title={t("Xóa sự kiện?")}
           itemName={deleteRequest.title}
-          warning="Sự kiện sẽ bị xóa khỏi thời khóa biểu và không thể khôi phục."
+          warning={t("Sự kiện sẽ bị xóa khỏi Đồng hồ thời không và không thể khôi phục.")}
           onCancel={() => setDeleteRequest(null)}
           onConfirm={deleteRequest.onConfirm}
         />

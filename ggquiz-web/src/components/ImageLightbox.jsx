@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import { t } from "../i18n";
 
 /**
- * Xem ảnh lớn — dùng chung cho Trợ thủ và trang học phần.
+ * Xem ảnh lớn — dùng chung cho Siêu thú hộ mệnh và trang học phần.
  *
  * Ảnh thường được hiện đúng cỡ thật (thu nhỏ nếu vượt màn hình). Với `upscale`, ảnh nhỏ
  * (ví dụ chỉ còn bản xem trước) được phóng lên vừa khung nhìn thay vì nằm bé xíu giữa màn
@@ -62,7 +63,7 @@ function ImageLightbox({ src, alt, onClose, upscale = false, note = "" }) {
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label="Xem ảnh lớn"
+      aria-label={t("Xem ảnh lớn")}
     >
       <button
         type="button"
@@ -71,7 +72,7 @@ function ImageLightbox({ src, alt, onClose, upscale = false, note = "" }) {
           onClose();
         }}
         className="absolute top-4 right-4 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur hover:bg-white/35"
-        aria-label="Đóng"
+        aria-label={t("Đóng")}
       >
         <X className="h-5 w-5" />
       </button>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import api from "../api/client";
 import { normalizeUsername, usernameFormatError } from "../domain/username";
+import { t } from "../i18n";
 
 const DEBOUNCE_MS = 400;
 const NONE = { status: "idle", message: "", suggestion: "" };
@@ -29,7 +30,7 @@ export default function useUsernameAvailability(value, { currentUsername = "" } 
         setResult({
           username,
           status: data.available ? "available" : "taken",
-          message: data.available ? "Tên người dùng khả dụng" : data.reason,
+          message: data.available ? t("Tên người dùng khả dụng") : data.reason,
           suggestion: data.suggestion || "",
         });
       } catch {
@@ -37,7 +38,7 @@ export default function useUsernameAvailability(value, { currentUsername = "" } 
         setResult({
           username,
           status: "unknown",
-          message: "Chưa kiểm tra được, máy chủ sẽ kiểm tra khi lưu.",
+          message: t("Chưa kiểm tra được, máy chủ sẽ kiểm tra khi lưu."),
           suggestion: "",
         });
       }
@@ -51,7 +52,7 @@ export default function useUsernameAvailability(value, { currentUsername = "" } 
   if (skip) return NONE;
   if (formatError) return { status: "invalid", message: formatError, suggestion: "" };
   if (result?.username !== username) {
-    return { status: "checking", message: "Đang kiểm tra...", suggestion: "" };
+    return { status: "checking", message: t("Đang kiểm tra..."), suggestion: "" };
   }
   return result;
 }

@@ -1,12 +1,14 @@
 import { useRef, useState } from "react";
 import { Check, ChevronDown, Plus } from "lucide-react";
-import { ALL_LANGUAGES, getLanguageLabel } from "../../data/languages";
+import { ALL_LANGUAGES, getLanguageLabel, sortByName } from "../../data/languages";
 import useClickOutside from "../../hooks/useClickOutside";
+import { t } from "../../i18n";
 
 function filterLanguages(query) {
   const q = query.trim().toLowerCase();
-  if (!q) return ALL_LANGUAGES;
-  return ALL_LANGUAGES.filter(
+  const languages = sortByName(ALL_LANGUAGES);
+  if (!q) return languages;
+  return languages.filter(
     (lang) => lang.name.toLowerCase().includes(q) || lang.code.toLowerCase().includes(q)
   );
 }
@@ -44,7 +46,7 @@ function LanguageSlots({ side, slots, active, onSelect, onAssign, align = "left"
     <div
       ref={rootRef}
       role="group"
-      aria-label={`Ngôn ngữ ${side}`}
+      aria-label={t("Ngôn ngữ {side}", { side })}
       className="relative flex min-w-0 flex-1 items-center gap-1"
       onKeyDown={(event) => {
         if (event.key !== "Escape" || openSlot === null) return;
@@ -62,21 +64,17 @@ function LanguageSlots({ side, slots, active, onSelect, onAssign, align = "left"
           return (
             <div
               key={index}
-              className={`flex min-w-0 items-center rounded-full border text-sm font-semibold transition ${
-                selected
-                  ? "border-blue-200 bg-blue-50 text-blue-700"
-                  : code
-                    ? "border-gray-200 text-gray-700 hover:bg-gray-50"
-                    : "border-dashed border-gray-300 text-gray-400 hover:bg-gray-50"
-              }`}
+              data-active={selected}
+              data-empty={!code}
+              className="gg-seg flex min-w-0 items-center text-sm font-semibold"
             >
               <button
                 type="button"
                 onClick={() => (code ? onSelect(index) : toggleList(index))}
                 aria-pressed={selected}
                 aria-expanded={code ? undefined : openSlot === index}
-                aria-label={`Ô ${index + 1} ${side}: ${name || "chọn ngôn ngữ"}`}
-                title={name || `Chọn ngôn ngữ ${side} cho ô ${index + 1}`}
+                aria-label={t("Ô {value} {side}: {value2}", { value: index + 1, side, value2: name || t("chọn ngôn ngữ") })}
+                title={name || t("Chọn ngôn ngữ {side} cho ô {value}", { side, value: index + 1 })}
                 className={`flex min-w-0 flex-1 items-center justify-center gap-1 py-1.5 ${code ? "pl-2.5" : "px-1"}`}
               >
                 {code ? (
@@ -84,7 +82,7 @@ function LanguageSlots({ side, slots, active, onSelect, onAssign, align = "left"
                 ) : (
                   <>
                     <Plus className="h-3.5 w-3.5 shrink-0" />
-                    <SlotText short="Chọn" full="Chọn ngôn ngữ" />
+                    <SlotText short={t("Chọn")} full={t("Chọn ngôn ngữ")} />
                   </>
                 )}
               </button>
@@ -93,9 +91,9 @@ function LanguageSlots({ side, slots, active, onSelect, onAssign, align = "left"
                 <button
                   type="button"
                   onClick={() => toggleList(index)}
-                  aria-label={`Đổi ngôn ngữ ô ${index + 1} ${side}`}
+                  aria-label={t("Đổi ngôn ngữ ô {value} {side}", { value: index + 1, side })}
                   aria-expanded={openSlot === index}
-                  className="mr-0.5 inline-flex h-7 w-6 shrink-0 items-center justify-center rounded-full hover:bg-black/5"
+                  className="mr-0.5 inline-flex h-7 w-6 shrink-0 items-center justify-center hover:bg-black/5 dark:hover:bg-white/10"
                 >
                   <ChevronDown className={`h-3.5 w-3.5 transition ${openSlot === index ? "rotate-180" : ""}`} />
                 </button>
@@ -107,7 +105,7 @@ function LanguageSlots({ side, slots, active, onSelect, onAssign, align = "left"
 
       {openSlot !== null ? (
         <div
-          className={`absolute top-full z-30 mt-2 w-72 max-w-full overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl ${
+          className={`absolute top-full z-30 mt-2 w-72 max-w-full gg-menu overflow-hidden ${
             align === "right" ? "right-0" : "left-0"
           }`}
         >
@@ -116,8 +114,8 @@ function LanguageSlots({ side, slots, active, onSelect, onAssign, align = "left"
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder={`Chọn ngôn ngữ cho ô ${openSlot + 1}...`}
-              aria-label={`Tìm ngôn ngữ cho ô ${openSlot + 1}`}
+              placeholder={t("Chọn ngôn ngữ cho ô {value}...", { value: openSlot + 1 })}
+              aria-label={t("Tìm ngôn ngữ cho ô {value}", { value: openSlot + 1 })}
               className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm outline-none focus:border-blue-400 focus:bg-white"
               autoFocus
             />
@@ -141,7 +139,7 @@ function LanguageSlots({ side, slots, active, onSelect, onAssign, align = "left"
                     {lang.name}
                     {current ? <Check className="h-4 w-4" /> : null}
                     {!current && other >= 0 ? (
-                      <span className="text-xs text-gray-400">Đang ở ô {other + 1}</span>
+                      <span className="text-xs text-gray-400">{t("Đang ở ô {number}", { number: other + 1 })}</span>
                     ) : null}
                   </button>
                 </li>

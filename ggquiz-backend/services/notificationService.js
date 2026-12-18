@@ -61,8 +61,12 @@ function resultPublished({ userId, sessionId, participantId, examId, examTitle }
   };
 }
 
-function reviewRequested({ hostId, sessionId, participantId, examId, examTitle, studentName, questionNumber }) {
-  const target = questionNumber ? `câu ${questionNumber}` : "toàn bài";
+/** `questionNumbers`: các câu trong đơn phúc khảo; `whole`: đơn có lý do chung cho toàn bài. */
+function reviewRequested({ hostId, sessionId, participantId, examId, examTitle, studentName, questionNumbers = [], whole = false }) {
+  const parts = [];
+  if (questionNumbers.length) parts.push(`câu ${questionNumbers.join(", ")}`);
+  if (whole || !questionNumbers.length) parts.push("toàn bài");
+  const target = parts.join(" và ");
   return {
     userId: hostId,
     type: "exam_review_requested",

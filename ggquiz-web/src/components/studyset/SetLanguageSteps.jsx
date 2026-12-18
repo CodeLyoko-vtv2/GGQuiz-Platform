@@ -1,6 +1,7 @@
 import LanguageSelectDropdown from "../LanguageSelectDropdown";
 import { MAX_TARGET_LANGUAGES } from "../../domain/cardLanguages";
 import { getLanguageLabel } from "../../data/languages";
+import { t } from "../../i18n";
 
 const COUNTS = Array.from({ length: MAX_TARGET_LANGUAGES }, (_, i) => i + 1);
 
@@ -20,8 +21,8 @@ function LanguageField({ label, value, ...props }) {
     <div className="flex min-w-0 rounded-xl border border-gray-200">
       <LanguageSelectDropdown
         value={value}
-        placeholder="Chọn ngôn ngữ"
-        ariaLabel={`${label}: ${getLanguageLabel(value, { placeholder: "chưa chọn" })}`}
+        placeholder={t("Chọn ngôn ngữ")}
+        ariaLabel={`${label}: ${getLanguageLabel(value, { placeholder: t("chưa chọn") })}`}
         {...props}
       />
     </div>
@@ -41,17 +42,17 @@ function SetLanguageSteps({
 
   return (
     <section
-      aria-label="Ngôn ngữ của học phần"
+      aria-label={t("Ngôn ngữ của bộ thẻ")}
       className="relative z-10 mb-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"
     >
       <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
         <div className="min-w-0">
-          <StepTitle number={1}>Ngôn ngữ nguồn</StepTitle>
-          <LanguageField label="Ngôn ngữ nguồn" value={source} onChange={onSourceChange} />
+          <StepTitle number={1}>{t("Ngôn ngữ nguồn")}</StepTitle>
+          <LanguageField label={t("Ngôn ngữ nguồn")} value={source} onChange={onSourceChange} />
         </div>
         <div>
-          <StepTitle number={2}>Số lượng ngôn ngữ đích</StepTitle>
-          <div role="group" aria-label="Số lượng ngôn ngữ đích" className="flex gap-2">
+          <StepTitle number={2}>{t("Số lượng ngôn ngữ đích")}</StepTitle>
+          <div role="group" aria-label={t("Số lượng ngôn ngữ đích")} className="flex gap-2">
             {COUNTS.map((value) => (
               <button
                 key={value}
@@ -72,13 +73,13 @@ function SetLanguageSteps({
       </div>
 
       <div className="mt-4">
-        <StepTitle number={3}>Các ngôn ngữ đích</StepTitle>
+        <StepTitle number={3}>{t("Các ngôn ngữ đích")}</StepTitle>
         <div className="grid gap-3 sm:grid-cols-2">
           {targets.map((code, index) => (
             <div key={index} className="min-w-0">
-              <p className="mb-1 text-xs font-semibold text-gray-500">Ngôn ngữ đích {index + 1}</p>
+              <p className="mb-1 text-xs font-semibold text-gray-500">{t("Ngôn ngữ đích")}{" "}{index + 1}</p>
               <LanguageField
-                label={`Ngôn ngữ đích ${index + 1}`}
+                label={t("Ngôn ngữ đích {value}", { value: index + 1 })}
                 value={code}
                 onChange={(next) => onTargetChange(index, next)}
                 disabledCodes={targets.filter((other, i) => other && i !== index)}
@@ -91,7 +92,7 @@ function SetLanguageSteps({
 
       {hasHiddenDefinitions ? (
         <p role="status" className="mt-3 text-xs font-semibold text-amber-600">
-          Định nghĩa ở các cột đã bỏ sẽ bị xóa khi bạn lưu. Tăng lại số lượng nếu muốn giữ.
+          {t("Định nghĩa ở các cột đã bỏ sẽ bị xóa khi bạn lưu. Tăng lại số lượng nếu muốn giữ.")}
         </p>
       ) : null}
     </section>

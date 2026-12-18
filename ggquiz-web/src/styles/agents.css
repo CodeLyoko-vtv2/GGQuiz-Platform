@@ -1,0 +1,377 @@
+/* Agent, khung hạng, GGCoin và hộp chúc mừng lên hạng.
+   Màu hạng là màu tranh (cố định như lá bài), phần còn lại đi theo token --gg-*. */
+[data-rank="IRON"] { --gg-rank: #9a9397; }
+[data-rank="BRONZE"] { --gg-rank: #c0855a; }
+[data-rank="SILVER"] { --gg-rank: #a7b8d0; }
+[data-rank="GOLD"] { --gg-rank: #e3ab45; }
+[data-rank="PLATINUM"] { --gg-rank: #2fc4cc; }
+[data-rank="EMERALD"] { --gg-rank: #2fa975; }
+[data-rank="DIAMOND"] { --gg-rank: #6a82e8; }
+[data-rank="MASTER"] { --gg-rank: #b057d8; }
+[data-rank="GRANDMASTER"] { --gg-rank: #e2503f; }
+[data-rank="CHALLENGER"] { --gg-rank: #f0c46a; }
+
+/* ---------- Ảnh đại diện trong khung hạng ---------- */
+.gg-agent-avatar {
+  --gg-size: 2.5rem;
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: var(--gg-size);
+  height: var(--gg-size);
+  isolation: isolate;
+}
+
+.gg-agent-avatar--lg { --gg-size: 4rem; margin-inline: 0.625rem; }
+.gg-agent-avatar--xl { --gg-size: 6rem; margin-inline: 1rem; }
+
+/* Chân dung vừa khít lỗ giữa vòng; cả khối (vòng + cánh) được canh giữa ô ảnh đại diện */
+.gg-agent-avatar__face,
+.gg-agent-avatar__frame {
+  --gg-face: calc(var(--gg-size) * var(--gg-fit));
+  --gg-center: calc(50% - var(--gg-face) * (var(--gg-frame-h) / 2 - var(--gg-frame-cy)));
+  position: absolute;
+  max-width: none;
+}
+
+.gg-agent-avatar__face {
+  z-index: 1;
+  top: calc(var(--gg-center) - var(--gg-face) / 2);
+  left: calc(50% - var(--gg-face) / 2);
+  width: var(--gg-face);
+  height: var(--gg-face);
+  border-radius: 9999px;
+  background: #e9edf2;
+  object-fit: cover;
+  box-shadow: 0 0 0 1px var(--gg-rank);
+}
+
+.gg-agent-avatar__frame {
+  z-index: 2;
+  top: calc(var(--gg-center) - var(--gg-face) * var(--gg-frame-cy));
+  left: calc(50% - var(--gg-face) * var(--gg-frame-w) / 2);
+  width: calc(var(--gg-face) * var(--gg-frame-w));
+  pointer-events: none;
+}
+
+/* ---------- Thẻ chọn agent ---------- */
+.gg-agent-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.125rem;
+  overflow: hidden;
+  border: 1px solid var(--gg-border);
+  border-radius: var(--gg-radius);
+  background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--gg-rank) 26%, transparent), transparent 70%);
+  padding: 0.5rem 0.35rem;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.gg-agent-card:hover:not(:disabled) {
+  border-color: var(--gg-accent);
+  transform: translateY(-2px);
+}
+
+.gg-agent-card[aria-pressed="true"] {
+  border-color: var(--gg-accent);
+  box-shadow: inset 0 0 0 1px var(--gg-accent);
+}
+
+.gg-agent-card img {
+  width: 100%;
+  height: 6rem;
+  object-fit: contain;
+}
+
+.gg-agent-card[data-locked] img {
+  filter: grayscale(1);
+  opacity: 0.35;
+}
+
+.gg-agent-card__name {
+  font-family: var(--gg-font-display);
+  font-weight: 700;
+  color: var(--gg-text);
+}
+
+.gg-agent-card__tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--gg-muted);
+}
+
+/* Chớp khóa mục tiêu khi vừa trang bị */
+.gg-agent-card[data-flash] {
+  animation: gg-lockin 0.6s ease-out;
+}
+
+.gg-agent-card[data-flash]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 35%, rgb(255 255 255 / 0.85) 50%, transparent 65%);
+  pointer-events: none;
+  animation: gg-sweep 0.6s ease-out forwards;
+}
+
+@keyframes gg-lockin {
+  0% { box-shadow: 0 0 0 0 var(--gg-accent); transform: scale(1.08); }
+  35% { box-shadow: 0 0 0 4px var(--gg-accent), 0 0 24px 8px color-mix(in srgb, var(--gg-accent) 60%, transparent); transform: scale(0.97); }
+  100% { box-shadow: inset 0 0 0 1px var(--gg-accent); transform: scale(1); }
+}
+
+@keyframes gg-sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+
+/* ---------- GGCoin ---------- */
+.gg-coin__rim { fill: #c98a12; }
+.gg-coin__face { fill: #ffd34d; }
+.gg-coin__mark { fill: none; stroke: #a86a05; stroke-width: 3; stroke-linecap: round; }
+.gg-coin__shine { fill: none; stroke: #fff6cf; stroke-width: 2; stroke-linecap: round; }
+
+/* Số dư GGCoin: viên thuốc tối sang trọng, đồng xu vàng bên trái, số trắng ở giữa, khối "+" vàng kim
+   bo góc bên phải. Màu cố định như đồng xu ở mọi phong cách và chế độ sáng / tối. */
+.gg-coinchip {
+  display: inline-flex;
+  height: 2.5rem;
+  flex: none;
+  align-items: center;
+  gap: 0.45rem;
+  border: 1px solid #4a4f58;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #3b4049 0%, #22262d 45%, #111317 100%);
+  padding-inline: 0.2rem 0.2rem;
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), inset 0 -2px 0 rgb(0 0 0 / 0.45), 0 2px 8px rgb(0 0 0 / 0.3);
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.gg-coinchip:hover {
+  transform: translateY(-1px);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), inset 0 -2px 0 rgb(0 0 0 / 0.45), 0 0 12px rgb(255 200 60 / 0.55);
+}
+
+.gg-coinchip .gg-coin {
+  width: 1.9rem;
+  height: 1.9rem;
+  filter: drop-shadow(0 0 4px rgb(255 205 70 / 0.55));
+}
+
+.gg-coinchip__amount {
+  min-width: 2ch;
+  color: #fff;
+  font-family: var(--gg-font-mono);
+  font-size: 0.95rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 0 rgb(0 0 0 / 0.6);
+}
+
+.gg-coinchip__plus {
+  display: inline-flex;
+  width: 1.85rem;
+  height: 1.85rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #8a5206;
+  border-radius: 0.55rem;
+  background:
+    radial-gradient(120% 60% at 50% 0%, rgb(255 255 255 / 0.6), transparent 60%),
+    linear-gradient(180deg, #fff07a 0%, #ffc935 45%, #e0900f 100%);
+  color: #fff;
+  box-shadow: inset 0 -2px 0 rgb(140 70 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.7);
+  filter: drop-shadow(0 1px 0 rgb(80 40 0 / 0.55));
+}
+.gg-coinchip__plus svg { filter: drop-shadow(0 1px 0 #8a4b00) drop-shadow(0 -1px 0 #8a4b00) drop-shadow(1px 0 0 #8a4b00) drop-shadow(-1px 0 0 #8a4b00); }
+.gg-coinchip:hover .gg-coinchip__plus { filter: brightness(1.08) drop-shadow(0 0 6px rgb(255 200 60 / 0.8)); }
+
+/* Lối vào cửa hàng cạnh số dư: viền vàng để nổi hơn các nút công cụ */
+.gg-shoplink {
+  display: inline-flex;
+  height: 2.5rem;
+  min-width: 2.5rem;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border: 1px solid #c98a12;
+  border-radius: var(--gg-radius);
+  background: color-mix(in srgb, #ffc93c 14%, var(--gg-surface));
+  padding-inline: 0.5rem;
+  color: var(--gg-text);
+  font-family: var(--gg-font-display);
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition:
+    box-shadow 0.15s,
+    background-color 0.15s;
+}
+
+.gg-shoplink:hover,
+.gg-shoplink--active {
+  background: color-mix(in srgb, #ffc93c 28%, var(--gg-surface));
+  box-shadow: 0 0 10px rgb(255 200 60 / 0.45);
+}
+
+.gg-shoplink__label {
+  display: none;
+}
+
+@media (min-width: 64rem) {
+  .gg-shoplink {
+    padding-inline: 0.8rem;
+  }
+  .gg-shoplink__label {
+    display: inline;
+  }
+}
+
+/* Khung Siêu thú đang mở thì chỉ màn hình rộng mới đủ chỗ cho chữ */
+@media (max-width: 80rem) {
+  .gg-shoplink--compact .gg-shoplink__label {
+    display: none;
+  }
+}
+
+/* ---------- Thăng hạng ---------- */
+.gg-rankup {
+  animation: gg-rankup-in 0.45s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+
+.gg-rankup__stage {
+  position: relative;
+  display: flex;
+  height: 12rem;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  perspective: 700px;
+}
+
+.gg-rankup__rays {
+  position: absolute;
+  width: 20rem;
+  height: 20rem;
+  border-radius: 9999px;
+  background: repeating-conic-gradient(color-mix(in srgb, var(--gg-rank) 55%, transparent) 0 9deg, transparent 9deg 24deg);
+  mask-image: radial-gradient(circle, #000 0 28%, transparent 66%);
+  animation: gg-spin 14s linear infinite;
+}
+
+.gg-rankup__medal {
+  position: relative;
+  width: 12rem;
+  filter: drop-shadow(0 0 18px var(--gg-rank));
+  animation: gg-medal-spin 1.4s cubic-bezier(0.22, 1, 0.36, 1) both, gg-medal-float 3.2s 1.4s ease-in-out infinite;
+}
+
+.gg-rankup__name {
+  color: var(--gg-text);
+  text-shadow: 0 0 18px var(--gg-rank);
+}
+
+.gg-rankup__agent {
+  display: flex;
+  width: 8rem;
+  flex-direction: column;
+  align-items: center;
+  border: 1px solid var(--gg-border);
+  border-radius: var(--gg-radius);
+  padding: 0.5rem;
+  animation: gg-agent-burst 0.7s 0.5s cubic-bezier(0.22, 1.5, 0.36, 1) both;
+}
+
+.gg-rankup__agent:hover { border-color: var(--gg-accent); }
+.gg-rankup__agent img { height: 6.5rem; object-fit: contain; }
+
+@keyframes gg-spin { to { transform: rotate(360deg); } }
+@keyframes gg-rankup-in { from { opacity: 0; transform: scale(0.85); } }
+@keyframes gg-medal-spin { from { opacity: 0; transform: rotateY(720deg) scale(0.3); } }
+@keyframes gg-medal-float { 50% { transform: translateY(-8px); } }
+@keyframes gg-agent-burst {
+  from { opacity: 0; filter: brightness(3); transform: scale(0.4); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gg-agent-card[data-flash],
+  .gg-agent-card[data-flash]::after,
+  .gg-rankup,
+  .gg-rankup__rays,
+  .gg-rankup__medal,
+  .gg-rankup__agent {
+    animation: none;
+  }
+}
+
+/* ---------- Thanh XP ---------- */
+.gg-xpbar {
+  height: 0.6rem;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--gg-rank) 55%, transparent);
+  border-radius: 9999px;
+  background: var(--gg-input);
+}
+
+.gg-xpbar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--gg-rank) 55%, #101828), var(--gg-rank));
+  transition: width 0.6s ease;
+}
+
+/* ---------- Lộ trình Rank & XP (components/rewards/RankGuideModal.jsx) ---------- */
+.gg-rankguide__head { border-bottom: 2px solid var(--gg-rank); }
+.gg-rankladder {
+  display: grid;
+  gap: 0.375rem;
+}
+@media (min-width: 40rem) {
+  .gg-rankladder { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.gg-rankladder__row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 5.25rem;
+  padding: 0.5rem 0.75rem 0.5rem 0.25rem;
+  border: 1px solid var(--gg-border);
+  border-left: 4px solid var(--gg-rank);
+  background: color-mix(in srgb, var(--gg-rank) 6%, var(--gg-panel));
+}
+.gg-rankladder__row[data-state="current"] {
+  border-color: var(--gg-rank);
+  background: color-mix(in srgb, var(--gg-rank) 18%, var(--gg-panel));
+  box-shadow: 0 0 0 1px var(--gg-rank), 0 0 18px color-mix(in srgb, var(--gg-rank) 35%, transparent);
+}
+.gg-rankladder__row[data-state="locked"] .gg-agent-avatar { filter: grayscale(0.85) brightness(0.8); opacity: 0.75; }
+.gg-rankladder__state {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--gg-muted);
+}
+.gg-rankladder__row[data-state="current"] .gg-rankladder__state { color: var(--gg-accent-text); }
+.gg-rankladder__row[data-state="done"] .gg-rankladder__state { color: var(--gg-rank); }
+.gg-rankrow { transition: background-color 160ms ease; }
+.gg-rankrow:hover,
+.gg-rankrow:focus-visible { background: color-mix(in srgb, var(--gg-rank, var(--gg-accent)) 12%, transparent); }

@@ -1,46 +1,82 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import {
-  Bookmark,
-  BookOpen,
-  CircleHelp,
-  ClipboardCheck,
-  ClipboardList,
-  Clock,
-  Download,
-  User,
-} from "lucide-react";
-import api, { getApiErrorMessage, getStoredUser } from "../../api/client";
-import { AuthorName } from "../../components/profile/UserIdentityBadge";
-import LibraryFilterDropdown, { LIBRARY_FILTERS } from "../../components/LibraryFilterDropdown";
+import { useNavigate } from "react-router-dom";
+import { ScrollText } from "../../components/icons";
+import { getApiErrorMessage, getStoredUser } from "../../api/client";
+import DragonScroll from "../../components/exams/scroll/DragonScroll";
+import LibraryFilterDropdown from "../../components/LibraryFilterDropdown";
+import { EXAM_FILTERS, filterKeys } from "../../domain/listFilters";
+import { listExams } from "../../api/listApi";
 import JoinExamButton from "../../components/exams/JoinExamButton";
 import QuickCreateMenu from "../../components/common/QuickCreateMenu";
-import ResourceActionMenu from "../../components/common/ResourceActionMenu";
-import StatBadge from "../../components/common/StatBadge";
+import ResourceActionDropdown from "../../components/common/ResourceActionDropdown";
+import HudDivider from "../../components/common/HudDivider";
+import { FEATURES } from "../../domain/features";
+import { t } from "../../i18n";
+import useZoomOpen from "../../hooks/useZoomOpen";
+import { playUiSound } from "../../utils/uiSound";
+import ThematicLoader from "../../components/common/ThematicLoader";
+import TourButton from "../../components/tour/TourButton";
+import useAutoTour from "../../components/tour/useAutoTour";
+import LocalSearch from "../../components/common/LocalSearch";
+import NoMatch from "../../components/common/NoMatch";
+import ListToolbar from "../../components/common/ListToolbar";
+import SortDropdown from "../../components/common/SortDropdown";
+import { activeSort, examSortOptions, sortItems } from "../../domain/listSort";
+import { authorFields, matcher } from "../../domain/textSearch";
+import useRememberedChoice from "../../hooks/useRememberedChoice";
+import { gradeLabel, subjectFilterOptions, subjectLabel } from "../../domain/dataLabels";
+import { ALL_SUBJECTS, activeSubject, matchesSubject, subjectChoices } from "../../domain/examMeta";
+import useRecentRank from "../../hooks/useRecentRank";
+import PageHeader from "../../components/common/PageHeader";
 
-// Hai bộ lọc cuối chỉ có ở trang Đề thi, các thư viện khác không dùng
-const EXAM_FILTERS = [
-  ...LIBRARY_FILTERS,
-  { key: "taken", label: "Đã thi thật" },
-  { key: "hosted", label: "Đã tổ chức thi" },
-];
+const FILTER_KEYS = filterKeys(EXAM_FILTERS);
 
 // [tiêu đề, gợi ý] khi bộ lọc không có đề nào
 const EMPTY_TEXT = {
-  all: ["Chưa có đề thi nào", "Tạo đề đầu tiên để bắt đầu luyện tập."],
-  created: ["Bạn chưa tạo đề thi nào", "Tạo đề đầu tiên để bắt đầu luyện tập."],
-  saved: ["Bạn chưa lưu đề thi nào", "Duyệt mục Tất cả và lưu hoặc mở đề thi bạn quan tâm."],
-  recent: ["Chưa có lịch sử xem gần đây", "Duyệt mục Tất cả và lưu hoặc mở đề thi bạn quan tâm."],
-  taken: ["Bạn chưa dự thi thật đề nào", "Bấm Vào phòng thi rồi nhập mã phòng giám thị đưa."],
-  hosted: ["Bạn chưa tổ chức phòng thi nào", "Mở một đề bạn đã tạo rồi bấm Tổ chức thi."],
+  get all() {
+    return [t("Chưa có bí kíp nào"),
+    t("Tạo bí kíp đầu tiên để bắt đầu luyện tập.")];
+  },
+  get created() {
+    return [t("Bạn chưa tạo bí kíp nào"),
+    t("Tạo bí kíp đầu tiên để bắt đầu luyện tập.")];
+  },
+  get saved() {
+    return [t("Bạn chưa lưu bí kíp nào"),
+    t("Duyệt mục Tất cả và lưu hoặc mở bí kíp bạn quan tâm.")];
+  },
+  get taken() {
+    return [t("Bạn chưa dự thi thật bí kíp nào"),
+    t("Bấm Vào phòng thi rồi nhập mã phòng giám thị đưa.")];
+  },
+  get hosted() {
+    return [t("Bạn chưa tổ chức phòng thi nào"),
+    t("Mở một bí kíp bạn đã tạo rồi bấm Tổ chức thi.")];
+  },
 };
 
+const loadRecentExams = () => listExams("recent");
+
 function ExamList() {
-  const [filter, setFilter] = useState("all");
+  const [filter, setFilter] = useRememberedChoice("exams.filter", { fallback: "all", allowed: FILTER_KEYS });
   const [exams, setExams] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useRememberedChoice("exams.sort");
+  // Không có `allowed`: môn tự nhập chỉ biết sau khi tải danh sách; activeSubject bỏ lựa chọn không còn bí kíp nào
+  const [subject, setSubject] = useRememberedChoice("exams.subject", { fallback: ALL_SUBJECTS });
   const myId = getStoredUser()?.id;
+  const navigate = useNavigate();
+  const { opening, open: zoomOpen } = useZoomOpen({ duration: 440, maxScale: 1.8 });
+
+  useAutoTour("scrolls", !loading);
+
+  const openExam = (exam, element, path) => {
+    if (opening) return;
+    playUiSound("dive");
+    zoomOpen(exam.id, element, () => navigate(path, { state: { fromZoom: true } }));
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -49,8 +85,8 @@ function ExamList() {
       setLoading(true);
       setError("");
       try {
-        const { data } = await api.get("/exams", { params: { filter } });
-        if (!cancelled) setExams(data.exams || []);
+        const list = await listExams(filter);
+        if (!cancelled) setExams(list);
       } catch (err) {
         if (!cancelled) {
           setError(getApiErrorMessage(err));
@@ -72,130 +108,117 @@ function ExamList() {
   const removeExam = (examId) => setExams((list) => list.filter((item) => item.id !== examId));
 
   // Ở bộ lọc "Đã lưu", thẻ vừa bỏ lưu được ẩn đi; lưu lỗi thì tự hiện lại
-  const visibleExams = filter === "saved" ? exams.filter((item) => item.isSaved) : exams;
+  const filtered = filter === "saved" ? exams.filter((item) => item.isSaved) : exams;
+  const matches = matcher(query);
+  const subjects = subjectChoices(filtered.map((exam) => exam.subject));
+  const subjectKey = activeSubject(subject, subjects);
+  const sortOptions = examSortOptions(filter);
+  const sortKey = activeSort(sortOptions, sort);
+  const rank = useRecentRank(loadRecentExams, sortKey === "recent");
+  // Chưa biết thứ tự đã mở thì chưa vẽ lưới, tránh cuộn giấy nhảy chỗ ngay sau đó
+  const ordering = loading || (sortKey === "recent" && !rank);
+  const visibleExams = sortItems(
+    filtered.filter(
+      (exam) =>
+        matchesSubject(exam, subjectKey) &&
+        matches(exam.title, exam.description, exam.grade, gradeLabel(exam.grade), subjectLabel(exam.subject), ...authorFields(exam.user))
+    ),
+    sortKey,
+    { rank }
+  );
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-gg-bg px-4 py-8 text-gg-text sm:px-8">
+    <div className="min-h-[calc(100vh-4rem)] overflow-x-clip bg-gg-bg px-4 py-8 text-gg-text sm:px-8">
       <div className="mx-auto max-w-6xl">
-        <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0">
-            <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-              Đề thi
-            </h1>
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base">
-              Thử sức với các bộ đề đa dạng, tự đánh giá năng lực và chuẩn bị kỹ
-              lưỡng — sẵn sàng chinh phục mọi kỳ thi phía trước.
-            </p>
+        <PageHeader
+          title={FEATURES.scrolls.label}
+          description={t("Mở những cuộn bí kíp từ cộng đồng hoặc tự tay biên soạn thử thách của riêng bạn, để mỗi lần luyện là thêm một bước tới đỉnh cao làm chủ loài rồng.")}
+        >
+          <TourButton id="scrolls" />
+          <div className="flex" data-tour="scroll-join">
+            <JoinExamButton className="px-4" />
           </div>
-          <div className="flex shrink-0 flex-wrap items-stretch gap-2">
-            <JoinExamButton className="pr-4" />
+          <div className="flex" data-tour="scroll-create">
             <QuickCreateMenu
               tool="exam"
               className="flex flex-col"
-              buttonClassName="inline-flex h-full items-center justify-center gap-2 rounded-xl bg-purple-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-purple-700"
+              buttonClassName="gg-btn-primary h-full px-5 py-3 text-sm"
             />
           </div>
-        </header>
+        </PageHeader>
 
-        <div className="mt-8">
+        <HudDivider className="mt-6" />
+        <ListToolbar
+          className="mt-4"
+          search={<LocalSearch onSearch={setQuery} placeholder={t("Tìm theo tên, khối lớp, mô tả, tác giả...")} />}
+        >
           <LibraryFilterDropdown value={filter} onChange={setFilter} options={EXAM_FILTERS} />
-        </div>
+          <LibraryFilterDropdown
+            value={subjectKey}
+            onChange={setSubject}
+            options={subjectFilterOptions(subjects)}
+            prefix={t("Môn học:")}
+          />
+          <SortDropdown value={sortKey} onChange={setSort} options={sortOptions} />
+        </ListToolbar>
 
-        <div className="mt-6">
-          {loading ? (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <div
-                  key={i}
-                  className="h-56 animate-pulse rounded-2xl bg-slate-200/70"
-                />
-              ))}
-            </div>
+        <div className="mt-6" data-tour="scroll-list">
+          {ordering && !error ? (
+            <ThematicLoader label={t("Đang tải bí kíp...")} />
           ) : error ? (
             <p className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-700">
               {error}
             </p>
-          ) : visibleExams.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white/70 px-6 py-16 text-center">
-              <ClipboardList className="mx-auto h-10 w-10 text-slate-300" />
+          ) : visibleExams.length === 0 && filtered.length > 0 ? (
+            <NoMatch
+              query={query}
+              message={query.trim() ? undefined : t("Chưa có bí kíp nào thuộc môn học này trong mục đang xem.")}
+            />
+          ) : filtered.length === 0 ? (
+            <div className="gg-empty px-6 py-16 text-center">
+              <ScrollText className="mx-auto h-10 w-10 text-slate-300" />
               <p className="mt-3 text-base font-semibold text-slate-800">{EMPTY_TEXT[filter][0]}</p>
               <p className="mt-1 text-sm text-slate-500">{EMPTY_TEXT[filter][1]}</p>
               {(filter === "created" || filter === "all") && (
                 <QuickCreateMenu
                   tool="exam"
                   className="mt-5 inline-block"
-                  buttonClassName="inline-flex items-center gap-2 rounded-xl bg-purple-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-purple-700"
+                  buttonClassName="gg-btn-primary px-4 py-2.5 text-sm"
                 />
               )}
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {visibleExams.map((exam) => {
-                // Đề đã dự thi nhưng chủ đề không cho xem nữa: chỉ còn trang kết quả của mình
-                const resultsOnly = filter === "taken" && exam.canView === false;
+            /* Chừa chỗ phía dưới cho cuộn ở hàng cuối trải ra */
+            <ul className="grid grid-cols-1 gap-x-8 gap-y-6 pb-44 md:grid-cols-2 lg:grid-cols-3">
+              {visibleExams.map((exam, index) => {
+                // Đề đã dự thi nhưng chủ đề không cho xem nữa: không có menu "⋯" (trang chi tiết dẫn tới kết quả)
+                const restricted = exam.canView === false;
                 return (
-                <div key={exam.id} className="relative flex">
-                <div className="group relative flex min-w-0 flex-1 cursor-pointer flex-col rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:border-purple-200 hover:shadow-md">
-                  <Link to={resultsOnly ? `/exams/${exam.id}/results` : `/exams/${exam.id}`} aria-label={exam.title} className="absolute inset-0" />
-                  <h2 className="pr-10 text-lg font-bold leading-snug [overflow-wrap:anywhere] text-slate-900 group-hover:text-purple-800">
-                    {exam.title}
-                  </h2>
-                  {exam.description ? (
-                    <p className="mt-1.5 line-clamp-2 text-sm text-slate-500">
-                      {exam.description}
-                    </p>
-                  ) : (
-                    <p className="mt-1.5 text-sm italic text-slate-400">
-                      Chưa có mô tả
-                    </p>
-                  )}
-
-                  <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-slate-500">
-                    <span className="inline-flex items-center gap-1">
-                      <BookOpen className="h-3.5 w-3.5 text-purple-500" />
-                      {exam.grade}
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <Clock className="h-3.5 w-3.5 text-purple-500" />
-                      {exam.durationMinutes} phút
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <CircleHelp className="h-3.5 w-3.5 text-purple-500" />
-                      {exam.questionCount || 0} câu
-                    </span>
-                  </p>
-
-                  <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-4 text-xs text-slate-500">
-                    <StatBadge icon={ClipboardCheck} value={exam.myPracticeCount} label="lượt thi thử của bạn" />
-                    <StatBadge icon={Download} value={exam.downloadCount} label="lượt tải" />
-                    <StatBadge icon={Bookmark} value={exam.saveCount} label="lượt lưu" active={exam.isSaved} />
-                  </div>
-
-                  <div className="mt-3 flex items-end justify-between gap-3">
-                    <p className="inline-flex min-w-0 items-center gap-1.5 text-xs text-slate-500">
-                      <User className="h-3.5 w-3.5 shrink-0" />
-                      <AuthorName user={exam.user} className="truncate" />
-                    </p>
-                    <span className="shrink-0 text-sm font-semibold text-purple-600 transition group-hover:text-purple-700">
-                      {resultsOnly ? "Xem kết quả" : "Xem chi tiết"} ➔
-                    </span>
-                  </div>
-                </div>
-                {resultsOnly ? null : (
-                  <div className="absolute top-3 right-3">
-                    <ResourceActionMenu
-                      type="exam"
-                      resource={exam}
-                      isOwner={Boolean(myId) && Number(myId) === exam.userId}
-                      onChange={(patch) => patchExam(exam.id, patch)}
-                      onDeleted={() => removeExam(exam.id)}
-                    />
-                  </div>
-                )}
-                </div>
+                  <DragonScroll
+                    key={exam.id}
+                    tourId={index === 0 ? "scroll-first" : undefined}
+                    exam={exam}
+                    index={index}
+                    opening={opening}
+                    onOpen={openExam}
+                    renderMenu={
+                      restricted
+                        ? null
+                        : (onOpenChange) => (
+                            <ResourceActionDropdown
+                              type="exam"
+                              resource={exam}
+                              isOwner={Boolean(myId) && Number(myId) === exam.userId}
+                              onChange={(patch) => patchExam(exam.id, patch)}
+                              onDeleted={() => removeExam(exam.id)}
+                              onOpenChange={onOpenChange}
+                            />
+                          )
+                    }
+                  />
                 );
               })}
-            </div>
+            </ul>
           )}
         </div>
       </div>

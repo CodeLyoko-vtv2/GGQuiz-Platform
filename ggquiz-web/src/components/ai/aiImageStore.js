@@ -1,4 +1,6 @@
-// Kho ảnh gốc của các tin nhắn Trợ thủ, nằm ngay trong trình duyệt (IndexedDB).
+import { t } from "../../i18n";
+
+// Kho ảnh gốc của các tin nhắn Siêu thú hộ mệnh, nằm ngay trong trình duyệt (IndexedDB).
 //
 // Lịch sử trò chuyện lưu ở localStorage (khoảng 5MB) nên chỉ giữ được chữ và ảnh thu nhỏ.
 // Ảnh đủ nét được cất ở đây, gắn với tin nhắn qua `imageKey`, để sau khi tải lại trang vẫn
@@ -17,7 +19,7 @@ function openDb() {
   if (!dbPromise) {
     dbPromise = new Promise((resolve, reject) => {
       if (typeof indexedDB === "undefined") {
-        reject(new Error("Trình duyệt không hỗ trợ IndexedDB"));
+        reject(new Error(t("Trình duyệt không hỗ trợ IndexedDB")));
         return;
       }
       const request = indexedDB.open(DB_NAME, 1);
@@ -36,8 +38,8 @@ function openDb() {
         };
         resolve(db);
       };
-      request.onerror = () => reject(request.error || new Error("Không mở được IndexedDB"));
-      request.onblocked = () => reject(new Error("IndexedDB đang bị chặn"));
+      request.onerror = () => reject(request.error || new Error(t("Không mở được IndexedDB")));
+      request.onblocked = () => reject(new Error(t("IndexedDB đang bị chặn")));
     });
     // Mở lỗi thì lần gọi sau thử lại thay vì giữ mãi kết quả lỗi
     dbPromise.catch(() => {
@@ -58,7 +60,7 @@ function transactionDone(tx) {
   return new Promise((resolve, reject) => {
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error || new Error("Giao dịch IndexedDB bị hủy"));
+    tx.onabort = () => reject(tx.error || new Error(t("Giao dịch IndexedDB bị hủy")));
   });
 }
 
@@ -133,7 +135,7 @@ export async function pruneChatImages(liveKeys) {
       const store = tx.objectStore(STORE);
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
-      tx.onabort = () => reject(tx.error || new Error("Giao dịch IndexedDB bị hủy"));
+      tx.onabort = () => reject(tx.error || new Error(t("Giao dịch IndexedDB bị hủy")));
       const cutoff = Date.now() - PRUNE_MIN_AGE_MS;
       const keysRequest = store.getAllKeys();
       keysRequest.onsuccess = () => {

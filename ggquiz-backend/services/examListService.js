@@ -18,12 +18,18 @@ const WITH_EXAM = { exam: { include: LIST_INCLUDE } };
 const uniqueExams = (exams) => [...new Map(exams.filter(Boolean).map((exam) => [exam.id, exam])).values()];
 
 const FINDERS = {
-  all: (userId) =>
-    prisma.exam.findMany({
-      where: listableExamWhere(userId),
-      include: LIST_INCLUDE,
-      orderBy: { createdAt: "desc" },
-    }),
+  // Đề công khai, đề của mình và mọi đề mình đã thi thật (kể cả đề "chỉ có liên kết" / riêng tư của người khác)
+  all: async (userId) => {
+    const [listed, taken] = await Promise.all([
+      prisma.exam.findMany({
+        where: listableExamWhere(userId),
+        include: LIST_INCLUDE,
+        orderBy: { createdAt: "desc" },
+      }),
+      userId ? FINDERS.taken(userId) : [],
+    ]);
+    return [...listed, ...taken];
+  },
   created: (userId) =>
     prisma.exam.findMany({ where: { userId }, include: LIST_INCLUDE, orderBy: { createdAt: "desc" } }),
   saved: async (userId) => {

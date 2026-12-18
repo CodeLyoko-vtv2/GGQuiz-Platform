@@ -1,0 +1,92 @@
+/* Banner gói VIP (components/home/VipShowcase.jsx), dựng trên .gg-hero nên luôn là khung tối. */
+.gg-vip { padding: 1.5rem; }
+.gg-vip::after {
+  background: linear-gradient(115deg, transparent 40%, rgb(255 210 90 / 0.16) 50%, transparent 60%);
+  background-size: 260% 100%;
+  animation: gg-vip-shine 6s linear infinite;
+}
+.gg-vip__cta { animation: gg-vip-pulse 2.2s ease-in-out infinite; }
+.gg-vip__head { display: flex; flex-direction: column; gap: 1.25rem; }
+.gg-vip__title { font-size: clamp(1.5rem, 3vw, 2.25rem); line-height: 1.1; }
+.gg-vip__perks { display: grid; gap: 0.375rem 1.25rem; }
+@media (min-width: 40rem) { .gg-vip:not([data-tower]) .gg-vip__perks { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 64rem) { .gg-vip:not([data-tower]) .gg-vip__head { flex-direction: row; align-items: center; } }
+
+.gg-vip__packs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: 0.625rem;
+  margin-top: 1.25rem;
+}
+.gg-vip__pack {
+  position: relative;
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.75rem;
+  border: 1px solid rgb(255 210 90 / 0.3);
+  border-radius: var(--gg-radius);
+  background: rgb(255 255 255 / 0.05);
+  transition: border-color 0.15s ease, transform 0.15s ease, background-color 0.15s ease;
+}
+.gg-vip__pack:hover {
+  border-color: #ffd35c;
+  background: rgb(255 210 90 / 0.12);
+  transform: translateY(-3px);
+}
+.gg-vip__pack[data-pack="vip3"] { border-color: #ffd35c; box-shadow: 0 0 18px rgb(255 200 61 / 0.35); }
+.gg-vip__off {
+  align-self: flex-start;
+  padding: 0 0.375rem;
+  background: #ffd35c;
+  font-family: var(--gg-font-display);
+  font-size: 0.875rem;
+  font-weight: 800;
+  color: #20160a;
+}
+.gg-vip__packname { font-family: var(--gg-font-display); font-weight: 700; }
+.gg-vip__price {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-top: auto;
+  padding-top: 0.25rem;
+  font-family: var(--gg-font-mono);
+  font-weight: 700;
+  color: #ffd35c;
+}
+
+/* Bản cột dọc ở cột phải Đại sảnh: cao bằng khung neo, các gói xếp dọc và cuộn bên trong khi thiếu chỗ */
+.gg-vip[data-tower] {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  padding: 1.125rem;
+}
+.gg-vip[data-tower] .gg-vip__title { font-size: 1.35rem; }
+.gg-vip[data-tower] .gg-vip__perks { font-size: 0.8125rem; }
+.gg-vip[data-tower] .gg-vip__cta { order: 3; width: 100%; justify-content: center; margin-top: 0.75rem; }
+.gg-vip[data-tower] .gg-vip__head { display: contents; }
+.gg-vip[data-tower] .gg-vip__head > :first-child { flex: none; }
+.gg-vip[data-tower] .gg-vip__packs {
+  order: 2;
+  min-height: 0;
+  flex: 1;
+  grid-template-columns: 1fr;
+  align-content: start;
+  margin-top: 0.875rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding-bottom: 1rem;
+  /* Gợi ý còn gói bên dưới khi tháp thấp hơn danh sách */
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5rem), transparent);
+}
+
+@keyframes gg-vip-shine { from { background-position: 130% 0; } to { background-position: -130% 0; } }
+@keyframes gg-vip-pulse { 50% { filter: brightness(1.12); transform: scale(1.03); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .gg-vip::after,
+  .gg-vip__cta { animation: none; }
+}

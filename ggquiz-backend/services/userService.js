@@ -1,9 +1,18 @@
 // Nghiệp vụ tài khoản: tên người dùng, cập nhật hồ sơ và hồ sơ công khai.
 const prisma = require("./prisma");
+const { isHiddenProfile } = require("../domain/roles");
 const { HttpError } = require("./httpError");
 const { IDENTITY_SELECT } = require("./users");
-const { sanitizeBackground, sanitizePrivacy, formatUser } = require("../domain/userProfile");
+const {
+  SUPPORTED_LANGUAGES,
+  AD_CONSENTS,
+  formatUser,
+  calendarDate,
+  readDateOfBirth,
+} = require("../domain/userProfile");
 const rules = require("../domain/usernameValidator");
+const { lockedUntil, COOLDOWN_DAYS } = require("../domain/nameCooldown");
+const { findAgent, isAgentUnlocked } = require("../domain/agents");
 
 const USERNAME_TAKEN = "Tên người dùng này đã có người sử dụng.";
 // id là Int 32-bit trong DB: số lớn hơn sẽ làm Prisma báo lỗi (500) thay vì "không tìm thấy"
@@ -47,8 +56,21 @@ async function checkUsername(raw, viewerId) {
   };
 }
 
+const COOLDOWN_LABEL = { displayName: "tên hiển thị", username: "tên người dùng" };
+
+/** Chưa hết thời gian chờ đổi tên thì ném 429 kèm mốc được đổi tiếp. */
+function requireUnlocked(current, field, now) {
+  const until = lockedUntil(current[`${field}UpdatedAt`], field, now);
+  if (!until) return;
+  throw new HttpError(
+    429,
+    `Bạn chỉ có thể đổi ${COOLDOWN_LABEL[field]} ${COOLDOWN_DAYS[field]} ngày một lần.`,
+    { field, availableAt: until.toISOString() }
+  );
+}
+
 /** Đọc các trường được phép sửa; trường không gửi thì giữ nguyên. */
-function readProfilePatch(current, body) {
+function readProfilePatch(current, body, now = new Date()) {
   const data = {};
   // `name` là tên trường cũ, còn nhận để trang đang mở sẵn không bị lỗi
   const rawName = body.displayName ?? body.name;
@@ -57,7 +79,9 @@ function readProfilePatch(current, body) {
     if (displayName !== current.displayName) {
       const invalid = rules.displayNameError(displayName);
       if (invalid) throw new HttpError(400, invalid, { field: "displayName" });
+      requireUnlocked(current, "displayName", now);
       data.displayName = displayName;
+      data.displayNameUpdatedAt = now;
     }
   }
   if (body.username != null) {
@@ -66,22 +90,29 @@ function readProfilePatch(current, body) {
     if (username !== current.username) {
       const invalid = rules.usernameError(username);
       if (invalid) throw new HttpError(400, invalid, { field: "username" });
+      requireUnlocked(current, "username", now);
       data.username = username;
+      data.usernameUpdatedAt = now;
     }
   }
-  if (body.avatar !== undefined) data.avatar = String(body.avatar || "").slice(0, 900000) || null;
-  if (body.birthday !== undefined) {
-    if (!body.birthday) data.birthday = null;
-    else {
-      const date = new Date(body.birthday);
-      if (Number.isNaN(date.getTime())) throw new HttpError(400, "Ngày sinh không hợp lệ");
-      data.birthday = date;
+  // Ngày sinh là bắt buộc: đổi được nhưng không xóa được
+  if (body.dateOfBirth !== undefined) {
+    const date = readDateOfBirth(body.dateOfBirth, now);
+    if (!date) throw new HttpError(400, "Ngày sinh không hợp lệ", { field: "dateOfBirth" });
+    data.dateOfBirth = date;
+  }
+  if (typeof body.isDobPublic === "boolean") data.isDobPublic = body.isDobPublic;
+  if (body.selectedAgent !== undefined && body.selectedAgent !== current.selectedAgent) {
+    const agent = findAgent(body.selectedAgent);
+    if (!agent) throw new HttpError(400, "Agent không hợp lệ", { field: "selectedAgent" });
+    if (!isAgentUnlocked(agent, current.rankTier)) {
+      throw new HttpError(403, "Bạn chưa mở khóa agent này", { field: "selectedAgent" });
     }
+    data.selectedAgent = agent.id;
   }
   if (body.theme === "light" || body.theme === "dark") data.theme = body.theme;
-  if (body.language === "vi" || body.language === "en") data.language = body.language;
-  if (body.background != null) data.background = sanitizeBackground(body.background);
-  if (body.privacy != null) data.privacy = sanitizePrivacy(body.privacy);
+  if (SUPPORTED_LANGUAGES.includes(body.language)) data.language = body.language;
+  if (AD_CONSENTS.includes(body.adConsent)) data.adConsent = body.adConsent;
   return data;
 }
 
@@ -98,37 +129,47 @@ async function updateProfile(userId, body = {}) {
     if (isUsernameConflict(error)) throw takenError();
     throw error;
   }
-  const pending = await prisma.upgradeRequest.findFirst({
-    where: { userId, status: "pending" },
-    select: { id: true },
-  });
-  return formatUser({ ...updated, upgradePending: Boolean(pending) });
+  return formatUser(updated);
 }
 
 // ───────────── Hồ sơ công khai ─────────────
-// Không bao giờ trả email/vai trò/cài đặt riêng tư của chủ hồ sơ ở các hàm này.
+// Trang hồ sơ luôn công khai; quyền xem đặt trên từng học phần, đề thi và thư mục.
+// Không bao giờ trả email/vai trò/cài đặt của chủ hồ sơ ở các hàm này.
 
-/** { owner, isOwner, profilePublic, user }; tài khoản không có hoặc bị khóa thì 404. */
+/** { owner, isOwner, user }; tài khoản không có hoặc bị khóa thì 404. */
 async function findProfile(where, viewerId) {
   const owner = await prisma.user.findUnique({
     where,
-    select: { ...IDENTITY_SELECT, avatar: true, status: true, privacy: true },
+    select: {
+      ...IDENTITY_SELECT,
+      status: true,
+      xp: true,
+      dateOfBirth: true,
+      isDobPublic: true,
+      deletionRequestedAt: true,
+      role: true,
+    },
   });
-  if (!owner || owner.status === "banned") throw new HttpError(404, "Không tìm thấy người dùng");
+  // Tài khoản đang chờ xóa (7 ngày khôi phục) cũng ẩn như tài khoản không tồn tại
+  if (!owner || owner.status === "banned" || owner.deletionRequestedAt || isHiddenProfile(owner, viewerId)) throw new HttpError(404, "Không tìm thấy người dùng");
 
   const isOwner = Number(viewerId) === owner.id;
-  const { profilePublic } = sanitizePrivacy(owner.privacy);
   return {
     owner,
     isOwner,
-    profilePublic,
     user: {
       id: owner.id,
       displayName: owner.displayName,
       username: owner.username,
-      avatar: owner.avatar || "",
+      selectedAgent: owner.selectedAgent,
+      rankTier: owner.rankTier,
+      equippedCosmetics: owner.equippedCosmetics || {},
+      xp: owner.xp,
+      // Ngày sinh riêng tư chỉ chính chủ nhận được, không trả về cho người khác
+      ...(isOwner || owner.isDobPublic
+        ? { dateOfBirth: calendarDate(owner.dateOfBirth), isDobPublic: owner.isDobPublic }
+        : {}),
       isOwner,
-      profilePublic,
     },
   };
 }
@@ -139,15 +180,6 @@ function findProfileById(rawId, viewerId) {
     throw new HttpError(400, "ID người dùng không hợp lệ");
   }
   return findProfile({ id }, viewerId);
-}
-
-/** Như findProfileById nhưng chặn người ngoài khi chủ hồ sơ đặt chế độ riêng tư. */
-async function findOpenProfileById(rawId, viewerId) {
-  const profile = await findProfileById(rawId, viewerId);
-  if (!profile.isOwner && !profile.profilePublic) {
-    throw new HttpError(403, "Hồ sơ này ở chế độ riêng tư");
-  }
-  return profile;
 }
 
 /** Học phần công khai của người dùng; chính chủ thấy tất cả. */
@@ -209,15 +241,15 @@ async function listProfileExams({ owner, isOwner }) {
   }));
 }
 
-/** Hồ sơ theo @username kèm học phần và đề thi; hồ sơ riêng tư thì người ngoài nhận danh sách rỗng. */
+/** Hồ sơ theo @username kèm học phần và đề thi. */
 async function getProfileByUsername(rawUsername, viewerId) {
   const username = rules.normalizeUsername(rawUsername);
   if (!username) throw new HttpError(404, "Không tìm thấy người dùng");
   const profile = await findProfile({ username }, viewerId);
-  const open = profile.isOwner || profile.profilePublic;
-  const [studySets, exams] = open
-    ? await Promise.all([listProfileStudySets(profile), listProfileExams(profile)])
-    : [[], []];
+  const [studySets, exams] = await Promise.all([
+    listProfileStudySets(profile),
+    listProfileExams(profile),
+  ]);
   return { user: profile.user, studySets, exams };
 }
 
@@ -228,7 +260,6 @@ module.exports = {
   checkUsername,
   updateProfile,
   findProfileById,
-  findOpenProfileById,
   listProfileStudySets,
   listProfileExams,
   getProfileByUsername,

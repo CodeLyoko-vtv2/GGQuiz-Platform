@@ -1,7 +1,11 @@
 import axios from "axios";
+import { activeTimeZone } from "../utils/timeZonePreference";
+import { t } from "../i18n";
+
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 
 const api = axios.create({
-  baseURL: "http://localhost:5000/api",
+  baseURL: API_URL,
   headers: {
     "Content-Type": "application/json",
   },
@@ -43,7 +47,7 @@ export function handleUnauthorized(message) {
   clearAuthSession();
 
   const text =
-    message || "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
+    message || t("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
 
   import("react-hot-toast")
     .then(({ default: toast }) => toast.error(text))
@@ -64,6 +68,8 @@ export function handleUnauthorized(message) {
 }
 
 api.interceptors.request.use((config) => {
+  // Máy chủ tính ranh giới ngày theo múi giờ này
+  config.headers["X-Timezone"] = activeTimeZone();
   const token = localStorage.getItem("token");
   if (token && isTokenValid(token)) {
     config.headers.Authorization = `Bearer ${token}`;
@@ -75,14 +81,21 @@ api.interceptors.request.use((config) => {
 });
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    // Thao tác vừa được thưởng XP / GGCoin: components/rewards/RewardHost báo cho người dùng
+    const reward = response.data?.reward;
+    if (reward?.xp || reward?.coin) {
+      window.dispatchEvent(new CustomEvent("ggquiz:reward", { detail: reward }));
+    }
+    return response;
+  },
   (error) => {
     const status = error.response?.status;
     const message = error.response?.data?.message || "";
     // Chỉ 401 mới là hết phiên; thông báo lỗi khác có chữ "đăng nhập"/"hết hạn" không được đăng xuất người dùng
     if (status === 401 && !error.config?.skipAuthHandler) {
       handleUnauthorized(
-        message || "Token không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại."
+        message || t("Token không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.")
       );
     }
 
@@ -98,7 +111,7 @@ export function getApiErrorMessage(error) {
       ? error.response.data.errors.join(", ")
       : null) ||
     error.message ||
-    "Đã xảy ra lỗi. Vui lòng thử lại."
+    t("Đã xảy ra lỗi. Vui lòng thử lại.")
   );
 }
 
@@ -120,9 +133,7 @@ export function getStoredUser() {
   }
 }
 
-export const API_ORIGIN = (
-  import.meta.env.VITE_API_URL || "http://localhost:5000/api"
-).replace(/\/api\/?$/, "");
+export const API_ORIGIN = API_URL.replace(/\/api\/?$/, "");
 
 export function mediaUrl(path) {
   if (!path) return "";

@@ -1,19 +1,43 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Play, Trophy } from "lucide-react";
-import GameArena from "./GameArena";
-import GameCover from "./GameCover";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import GameCard from "./GameCard";
 import { findGame, GAMES } from "./gameCatalog";
 import { unlockAudio } from "../../utils/gameAudio";
-import { formatScore, formatTime, loadRecords } from "../../utils/gameRecords";
+import { loadRecords } from "../../utils/gameRecords";
 import "./games.css";
+import ThematicLoader from "../common/ThematicLoader";
+import { t } from "../../i18n";
+import useHoldBgm from "../../hooks/useHoldBgm";
+import { isFeatureLocked } from "../../hooks/useFeatureLock";
+import { useUserSettings } from "../../context/UserSettingsContext";
+import { openUnlock } from "../shop/unlockStore";
+import { checkGameAccess } from "../../api/economyApi";
 
-/** Khu "Trò chơi luyện 4 kỹ năng": băng chuyền thẻ trò chơi và đấu trường của học phần. */
-function GameSection({ setId, title, cards, sourceLanguage, targetLanguages, isOwner, onOpenChange }) {
-  const [activeId, setActiveId] = useState(null);
+// Màn chơi của từng trò trong gameCatalog: chỉ tải mã khi người chơi mở
+const SCREENS = {
+  "bang-bang": lazy(() => import("./bangbang/BangBangGame")),
+  "valorant-listen": lazy(() => import("./valorantListen/ValorantListenGame")),
+  "wind-blade": lazy(() => import("./windBlade/WindBladeGame")),
+  "magic-duel": lazy(() => import("./magicDuel/MagicDuelGame")),
+};
+
+/** Khu "Trò chơi luyện 4 kỹ năng": băng chuyền thẻ trò chơi và màn chơi đang mở. */
+function GameSection({ setId, cards, sourceLanguage, targetLanguages, isOwner, autoGame, onOpenChange }) {
+  // `autoGame`: mở thẳng một trò khi đến từ một chặng trên lộ trình hành trang
+  const [chosenId, setActiveId] = useState(() => (cards.length && findGame(autoGame) ? autoGame : null));
+  const unlocked = useUserSettings().user?.unlockedFeatures;
+  const isLocked = (id) => {
+    const lock = findGame(id)?.lock;
+    return Boolean(lock) && isFeatureLocked(lock, unlocked);
+  };
+  // Trò đang khóa thì không mở, kể cả khi đến thẳng từ một chặng hành trang (?game=)
+  const activeId = chosenId && !isLocked(chosenId) ? chosenId : null;
   const [records, setRecords] = useState(() => loadRecords(setId));
   const [edges, setEdges] = useState({ start: true, end: false });
   const trackRef = useRef(null);
-  const active = findGame(activeId);
+  const Screen = activeId ? SCREENS[activeId] : null;
+  // Trò chơi có tiếng riêng nên nhạc nền tạm dừng
+  useHoldBgm(Boolean(activeId));
 
   function updateEdges() {
     const track = trackRef.current;
@@ -29,6 +53,16 @@ function GameSection({ setId, title, cards, sourceLanguage, targetLanguages, isO
     return () => observer.disconnect();
   }, []);
 
+  useEffect(() => {
+    onOpenChange?.(activeId !== null);
+  }, [activeId, onOpenChange]);
+
+  // Đến từ chặng hành trang mà trò còn khóa: hỏi mở khóa ngay
+  const autoLock = autoGame && isLocked(autoGame) ? findGame(autoGame).lock : null;
+  useEffect(() => {
+    if (autoLock) openUnlock(autoLock);
+  }, [autoLock]);
+
   // Rời học phần khi đang chơi (nút Back của trình duyệt) thì báo trang là đã đóng trò chơi
   useEffect(() => () => onOpenChange?.(false), [onOpenChange]);
 
@@ -38,107 +72,91 @@ function GameSection({ setId, title, cards, sourceLanguage, targetLanguages, isO
     track.scrollBy({ left: direction * step, behavior: "smooth" });
   }
 
-  function open(id) {
+  /**
+   * Mở một trò. Trò có khóa thì hỏi máy chủ trước (quyền thật nằm ở ví trên máy chủ, không ở trình duyệt):
+   * máy chủ từ chối thì mở hộp mở khóa; mất mạng thì theo trạng thái đã biết để người học không bị kẹt.
+   */
+  async function open(id) {
+    // Mở âm thanh ngay trong cú bấm, trước mọi lời gọi mạng (trình duyệt chỉ cho mở trong thao tác người dùng)
     unlockAudio();
+    const lock = findGame(id)?.lock;
+    if (lock) {
+      try {
+        await checkGameAccess(lock);
+      } catch (error) {
+        if (error?.response?.status === 403 || error?.response?.status === 401) {
+          openUnlock(lock);
+          return;
+        }
+      }
+    }
     setActiveId(id);
-    onOpenChange?.(true);
   }
 
   const close = useCallback(() => {
     setActiveId(null);
     setRecords(loadRecords(setId));
-    onOpenChange?.(false);
-  }, [setId, onOpenChange]);
+  }, [setId]);
 
   return (
     <section className="mb-12" aria-labelledby="gg-games-title">
-      <h2 id="gg-games-title" className="text-xl font-bold text-gray-900">
-        Nắm vững nội dung học qua các trò chơi
+      <h2 id="gg-games-title" className="text-xl font-bold">
+        {t("Nắm vững nội dung học qua các trò chơi")}
       </h2>
       <p className="mt-1 mb-2 text-sm text-gg-muted">
-        Luyện toàn diện 4 kỹ năng Nghe, Nói, Đọc, Viết từ chính bộ thẻ của bạn
+        {t("Luyện toàn diện 4 kỹ năng Nghe, Nói, Đọc, Viết từ chính bộ thẻ của bạn")}
       </p>
 
       <div className="flex items-center gap-1.5 sm:gap-3">
         <button
           type="button"
-          className="gg-game-arrow"
+          className="gg-tool gg-game-arrow"
+          data-sfx
           onClick={() => slide(-1)}
           disabled={edges.start}
-          aria-label="Trò chơi trước"
+          aria-label={t("Trò chơi trước")}
         >
           <ChevronLeft className="h-5 w-5" />
         </button>
 
-        <div className="gg-game-carousel min-w-0 flex-1">
+        <div className="min-w-0 flex-1">
           <div ref={trackRef} className="gg-game-track" onScroll={updateEdges}>
-            {GAMES.map((game) => {
-              const record = records[game.id];
-              return (
-                <button
-                  key={game.id}
-                  type="button"
-                  className="gg-game-card group"
-                  style={{ "--game": game.color }}
-                  data-game={game.id}
-                  onClick={() => open(game.id)}
-                >
-                  <span className="block aspect-video w-full overflow-hidden">
-                    <GameCover gameId={game.id} className="h-full w-full transition duration-300 group-hover:scale-105" />
-                  </span>
-                  <span className="flex flex-1 flex-col gap-1.5 border-t-2 p-3.5" style={{ borderColor: game.color }}>
-                    <span
-                      className="self-start px-2 py-0.5 text-[11px] font-bold tracking-wider text-[#121216] uppercase"
-                      style={{ background: game.color }}
-                    >
-                      {game.skill}
-                    </span>
-                    <span className="font-display text-xl leading-tight font-bold">{game.name}</span>
-                    <span className="-mt-1 text-xs font-semibold text-gg-muted">{game.subtitle}</span>
-                    <span className="text-sm text-gg-muted">{game.tagline}</span>
-                    <span className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1.5">
-                      {record ? (
-                        <span className="inline-flex items-center gap-1 border border-[#f59e0b] px-1.5 py-0.5 text-xs font-bold">
-                          <Trophy className="h-3.5 w-3.5 text-[#f59e0b]" />
-                          Kỷ lục {formatScore(record.score)}
-                          {game.shields === null && record.timeMs ? ` · ${formatTime(record.timeMs)}` : ""}
-                        </span>
-                      ) : null}
-                      <span className="ml-auto inline-flex items-center gap-1 text-xs font-bold uppercase">
-                        <Play className="h-3.5 w-3.5" /> Chơi ngay
-                      </span>
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
+            {GAMES.map((game) => (
+              <GameCard
+                key={game.id}
+                game={game}
+                record={records[game.id]}
+                locked={isLocked(game.id)}
+                onOpen={() => open(game.id)}
+              />
+            ))}
           </div>
         </div>
 
         <button
           type="button"
-          className="gg-game-arrow"
+          className="gg-tool gg-game-arrow"
+          data-sfx
           onClick={() => slide(1)}
           disabled={edges.end}
-          aria-label="Trò chơi tiếp theo"
+          aria-label={t("Trò chơi tiếp theo")}
         >
           <ChevronRight className="h-5 w-5" />
         </button>
       </div>
 
-      {active ? (
-        <GameArena
-          key={active.id}
-          game={active}
-          setId={setId}
-          title={title}
-          cards={cards}
-          sourceLanguage={sourceLanguage}
-          targetLanguages={targetLanguages}
-          isOwner={isOwner}
-          onExit={close}
-          onSwitch={open}
-        />
+      {Screen ? (
+        <Suspense fallback={<ThematicLoader label={t("Đang chuẩn bị chiến trường...")} />}>
+          <Screen
+            key={activeId}
+            setId={setId}
+            cards={cards}
+            sourceLanguage={sourceLanguage}
+            targetLanguages={targetLanguages}
+            isOwner={isOwner}
+            onExit={close}
+          />
+        </Suspense>
       ) : null}
     </section>
   );

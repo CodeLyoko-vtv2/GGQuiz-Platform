@@ -1,16 +1,18 @@
 import { useEffect, useState } from "react";
+import { msg, t } from "../../i18n";
 
 const WEEKDAYS = [
-  { id: 0, label: "CN" },
-  { id: 1, label: "T2" },
-  { id: 2, label: "T3" },
-  { id: 3, label: "T4" },
-  { id: 4, label: "T5" },
-  { id: 5, label: "T6" },
-  { id: 6, label: "T7" },
+  { id: 0, label: msg("CN") },
+  { id: 1, label: msg("T2") },
+  { id: 2, label: msg("T3") },
+  { id: 3, label: msg("T4") },
+  { id: 4, label: msg("T5") },
+  { id: 5, label: msg("T6") },
+  { id: 6, label: msg("T7") },
 ];
 
-function RecurrenceModal({ open, value, startIso, onClose, onConfirm }) {
+/** `startWall`: giờ bắt đầu theo đồng hồ của múi giờ sự kiện, để chọn sẵn đúng thứ. */
+function RecurrenceModal({ open, value, startWall, onClose, onConfirm }) {
   const [interval, setInterval] = useState(1);
   const [freq, setFreq] = useState("week");
   const [weekdays, setWeekdays] = useState([1]);
@@ -20,16 +22,16 @@ function RecurrenceModal({ open, value, startIso, onClose, onConfirm }) {
 
   useEffect(() => {
     if (!open) return;
-    const start = new Date(startIso || Date.now());
+    const start = new Date(startWall || Date.now());
     setInterval(value?.interval || 1);
     setFreq(value?.freq || "week");
     setWeekdays(
-      value?.weekdays?.length ? value.weekdays : [start.getDay()]
+      value?.weekdays?.length ? value.weekdays : [start.getUTCDay()]
     );
     setEndType(value?.endType || "never");
     setUntil(value?.until || "");
     setCount(value?.count || 13);
-  }, [open, value, startIso]);
+  }, [open, value, startWall]);
 
   if (!open) return null;
 
@@ -45,14 +47,14 @@ function RecurrenceModal({ open, value, startIso, onClose, onConfirm }) {
       <button
         type="button"
         className="absolute inset-0 bg-slate-900/40"
-        aria-label="Đóng"
+        aria-label={t("Đóng")}
         onClick={onClose}
       />
-      <div className="relative w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl">
-        <h3 className="text-base font-extrabold text-slate-900">Lặp lại tùy chỉnh</h3>
+      <div className="gg-dialog relative w-full max-w-md p-5 shadow-2xl">
+        <h3 className="text-base font-extrabold text-slate-900">{t("Lặp lại tùy chỉnh")}</h3>
 
         <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
-          <span className="font-semibold text-slate-700">Lặp lại mỗi</span>
+          <span className="font-semibold text-slate-700">{t("Lặp lại mỗi")}</span>
           <input
             type="number"
             min={1}
@@ -66,16 +68,16 @@ function RecurrenceModal({ open, value, startIso, onClose, onConfirm }) {
             onChange={(e) => setFreq(e.target.value)}
             className="rounded-lg border border-slate-200 px-2 py-1.5 text-sm outline-none focus:border-blue-500"
           >
-            <option value="day">ngày</option>
-            <option value="week">tuần</option>
-            <option value="month">tháng</option>
-            <option value="year">năm</option>
+            <option value="day">{t("ngày")}</option>
+            <option value="week">{t("tuần")}</option>
+            <option value="month">{t("tháng")}</option>
+            <option value="year">{t("năm")}</option>
           </select>
         </div>
 
         {freq === "week" ? (
           <div className="mt-4">
-            <p className="mb-2 text-sm font-semibold text-slate-700">Lặp lại vào</p>
+            <p className="mb-2 text-sm font-semibold text-slate-700">{t("Lặp lại vào")}</p>
             <div className="flex flex-wrap gap-1.5">
               {WEEKDAYS.map((day) => {
                 const active = weekdays.includes(day.id);
@@ -90,7 +92,7 @@ function RecurrenceModal({ open, value, startIso, onClose, onConfirm }) {
                         : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                     }`}
                   >
-                    {day.label}
+                    {t(day.label)}
                   </button>
                 );
               })}
@@ -99,7 +101,7 @@ function RecurrenceModal({ open, value, startIso, onClose, onConfirm }) {
         ) : null}
 
         <div className="mt-4 space-y-2">
-          <p className="text-sm font-semibold text-slate-700">Kết thúc</p>
+          <p className="text-sm font-semibold text-slate-700">{t("Kết thúc")}</p>
           <label className="flex items-center gap-2 text-sm text-slate-700">
             <input
               type="radio"
@@ -108,7 +110,7 @@ function RecurrenceModal({ open, value, startIso, onClose, onConfirm }) {
               onChange={() => setEndType("never")}
               className="accent-blue-600"
             />
-            Không bao giờ
+            {t("Không bao giờ")}
           </label>
           <label className="flex items-center gap-2 text-sm text-slate-700">
             <input
@@ -118,7 +120,7 @@ function RecurrenceModal({ open, value, startIso, onClose, onConfirm }) {
               onChange={() => setEndType("until")}
               className="accent-blue-600"
             />
-            Vào ngày
+            {t("Vào ngày")}
             <input
               type="date"
               value={until}
@@ -137,7 +139,7 @@ function RecurrenceModal({ open, value, startIso, onClose, onConfirm }) {
               onChange={() => setEndType("count")}
               className="accent-blue-600"
             />
-            Sau
+            {t("Sau##số lần")}
             <input
               type="number"
               min={1}
@@ -148,7 +150,7 @@ function RecurrenceModal({ open, value, startIso, onClose, onConfirm }) {
               }}
               className="w-16 rounded-lg border border-slate-200 px-2 py-1 text-sm outline-none focus:border-blue-500"
             />
-            lần xuất hiện
+            {t("lần xuất hiện")}
           </label>
         </div>
 
@@ -158,7 +160,7 @@ function RecurrenceModal({ open, value, startIso, onClose, onConfirm }) {
             onClick={onClose}
             className="rounded-full px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100"
           >
-            Hủy
+            {t("Hủy")}
           </button>
           <button
             type="button"

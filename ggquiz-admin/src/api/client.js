@@ -22,7 +22,30 @@ export function decodeJwtPayload(token) {
   }
 }
 
-export function isTokenValid(token = localStorage.getItem("admin_token")) {
+// "Ghi nhớ đăng nhập": phiên nằm ở localStorage (còn sau khi đóng trình duyệt);
+// không chọn thì nằm ở sessionStorage và mất khi đóng thẻ. Đọc thì ưu tiên phiên của thẻ hiện tại.
+const TOKEN_KEY = "admin_token";
+const USER_KEY = "admin_user";
+const stores = () => [sessionStorage, localStorage];
+
+const readKey = (key) => {
+  for (const store of stores()) {
+    try {
+      const value = store.getItem(key);
+      if (value) return value;
+    } catch {
+      // Trình duyệt chặn bộ nhớ: coi như chưa đăng nhập
+    }
+  }
+  return null;
+};
+
+export const getToken = () => readKey(TOKEN_KEY);
+
+/** Địa chỉ trang người học, cho mục "Về trang người dùng". */
+export const WEB_URL = import.meta.env.VITE_WEB_URL || "http://localhost:5173";
+
+export function isTokenValid(token = getToken()) {
   if (!token) return false;
   const payload = decodeJwtPayload(token);
   if (!payload) return false;
@@ -31,12 +54,24 @@ export function isTokenValid(token = localStorage.getItem("admin_token")) {
 }
 
 export function clearAuthSession() {
-  localStorage.removeItem("admin_token");
-  localStorage.removeItem("admin_user");
+  for (const store of stores()) {
+    try {
+      store.removeItem(TOKEN_KEY);
+      store.removeItem(USER_KEY);
+    } catch {
+      // Không có gì để xóa
+    }
+  }
 }
 
+// Trang không cần phiên: 401 ở đây không đẩy về trang đăng nhập
+const PUBLIC_PATHS = ["/login", "/forgot-password", "/reset-password"];
+const PUBLIC_API = ["/admin/login", "/admin/forgot-password", "/admin/reset-password"];
+
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem("admin_token");
+  // Máy chủ nhóm thống kê theo ngày của múi giờ này
+  config.headers["X-Timezone"] = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const token = getToken();
   if (token && isTokenValid(token)) {
     config.headers.Authorization = `Bearer ${token}`;
   } else if (token && !isTokenValid(token)) {
@@ -50,9 +85,9 @@ api.interceptors.response.use(
   (error) => {
     const status = error.response?.status;
     const url = String(error.config?.url || "");
-    if (status === 401 && !url.includes("/admin/login")) {
+    if (status === 401 && !PUBLIC_API.some((path) => url.includes(path))) {
       clearAuthSession();
-      if (!window.location.pathname.startsWith("/login")) {
+      if (!PUBLIC_PATHS.some((path) => window.location.pathname.startsWith(path))) {
         window.location.assign("/login");
       }
     }
@@ -72,18 +107,31 @@ export function getApiErrorMessage(error) {
   );
 }
 
-export function saveAuthSession({ token, user }) {
-  if (token) {
-    localStorage.setItem("admin_token", token);
-  }
-  if (user) {
-    localStorage.setItem("admin_user", JSON.stringify(user));
+/**
+ * Lưu phiên. `remember`: true → localStorage, false → sessionStorage; bỏ trống thì giữ nơi đang lưu
+ * (cập nhật hồ sơ không làm đổi lựa chọn "Ghi nhớ đăng nhập").
+ */
+export function saveAuthSession({ token, user, remember }) {
+  const current = (() => {
+    try {
+      return sessionStorage.getItem(TOKEN_KEY) ? sessionStorage : localStorage;
+    } catch {
+      return localStorage;
+    }
+  })();
+  const store = remember === undefined ? current : remember ? localStorage : sessionStorage;
+  if (token) clearAuthSession();
+  try {
+    if (token) store.setItem(TOKEN_KEY, token);
+    if (user) store.setItem(USER_KEY, JSON.stringify(user));
+  } catch {
+    // Trình duyệt chặn lưu: phiên chỉ còn trong bộ nhớ của trang này
   }
 }
 
 export function getStoredUser() {
   try {
-    const raw = localStorage.getItem("admin_user");
+    const raw = readKey(USER_KEY);
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;

@@ -1,5 +1,6 @@
 import api from "./client";
 import { splitForSpeech } from "../utils/speech";
+import { t } from "../i18n";
 
 // Máy chủ nhận tối đa 500 ký tự mỗi lần đọc
 const CHUNK_CHARS = 450;
@@ -25,7 +26,7 @@ export async function synthesizeAudioDataUrl(text, lang) {
       );
       chunks.push(data);
     } catch {
-      throw new Error("Không tạo được âm thanh cho phần nghe. Hãy thử lưu lại sau.");
+      throw new Error(t("Không tạo được âm thanh cho phần nghe. Hãy thử lưu lại sau."));
     }
   }
   return blobToDataUrl(new Blob(chunks, { type: "audio/mpeg" }));

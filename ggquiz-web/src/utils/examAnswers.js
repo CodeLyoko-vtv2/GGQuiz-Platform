@@ -5,42 +5,47 @@ import {
   isManualGradeFormat,
   isOpenFormat,
 } from "./examFormats";
+import { msg, t } from "../i18n";
+import { gradeLabel } from "../domain/dataLabels";
 
 const RUBRICS = {
   speaking: [
-    ["Phát âm & ngữ điệu", "Rõ âm cuối, đúng trọng âm, lên xuống giọng tự nhiên."],
-    ["Độ trôi chảy tự nhiên", "Nói liền mạch, ít ngập ngừng, có từ nối giữa các ý."],
-    ["Vốn từ vựng & cấu trúc ngữ pháp", "Dùng từ đúng chủ đề, đa dạng mẫu câu, ít lỗi."],
-    ["Đúng trọng tâm & đảm bảo thời gian", "Trả lời đủ các ý đề hỏi trong thời lượng quy định."],
+    [msg("Phát âm & ngữ điệu"), msg("Rõ âm cuối, đúng trọng âm, lên xuống giọng tự nhiên.")],
+    [msg("Độ trôi chảy tự nhiên"), msg("Nói liền mạch, ít ngập ngừng, có từ nối giữa các ý.")],
+    [msg("Vốn từ vựng & cấu trúc ngữ pháp"), msg("Dùng từ đúng chủ đề, đa dạng mẫu câu, ít lỗi.")],
+    [msg("Đúng trọng tâm & đảm bảo thời gian"), msg("Trả lời đủ các ý đề hỏi trong thời lượng quy định.")],
   ],
   writing: [
-    ["Bố cục mạch lạc", "Có mở bài, thân bài, kết bài; mỗi đoạn một ý chính."],
-    ["Từ vựng học thuật", "Chọn từ chính xác, trang trọng, hạn chế lặp từ."],
-    ["Độ chính xác ngữ pháp", "Đúng thì, hòa hợp chủ vị, đa dạng câu đơn và câu phức."],
-    ["Lập luận thuyết phục", "Luận điểm rõ ràng, có lý do và ví dụ cụ thể."],
+    [msg("Bố cục mạch lạc"), msg("Có mở bài, thân bài, kết bài; mỗi đoạn một ý chính.")],
+    [msg("Từ vựng học thuật"), msg("Chọn từ chính xác, trang trọng, hạn chế lặp từ.")],
+    [msg("Độ chính xác ngữ pháp"), msg("Đúng thì, hòa hợp chủ vị, đa dạng câu đơn và câu phức.")],
+    [msg("Lập luận thuyết phục"), msg("Luận điểm rõ ràng, có lý do và ví dụ cụ thể.")],
   ],
   sentence_rewrite: [
-    ["Giữ nguyên ý câu gốc", "Không thêm, bớt hay đổi nghĩa so với câu đã cho."],
-    ["Đúng cấu trúc yêu cầu", "Dùng đúng từ gợi ý và phần mở đầu câu."],
-    ["Độ chính xác ngữ pháp", "Kiểm tra thì, trật tự từ và dấu câu."],
+    [msg("Giữ nguyên ý câu gốc"), msg("Không thêm, bớt hay đổi nghĩa so với câu đã cho.")],
+    [msg("Đúng cấu trúc yêu cầu"), msg("Dùng đúng từ gợi ý và phần mở đầu câu.")],
+    [msg("Độ chính xác ngữ pháp"), msg("Kiểm tra thì, trật tự từ và dấu câu.")],
   ],
   other: [
-    ["Đọc kỹ yêu cầu", "Xác định từ khóa và dạng kiến thức câu hỏi kiểm tra."],
-    ["Loại trừ phương án", "Bỏ các lựa chọn sai ngữ pháp hoặc không khớp ngữ cảnh."],
-    ["Đối chiếu lại", "Đặt đáp án vào câu hoặc đoạn văn để kiểm tra tính hợp lý."],
+    [msg("Đọc kỹ yêu cầu"), msg("Xác định từ khóa và dạng kiến thức câu hỏi kiểm tra.")],
+    [msg("Loại trừ phương án"), msg("Bỏ các lựa chọn sai ngữ pháp hoặc không khớp ngữ cảnh.")],
+    [msg("Đối chiếu lại"), msg("Đặt đáp án vào câu hoặc đoạn văn để kiểm tra tính hợp lý.")],
   ],
 };
 
 const REQUESTS = {
-  speaking:
-    "Hãy soạn một bài nói mẫu đúng thời lượng đề yêu cầu, kèm dàn ý ngắn, các từ vựng và cấu trúc hay (có nghĩa tiếng Việt) và lưu ý phát âm, ngữ điệu.",
-  writing:
-    "Hãy soạn một bài viết mẫu đúng độ dài đề yêu cầu, kèm dàn ý, các từ vựng và cấu trúc nổi bật (có nghĩa tiếng Việt).",
-  other: "Hãy đưa ra đáp án gợi ý và giải thích chi tiết bằng tiếng Việt.",
+  get speaking() {
+    return t("Hãy soạn một bài nói mẫu đúng thời lượng đề yêu cầu, kèm dàn ý ngắn, các từ vựng và cấu trúc hay (có nghĩa tiếng Việt) và lưu ý phát âm, ngữ điệu.");
+  },
+  get writing() {
+    return t("Hãy soạn một bài viết mẫu đúng độ dài đề yêu cầu, kèm dàn ý, các từ vựng và cấu trúc nổi bật (có nghĩa tiếng Việt).");
+  },
+  get other() { return t("Hãy đưa ra đáp án gợi ý và giải thích chi tiết bằng tiếng Việt."); },
 };
 
 export function rubricFor(type) {
-  return RUBRICS[getFormat(type).id] || RUBRICS.other;
+  const rows = RUBRICS[getFormat(type).id] || RUBRICS.other;
+  return rows.map((row) => row.map((text) => t(text)));
 }
 
 /** Đáp án tác giả đã nhập; chuỗi rỗng nếu không có. */
@@ -74,24 +79,24 @@ export function buildSampleAnswerPrompt({ question, number, exam, instruction })
   const prompt = essayToPlainText(question.prompt);
   const title =
     format.id === "speaking"
-      ? "Soạn bài nói mẫu"
+      ? t("Soạn bài nói mẫu")
       : format.id === "writing"
-        ? "Soạn bài viết mẫu"
-        : "Gợi ý đáp án";
+        ? t("Soạn bài viết mẫu")
+        : t("Gợi ý đáp án");
 
   return [
-    `${title} cho câu ${number}: ${prompt}`,
+    t("{title} cho câu {number}: {prompt}", { title, number, prompt }),
     "",
-    `Đề thi: ${exam.title} (${exam.grade})`,
-    `Dạng bài: ${format.shortLabel}`,
-    instruction ? `Hướng dẫn chung: ${instruction}` : "",
-    question.passage && question.passage !== instruction ? `Đoạn văn:\n${question.passage}` : "",
-    question.meta?.starter ? `Gợi ý mở đầu: ${question.meta.starter}` : "",
+    gradeLabel(exam.grade) ? t("Bí kíp: {title} ({grade})", { title: exam.title, grade: gradeLabel(exam.grade) }) : t("Bí kíp: {title}", { title: exam.title }),
+    t("Dạng bài: {shortLabel}", { shortLabel: format.shortLabel }),
+    instruction ? t("Hướng dẫn chung: {instruction}", { instruction }) : "",
+    question.passage && question.passage !== instruction ? t("Đoạn văn:\n{passage}", { passage: question.passage }) : "",
+    question.meta?.starter ? t("Gợi ý mở đầu: {starter}", { starter: question.meta.starter }) : "",
     question.options?.length
       ? question.options.map((item) => `${item.key}. ${item.text}`).join("\n")
       : "",
     isListeningFormat(question.type)
-      ? "Lưu ý: câu này dựa trên bài nghe, bạn không có tệp âm thanh nên hãy nói rõ giới hạn đó."
+      ? t("Lưu ý: câu này dựa trên bài nghe, bạn không có tệp âm thanh nên hãy nói rõ giới hạn đó.")
       : "",
     "",
     REQUESTS[format.id] || REQUESTS.other,

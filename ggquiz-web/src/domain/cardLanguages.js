@@ -1,31 +1,22 @@
 /** Ngôn ngữ và định nghĩa của thẻ ghi nhớ 1:n (hàm thuần túy). */
 import { getLanguageLabel, resolveBrowserLanguage } from "../data/languages";
+import { t } from "../i18n";
+import { MAX_TARGET_LANGUAGES, definitionsOf, definitionImagesOf, targetLanguagesOf } from "./cardData";
 
-export const MAX_TARGET_LANGUAGES = 4;
+export { MAX_TARGET_LANGUAGES, definitionsOf, definitionImagesOf, targetLanguagesOf };
+
 export const ALL_TARGETS = "all";
-
-/** Định nghĩa theo thứ tự ngôn ngữ đích. Dữ liệu cũ chỉ có `definition`. */
-export function definitionsOf(card) {
-  const list = Array.isArray(card?.definitions) ? card.definitions : [];
-  return list.length ? list : [card?.definition || ""];
-}
-
-/** Mã ngôn ngữ đích của học phần; "" là học phần cũ chưa khai báo. */
-export function targetLanguagesOf(studySet) {
-  const list = Array.isArray(studySet?.targetLanguages) ? studySet.targetLanguages : [];
-  return list.length ? list : [""];
-}
 
 export const languageName = (code, fallback = "") =>
   code ? getLanguageLabel(code, { placeholder: fallback || code }) : fallback;
 
 /** Nhãn ngắn của một cột định nghĩa: tên ngôn ngữ, hoặc "Định nghĩa". */
 export const definitionName = (code, index, count) =>
-  languageName(code, count > 1 ? `Định nghĩa ${index + 1}` : "Định nghĩa");
+  languageName(code, count > 1 ? t("Định nghĩa {value}", { value: index + 1 }) : t("Định nghĩa"));
 
 /** Nhãn tiêu đề: "Định nghĩa · Tiếng Hàn". */
 export const definitionLabel = (code, index, count) =>
-  code ? `Định nghĩa · ${languageName(code)}` : definitionName(code, index, count);
+  code ? t("Định nghĩa · {languageName}", { languageName: languageName(code) }) : definitionName(code, index, count);
 
 /** Mã gửi cho bộ đọc; chưa khai báo thì để bộ đọc tự nhận diện. */
 export const speechLang = (code) => code || "auto";

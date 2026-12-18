@@ -1,28 +1,29 @@
 import { useEffect, useState } from "react";
-import { Card, Col, Row, Statistic, Table, Tag, Typography } from "antd";
+import { Card, Col, Row, Spin, Statistic, Tag, Typography } from "antd";
 import {
   BookOutlined,
+  CrownOutlined,
   FileTextOutlined,
-  ThunderboltOutlined,
+  InboxOutlined,
+  ReadOutlined,
   UserOutlined,
 } from "@ant-design/icons";
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-import dayjs from "dayjs";
 import api, { getApiErrorMessage } from "../api/client";
 import UserIdentityBadge from "../components/UserIdentityBadge";
+import AttemptsChart from "../components/dashboard/AttemptsChart";
+import TopTable from "../components/dashboard/TopTable";
+import useAdminTheme from "../theme/useAdminTheme";
+
+const number = (value) => Number(value || 0).toLocaleString("vi-VN");
+const count = (color) => (value) => <Tag color={color}>{number(value)}</Tag>;
+const author = { title: "Tác giả", width: 170, render: (_, row) => <UserIdentityBadge user={row.user} strong={false} /> };
 
 export default function DashboardPage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  // Biểu đồ vẽ SVG bằng màu thật nên lấy thẳng từ bảng màu đang chọn
+  const { palette } = useAdminTheme();
 
   useEffect(() => {
     api
@@ -33,11 +34,14 @@ export default function DashboardPage() {
   }, []);
 
   const cards = [
-    { title: "Tổng số User", value: data?.cards?.users || 0, icon: <UserOutlined />, color: "#8E97FD" },
-    { title: "Tổng số Đề thi", value: data?.cards?.exams || 0, icon: <FileTextOutlined />, color: "#8E97FD" },
-    { title: "Tổng số Flashcard", value: data?.cards?.flashcards || 0, icon: <BookOutlined />, color: "#8E97FD" },
-    { title: "Lượt thi hôm nay", value: data?.cards?.attemptsToday || 0, icon: <ThunderboltOutlined />, color: "#8E97FD" },
+    { title: "Tổng số Người dùng", value: data?.cards?.users, icon: <UserOutlined /> },
+    { title: "Tổng số Bộ thẻ", value: data?.cards?.studySets, icon: <BookOutlined /> },
+    { title: "Tổng số Bí kíp", value: data?.cards?.exams, icon: <FileTextOutlined /> },
+    { title: "Tổng số Hành trang", value: data?.cards?.folders, icon: <InboxOutlined /> },
+    { title: "Tổng số Sách", value: data?.cards?.textbooks, icon: <ReadOutlined /> },
   ];
+  const top = data?.top || {};
+  const today = data?.attempts?.today;
 
   return (
     <div>
@@ -46,86 +50,115 @@ export default function DashboardPage() {
       </Typography.Title>
       {error ? <Typography.Text type="danger">{error}</Typography.Text> : null}
 
-      <div className="stat-grid" style={{ marginBottom: 16 }}>
+      <div className="stat-grid stat-grid--5" style={{ marginBottom: 16 }}>
         {cards.map((item) => (
-          <Card key={item.title} className="stat-card page-card" loading={loading}>
-            <Statistic
-              title={item.title}
-              value={item.value}
-              prefix={<span style={{ color: item.color }}>{item.icon}</span>}
-            />
+          <Card key={item.title} className="stat-card page-card">
+            <Spin spinning={loading}>
+              <Statistic title={item.title} value={loading ? "—" : item.value || 0} prefix={item.icon} />
+            </Spin>
           </Card>
         ))}
       </div>
 
-      <Card className="page-card" title="Lượt thi 7 ngày gần nhất" style={{ marginBottom: 16 }}>
-        <div style={{ height: 280 }}>
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={data?.weeklyAttempts || []}>
-              <defs>
-                <linearGradient id="attempts" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#8E97FD" stopOpacity={0.4} />
-                  <stop offset="95%" stopColor="#8E97FD" stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(142,151,253,0.16)" />
-              <XAxis dataKey="date" tickFormatter={(value) => dayjs(value).format("DD/MM")} stroke="#A1A1AA" />
-              <YAxis allowDecimals={false} stroke="#A1A1AA" />
-              <Tooltip
-                contentStyle={{ background: "#232329", border: "1px solid rgba(142,151,253,0.3)", borderRadius: 2 }}
-                labelFormatter={(value) => dayjs(value).format("DD/MM/YYYY")}
-              />
-              <Area type="monotone" dataKey="count" stroke="#8E97FD" fill="url(#attempts)" />
-            </AreaChart>
-          </ResponsiveContainer>
-        </div>
+      <Card
+        className="page-card"
+        title="Lượt thi thử & thi thật"
+        extra={
+          today ? (
+            <Typography.Text type="secondary">
+              Hôm nay: {number(today.practice)} thi thử · {number(today.real)} thi thật
+            </Typography.Text>
+          ) : null
+        }
+        style={{ marginBottom: 16 }}
+      >
+        <Spin spinning={loading}>
+          {data?.attempts?.daily ? (
+            <AttemptsChart daily={data.attempts.daily} palette={palette} />
+          ) : (
+            <div style={{ height: 260 }} />
+          )}
+        </Spin>
       </Card>
 
-      <Row gutter={16}>
+      <Row gutter={[16, 16]}>
         <Col xs={24} xl={12}>
-          <Card className="page-card" title="Top đề thi được thi nhiều nhất">
-            <Table
-              rowKey="id"
-              loading={loading}
-              pagination={false}
-              dataSource={data?.topExams || []}
-              columns={[
-                { title: "Đề thi", dataIndex: "title" },
-                { title: "Khối", dataIndex: "grade", width: 110 },
-                {
-                  title: "Tác giả",
-                  width: 160,
-                  render: (_, row) => <UserIdentityBadge user={row.user} strong={false} />,
-                },
-                {
-                  title: "Lượt thi",
-                  dataIndex: "attemptCount",
-                  width: 100,
-                  render: (value) => <Tag color="blue">{value}</Tag>,
-                },
-              ]}
-            />
-          </Card>
+          <TopTable
+            title="Top Người dùng tích cực nhất"
+            icon={<CrownOutlined />}
+            loading={loading}
+            rows={top.users}
+            columns={[
+              { title: "Người dùng", render: (_, row) => <UserIdentityBadge user={row} /> },
+              { title: "Buổi học 30 ngày", dataIndex: "activity", width: 130, align: "right", render: count("cyan") },
+              { title: "XP", dataIndex: "xp", width: 100, align: "right", render: (value) => number(value) },
+            ]}
+          />
         </Col>
         <Col xs={24} xl={12}>
-          <Card className="page-card" title="Top người dùng tích cực nhất">
-            <Table
-              rowKey="id"
-              loading={loading}
-              pagination={false}
-              dataSource={data?.topUsers || []}
-              columns={[
-                { title: "Người dùng", render: (_, row) => <UserIdentityBadge user={row} /> },
-                { title: "Email", dataIndex: "email" },
-                {
-                  title: "Điểm hoạt động",
-                  dataIndex: "activity",
-                  width: 140,
-                  render: (value) => <Tag color="geekblue">{value}</Tag>,
-                },
-              ]}
-            />
-          </Card>
+          <TopTable
+            title="Top Bộ thẻ phổ biến nhất"
+            icon={<BookOutlined />}
+            loading={loading}
+            rows={top.studySets}
+            columns={[
+              { title: "Bộ thẻ", dataIndex: "title", ellipsis: true },
+              author,
+              { title: "Học hết", dataIndex: "completions", width: 90, align: "right", render: count("green") },
+              { title: "Lượt xem", dataIndex: "viewCount", width: 100, align: "right", render: (value) => number(value) },
+            ]}
+          />
+        </Col>
+        <Col xs={24} xl={12}>
+          <TopTable
+            title="Top Bí kíp được thi nhiều nhất"
+            icon={<FileTextOutlined />}
+            loading={loading}
+            rows={top.exams}
+            columns={[
+              {
+                title: "Bí kíp",
+                dataIndex: "title",
+                ellipsis: true,
+                render: (value, row) => (
+                  <span>
+                    {value} {row.hidden ? <Tag color="default">Đã ẩn</Tag> : null}
+                  </span>
+                ),
+              },
+              author,
+              { title: "Lượt thi", dataIndex: "attemptCount", width: 100, align: "right", render: count("red") },
+            ]}
+          />
+        </Col>
+        <Col xs={24} xl={12}>
+          <TopTable
+            title="Top Hành trang được chinh phục nhiều nhất"
+            icon={<InboxOutlined />}
+            loading={loading}
+            rows={top.folders}
+            columns={[
+              { title: "Hành trang", dataIndex: "name", ellipsis: true },
+              author,
+              { title: "Chinh phục", dataIndex: "completions", width: 100, align: "right", render: count("gold") },
+              { title: "Lượt lưu", dataIndex: "saves", width: 90, align: "right", render: (value) => number(value) },
+            ]}
+          />
+        </Col>
+        <Col xs={24}>
+          <TopTable
+            title="Top Sách được đọc nhiều nhất"
+            icon={<ReadOutlined />}
+            loading={loading}
+            rows={top.textbooks}
+            columns={[
+              { title: "Sách", dataIndex: "title", ellipsis: true },
+              { title: "Kệ sách", width: 220, ellipsis: true, render: (_, row) => row.bookshelf?.title || "—" },
+              { title: "Khối", dataIndex: "grade", width: 110 },
+              { title: "Người đọc", dataIndex: "readers", width: 110, align: "right", render: count("purple") },
+              { title: "Đọc hết", dataIndex: "finished", width: 90, align: "right", render: (value) => number(value) },
+            ]}
+          />
         </Col>
       </Row>
     </div>

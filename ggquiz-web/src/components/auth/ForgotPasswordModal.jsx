@@ -5,6 +5,8 @@ import api from "../../api/client";
 import { authError, emailError, inputClass, passwordError } from "../../utils/authForm";
 import PasswordInput from "./PasswordInput";
 import useCountdown from "./useCountdown";
+import { t } from "../../i18n";
+import ThematicLoader from "../common/ThematicLoader";
 
 const options = { skipAuthHandler: true };
 const labelClass = "mb-1.5 block text-sm font-medium text-gg-muted";
@@ -45,8 +47,8 @@ function ForgotPasswordModal({ initialEmail = "", onClose, onDone }) {
   };
 
   const reset = async () => {
-    if (!/^\d{6}$/.test(code)) return setError("Vui lòng nhập mã xác nhận gồm 6 chữ số.");
-    const invalid = passwordError(password) || (password !== confirm ? "Mật khẩu nhập lại không khớp." : "");
+    if (!/^\d{6}$/.test(code)) return setError(t("Vui lòng nhập mã xác nhận gồm 6 chữ số."));
+    const invalid = passwordError(password) || (password !== confirm ? t("Mật khẩu nhập lại không khớp.") : "");
     if (invalid) return setError(invalid);
     setBusy(true);
     setError("");
@@ -67,19 +69,19 @@ function ForgotPasswordModal({ initialEmail = "", onClose, onDone }) {
         noValidate
         role="dialog"
         aria-modal="true"
-        aria-label="Quên mật khẩu"
+        aria-label={t("Quên mật khẩu")}
         onSubmit={(event) => {
           event.preventDefault();
           if (!busy) (step === "email" ? requestCode : reset)();
         }}
         className="gg-card relative my-auto w-full max-w-md p-7"
       >
-        <button type="button" onClick={onClose} aria-label="Đóng" className="absolute top-3 right-3 p-2 text-gg-muted hover:text-gg-text">
+        <button type="button" onClick={onClose} aria-label={t("Đóng")} className="absolute top-3 right-3 p-2 text-gg-muted hover:text-gg-text">
           <X className="h-5 w-5" />
         </button>
-        <h2 className="font-display text-xl font-bold tracking-wide text-gg-text uppercase">Quên mật khẩu</h2>
+        <h2 className="font-display text-xl font-bold tracking-wide text-gg-text uppercase">{t("Quên mật khẩu")}</h2>
         <p className="mt-1 text-sm text-gg-muted">
-          {step === "email" ? "Nhập email tài khoản, chúng tôi sẽ gửi mã xác nhận 6 chữ số." : notice}
+          {step === "email" ? t("Nhập email tài khoản, chúng tôi sẽ gửi mã xác nhận 6 chữ số.") : notice}
         </p>
 
         <div className="mt-5 space-y-4">
@@ -103,7 +105,7 @@ function ForgotPasswordModal({ initialEmail = "", onClose, onDone }) {
             <>
               <div>
                 <label htmlFor="forgot-code" className={labelClass}>
-                  Mã xác nhận
+                  {t("Mã xác nhận")}
                 </label>
                 <input
                   id="forgot-code"
@@ -119,26 +121,26 @@ function ForgotPasswordModal({ initialEmail = "", onClose, onDone }) {
               </div>
               <div>
                 <label htmlFor="forgot-password" className={labelClass}>
-                  Mật khẩu mới
+                  {t("Mật khẩu mới")}
                 </label>
                 <PasswordInput
                   id="forgot-password"
                   autoComplete="new-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Tối thiểu 6 ký tự"
+                  placeholder={t("Tối thiểu 6 ký tự")}
                 />
               </div>
               <div>
                 <label htmlFor="forgot-confirm" className={labelClass}>
-                  Nhập lại mật khẩu mới
+                  {t("Nhập lại mật khẩu mới")}
                 </label>
                 <PasswordInput
                   id="forgot-confirm"
                   autoComplete="new-password"
                   value={confirm}
                   onChange={(e) => setConfirm(e.target.value)}
-                  placeholder="Nhập lại mật khẩu"
+                  placeholder={t("Nhập lại mật khẩu")}
                 />
               </div>
             </>
@@ -152,7 +154,8 @@ function ForgotPasswordModal({ initialEmail = "", onClose, onDone }) {
         ) : null}
 
         <button type="submit" disabled={busy} className="gg-btn-primary mt-5 w-full px-4 py-3 disabled:cursor-not-allowed disabled:opacity-70">
-          {busy ? "Đang xử lý..." : step === "email" ? "Gửi mã xác nhận" : "Đổi mật khẩu"}
+          {busy ? <ThematicLoader size="inline" /> : null}
+          {busy ? t("Đang xử lý...") : step === "email" ? t("Gửi mã xác nhận") : t("Đổi mật khẩu")}
         </button>
 
         {step === "reset" ? (
@@ -166,10 +169,10 @@ function ForgotPasswordModal({ initialEmail = "", onClose, onDone }) {
               }}
               className="text-gg-muted hover:text-gg-text"
             >
-              Đổi email
+              {t("Đổi email")}
             </button>
             <button type="button" disabled={busy || wait > 0} onClick={requestCode} className="font-semibold text-gg-accent disabled:opacity-60">
-              {wait > 0 ? `Gửi lại mã sau ${wait}s` : "Gửi lại mã"}
+              {wait > 0 ? t("Gửi lại mã sau {wait}s", { wait }) : t("Gửi lại mã")}
             </button>
           </div>
         ) : null}

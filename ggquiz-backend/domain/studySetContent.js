@@ -34,11 +34,27 @@ const languagesOf = (set) => ({
   targetLanguages: targetLanguagesOf(set),
 });
 
-/** definitions dài đúng bằng số ngôn ngữ đích, phần tử đầu luôn là trường definition. */
+/**
+ * definitions và definitionImages dài đúng bằng số ngôn ngữ đích. Phần tử đầu luôn là trường definition / image,
+ * nên thẻ cũ (chỉ có một ảnh ở định nghĩa 1) đọc ra y như trước.
+ */
 function presentCard(card, count) {
   const stored = card.definitions || [];
+  const images = card.definitionImages || [];
   const definitions = Array.from({ length: count }, (_, i) => (i === 0 ? card.definition : stored[i] || ""));
-  return { ...card, definitions };
+  const definitionImages = Array.from({ length: count }, (_, i) => (i === 0 ? card.image : images[i]) || "");
+  return { ...card, definitions, definitionImages };
+}
+
+/**
+ * Ảnh của các định nghĩa trong yêu cầu lưu. Trình duyệt còn mở bản cũ chỉ gửi `image` (định nghĩa 1)
+ * thì giữ nguyên ảnh của các định nghĩa còn lại đang lưu.
+ */
+function readDefinitionImages(card, saved, count) {
+  const sent = Array.isArray(card.definitionImages)
+    ? card.definitionImages
+    : [card.image, ...(saved?.definitionImages || []).slice(1)];
+  return Array.from({ length: count }, (_, i) => String(sent[i] || ""));
 }
 
 function presentStudySet(set) {
@@ -78,7 +94,7 @@ function readLanguages(body = {}, current = {}) {
 /**
  * Làm sạch danh sách thẻ. Dòng không có thuật ngữ hoặc không có định nghĩa nào thì bỏ qua;
  * thẻ điền dở thì báo lỗi để không âm thầm mất dữ liệu.
- * `existing` (Map id -> thẻ đang lưu) giữ lại các định nghĩa phụ khi chỉ gửi `definition`.
+ * `existing` (Map id -> thẻ đang lưu) giữ lại các định nghĩa phụ (và ảnh của chúng) khi chỉ gửi bản cũ.
  * Trả về { cards } hoặc { error }.
  */
 function readCards(cards, targetLanguages, existing = new Map()) {
@@ -98,22 +114,24 @@ function readCards(cards, targetLanguages, existing = new Map()) {
       const name = targetLanguages[missing] ? languageName(targetLanguages[missing]) : `số ${missing + 1}`;
       return { error: `Thẻ “${term}” còn thiếu định nghĩa ${name}` };
     }
+    const definitionImages = readDefinitionImages(card, existing.get(id), count);
     result.push({
       id,
       term,
       definition: definitions[0],
       definitions,
       position: result.length,
-      image: card.image ? String(card.image) : null,
+      image: definitionImages[0] || null,
+      definitionImages,
       termImage: card.termImage ? String(card.termImage) : null,
     });
   }
   return result.length ? { cards: result } : { error: "Mỗi thẻ cần có thuật ngữ và định nghĩa" };
 }
 
-/* ---------- Bản nháp của Trợ thủ ---------- */
+/* ---------- Bản nháp do AI soạn ---------- */
 
-/** Tùy chọn ngôn ngữ ở khung nhanh; phần bỏ trống để Trợ thủ tự quyết. */
+/** Tùy chọn ngôn ngữ ở khung nhanh; phần bỏ trống để Siêu thú tự quyết. */
 function readDraftLanguages(raw) {
   const count = Math.min(MAX_TARGET_LANGUAGES, Math.max(0, Math.trunc(Number(raw?.count)) || 0));
   const targets = (Array.isArray(raw?.targets) ? raw.targets : []).slice(0, count || 1).map(languageCode);
@@ -131,6 +149,9 @@ function draftLanguageRule({ source, count, targets }) {
   return lines.length ? `Ngôn ngữ người dùng đã chọn (bắt buộc):\n- ${lines.join("\n- ")}` : "";
 }
 
+// Khớp ggquiz-web/src/domain/imageSearch.js (IMAGE_STYLES)
+const IMAGE_STYLES = new Set(["photo", "illustration", "icon"]);
+
 /** Bản nháp học phần từ JSON của model, hoặc null nếu không dùng được. */
 function buildStudySetDraft(data, requested = readDraftLanguages()) {
   const raw = Array.isArray(data.cards) ? data.cards : [];
@@ -139,7 +160,7 @@ function buildStudySetDraft(data, requested = readDraftLanguages()) {
   const count = Math.min(MAX_TARGET_LANGUAGES, requested.count || stated.length || longest || 1);
 
   const targetLanguages = Array.from({ length: count }, (_, i) => requested.targets[i] || stated[i] || "");
-  // Một cột mà không rõ ngôn ngữ: mặc định của Trợ thủ là nghĩa tiếng Việt
+  // Một cột mà không rõ ngôn ngữ: mặc định của Siêu thú là nghĩa tiếng Việt
   if (count === 1) targetLanguages[0] ||= "vi";
   if (count > 1 && (targetLanguages.includes("") || new Set(targetLanguages).size !== count)) return null;
 
@@ -152,12 +173,15 @@ function buildStudySetDraft(data, requested = readDraftLanguages()) {
     const key = term.toLowerCase();
     if (!term || definitions.includes("") || seen.has(key)) continue;
     seen.add(key);
-    cards.push({ term, definition: definitions[0], definitions });
+    // Từ khóa và phong cách ảnh minh họa AI gợi ý; web tự tìm ảnh qua bộ tìm ảnh đa nguồn rồi bỏ hai trường này
+    const imageQuery = plainText(card?.imageQuery, 80);
+    const imageStyle = IMAGE_STYLES.has(card?.imageStyle) ? card.imageStyle : "";
+    cards.push({ term, definition: definitions[0], definitions, ...(imageQuery ? { imageQuery, imageStyle } : {}) });
     if (cards.length >= MAX_DRAFT_CARDS) break;
   }
   if (!cards.length) return null;
   return {
-    title: plainText(data.title, 200) || "Học phần mới",
+    title: plainText(data.title, 200) || "Bộ thẻ mới",
     description: plainText(data.description, 500),
     sourceLanguage: requested.source || languageCode(data.sourceLanguage) || null,
     targetLanguages,
@@ -165,7 +189,28 @@ function buildStudySetDraft(data, requested = readDraftLanguages()) {
   };
 }
 
+/** Bộ thẻ ở dạng thẻ ngoài danh sách (`set.cards` chỉ cần để đếm). */
+function formatStudySet(set, { isSaved = false, viewedAt = null } = {}) {
+  return {
+    id: set.id,
+    title: set.title,
+    description: set.description,
+    createdAt: set.createdAt,
+    lastAccessedAt: set.lastAccessedAt,
+    viewCount: set.viewCount ?? 0,
+    saveCount: set.saveCount ?? 0,
+    userId: set.userId,
+    user: set.user,
+    cardCount: set.cards.length,
+    ...languagesOf(set),
+    visibility: set.visibility,
+    isSaved: Boolean(isSaved),
+    viewedAt: viewedAt || null,
+  };
+}
+
 module.exports = {
+  formatStudySet,
   MAX_TARGET_LANGUAGES,
   plainText,
   languageCode,

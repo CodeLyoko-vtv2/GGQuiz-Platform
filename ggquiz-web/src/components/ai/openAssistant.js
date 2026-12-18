@@ -1,5 +1,5 @@
 /**
- * Mở khung Trợ thủ từ một trang bất kỳ nằm trong MainLayout.
+ * Mở khung Siêu thú hộ mệnh từ một trang bất kỳ nằm trong MainLayout.
  * tool: "studyset" | "exam" để bật sẵn chế độ tạo học phần / đề thi.
  */
 export function openAssistant(tool) {

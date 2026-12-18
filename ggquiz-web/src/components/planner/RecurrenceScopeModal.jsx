@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { SCOPE_ALL, SCOPE_FOLLOWING, SCOPE_THIS } from "../../utils/plannerSeries";
+import { t } from "../../i18n";
 
 const LABELS = {
-  [SCOPE_THIS]: "Sự kiện này",
-  [SCOPE_FOLLOWING]: "Sự kiện này và các sự kiện tiếp theo",
-  [SCOPE_ALL]: "Tất cả sự kiện",
+  get [SCOPE_THIS]() { return t("Sự kiện này"); },
+  get [SCOPE_FOLLOWING]() { return t("Sự kiện này và các sự kiện tiếp theo"); },
+  get [SCOPE_ALL]() { return t("Tất cả sự kiện"); },
 };
 
 /** Hỏi phạm vi áp dụng khi sửa / xóa một buổi của sự kiện lặp lại. */
@@ -25,7 +26,7 @@ function RecurrenceScopeModal({ title, scopes, onCancel, onConfirm }) {
         type="button"
         tabIndex={-1}
         className="absolute inset-0 bg-slate-900/45"
-        aria-label="Đóng"
+        aria-label={t("Đóng")}
         onClick={onCancel}
       />
       <form
@@ -36,7 +37,7 @@ function RecurrenceScopeModal({ title, scopes, onCancel, onConfirm }) {
           event.preventDefault();
           onConfirm(scope);
         }}
-        className="relative w-full max-w-sm rounded-2xl border border-gray-200 bg-white p-5 text-gg-text shadow-[0_16px_40px_rgba(15,23,42,0.22)]"
+        className="gg-dialog relative w-full max-w-sm p-5 shadow-2xl"
       >
         <h2 className="text-lg font-extrabold text-gray-900">{title}</h2>
 
@@ -66,7 +67,7 @@ function RecurrenceScopeModal({ title, scopes, onCancel, onConfirm }) {
             onClick={onCancel}
             className="rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-bold text-gg-muted hover:bg-gray-50 dark:hover:bg-white/10"
           >
-            Hủy
+            {t("Hủy")}
           </button>
           <button
             type="submit"

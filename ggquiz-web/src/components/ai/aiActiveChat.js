@@ -1,4 +1,4 @@
-// Ghi nhớ cuộc trò chuyện đang mở của Trợ thủ, riêng cho từng tài khoản đăng nhập.
+// Ghi nhớ cuộc trò chuyện đang mở của Siêu thú hộ mệnh, riêng cho từng tài khoản đăng nhập.
 // Giá trị lưu: id của cuộc trò chuyện, hoặc chuỗi rỗng khi đang ở màn hình "Cuộc trò chuyện mới".
 
 import { decodeJwtPayload, getStoredUser } from "../../api/client";

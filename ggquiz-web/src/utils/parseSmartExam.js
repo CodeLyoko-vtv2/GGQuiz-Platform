@@ -1,7 +1,9 @@
 const QUESTION_SPLIT = /(?=^(?:Câu|Question|Q)\s*\d+\s*[:.]\s*)/im;
 const QUESTION_HEAD = /^(?:Câu|Question|Q)\s*\d+\s*[:.]\s*/i;
 const EXPLAIN_HEAD = /^(?:\*{2}\s*|Lời giải\s*:\s*|Giải thích\s*:\s*|Explanation\s*:\s*)/i;
-const ANSWER_HEAD = /^(?:Đáp án|Answer|Gợi ý)\s*:\s*/i;
+const ANSWER_HEAD = /^(?:Đáp án|Answer|Gợi ý|Hint)\s*:\s*/i;
+const STARTER_HEAD = /^(?:Gợi ý|Hint)\s*:\s*/i;
+const ANSWER_FROM_EXPLAIN = new Set(["word_form", "sentence_rewrite"]);
 
 function cleanLine(line) {
   return String(line || "").replace(/\u00a0/g, " ").replace(/[ \t]+$/g, "").trim();
@@ -165,8 +167,8 @@ function parseOpenBlock(lines, formatType) {
   let answer = "";
 
   for (const line of bodyLines) {
-    if (/^Gợi ý\s*:/i.test(line)) {
-      starter = line.replace(/^Gợi ý\s*:\s*/i, "").trim();
+    if (STARTER_HEAD.test(line)) {
+      starter = line.replace(STARTER_HEAD, "").trim();
       continue;
     }
     if (ANSWER_HEAD.test(line)) {
@@ -180,11 +182,19 @@ function parseOpenBlock(lines, formatType) {
   const prompt = labeled.replace(QUESTION_HEAD, "").trim() || labeled;
   if (!prompt) return null;
 
+  // Điền từ / Viết câu theo mẫu hướng dẫn: dòng "** ..." là đáp án; dòng sau nữa (nếu có) mới là lời giải
+  let rest = explanation;
+  if (!answer && ANSWER_FROM_EXPLAIN.has(formatType) && explanation) {
+    const [first, ...others] = explanation.split("\n");
+    answer = first.trim();
+    rest = others.join("\n").trim();
+  }
+
   return {
     prompt,
     options: [],
     correctKey: answer,
-    explanation,
+    explanation: rest,
     starter,
     typeHint: formatType,
   };

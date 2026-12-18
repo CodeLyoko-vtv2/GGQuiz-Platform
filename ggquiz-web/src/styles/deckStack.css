@@ -1,0 +1,167 @@
+/*
+ * "Thẻ bài ma thuật": mỗi bộ thẻ là một xấp bài dày. Lá trên cùng mang thông tin, bốn lá lưng nằm dưới
+ * lộ mép; rê chuột thì xòe quạt, bấm thì xòe rộng khi cả xấp lao tới (components/flashcards/DeckStack).
+ * Chỉ đổi transform nên nhiều xấp vẫn mượt.
+ */
+.gg-deck {
+  --spring: 0.3s cubic-bezier(0.34, 1.45, 0.5, 1);
+  position: relative;
+  display: flex;
+  min-height: 20.5rem;
+  /* Chừa chỗ cho mép bài lộ ra phía dưới và bên phải */
+  padding: 0 12px 16px 0;
+}
+
+.gg-deck__back,
+.gg-deck__top {
+  transform-origin: 50% 115%;
+  transition: transform var(--spring), box-shadow 0.3s ease, border-color 0.3s ease;
+}
+
+.gg-deck__back {
+  position: absolute;
+  inset: 0 12px 16px 0;
+  transform: translate(calc(var(--n) * 3px), calc(var(--n) * 4px));
+  box-shadow: 0 2px 5px rgb(0 0 0 / 0.22);
+}
+
+.gg-deck__back[data-layer="1"] { --n: 1; }
+.gg-deck__back[data-layer="2"] { --n: 2; }
+.gg-deck__back[data-layer="3"] { --n: 3; }
+.gg-deck__back[data-layer="4"] { --n: 4; }
+
+.gg-deck__top {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  padding: 1.25rem;
+  background: var(--gg-panel);
+}
+
+.gg-deck__hit {
+  position: absolute;
+  inset: 0;
+}
+
+.gg-deck__hit:focus-visible {
+  outline: 2px solid var(--gg-accent-2);
+  outline-offset: -4px;
+}
+
+.gg-deck__menu {
+  position: absolute;
+  top: 0.75rem;
+  right: calc(0.75rem + 12px);
+  z-index: 3;
+  transition: transform var(--spring);
+}
+
+/* —— Xòe quạt —— */
+.gg-deck:is([data-pinned], [data-tour-active], :has(.gg-deck__hit:focus-visible)) .gg-deck__back,
+.gg-deck[data-zoom="in"] .gg-deck__back {
+  transform: translate(calc(var(--dx) * 1px), calc(var(--dy) * 1px)) rotate(calc(var(--turn) * 1deg));
+}
+
+.gg-deck:is([data-pinned], [data-tour-active], :has(.gg-deck__hit:focus-visible)) :is(.gg-deck__top, .gg-deck__menu) {
+  transform: translateY(-10px);
+}
+
+@media (hover: hover) {
+  .gg-deck:hover {
+    z-index: 5;
+  }
+
+  .gg-deck:hover .gg-deck__back {
+    transform: translate(calc(var(--dx) * 1px), calc(var(--dy) * 1px)) rotate(calc(var(--turn) * 1deg));
+  }
+
+  .gg-deck:hover :is(.gg-deck__top, .gg-deck__menu) {
+    transform: translateY(-10px);
+  }
+}
+
+.gg-deck__back[data-layer="1"] { --dx: -7; --dy: -2; --turn: -2.5; }
+.gg-deck__back[data-layer="2"] { --dx: 8; --dy: -2; --turn: 3; }
+.gg-deck__back[data-layer="3"] { --dx: -13; --dy: 3; --turn: -5; }
+.gg-deck__back[data-layer="4"] { --dx: 15; --dy: 3; --turn: 5.5; }
+
+/* Bấm: xòe rộng gấp đôi */
+.gg-deck[data-zoom="in"] .gg-deck__back[data-layer="1"] { --dx: -24; --turn: -10; }
+.gg-deck[data-zoom="in"] .gg-deck__back[data-layer="2"] { --dx: 26; --turn: 11; }
+.gg-deck[data-zoom="in"] .gg-deck__back[data-layer="3"] { --dx: -46; --turn: -19; }
+.gg-deck[data-zoom="in"] .gg-deck__back[data-layer="4"] { --dx: 50; --turn: 20; }
+
+/*
+ * Hoa văn lưng chỉ vẽ khi xấp bài xòe ra: lúc nghỉ chỉ lộ vài pixel mép, mà hàng trăm lớp gradient
+ * làm cuộn trang giật.
+ */
+/* —— Valorant: lá chiến thuật vuông cạnh, lưng tối sọc chéo —— */
+[data-style="valorant"] .gg-deck__back {
+  border: 1px solid color-mix(in srgb, var(--gg-accent) 70%, transparent);
+  background: #16232f;
+}
+
+[data-style="valorant"] .gg-deck:is(:hover, [data-pinned], [data-tour-active], [data-zoom="in"], :has(.gg-deck__hit:focus-visible)) .gg-deck__back {
+  background:
+    linear-gradient(#ece8e1, #ece8e1) 50% 50% / 14px 14px no-repeat,
+    linear-gradient(135deg, transparent 46%, var(--gg-accent) 46% 54%, transparent 54%),
+    repeating-linear-gradient(45deg, #16232f 0 8px, #0f1923 8px 16px);
+}
+
+[data-style="valorant"] .gg-deck__back:nth-child(even) {
+  border-color: color-mix(in srgb, var(--gg-accent-2) 75%, transparent);
+}
+
+[data-style="valorant"] .gg-deck__top {
+  border: 1px solid var(--gg-border);
+  box-shadow: 0 3px 10px rgb(0 0 0 / 0.18);
+}
+
+[data-style="valorant"] .gg-deck:is(:hover, [data-pinned], [data-tour-active]) .gg-deck__top {
+  border-color: var(--gg-accent);
+  box-shadow: inset 3px 0 0 var(--gg-accent), 0 14px 28px rgb(0 0 0 / 0.28);
+}
+
+/* —— Fantasy: lá phép bo góc, lưng tím viền vàng kim —— */
+[data-style="fantasy"] .gg-deck__back,
+[data-style="fantasy"] .gg-deck__top {
+  border-radius: 12px;
+}
+
+[data-style="fantasy"] .gg-deck__back {
+  border: 2px solid #c89b3c;
+  background: #2b2152;
+}
+
+[data-style="fantasy"] .gg-deck:is(:hover, [data-pinned], [data-tour-active], [data-zoom="in"], :has(.gg-deck__hit:focus-visible)) .gg-deck__back {
+  background:
+    radial-gradient(circle at 50% 50%, #e8c56a 0 9px, #2b2152 10px 15px, #c89b3c 16px 17px, transparent 18px),
+    repeating-linear-gradient(45deg, transparent 0 11px, rgb(200 155 60 / 0.22) 11px 12px),
+    repeating-linear-gradient(-45deg, transparent 0 11px, rgb(200 155 60 / 0.22) 11px 12px),
+    linear-gradient(160deg, #3a2b70, #1d1640);
+  box-shadow: inset 0 0 0 4px #2b2152, inset 0 0 0 5px rgb(200 155 60 / 0.75), 0 2px 5px rgb(0 0 0 / 0.25);
+}
+
+[data-style="fantasy"] .gg-deck__top {
+  border: 2px solid color-mix(in srgb, var(--gg-accent-2) 80%, var(--gg-border));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gg-accent-2) 12%, var(--gg-panel)), var(--gg-panel) 38%);
+  box-shadow: 0 3px 10px rgb(0 0 0 / 0.16);
+}
+
+[data-style="fantasy"] .gg-deck:is(:hover, [data-pinned], [data-tour-active]) .gg-deck__top {
+  box-shadow: 0 0 20px color-mix(in srgb, var(--gg-accent-2) 45%, transparent), 0 14px 28px rgb(0 0 0 / 0.24);
+}
+
+[data-style="fantasy"] .gg-deck__title {
+  padding-top: 0.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gg-deck__back,
+  .gg-deck__top,
+  .gg-deck__menu {
+    transition: none;
+  }
+}

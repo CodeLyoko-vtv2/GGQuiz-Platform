@@ -1,0 +1,482 @@
+/* Siêu thú trò chuyện tại chỗ: bong bóng Manga (9 sắc thái như bảng mẫu CƠ BẢN, SUY NGẪM, THÌ THẦM, LA HÉT,
+   GÀO THÉT, TO NỮA!, MA QUÁI, CÔNG NGHỆ, MƠ MÀNG), ô nhập nhanh và bộ khung góc dưới bên phải.
+   Hình viền tính ở domain/bubbleShapes.js theo kích thước thật của chữ; ở đây chỉ màu, nét và chuyển động. */
+
+/* ---------- Bong bóng ---------- */
+.gg-manga {
+  --bubble-ink: var(--gg-text);
+  --bubble-paper: var(--gg-surface);
+  --bubble-line: 2.6px;
+  --bubble-text: var(--gg-text);
+  /* Bề rộng tối đa của khối chữ; khung elip bao ngoài rộng hơn (bubbleFrame), nên vừa khung Siêu thú 22rem */
+  --bubble-text-max: 15rem;
+  position: relative;
+  display: inline-block;
+  color: var(--bubble-text);
+  filter: drop-shadow(0 4px 6px rgb(0 0 0 / 0.22));
+  animation: gg-manga-pop 0.32s cubic-bezier(0.2, 1.5, 0.4, 1);
+  transform-origin: 86% 100%;
+}
+.gg-manga__shape {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.gg-manga__outline path {
+  fill: none;
+  stroke: var(--bubble-ink);
+  stroke-width: calc(var(--bubble-line) * 2);
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.gg-manga__fill path {
+  fill: var(--bubble-paper);
+}
+.gg-manga__dot {
+  fill: var(--bubble-paper);
+  stroke: var(--bubble-ink);
+  stroke-width: var(--bubble-line);
+}
+.gg-manga__box {
+  position: relative;
+  box-sizing: border-box;
+}
+.gg-manga__content {
+  width: max-content;
+  max-width: min(var(--bubble-text-max), calc(100vw - 8.5rem));
+}
+.gg-manga__text {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.gg-manga__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem;
+  margin-top: 0.4rem;
+}
+.gg-manga__action {
+  border: 1.5px solid var(--bubble-ink);
+  border-radius: 999px;
+  padding: 0.1rem 0.6rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--bubble-ink);
+  background: transparent;
+  cursor: pointer;
+}
+.gg-manga__action:hover,
+.gg-manga__action:focus-visible {
+  color: var(--gg-on-accent);
+  background: var(--gg-accent);
+  border-color: var(--gg-accent);
+}
+
+/* THÌ THẦM: nét đứt, chữ nghiêng nhỏ */
+.gg-manga[data-kind="whisper"] {
+  --bubble-line: 1.8px;
+}
+.gg-manga[data-kind="whisper"] .gg-manga__outline path {
+  stroke-dasharray: 9 7;
+}
+.gg-manga[data-kind="whisper"] .gg-manga__text {
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-style: italic;
+}
+
+/* LA HÉT / GÀO THÉT / TO NỮA!: nét đậm dần, chữ in hoa kiểu Manga */
+.gg-manga[data-kind="shout"] {
+  --bubble-line: 3px;
+}
+.gg-manga[data-kind="roar"] {
+  --bubble-line: 3.2px;
+  --bubble-text-max: 13.5rem;
+  animation: gg-manga-pop 0.32s cubic-bezier(0.2, 1.5, 0.4, 1), gg-manga-shake 0.4s 0.3s steps(4) 2;
+}
+.gg-manga[data-kind="blast"] {
+  --bubble-line: 3.6px;
+  --bubble-text-max: 11.5rem;
+  --bubble-paper: color-mix(in srgb, var(--gg-accent) 16%, var(--gg-surface));
+  animation: gg-manga-blast 0.42s cubic-bezier(0.2, 1.8, 0.4, 1), gg-manga-shake 0.36s 0.4s steps(4) 3;
+}
+.gg-manga[data-kind="roar"] .gg-manga__text,
+.gg-manga[data-kind="blast"] .gg-manga__text {
+  font-family: var(--gg-font-display, inherit);
+  font-size: 1rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.gg-manga[data-kind="blast"] .gg-manga__text {
+  font-size: 1.05rem;
+}
+.gg-manga__burst {
+  fill: var(--bubble-paper);
+}
+
+/* MA QUÁI: viền lượn, nền hơi xanh tái, bóng ma nhỏ ở hai góc, trôi bồng bềnh */
+.gg-manga[data-kind="spooky"] {
+  --bubble-text-max: 14rem;
+  --bubble-paper: color-mix(in srgb, #7c6cff 12%, var(--gg-surface));
+  filter: drop-shadow(0 0 10px rgb(124 108 255 / 0.45));
+  animation: gg-manga-pop 0.32s ease-out, gg-manga-float 3.2s ease-in-out 0.4s infinite;
+}
+.gg-manga__ghost {
+  fill: var(--bubble-paper);
+}
+.gg-manga__ghost-eye {
+  fill: var(--bubble-ink);
+}
+
+/* CÔNG NGHỆ: khung kỹ thuật số góc cạnh, nét màu phụ, chữ mono, vạch quét */
+.gg-manga[data-kind="tech"] {
+  --bubble-text-max: 16.5rem;
+  --bubble-ink: var(--gg-accent-2);
+  --bubble-line: 2.2px;
+  --bubble-paper: color-mix(in srgb, var(--gg-accent-2) 10%, var(--gg-surface));
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--gg-accent-2) 45%, transparent));
+}
+.gg-manga[data-kind="tech"] .gg-manga__outline path {
+  stroke-linejoin: miter;
+}
+.gg-manga[data-kind="tech"] .gg-manga__text {
+  font-family: var(--gg-font-mono, ui-monospace, monospace);
+  font-size: 0.8rem;
+  text-align: left;
+}
+.gg-manga__scan {
+  fill: none;
+  stroke: var(--bubble-ink);
+  stroke-width: 1.4;
+  stroke-dasharray: 3 4;
+  animation: gg-manga-scan 1.4s linear infinite;
+}
+
+/* SUY NGẪM và MƠ MÀNG: mây mềm; mơ màng mờ hơn, trôi chậm, có Zzz */
+.gg-manga[data-kind="think"] {
+  --bubble-text-max: 14rem;
+  --bubble-line: 2.2px;
+}
+.gg-manga[data-kind="dream"] {
+  --bubble-line: 1.8px;
+  --bubble-text-max: 14rem;
+  --bubble-ink: color-mix(in srgb, var(--gg-text) 70%, transparent);
+  --bubble-paper: color-mix(in srgb, var(--gg-accent-2) 12%, var(--gg-surface));
+  animation: gg-manga-pop 0.5s ease-out, gg-manga-float 4.5s ease-in-out 0.5s infinite;
+}
+.gg-manga[data-kind="think"] .gg-manga__text,
+.gg-manga[data-kind="dream"] .gg-manga__text {
+  font-weight: 600;
+}
+.gg-manga[data-kind="dream"] .gg-manga__text {
+  font-style: italic;
+}
+
+/* Fantasy: giấy da và mực nâu; Valorant: nét vuông góc hơn */
+[data-style="fantasy"] .gg-manga {
+  --bubble-paper: color-mix(in srgb, var(--gg-surface) 86%, #e9d7a7);
+}
+[data-style="fantasy"][data-theme="dark"] .gg-manga {
+  --bubble-paper: color-mix(in srgb, var(--gg-surface) 90%, #e9d7a7);
+}
+[data-style="fantasy"] .gg-manga[data-kind="tech"],
+[data-style="fantasy"] .gg-manga[data-kind="spooky"] {
+  --bubble-paper: color-mix(in srgb, var(--gg-accent-2) 10%, var(--gg-surface));
+}
+[data-style="valorant"] .gg-manga__action {
+  border-radius: 0;
+}
+
+@keyframes gg-manga-pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.6);
+  }
+}
+@keyframes gg-manga-blast {
+  0% {
+    opacity: 0;
+    transform: scale(0.3) rotate(-6deg);
+  }
+  70% {
+    transform: scale(1.08) rotate(1deg);
+  }
+}
+@keyframes gg-manga-shake {
+  25% {
+    translate: -2px 1px;
+  }
+  50% {
+    translate: 2px -1px;
+  }
+  75% {
+    translate: -1px -1px;
+  }
+}
+@keyframes gg-manga-float {
+  50% {
+    translate: 0 -4px;
+  }
+}
+@keyframes gg-manga-scan {
+  to {
+    stroke-dashoffset: -14;
+  }
+}
+
+/* ---------- Bộ khung góc dưới bên phải ---------- */
+.gg-dock {
+  position: fixed;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+  max-width: min(22rem, calc(100vw - 2rem));
+  pointer-events: none;
+  /* Hiện lại sau khi khung trò chuyện đầy đủ đã đóng hẳn */
+  transition: opacity 0.25s ease 0.75s, transform 0.25s ease 0.75s, visibility 0s linear 0.75s;
+}
+.gg-dock > * {
+  pointer-events: auto;
+}
+.gg-dock[data-hidden] {
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(10px) scale(0.9);
+  transition: none;
+}
+
+.gg-dock__bubble {
+  position: relative;
+  max-width: 100%;
+  margin-right: 1.2rem;
+  margin-bottom: -0.4rem;
+}
+.gg-dock__dismiss {
+  position: absolute;
+  top: -0.35rem;
+  right: -0.35rem;
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 1px solid var(--gg-border);
+  border-radius: 999px;
+  color: var(--gg-muted);
+  background: var(--gg-surface);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+.gg-dock__bubble:hover .gg-dock__dismiss,
+.gg-dock__dismiss:focus-visible {
+  opacity: 1;
+}
+
+.gg-dock__talk {
+  width: min(20rem, calc(100vw - 2rem));
+  padding: 0.55rem;
+  animation: gg-manga-pop 0.24s ease-out;
+}
+.gg-dock__talk-row {
+  display: flex;
+  gap: 0.35rem;
+}
+.gg-dock__talk-row input {
+  min-width: 0;
+  flex: 1;
+  height: 2.25rem;
+  border: 1px solid var(--gg-border);
+  border-radius: var(--gg-radius);
+  padding: 0 0.6rem;
+  font-size: 0.875rem;
+  color: var(--gg-text);
+  background: var(--gg-bg);
+}
+.gg-dock__talk-row input:focus {
+  outline: 2px solid var(--gg-accent);
+  outline-offset: -1px;
+}
+.gg-dock__error {
+  margin-top: 0.35rem;
+  font-size: 0.75rem;
+  color: var(--gg-danger-text);
+}
+.gg-dock__talk-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+}
+.gg-dock__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border: 0;
+  padding: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--gg-muted);
+  background: none;
+  cursor: pointer;
+}
+.gg-dock__link:hover,
+.gg-dock__link:focus-visible {
+  color: var(--gg-accent-text);
+}
+
+.gg-dock__stand {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.35rem;
+}
+.gg-dock__tools {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.3rem;
+  margin-bottom: 0.4rem;
+}
+.gg-dock__chip {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid var(--gg-border);
+  border-radius: 999px;
+  color: var(--gg-muted);
+  background: var(--gg-surface);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.2);
+  cursor: pointer;
+}
+.gg-dock__chip[aria-pressed="true"] {
+  color: var(--gg-accent-text);
+  border-color: var(--gg-accent);
+}
+[data-style="valorant"] .gg-dock__chip,
+[data-style="valorant"] .gg-dock__energy {
+  border-radius: 0;
+}
+
+/* Thanh năng lượng nhỏ cạnh Siêu thú */
+.gg-dock__energy {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.9rem;
+  height: 1rem;
+  overflow: hidden;
+  border: 1px solid var(--gg-border);
+  border-radius: 999px;
+  background: var(--gg-surface);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.2);
+}
+.gg-dock__energy-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(90deg, var(--gg-accent-2), var(--gg-accent));
+  opacity: 0.55;
+  transition: width 0.4s ease;
+}
+.gg-dock__energy[data-low] .gg-dock__energy-fill {
+  background: var(--gg-danger-text);
+  animation: gg-core-blink 1.6s ease-in-out infinite;
+}
+.gg-dock__energy b {
+  position: relative;
+  font-size: 0.62rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--gg-text);
+}
+
+/* Ngủ: Siêu thú thở chậm, gục nhẹ, Zzz bay lên */
+.gg-dock[data-sleeping] .gg-launcher__pet {
+  filter: drop-shadow(0 3px 4px rgb(0 0 0 / 0.35)) saturate(0.6) brightness(0.85);
+  animation: gg-dock-doze 3.6s ease-in-out infinite;
+  transform-origin: 50% 100%;
+}
+.gg-dock__zzz {
+  position: absolute;
+  z-index: 3;
+  top: -0.6rem;
+  right: 0.2rem;
+  pointer-events: none;
+}
+.gg-dock__zzz i {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  font-family: var(--gg-font-display, inherit);
+  font-size: 0.85rem;
+  font-style: normal;
+  font-weight: 900;
+  color: var(--gg-accent-2);
+  text-shadow: 0 0 6px color-mix(in srgb, var(--gg-accent-2) 60%, transparent);
+  opacity: 0;
+  animation: gg-dock-zzz 3s ease-out infinite;
+}
+.gg-dock__zzz i:nth-child(2) {
+  font-size: 1rem;
+  animation-delay: 1s;
+}
+.gg-dock__zzz i:nth-child(3) {
+  font-size: 1.2rem;
+  animation-delay: 2s;
+}
+@keyframes gg-dock-doze {
+  50% {
+    transform: rotate(-4deg) translateY(2px) scaleY(0.97);
+  }
+}
+@keyframes gg-dock-zzz {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.6);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(14px, -34px) scale(1.1) rotate(12deg);
+  }
+}
+
+@media (max-width: 639px) {
+  .gg-manga__text {
+    font-size: 0.8rem;
+  }
+  .gg-dock__bubble {
+    margin-right: 0.4rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gg-dock,
+  .gg-manga,
+  .gg-manga__scan,
+  .gg-dock__talk,
+  .gg-dock[data-sleeping] .gg-launcher__pet {
+    animation: none !important;
+    transition: none;
+  }
+  .gg-dock__zzz i {
+    animation: none;
+    opacity: 0.9;
+    position: static;
+  }
+}

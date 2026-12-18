@@ -6,8 +6,7 @@ const notifications = require("./notificationService");
 const { canView } = require("./visibility");
 const { isLegacyResult, resultOf } = require("./gradingService");
 const { normalizeAnswers } = require("../domain/examAnswers");
-
-const REASON_MAX_CHARS = 1000;
+const { ReviewBatchError, readReviewBatch, reviewRows, appealStateOf } = require("../domain/reviewBatch");
 
 /** published: đã công bố điểm; pending: đang chờ chấm; ongoing: đợt thi còn đang diễn ra. */
 function stateOf(participant, sessionStatus) {
@@ -18,7 +17,7 @@ function stateOf(participant, sessionStatus) {
 
 /** Các lượt thi thật của chính người xem trong một đề. */
 async function listMine(examId, userId) {
-  const id = parseId(examId, "Mã đề thi");
+  const id = parseId(examId, "Mã bí kíp");
   const live = await prisma.liveExamParticipant.findMany({
     where: { userId, session: { examId: id, status: "live" } },
     select: { sessionId: true },
@@ -48,7 +47,7 @@ async function listMine(examId, userId) {
   });
   // Đề riêng tư mà chưa từng dự thi thì coi như không tồn tại
   if (!exam || (!rows.length && !canView(exam, userId))) {
-    throw new HttpError(404, "Không tìm thấy đề thi");
+    throw new HttpError(404, "Không tìm thấy bí kíp");
   }
 
   const results = rows.map((row) => {
@@ -126,52 +125,61 @@ async function getMine(target, userId) {
     feedback: grading.items || {},
     overallComment: grading.overallComment || "",
     reviewRequests: requests,
+    // Mỗi lượt thi chỉ gửi phúc khảo một lần: web khóa nút khi đã gửi
+    appeal: appealStateOf(requests),
   };
 }
 
-async function createReviewRequest(params, userId, { questionId = null, reason } = {}) {
+/**
+ * Gửi đơn phúc khảo của một lượt thi: mọi câu đề nghị (kèm lý do) và lý do chung, trong một lần duy nhất.
+ * Dòng của thí sinh được khóa trong giao dịch nên hai lần bấm cùng lúc cũng chỉ một đơn được ghi.
+ */
+async function submitReviewBatch(params, userId, body = {}) {
   const { session, participant } = await loadMine(params, userId);
   if (!sessions.isPublished(participant)) {
     throw new HttpError(400, "Chỉ gửi phúc khảo được sau khi kết quả được công bố.");
   }
-  const text = String(reason || "").trim();
-  if (!text) throw new HttpError(400, "Vui lòng nhập lý do phúc khảo.");
-  if (text.length > REASON_MAX_CHARS) {
-    throw new HttpError(400, `Lý do phúc khảo tối đa ${REASON_MAX_CHARS} ký tự.`);
+  let batch;
+  try {
+    batch = readReviewBatch(body, (session.exam.questions || []).map((item) => item.id));
+  } catch (error) {
+    if (error instanceof ReviewBatchError) throw new HttpError(400, error.message);
+    throw error;
   }
 
-  let target = null;
-  let questionNumber = 0;
-  if (questionId !== null && questionId !== undefined && questionId !== "") {
-    target = Number(questionId);
-    questionNumber = (session.exam.questions || []).findIndex((item) => item.id === target) + 1;
-    if (!questionNumber) throw new HttpError(400, "Câu hỏi không thuộc đề thi này.");
-  }
-
-  const duplicate = await prisma.examReviewRequest.findFirst({
-    where: { participantId: participant.id, questionId: target, status: "pending" },
-  });
-  if (duplicate) {
-    throw new HttpError(409, "Bạn đã gửi yêu cầu phúc khảo này, hãy chờ giáo viên xử lý.");
-  }
-
-  const [request] = await prisma.$transaction([
-    prisma.examReviewRequest.create({
-      data: { participantId: participant.id, questionId: target, reason: text },
-    }),
-    notifications.notifyMany([
-      notifications.reviewRequested({
+  const rows = reviewRows(batch, participant.id);
+  await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "LiveExamParticipant" WHERE id = ${participant.id} FOR UPDATE`;
+    const used = await tx.examReviewRequest.count({ where: { participantId: participant.id } });
+    if (used) {
+      throw new HttpError(409, "Lượt thi này đã gửi phúc khảo. Mỗi lượt thi chỉ được phúc khảo một lần.", {
+        code: "REVIEW_ALREADY_SENT",
+      });
+    }
+    await tx.examReviewRequest.createMany({ data: rows });
+    await tx.appNotification.create({
+      data: notifications.reviewRequested({
         hostId: session.hostId,
         sessionId: session.id,
         participantId: participant.id,
         examId: session.examId,
         examTitle: session.exam.title,
         studentName: sessions.studentLabel(participant),
-        questionNumber,
+        questionNumbers: batch.items.map((item) => item.number),
+        whole: Boolean(batch.overall),
       }),
-    ]),
-  ]);
-  return { message: "Đã gửi yêu cầu phúc khảo tới giáo viên", request };
+    });
+  });
+
+  const requests = await prisma.examReviewRequest.findMany({
+    where: { participantId: participant.id },
+    orderBy: { createdAt: "desc" },
+  });
+  return {
+    message: "Đã gửi đơn phúc khảo tới giáo viên",
+    reviewRequests: requests,
+    appeal: appealStateOf(requests),
+  };
 }
 
-module.exports = { listMine, getMine, createReviewRequest };
+module.exports = { listMine, getMine, submitReviewBatch };

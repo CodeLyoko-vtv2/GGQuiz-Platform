@@ -1,6 +1,8 @@
 import { speechLocale } from "../data/languages";
+import { t } from "../i18n";
+import { duckBgm } from "./bgm";
 
-const API_BASE = "http://localhost:5000/api";
+const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 // Google TTS chỉ nhận đoạn ngắn nên văn bản dài được đọc nối tiếp từng đoạn
 const SPEECH_CHUNK_CHARS = 200;
 
@@ -81,7 +83,7 @@ async function fetchSpeech(text, lang, signal) {
 
   const response = await fetch(`${API_BASE}/tts?${params.toString()}`, { signal });
   if (!response.ok) {
-    let message = "Không tạo được âm thanh";
+    let message = t("Không tạo được âm thanh");
     try {
       const data = await response.json();
       message = data.message || message;
@@ -110,14 +112,17 @@ export function prefetchSpeech(text, code = "auto") {
   }
 }
 
-function playAudio(blob, { rate = 1, onStart } = {}) {
+function playAudio(blob, { rate = 1, onStart, route } = {}) {
   const objectUrl = URL.createObjectURL(blob);
 
   return new Promise((resolve, reject) => {
     const audio = new Audio(objectUrl);
     currentAudio = audio;
+    // Nơi gọi muốn đưa tiếng qua Web Audio (đặt trái/phải) thì nối ở đây
+    const unroute = route?.(audio);
 
     const cleanup = () => {
+      unroute?.();
       URL.revokeObjectURL(objectUrl);
       if (currentAudio === audio) currentAudio = null;
     };
@@ -133,7 +138,7 @@ function playAudio(blob, { rate = 1, onStart } = {}) {
     };
     audio.onerror = () => {
       cleanup();
-      reject(new Error("Không phát được tệp âm thanh"));
+      reject(new Error(t("Không phát được tệp âm thanh")));
     };
 
     audio.playbackRate = rate;
@@ -147,7 +152,8 @@ function playAudio(blob, { rate = 1, onStart } = {}) {
   });
 }
 
-function speakUtterance(text, lang, startedIn, { rate = 1, onStart } = {}) {
+// `pitch` (0..2) và `voiceIndex` (chọn giọng thứ mấy trong các giọng cùng ngôn ngữ) cho giọng riêng của Siêu thú
+function speakUtterance(text, lang, startedIn, { rate = 1, pitch = 1, voiceIndex = 0, onStart } = {}) {
   if (typeof window === "undefined" || !window.speechSynthesis) {
     return Promise.resolve(false);
   }
@@ -168,14 +174,16 @@ function speakUtterance(text, lang, startedIn, { rate = 1, onStart } = {}) {
     const utterance = new SpeechSynthesisUtterance(value);
     utterance.lang = resolvedLang;
     utterance.rate = 0.95 * rate;
+    utterance.pitch = Math.max(0, Math.min(2, pitch));
     utterance.onstart = () => onStart?.();
 
     const voices = loadVoices();
-    const voice =
-      voices.find((item) => item.lang === resolvedLang) ||
-      voices.find((item) =>
-        item.lang.toLowerCase().startsWith(String(resolvedLang).split("-")[0].toLowerCase())
-      );
+    const exact = voices.filter((item) => item.lang === resolvedLang);
+    const family = voices.filter((item) =>
+      item.lang.toLowerCase().startsWith(String(resolvedLang).split("-")[0].toLowerCase())
+    );
+    const pool = exact.length ? exact : family;
+    const voice = pool.length ? pool[Math.abs(voiceIndex) % pool.length] : null;
     if (voice) utterance.voice = voice;
 
     utterance.onend = () => resolve(true);
@@ -209,9 +217,20 @@ export async function speakSequence(items) {
 /**
  * Ưu tiên Google Translate TTS (đa ngôn ngữ), fallback Web Speech API.
  * Promise kết thúc khi đọc xong hoặc khi bị `stopSpeaking()`.
- * options: { lang, rate (tốc độ đọc), onStart (gọi khi tiếng bắt đầu phát) }
+ * options: { lang, rate (tốc độ đọc), onStart (gọi khi tiếng bắt đầu phát),
+ *   route(audio) (nối thẻ audio vào Web Audio, trả về hàm tháo; giọng đọc dự phòng của trình duyệt không nối được) }
  */
 export async function speakText(text, options = {}) {
+  // Nhạc nền hạ nhỏ trong lúc đọc
+  const release = duckBgm();
+  try {
+    return await readAloud(text, options);
+  } finally {
+    release();
+  }
+}
+
+async function readAloud(text, options) {
   const chunks = splitForSpeech(text);
   if (!chunks.length) return false;
 

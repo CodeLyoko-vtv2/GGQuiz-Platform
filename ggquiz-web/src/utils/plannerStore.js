@@ -1,6 +1,9 @@
 import { getStoredUser } from "../api/client";
 import { displayNameOf } from "../domain/username";
 import { PLANNER_CATEGORIES, createDefaultEvents } from "../data/fakePlanner";
+import { deviceTimeZone } from "./timeZonePreference";
+import { msg, t } from "../i18n";
+import { sfxOutput } from "./soundSettings";
 
 const V1_KEY = "ggquiz_planner_events_v1";
 const V2_KEY = "ggquiz_planner_v2";
@@ -21,12 +24,12 @@ export const CALENDAR_COLORS = [
 ];
 
 export const NOTIFY_PRESETS = [
-  { amount: 5, unit: "minutes", label: "5 phút trước" },
-  { amount: 10, unit: "minutes", label: "10 phút trước" },
-  { amount: 15, unit: "minutes", label: "15 phút trước" },
-  { amount: 30, unit: "minutes", label: "30 phút trước" },
-  { amount: 1, unit: "hours", label: "1 giờ trước" },
-  { amount: 1, unit: "days", label: "1 ngày trước" },
+  { amount: 5, unit: "minutes", get label() { return t("5 phút trước"); } },
+  { amount: 10, unit: "minutes", get label() { return t("10 phút trước"); } },
+  { amount: 15, unit: "minutes", get label() { return t("15 phút trước"); } },
+  { amount: 30, unit: "minutes", get label() { return t("30 phút trước"); } },
+  { amount: 1, unit: "hours", get label() { return t("1 giờ trước"); } },
+  { amount: 1, unit: "days", get label() { return t("1 ngày trước"); } },
 ];
 
 const EMPTY_RECURRENCE = {
@@ -55,8 +58,28 @@ export function newEventId() {
   return uid("evt");
 }
 
+/**
+ * Sự kiện lưu trước khi có `timeZone` được nhập theo giờ của thiết bị nên nhận múi giờ đó.
+ */
+function withTimeZones(events) {
+  const zone = deviceTimeZone();
+  return events.map((item) => (item.timeZone ? item : { ...item, timeZone: zone }));
+}
+
 export function defaultCalendarName() {
   return displayNameOf(getStoredUser(), "Lịch của tôi");
+}
+
+/**
+ * Tên lịch để hiển thị. Lịch có sẵn chưa bị đổi tên thì theo ngôn ngữ đang dùng;
+ * giá trị lưu trong trình duyệt vẫn là tiếng Việt.
+ */
+export function calendarName(calendar) {
+  if (!calendar?.name) return calendar?.isDefault ? t(defaultCalendarName()) : "";
+  const untouched =
+    (calendar.isDefault && calendar.name === "Lịch của tôi") ||
+    PLANNER_CATEGORIES.some((cat) => calendar.id === `cal-${cat.id}` && calendar.name === cat.name);
+  return untouched ? t(calendar.name) : calendar.name;
 }
 
 function createDefaultState() {
@@ -83,7 +106,7 @@ function createDefaultState() {
   }));
   return {
     calendars: [defaultCal, ...extras],
-    events,
+    events: withTimeZones(events),
     notifications: [],
     firedKeys: [],
   };
@@ -139,18 +162,34 @@ function normalizeState(raw) {
       description: item.description || "",
       isDefault: Boolean(item.isDefault),
     })),
-    events: Array.isArray(raw.events) ? raw.events : [],
+    events: Array.isArray(raw.events) ? withTimeZones(raw.events) : [],
     notifications: Array.isArray(raw.notifications) ? raw.notifications : [],
     firedKeys: Array.isArray(raw.firedKeys) ? raw.firedKeys.slice(-400) : [],
   };
 }
 
+/**
+ * Ghi ngay múi giờ vừa gán để nó không đổi theo thiết bị về sau. Không phát sự kiện vì hàm đọc
+ * chạy cả trong lúc render; ghi hỏng thì lần đọc sau làm lại.
+ */
+function backfillTimeZones(state) {
+  try {
+    localStorage.setItem(V2_KEY, JSON.stringify(state));
+  } catch (error) {
+    console.error("Không lưu được múi giờ của sự kiện:", error);
+  }
+}
+
 export function loadPlannerState() {
   try {
     const raw = localStorage.getItem(V2_KEY);
-    if (raw) return normalizeState(JSON.parse(raw));
-    const migrated = migrateV1();
-    const state = migrated || createDefaultState();
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      const state = normalizeState(parsed);
+      if (parsed?.events?.some((item) => !item.timeZone)) backfillTimeZones(state);
+      return state;
+    }
+    const state = normalizeState(migrateV1() || createDefaultState());
     savePlannerState(state);
     return state;
   } catch {
@@ -169,15 +208,19 @@ export function updatePlannerState(mutator) {
   return next;
 }
 
+const REMINDER_BEFORE = {
+  days: msg("{amount} ngày trước"),
+  hours: msg("{amount} giờ trước"),
+  minutes: msg("{amount} phút trước"),
+};
+
 export function notifyLabel(notification) {
-  if (!notification) return "Không thông báo";
+  if (!notification) return t("Không thông báo");
   const found = NOTIFY_PRESETS.find(
     (item) => item.amount === notification.amount && item.unit === notification.unit
   );
   if (found) return found.label;
-  const unitLabel =
-    notification.unit === "days" ? "ngày" : notification.unit === "hours" ? "giờ" : "phút";
-  return `${notification.amount} ${unitLabel} trước`;
+  return t(REMINDER_BEFORE[notification.unit] ?? REMINDER_BEFORE.minutes, { amount: notification.amount });
 }
 
 export function reminderOffsetMs(notification) {
@@ -188,9 +231,13 @@ export function reminderOffsetMs(notification) {
   return n * 60 * 1000;
 }
 
+let chimeContext = null;
+
 export function playReminderChime() {
   try {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    chimeContext ||= new (window.AudioContext || window.webkitAudioContext)();
+    const ctx = chimeContext;
+    ctx.resume().catch(() => {});
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = "sine";
@@ -199,7 +246,7 @@ export function playReminderChime() {
     gain.gain.setValueAtTime(0.14, ctx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(sfxOutput(ctx));
     osc.start();
     osc.stop(ctx.currentTime + 0.45);
   } catch {

@@ -7,14 +7,21 @@
  *   (ngày của buổi đó trong chuỗi, cũng nằm trong `exdates` của chuỗi).
  *
  * Mọi hàm ở đây đều thuần: nhận mảng sự kiện, trả về mảng mới.
+ * "Ngày" và "giờ" của chuỗi luôn tính theo múi giờ của chuỗi (`series.timeZone`).
  */
 import {
+  addDays,
   dateKey,
   firstDayOfPattern,
   forEachSlot,
   isRepeating,
+  spanOf,
   startOfDay,
+  timeOfDay,
+  timesAt,
+  wallStartOf,
 } from "./plannerRecurrence";
+import { DAY_MS, toWall } from "./zonedTime";
 
 export const SCOPE_THIS = "this";
 export const SCOPE_FOLLOWING = "following";
@@ -25,26 +32,17 @@ const DETAIL_FIELDS = ["title", "calendarId", "note", "attachment", "notificatio
 const FAR_DAYS = 366 * 100;
 
 function dayFromKey(key) {
-  return new Date(`${key}T00:00:00`);
-}
-
-function addDays(value, n) {
-  const d = new Date(value);
-  d.setDate(d.getDate() + n);
-  return d;
+  return new Date(`${key}T00:00:00Z`);
 }
 
 function shiftKey(key, n) {
   return dateKey(addDays(dayFromKey(key), n));
 }
 
-function minutesOfDay(value) {
-  const d = new Date(value);
-  return d.getHours() * 60 + d.getMinutes();
-}
-
-function minutesBetween(start, end) {
-  return Math.round((new Date(end) - new Date(start)) / 60000);
+/** Độ dài để so sánh: sự kiện cả ngày không đổi độ dài chỉ vì đi qua ngày đổi giờ. */
+function lengthOf(values, timeZone) {
+  const span = spanOf({ ...values, timeZone });
+  return span.days ? span.days * DAY_MS : span.ms;
 }
 
 function omit(source, ...keys) {
@@ -77,7 +75,9 @@ function ruleSignature(recurrence) {
 }
 
 /** Người dùng đã đổi những gì giữa hai bộ giá trị của form sửa sự kiện. */
-export function describeChanges(before, after) {
+export function describeChanges(before, after, timeZone) {
+  const wallBefore = toWall(before.start, timeZone);
+  const wallAfter = toWall(after.start, timeZone);
   const details = {};
   DETAIL_FIELDS.forEach((field) => {
     if (signature(before[field]) !== signature(after[field])) details[field] = after[field];
@@ -86,10 +86,9 @@ export function describeChanges(before, after) {
 
   return {
     details,
-    dayShift: Math.round((startOfDay(after.start) - startOfDay(before.start)) / 86400000),
-    startTimeChanged: minutesOfDay(before.start) !== minutesOfDay(after.start),
-    durationChanged:
-      minutesBetween(before.start, before.end) !== minutesBetween(after.start, after.end),
+    dayShift: Math.round((startOfDay(wallAfter) - startOfDay(wallBefore)) / DAY_MS),
+    startTimeChanged: timeOfDay(wallBefore) !== timeOfDay(wallAfter),
+    durationChanged: lengthOf(before, timeZone) !== lengthOf(after, timeZone),
     allDayChanged: Boolean(before.allDay) !== Boolean(after.allDay),
     ruleChanged: ruleSignature(before.recurrence) !== ruleSignature(after.recurrence),
   };
@@ -127,14 +126,14 @@ export function resolveOccurrence(events, { eventId, slotDate }) {
     return { record, series: series || null, slot: record.originalDate };
   }
   if (isRepeating(record.recurrence)) {
-    return { record, series: record, slot: slotDate || dateKey(record.start) };
+    return { record, series: record, slot: slotDate || dateKey(wallStartOf(record)) };
   }
   return { record, series: null, slot: null };
 }
 
 function firstSlotKey(series) {
   let first = "";
-  forEachSlot(series, addDays(series.start, FAR_DAYS), (day) => {
+  forEachSlot(series, addDays(wallStartOf(series), FAR_DAYS), (day) => {
     first = dateKey(day);
     return false;
   });
@@ -165,7 +164,7 @@ function pruneSeries(events, series) {
 
   const excluded = new Set(series.exdates || []);
   let visible = false;
-  forEachSlot(series, addDays(series.start, FAR_DAYS), (day) => {
+  forEachSlot(series, addDays(wallStartOf(series), FAR_DAYS), (day) => {
     if (!excluded.has(dateKey(day))) visible = true;
     return !visible;
   });
@@ -189,7 +188,7 @@ function withExdate(series, slot) {
 function moveRule(recurrence, slot, dayShift) {
   if (!dayShift) return { recurrence, shiftSlot: (key) => key };
 
-  const from = dayFromKey(slot).getDay();
+  const from = dayFromKey(slot).getUTCDay();
   const to = (((from + dayShift) % 7) + 7) % 7;
   let weekdays = [];
   if (recurrence.preset === "weekdays") weekdays = [1, 2, 3, 4, 5];
@@ -212,7 +211,7 @@ function moveRule(recurrence, slot, dayShift) {
     return {
       recurrence: next,
       shiftSlot: (key) =>
-        dayFromKey(key).getDay() === from ? shiftKey(key, dayShift) : key,
+        dayFromKey(key).getUTCDay() === from ? shiftKey(key, dayShift) : key,
     };
   }
 
@@ -303,7 +302,8 @@ export function editOccurrence(events, target, { before, after }, scope, createI
     return pruneSeries([nextSeries, ...exceptions, ...rest], head);
   };
 
-  const changes = describeChanges(before, after);
+  const zone = series.timeZone;
+  const changes = describeChanges(before, after, zone);
 
   // Bỏ lặp: cả phạm vi gộp lại thành đúng một sự kiện như trong form
   if (changes.ruleChanged && !isRepeating(after.recurrence)) {
@@ -314,32 +314,25 @@ export function editOccurrence(events, target, { before, after }, scope, createI
   const timeMoved =
     changes.dayShift !== 0 || changes.startTimeChanged || changes.allDayChanged;
   const allDay = changes.allDayChanged ? after.allDay : Boolean(series.allDay);
-  const minutes = minutesOfDay(
-    changes.startTimeChanged || changes.allDayChanged ? after.start : series.start
+  const time = timeOfDay(
+    toWall(changes.startTimeChanged || changes.allDayChanged ? after.start : series.start, zone)
   );
-  const duration =
-    changes.durationChanged || changes.allDayChanged
-      ? new Date(after.end) - new Date(after.start)
-      : new Date(series.end) - new Date(series.start);
-  const timesOn = (day) => {
-    const start = startOfDay(day);
-    start.setHours(0, minutes, 0, 0);
-    return {
-      start: start.toISOString(),
-      end: new Date(start.getTime() + duration).toISOString(),
-    };
-  };
+  const span = spanOf(
+    changes.durationChanged || changes.allDayChanged ? { ...after, timeZone: zone } : series
+  );
+  const timesOn = (day) => timesAt(day, time, span, zone);
 
   let recurrence = after.recurrence;
   let shiftSlot = (key) => key;
   let startDay;
   if (changes.ruleChanged) {
+    const wallAfter = toWall(after.start, zone);
     startDay = splitting
-      ? startOfDay(after.start)
-      : firstDayOfPattern(series.start, after.start, recurrence);
+      ? startOfDay(wallAfter)
+      : firstDayOfPattern(wallStartOf(series), wallAfter, recurrence);
   } else {
     ({ recurrence, shiftSlot } = moveRule(series.recurrence, slot, changes.dayShift));
-    startDay = dayFromKey(shiftSlot(splitting ? slot : dateKey(series.start)));
+    startDay = dayFromKey(shiftSlot(splitting ? slot : dateKey(wallStartOf(series))));
     if (splitting && recurrence.endType === "count") {
       const left = Number(recurrence.count) - countSlotsBefore(series, slot);
       recurrence = { ...recurrence, count: Math.max(1, left) };
@@ -376,8 +369,8 @@ export function editOccurrence(events, target, { before, after }, scope, createI
       if (item.id === editedId) return { ...next, ...values };
       if (timeMoved) return { ...next, ...timesOn(dayFromKey(item.originalDate)), allDay };
       if (changes.durationChanged) {
-        const end = new Date(new Date(item.start).getTime() + duration).toISOString();
-        return { ...next, end };
+        const wall = toWall(item.start, zone);
+        return { ...next, end: timesAt(wall, timeOfDay(wall), span, zone).end };
       }
       return next;
     });

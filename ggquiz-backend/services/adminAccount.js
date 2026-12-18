@@ -2,6 +2,7 @@
 const bcrypt = require("bcryptjs");
 const prisma = require("./prisma");
 const { suggestUsername } = require("./userService");
+const { STARTER_SPECIES } = require("../domain/companions");
 
 async function ensureAdminUser() {
   const existing = await prisma.user.findFirst({ where: { role: "ADMIN" } });
@@ -28,6 +29,7 @@ async function ensureAdminUser() {
       role: "ADMIN",
       status: "active",
       isVerified: true,
+      companions: { create: { species: STARTER_SPECIES, isActive: true } },
     },
   });
 }

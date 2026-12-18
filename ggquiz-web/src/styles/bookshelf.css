@@ -1,0 +1,348 @@
+/*
+ * Tủ sách của "Hầm ngục cổ ngữ" (components/library/Bookcase). Tủ là vật trang trí có màu riêng, giống nhau ở
+ * sáng và tối; bảng tên bên dưới theo token. Không đặt filter lên tủ: sẽ làm phẳng sách 3D.
+ */
+.gg-shelf {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+}
+
+.gg-shelf:focus-visible {
+  outline: 2px solid var(--gg-accent-2);
+  outline-offset: 4px;
+}
+
+.gg-case {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  transition: box-shadow 0.3s ease;
+}
+
+.gg-case__crown,
+.gg-case__base {
+  position: relative;
+  display: block;
+  flex-shrink: 0;
+}
+
+.gg-case__body {
+  display: flex;
+  flex-direction: column;
+  /* Tủ ngoài màn hình không phải dựng hàng chục gáy sách */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 228px;
+}
+
+.gg-case__tier {
+  display: flex;
+  flex-direction: column;
+}
+
+.gg-case__row {
+  display: flex;
+  height: 64px;
+  align-items: flex-end;
+  gap: 1.5px;
+  padding: 0 4px;
+}
+
+.gg-case__board {
+  position: relative;
+  display: block;
+  height: 10px;
+}
+
+.gg-book {
+  position: relative;
+  display: block;
+  min-width: 0;
+  flex-basis: 0;
+  height: var(--h);
+  /* Hàng nghìn gáy sách trên một trang: chỉ tô đặc; gradient, viền màu hay bo góc làm cuộn trang giật */
+  background: var(--spine);
+}
+
+.gg-book::before {
+  content: "";
+  position: absolute;
+  inset: 7px 0;
+  border-block: 2px solid var(--band);
+}
+
+.gg-book__title {
+  position: absolute;
+  inset: 9px 0 8px;
+  overflow: hidden;
+  writing-mode: vertical-rl;
+  /* Gáy chỉ rộng cỡ 14px: căn giữa theo chiều ngang, tên dài thì cắt ở đuôi */
+  display: flex;
+  align-items: center;
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  color: #fff6da;
+}
+
+/*
+ * —— Sách thật: đáy tì trên mặt kệ, đầu gáy nghiêng 27.5° về phía người xem ——
+ * Mỗi cuốn mang phối cảnh riêng (perspective() trong transform) để cả hàng nghiêng đều, không xòe ra hai
+ * bên. 3D và mặt đỉnh chỉ tồn tại ở tủ đang được chạm tới: hàng trăm khối preserve-3d cùng lúc làm trang giật.
+ */
+.gg-book[data-real] {
+  transform-origin: 50% 100%;
+  transition:
+    transform 0.38s cubic-bezier(0.34, 1.5, 0.5, 1),
+    box-shadow 0.3s ease;
+}
+
+:is([data-tour-active] .gg-shelf, .gg-shelf:is(:focus-visible, [data-opening])) .gg-book[data-real] {
+  transform: perspective(320px) rotateX(-27.5deg);
+  transform-style: preserve-3d;
+  box-shadow: 0 0 6px 1px var(--glow);
+}
+
+/* Mặt đỉnh: mép các trang giấy, lộ ra khi sách ngả về phía trước */
+:is([data-tour-active] .gg-shelf, .gg-shelf:is(:focus-visible, [data-opening])) .gg-book[data-real]::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 14px;
+  transform-origin: 50% 0;
+  transform: rotateX(-90deg);
+  background: var(--pages);
+}
+
+@media (hover: hover) {
+  .gg-shelf:hover .gg-book[data-real] {
+    transform: perspective(320px) rotateX(-27.5deg);
+    transform-style: preserve-3d;
+    box-shadow: 0 0 6px 1px var(--glow);
+    /* Lan lần lượt từ cuốn đầu; lúc rời chuột thì cùng thu về ngay */
+    transition-delay: calc(var(--i) * 9ms);
+  }
+
+  .gg-shelf:hover .gg-book[data-real]::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    height: 14px;
+    transform-origin: 50% 0;
+    transform: rotateX(-90deg);
+    background: var(--pages);
+  }
+}
+
+/* —— Bảng tên —— */
+.gg-shelf__plate {
+  display: flex;
+  flex: 1;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--gg-border);
+  border-top: 0;
+  background: var(--gg-panel);
+  transition: border-color 0.2s ease;
+}
+
+.gg-shelf:hover .gg-shelf__plate {
+  border-color: var(--gg-accent);
+}
+
+/* Menu "..." ở góc trên bên phải tủ, ngoài liên kết của tủ; nền mờ để nổi trên gỗ / khung holo */
+.gg-shelf__menu {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  z-index: 10;
+  border-radius: var(--gg-radius);
+  background: color-mix(in srgb, var(--gg-panel) 82%, transparent);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+  backdrop-filter: blur(4px);
+}
+/* "Xem chi tiết ➔" ở góc dưới bên phải bảng tên, như thẻ bộ thẻ và bí kíp */
+.gg-shelf__more {
+  align-self: flex-end;
+  flex: none;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--gg-accent-text);
+  white-space: nowrap;
+}
+.gg-shelf__plate { gap: 0.75rem; }
+
+/* —— Fantasy: tủ sách cổ bằng gỗ, đỉnh vòm viền vàng đồng —— */
+[data-style="fantasy"] .gg-case {
+  border: 2px solid #2c190b;
+  border-radius: 34px 34px 4px 4px;
+  background: linear-gradient(90deg, #6e4424, #9a6636 5%, #4d2d16 9%, #4d2d16 91%, #9a6636 95%, #5c381d);
+  box-shadow: 0 12px 24px rgb(0 0 0 / 0.28);
+}
+
+[data-style="fantasy"] .gg-shelf:is(:hover, :focus-visible) .gg-case {
+  box-shadow: 0 0 26px color-mix(in srgb, #e0b04b 60%, transparent), 0 14px 28px rgb(0 0 0 / 0.3);
+}
+
+[data-style="fantasy"] .gg-case__crown {
+  height: 30px;
+}
+
+[data-style="fantasy"] .gg-case__crown::before {
+  content: "◆";
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  translate: -50% 0;
+  font-size: 0.8rem;
+  line-height: 1;
+  color: #e8c56a;
+}
+
+[data-style="fantasy"] .gg-case__crown::after {
+  content: "";
+  position: absolute;
+  inset: auto 6% 5px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #c89b3c 20% 80%, transparent);
+}
+
+[data-style="fantasy"] .gg-case__code {
+  display: none;
+}
+
+[data-style="fantasy"] .gg-case__body {
+  margin-inline: 13px;
+  border: 2px solid #c89b3c;
+  background: radial-gradient(90% 70% at 50% 20%, #3f2613, #1c0f07 75%);
+}
+
+[data-style="fantasy"] .gg-case__board {
+  border-bottom: 2px solid #c89b3c;
+  background: linear-gradient(#b9854d 0 3px, #7a4c28 3px, #4a2b15);
+  box-shadow: 0 4px 6px rgb(0 0 0 / 0.45);
+}
+
+[data-style="fantasy"] .gg-case__base {
+  height: 16px;
+  margin: 0 -5px -2px;
+  border-top: 2px solid #c89b3c;
+  border-radius: 3px;
+  background: linear-gradient(#8a5a30, #3c2211);
+}
+
+[data-style="fantasy"] .gg-shelf__plate {
+  margin-inline: 8px;
+  border-radius: 0 0 10px 10px;
+}
+
+[data-style="fantasy"] .gg-book {
+  --band: #d9b15a;
+  --glow: #ffcf5c;
+  --pages: repeating-linear-gradient(90deg, #f3e9cd 0 2px, #cdbd95 2px 3px);
+}
+
+[data-style="fantasy"] [data-tone="0"] { --spine: #7a2f3a; }
+[data-style="fantasy"] [data-tone="1"] { --spine: #2f5a48; }
+[data-style="fantasy"] [data-tone="2"] { --spine: #2d4373; }
+[data-style="fantasy"] [data-tone="3"] { --spine: #5b3a78; }
+[data-style="fantasy"] [data-tone="4"] { --spine: #8a5a23; }
+[data-style="fantasy"] [data-tone="5"] { --spine: #6b3b22; }
+
+/* —— Valorant: holo-rack kim loại, khay dữ liệu và đèn LED —— */
+[data-style="valorant"] .gg-case {
+  --chamfer: 16px;
+  padding-inline: 10px;
+  clip-path: polygon(var(--chamfer) 0, 100% 0, 100% 100%, 0 100%, 0 var(--chamfer));
+  background:
+    linear-gradient(90deg, #8795a6, #3b4a5b 3%, transparent 3% 97%, #3b4a5b 97%, #8795a6),
+    #1b2836;
+}
+
+[data-style="valorant"] .gg-shelf:is(:hover, :focus-visible) .gg-case {
+  box-shadow:
+    inset 0 0 0 1px var(--gg-accent),
+    inset 0 0 22px color-mix(in srgb, #18e0b8 30%, transparent);
+}
+
+[data-style="valorant"] .gg-case__crown {
+  display: flex;
+  height: 28px;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 4px;
+}
+
+[data-style="valorant"] .gg-case__crown::before {
+  content: "";
+  position: absolute;
+  left: 14px;
+  width: 34px;
+  height: 4px;
+  background: linear-gradient(90deg, #ff4655 0 10px, transparent 10px 14px, #18e0b8 14px 24px, transparent 24px 28px, #5d6f84 28px);
+}
+
+[data-style="valorant"] .gg-case__code {
+  font-family: var(--gg-font-mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: #aeb8c4;
+}
+
+[data-style="valorant"] .gg-case__body {
+  border: 1px solid #3d5166;
+  background:
+    repeating-linear-gradient(90deg, rgb(236 232 225 / 0.05) 0 1px, transparent 1px 22px),
+    #0b131c;
+}
+
+[data-style="valorant"] .gg-case__board {
+  background: linear-gradient(#7d8ea0 0 2px, #3d5166 2px, #243446);
+}
+
+[data-style="valorant"] .gg-case__board::after {
+  content: "";
+  position: absolute;
+  inset: auto 6px 2px;
+  height: 2px;
+  background: #18e0b8;
+  box-shadow: 0 0 8px #18e0b8;
+  opacity: 0.55;
+}
+
+[data-style="valorant"] .gg-shelf:is(:hover, :focus-visible) .gg-case__board::after {
+  opacity: 1;
+}
+
+[data-style="valorant"] .gg-case__base {
+  height: 14px;
+  background: linear-gradient(90deg, transparent 12%, #ff4655 12% 30%, transparent 30%) 0 50% / 100% 3px no-repeat;
+}
+
+[data-style="valorant"] .gg-book {
+  --spine: #2f4052;
+  --glow: #18e0b8;
+  --pages: linear-gradient(90deg, #5d6f84, #9aa9b9, #5d6f84);
+}
+
+[data-style="valorant"] [data-tone="0"] { --band: #ff4655; }
+[data-style="valorant"] [data-tone="1"] { --band: #18e0b8; }
+[data-style="valorant"] [data-tone="2"] { --band: #7d8ea0; }
+[data-style="valorant"] [data-tone="3"] { --band: #ece8e1; --spine: #44566b; }
+[data-style="valorant"] [data-tone="4"] { --band: #18e0b8; --spine: #24384a; }
+[data-style="valorant"] [data-tone="5"] { --band: #ff4655; --spine: #3a2b3a; }
+
+@media (prefers-reduced-motion: reduce) {
+  .gg-book[data-real] {
+    transition: none;
+  }
+
+  .gg-shelf:hover .gg-book[data-real] {
+    transition-delay: 0s;
+  }
+}

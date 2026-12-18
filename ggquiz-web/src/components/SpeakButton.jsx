@@ -2,11 +2,12 @@ import { useState } from "react";
 import { Volume2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { isSpeechSupported, speakText, stopSpeaking } from "../utils/speech";
+import { t } from "../i18n";
 
 function SpeakButton({
   text,
   lang = "auto",
-  label = "Âm thanh",
+  label = t("Âm thanh"),
   className = "",
   iconClassName = "h-4 w-4",
 }) {
@@ -23,7 +24,7 @@ function SpeakButton({
     if (!text?.trim()) return;
 
     if (!isSpeechSupported()) {
-      toast.error("Trình duyệt không hỗ trợ phát âm thanh.");
+      toast.error(t("Trình duyệt không hỗ trợ phát âm thanh."));
       return;
     }
 
@@ -37,10 +38,10 @@ function SpeakButton({
     try {
       const ok = await speakText(text, { lang });
       if (!ok) {
-        toast.error("Không phát được âm thanh cho từ này.");
+        toast.error(t("Không phát được âm thanh cho từ này."));
       }
     } catch (error) {
-      toast.error(error.message || "Không phát được âm thanh.");
+      toast.error(error.message || t("Không phát được âm thanh."));
     } finally {
       setSpeaking(false);
     }

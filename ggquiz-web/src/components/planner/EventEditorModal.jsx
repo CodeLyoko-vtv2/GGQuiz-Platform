@@ -4,45 +4,47 @@ import {
   Bell,
   CalendarDays,
   ExternalLink,
-  Layers,
   Link2,
   Repeat,
   Trash2,
   X,
 } from "lucide-react";
+import { Decks } from "../icons";
 import {
+  calendarName,
   defaultNotification,
   emptyRecurrence,
   notifyLabel,
 } from "../../utils/plannerStore";
-import { recurrenceLabel, recurrencePresets } from "../../utils/plannerRecurrence";
+import { addDays, dateKey, recurrenceLabel, recurrencePresets } from "../../utils/plannerRecurrence";
+import { fromWall, toWall } from "../../utils/zonedTime";
 import RecurrenceModal from "./RecurrenceModal";
 import NotificationCustomModal from "./NotificationCustomModal";
+import { t } from "../../i18n";
 
-function pad(n) {
-  return String(n).padStart(2, "0");
-}
+/** "" khi ô nhập đang chứa giá trị không đọc được. */
+const isoOf = (date) => (Number.isNaN(date.getTime()) ? "" : date.toISOString());
 
-function toDateInput(iso) {
+function toDateInput(iso, timeZone) {
   if (!iso) return "";
-  const d = new Date(iso);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return dateKey(toWall(iso, timeZone));
 }
 
-function toDateTimeInput(iso) {
+function toDateTimeInput(iso, timeZone) {
   if (!iso) return "";
-  const d = new Date(iso);
-  return `${toDateInput(iso)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return toWall(iso, timeZone).toISOString().slice(0, 16);
 }
 
-function fromDateTime(value) {
-  return new Date(value).toISOString();
+/** `near`: mốc cũ, để giờ lặp hai lần khi đổi giờ mùa không bị nhảy sang lần kia. */
+function fromDateTime(value, timeZone, near) {
+  return isoOf(fromWall(new Date(`${value}Z`), timeZone, near));
 }
 
-function fromDateOnly(value, endOfDay = false) {
-  const d = new Date(`${value}T00:00:00`);
-  if (endOfDay) d.setDate(d.getDate() + 1);
-  return d.toISOString();
+/** Sự kiện cả ngày: ô ngày là ngày lịch của múi giờ sự kiện; ngày cuối lưu thành 0 giờ hôm sau. */
+function fromDateOnly(value, timeZone, endOfDay = false) {
+  const day = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(day.getTime())) return "";
+  return isoOf(fromWall(endOfDay ? addDays(day, 1) : day, timeZone));
 }
 
 // Đính kèm có tên riêng (vd. học phần) thì hiện tên thay cho đường link thô
@@ -50,20 +52,22 @@ function namedOf(attachment) {
   return attachment?.title && attachment.title !== attachment.url ? attachment : null;
 }
 
-/** Nội dung các ô nhập khi mở form. */
-function formFrom(initial, calendars) {
+/** Nội dung các ô nhập khi mở form. Giờ hiện theo `viewTimeZone`, ngày cả ngày theo sự kiện. */
+function formFrom(initial, calendars, viewTimeZone) {
   const allDay = Boolean(initial.allDay);
-  let end = toDateTimeInput(initial.end);
+  let end = toDateTimeInput(initial.end, viewTimeZone);
   if (allDay) {
     // Mốc kết thúc lưu là 0 giờ hôm sau, ô nhập hiện ngày cuối cùng
     const start = new Date(initial.start);
     const last = new Date(new Date(initial.end || initial.start).getTime() - 1);
-    end = toDateInput((last < start ? start : last).toISOString());
+    end = toDateInput((last < start ? start : last).toISOString(), initial.timeZone);
   }
   return {
     title: initial.title || "",
     allDay,
-    start: allDay ? toDateInput(initial.start) : toDateTimeInput(initial.start),
+    start: allDay
+      ? toDateInput(initial.start, initial.timeZone)
+      : toDateTimeInput(initial.start, viewTimeZone),
     end,
     calendarId: initial.calendarId || calendars[0]?.id || "",
     note: initial.note || "",
@@ -76,13 +80,19 @@ function formFrom(initial, calendars) {
 }
 
 /** Chuyển nội dung các ô nhập thành giá trị lưu của sự kiện. */
-function valuesFrom(form, calendars) {
+function valuesFrom(form, calendars, initial, viewTimeZone) {
+  const { timeZone } = initial;
   const link = form.attachment?.url?.trim();
   const calendar = calendars.find((item) => item.id === form.calendarId) || calendars[0];
   return {
     title: form.title.trim(),
-    start: form.allDay ? fromDateOnly(form.start) : fromDateTime(form.start),
-    end: form.allDay ? fromDateOnly(form.end, true) : fromDateTime(form.end),
+    start: form.allDay
+      ? fromDateOnly(form.start, timeZone)
+      : fromDateTime(form.start, viewTimeZone, initial.start),
+    end: form.allDay
+      ? fromDateOnly(form.end, timeZone, true)
+      : fromDateTime(form.end, viewTimeZone, initial.end),
+    timeZone,
     allDay: form.allDay,
     calendarId: calendar?.id,
     color: calendar?.color,
@@ -95,7 +105,7 @@ function valuesFrom(form, calendars) {
   };
 }
 
-function EventEditorModal({ open, initial, calendars, onClose, onSave, onDelete }) {
+function EventEditorModal({ open, initial, calendars, viewTimeZone, onClose, onSave, onDelete }) {
   const [title, setTitle] = useState("");
   const [allDay, setAllDay] = useState(false);
   const [start, setStart] = useState("");
@@ -108,11 +118,14 @@ function EventEditorModal({ open, initial, calendars, onClose, onSave, onDelete 
   const [recOpen, setRecOpen] = useState(false);
   const [notifyOpen, setNotifyOpen] = useState(false);
   const openedForm = useRef(null);
+  // Chốt múi giờ lúc mở form: đổi múi giờ giữa chừng không được làm lệch giờ đang nhập
+  const [zone, setZone] = useState(viewTimeZone);
 
   useEffect(() => {
     if (!open || !initial) return;
-    const form = formFrom(initial, calendars);
+    const form = formFrom(initial, calendars, viewTimeZone);
     openedForm.current = form;
+    setZone(viewTimeZone);
     setTitle(form.title);
     setAllDay(form.allDay);
     setStart(form.start);
@@ -126,27 +139,35 @@ function EventEditorModal({ open, initial, calendars, onClose, onSave, onDelete 
     // sẽ không được ghi đè nội dung đang nhập dở.
   }, [open, initial]);
 
-  const presets = useMemo(
-    () => recurrencePresets(allDay ? `${start}T09:00:00` : start || initial?.start),
-    [allDay, start, initial]
-  );
+  // Quy tắc lặp tính theo đồng hồ của múi giờ sự kiện, có thể khác múi giờ đang xem
+  const ruleStart = useMemo(() => {
+    if (!initial) return undefined;
+    if (allDay) return start ? isoOf(new Date(`${start}T09:00:00Z`)) : undefined;
+    const instant = start ? fromDateTime(start, zone, initial.start) : initial.start;
+    return isoOf(toWall(instant || initial.start, initial.timeZone));
+  }, [allDay, start, initial, zone]);
+
+  const presets = recurrencePresets(ruleStart);
 
   if (!open || !initial) return null;
+
+  const today = () => toDateInput(new Date().toISOString(), zone);
+  const foreignZone = !allDay && initial.timeZone !== zone;
 
   const namedAttachment = namedOf(attachment);
 
   // Buổi đã dời riêng có thể không còn khớp kiểu lặp của chuỗi; vẫn phải hiện đúng lựa chọn
   const repeatOptions = presets.some((item) => item.id === (recurrence.preset || "none"))
     ? presets
-    : [...presets, { id: recurrence.preset, label: "Hằng tháng vào tuần cuối" }];
+    : [...presets, { id: recurrence.preset, label: t("Hằng tháng vào tuần cuối") }];
 
   const handleAllDay = (checked) => {
     setAllDay(checked);
     if (checked) {
-      setStart(start ? start.slice(0, 10) : toDateInput(new Date().toISOString()));
-      setEnd(end ? end.slice(0, 10) : toDateInput(new Date().toISOString()));
+      setStart(start ? start.slice(0, 10) : today());
+      setEnd(end ? end.slice(0, 10) : today());
     } else {
-      const day = start?.slice(0, 10) || toDateInput(new Date().toISOString());
+      const day = start?.slice(0, 10) || today();
       setStart(`${day}T09:00`);
       setEnd(`${day}T10:00`);
     }
@@ -176,11 +197,11 @@ function EventEditorModal({ open, initial, calendars, onClose, onSave, onDelete 
   const handleSubmit = (event) => {
     event.preventDefault();
     if (!title.trim()) {
-      toast.error("Vui lòng nhập tên sự kiện.");
+      toast.error(t("Vui lòng nhập tên sự kiện."));
       return;
     }
     if (!start || !end) {
-      toast.error("Vui lòng chọn thời gian.");
+      toast.error(t("Vui lòng chọn thời gian."));
       return;
     }
 
@@ -196,15 +217,21 @@ function EventEditorModal({ open, initial, calendars, onClose, onSave, onDelete 
         notification,
         attachment,
       },
-      calendars
+      calendars,
+      initial,
+      zone
     );
+    if (!values.start || !values.end) {
+      toast.error(t("Vui lòng chọn thời gian."));
+      return;
+    }
     if (new Date(values.end) <= new Date(values.start)) {
-      toast.error("Thời gian kết thúc phải sau thời gian bắt đầu.");
+      toast.error(t("Thời gian kết thúc phải sau thời gian bắt đầu."));
       return;
     }
 
     // Kèm giá trị lúc mở form để biết người dùng đã đổi những gì
-    onSave(values, valuesFrom(openedForm.current, calendars));
+    onSave(values, valuesFrom(openedForm.current, calendars, initial, zone));
   };
 
   const notifyValue = notification
@@ -226,16 +253,16 @@ function EventEditorModal({ open, initial, calendars, onClose, onSave, onDelete 
       <button
         type="button"
         className="absolute inset-0 bg-slate-900/45"
-        aria-label="Đóng"
+        aria-label={t("Đóng")}
         onClick={onClose}
       />
       <form
         onSubmit={handleSubmit}
-        className="relative z-10 max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-gray-200 bg-white p-5 shadow-2xl"
+        className="gg-dialog relative z-10 max-h-[92vh] w-full max-w-lg overflow-y-auto p-5 shadow-2xl"
       >
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-extrabold text-gray-900">
-            {initial.id ? "Sửa sự kiện" : "Tạo sự kiện"}
+            {initial.id ? t("Sửa sự kiện") : t("Tạo sự kiện")}
           </h2>
           <button
             type="button"
@@ -249,14 +276,14 @@ function EventEditorModal({ open, initial, calendars, onClose, onSave, onDelete 
         <input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder="Thêm tiêu đề"
+          placeholder={t("Thêm tiêu đề")}
           className="w-full border-b border-slate-200 bg-transparent py-2 text-lg font-semibold outline-none focus:border-blue-500"
           autoFocus
         />
 
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <label className="block">
-            <span className="mb-1.5 block text-sm font-semibold text-gray-700">Bắt đầu</span>
+            <span className="mb-1.5 block text-sm font-semibold text-gray-700">{t("Bắt đầu")}</span>
             <input
               type={allDay ? "date" : "datetime-local"}
               value={start}
@@ -265,7 +292,7 @@ function EventEditorModal({ open, initial, calendars, onClose, onSave, onDelete 
             />
           </label>
           <label className="block">
-            <span className="mb-1.5 block text-sm font-semibold text-gray-700">Kết thúc</span>
+            <span className="mb-1.5 block text-sm font-semibold text-gray-700">{t("Kết thúc")}</span>
             <input
               type={allDay ? "date" : "datetime-local"}
               value={end}
@@ -275,6 +302,12 @@ function EventEditorModal({ open, initial, calendars, onClose, onSave, onDelete 
           </label>
         </div>
 
+        {foreignZone ? (
+          <p className="mt-2 text-xs text-gg-muted">
+            {t("Giờ trong ô nhập theo {zone}. Lịch lặp tính theo {timeZone}.", { zone, timeZone: initial.timeZone })}
+          </p>
+        ) : null}
+
         <label className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-slate-700">
           <input
             type="checkbox"
@@ -282,13 +315,13 @@ function EventEditorModal({ open, initial, calendars, onClose, onSave, onDelete 
             onChange={(e) => handleAllDay(e.target.checked)}
             className="h-4 w-4 accent-blue-600"
           />
-          Cả ngày
+          {t("Cả ngày")}
         </label>
 
         <label className="mt-4 block">
           <span className="mb-1.5 inline-flex items-center gap-1.5 text-sm font-semibold text-gray-700">
             <Repeat className="h-4 w-4" />
-            Tần suất lặp lại
+            {t("Tần suất lặp lại")}
           </span>
           <select
             value={recurrence.preset || "none"}
@@ -298,7 +331,7 @@ function EventEditorModal({ open, initial, calendars, onClose, onSave, onDelete 
             {repeatOptions.map((item) => (
               <option key={item.id} value={item.id}>
                 {item.id === "custom" && recurrence.preset === "custom"
-                  ? recurrenceLabel(recurrence, start)
+                  ? recurrenceLabel(recurrence, ruleStart)
                   : item.label}
               </option>
             ))}
@@ -308,7 +341,7 @@ function EventEditorModal({ open, initial, calendars, onClose, onSave, onDelete 
         <label className="mt-3 block">
           <span className="mb-1.5 inline-flex items-center gap-1.5 text-sm font-semibold text-gray-700">
             <CalendarDays className="h-4 w-4" />
-            Lịch
+            {t("Lịch")}
           </span>
           <select
             value={calendarId}
@@ -317,7 +350,7 @@ function EventEditorModal({ open, initial, calendars, onClose, onSave, onDelete 
           >
             {calendars.map((cal) => (
               <option key={cal.id} value={cal.id}>
-                {cal.name}
+                {calendarName(cal)}
               </option>
             ))}
           </select>
@@ -326,24 +359,24 @@ function EventEditorModal({ open, initial, calendars, onClose, onSave, onDelete 
         <label className="mt-3 block">
           <span className="mb-1.5 inline-flex items-center gap-1.5 text-sm font-semibold text-gray-700">
             <Bell className="h-4 w-4" />
-            Thông báo
+            {t("Thông báo")}
           </span>
           <select
             value={notifySelectValue}
             onChange={(e) => handleNotifyChange(e.target.value)}
             className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:bg-white"
           >
-            <option value="none">Không thông báo</option>
-            <option value="5:minutes">5 phút trước</option>
-            <option value="10:minutes">10 phút trước</option>
-            <option value="15:minutes">15 phút trước</option>
-            <option value="30:minutes">30 phút trước</option>
-            <option value="1:hours">1 giờ trước</option>
-            <option value="1:days">1 ngày trước</option>
+            <option value="none">{t("Không thông báo")}</option>
+            <option value="5:minutes">{t("5 phút trước")}</option>
+            <option value="10:minutes">{t("10 phút trước")}</option>
+            <option value="15:minutes">{t("15 phút trước")}</option>
+            <option value="30:minutes">{t("30 phút trước")}</option>
+            <option value="1:hours">{t("1 giờ trước")}</option>
+            <option value="1:days">{t("1 ngày trước")}</option>
             <option value="custom">
               {notifySelectValue === "custom" && notification
                 ? notifyLabel(notification)
-                : "Tùy chỉnh..."}
+                : t("Tùy chỉnh...")}
             </option>
           </select>
         </label>
@@ -351,11 +384,11 @@ function EventEditorModal({ open, initial, calendars, onClose, onSave, onDelete 
         <div className="mt-3">
           <span className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-gray-700">
             <Link2 className="h-4 w-4" />
-            Đính kèm bài học
+            {t("Đính kèm bài học")}
           </span>
           {namedAttachment ? (
             <div className="flex items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 py-1 pr-1 pl-3 text-sm">
-              <Layers className="h-4 w-4 shrink-0 text-blue-600" />
+              <Decks className="h-4 w-4 shrink-0 text-blue-600" />
               <div className="min-w-0 flex-1">
                 {namedAttachment.url ? (
                   <a
@@ -378,8 +411,8 @@ function EventEditorModal({ open, initial, calendars, onClose, onSave, onDelete 
                 type="button"
                 onClick={() => setAttachment(null)}
                 className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
-                aria-label="Gỡ bài học đính kèm"
-                title="Gỡ đính kèm"
+                aria-label={t("Gỡ bài học đính kèm")}
+                title={t("Gỡ đính kèm")}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -389,20 +422,20 @@ function EventEditorModal({ open, initial, calendars, onClose, onSave, onDelete 
               type="text"
               value={attachment?.url || ""}
               onChange={(e) => setAttachment({ type: "link", url: e.target.value })}
-              aria-label="Đính kèm bài học"
-              placeholder="Dán đường liên kết bài học (https://...)"
+              aria-label={t("Đính kèm bài học")}
+              placeholder={t("Dán đường liên kết bài học (https://...)")}
               className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:bg-white"
             />
           )}
         </div>
 
         <label className="mt-3 block">
-          <span className="mb-1.5 block text-sm font-semibold text-gray-700">Mô tả</span>
+          <span className="mb-1.5 block text-sm font-semibold text-gray-700">{t("Mô tả")}</span>
           <textarea
             value={note}
             onChange={(e) => setNote(e.target.value)}
             rows={3}
-            placeholder="Thêm mô tả"
+            placeholder={t("Thêm mô tả")}
             className="w-full resize-y rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:bg-white"
           />
         </label>
@@ -415,7 +448,7 @@ function EventEditorModal({ open, initial, calendars, onClose, onSave, onDelete 
               className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm font-bold text-red-600 hover:bg-red-100"
             >
               <Trash2 className="h-4 w-4" />
-              Xóa
+              {t("Xóa")}
             </button>
           ) : (
             <span />
@@ -426,13 +459,13 @@ function EventEditorModal({ open, initial, calendars, onClose, onSave, onDelete 
               onClick={onClose}
               className="rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-bold text-gray-600 hover:bg-gray-50"
             >
-              Hủy
+              {t("Hủy")}
             </button>
             <button
               type="submit"
               className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-700"
             >
-              Lưu
+              {t("Lưu")}
             </button>
           </div>
         </div>
@@ -441,7 +474,7 @@ function EventEditorModal({ open, initial, calendars, onClose, onSave, onDelete 
       <RecurrenceModal
         open={recOpen}
         value={recurrence}
-        startIso={allDay ? `${start}T09:00:00` : start}
+        startWall={ruleStart}
         onClose={() => setRecOpen(false)}
         onConfirm={(next) => {
           setRecurrence(next);

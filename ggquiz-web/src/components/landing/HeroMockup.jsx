@@ -1,55 +1,61 @@
-import { Bot, Layers3, Sparkles } from "lucide-react";
+import { Link } from "react-router-dom";
+import { BookOpen, Bot, Decks, ScrollText } from "../icons";
+import GGQuizLogo from "../brand/GGQuizLogo";
+import { FEATURES } from "../../domain/features";
+import { isSignedIn } from "./session";
+import { t } from "../../i18n";
 
+// Ba "thẻ đặc vụ" của sảnh chờ; thẻ giữa đang được chọn
+const PICKS = [
+  { code: "01", icon: ScrollText, get name() { return t("Bí kíp"); }, get note() { return t("Trắc nghiệm"); } },
+  { code: "02", icon: Decks, active: true, get name() { return t("Bộ thẻ"); }, get note() { return t("Thẻ bài 3D"); } },
+  { code: "03", icon: BookOpen, get name() { return t("Sách"); }, get note() { return "PDF"; } },
+];
+
+function PickCard({ pick }) {
+  const Icon = pick.icon;
+  return (
+    <div className={`gg-pick ${pick.active ? "gg-pick--active" : ""}`}>
+      <span className="gg-pick__code">// {pick.code}</span>
+      <span className="gg-pick__mark" aria-hidden="true">{pick.code}</span>
+      <Icon className="gg-pick__icon" />
+      <span className="gg-pick__ready">READY</span>
+      <span className="gg-pick__name">{pick.name}</span>
+      <span className="gg-pick__note">{pick.note}</span>
+    </div>
+  );
+}
+
+/** Minh họa đầu trang: sảnh chọn ba loại tài liệu như màn chọn đặc vụ. */
 function HeroMockup() {
   return (
-    <div className="relative mx-auto h-[420px] w-full max-w-[540px] overflow-visible sm:h-[480px]">
-      <div className="gg-pulse-ring pointer-events-none absolute top-1/2 left-1/2 h-72 w-72 -translate-x-1/2 -translate-y-1/2 bg-[#8E97FD]/10 blur-3xl" />
-
-      <div className="gg-cut gg-float-tilt absolute top-8 left-3 hidden w-44 border border-[#8E97FD]/25 bg-[#232329] p-4 sm:block">
-        <p className="font-display text-[10px] font-bold tracking-[0.2em] text-[#8E97FD] uppercase">
-          Từ mới
-        </p>
-        <p className="mt-2 font-display text-2xl font-bold text-white uppercase">Resilient</p>
-        <p className="mt-1 text-xs text-[#A1A1AA]">Kiên cường, phục hồi nhanh</p>
+    <div className="gg-lobby gg-corners mx-auto w-full max-w-[540px] p-4 sm:p-5">
+      <div className="flex items-center justify-between font-mono text-[11px] tracking-[0.18em] text-gg-muted">
+        <span className="flex items-center gap-2">
+          <GGQuizLogo className="h-6 w-6" />
+          GGQUIZ
+        </span>
+        <span className="text-gg-accent-2">00:43</span>
       </div>
 
-      <div className="gg-cut gg-float absolute inset-x-8 top-16 z-10 border border-[#8E97FD]/45 bg-[#232329] p-6 shadow-[0_0_40px_rgba(142,151,253,0.18)] sm:inset-x-16 sm:top-20">
-        <div className="mb-5 flex items-center justify-between">
-          <span className="inline-flex items-center gap-1.5 font-display text-[11px] font-bold tracking-[0.16em] text-[#8E97FD] uppercase">
-            <Layers3 className="h-3.5 w-3.5" />
-            Flashcard 3D
-          </span>
-          <span className="text-[11px] text-[#A1A1AA]">04 / 24</span>
-        </div>
-        <div className="border border-[#8E97FD]/20 bg-[#121216] px-5 py-10 text-center">
-          <p className="font-display text-4xl font-bold tracking-wide text-white uppercase sm:text-5xl">
-            Fluent
+      <div className="mt-4 grid grid-cols-3 items-end gap-2.5 sm:gap-3">
+        {PICKS.map((pick) => (
+          <PickCard key={pick.code} pick={pick} />
+        ))}
+      </div>
+
+      <Link to={isSignedIn() ? "/" : "/register"} className="gg-lobby__start mt-4">
+        {isSignedIn() ? t("Vào khu vực học tập") : t("Bắt đầu học")}
+      </Link>
+
+      <div className="mt-4 flex items-start gap-3 border-l-2 border-gg-accent-2 bg-gg-bg px-3 py-2.5">
+        <Bot className="mt-0.5 h-5 w-5 shrink-0 text-gg-accent-2" />
+        <div className="min-w-0">
+          <p className="font-display text-sm font-bold tracking-wide text-gg-text uppercase">{FEATURES.assistant.label}</p>
+          <p className="text-xs leading-relaxed text-gg-muted">
+            {t("“Mình đã soạn xong 20 câu trắc nghiệm Unit 3 kèm lời giải. Bạn xem trước nhé!”")}
           </p>
-          <p className="mt-3 text-sm text-[#A1A1AA]">Trôi chảy · thành thạo ngoại ngữ</p>
         </div>
-        <div className="mt-4 flex items-center justify-between text-xs text-[#A1A1AA]">
-          <span>Spaced repetition</span>
-          <span className="text-[#8E97FD]">Lật thẻ →</span>
-        </div>
-      </div>
-
-      <div className="gg-cut gg-float-delayed absolute right-0 bottom-6 z-20 w-[78%] max-w-xs border border-[#8E97FD]/30 bg-[#1a1a20] p-3 sm:right-2">
-        <div className="mb-2 flex items-center gap-2">
-          <span className="grid h-7 w-7 place-items-center bg-[#8E97FD] text-[#121216]">
-            <Bot className="h-4 w-4" />
-          </span>
-          <div>
-            <p className="text-xs font-bold text-white">Trợ thủ</p>
-            <p className="text-[10px] text-[#A1A1AA]">Tạo đề thi · Lớp 10</p>
-          </div>
-        </div>
-        <p className="border border-[#8E97FD]/15 bg-[#121216] px-3 py-2 text-xs leading-relaxed text-[#E4E4E7]">
-          “Mình đã soạn xong 20 câu trắc nghiệm Unit 3 kèm lời giải. Bạn xem trước nhé!”
-        </p>
-        <p className="mt-2 flex items-center gap-1 text-[10px] text-[#8E97FD]">
-          <Sparkles className="h-3 w-3" />
-          Xem trước · Lưu một chạm
-        </p>
       </div>
     </div>
   );

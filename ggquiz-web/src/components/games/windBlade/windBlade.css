@@ -1,0 +1,229 @@
+/* "Phong Thần Kiếm": màu lấy từ token nên tự theo Valorant / Fantasy, sáng / tối. */
+
+.gg-wind-field {
+  min-width: 0;
+  width: 100%;
+  border: 1px solid var(--gg-border);
+  border-radius: var(--gg-radius);
+  background: var(--gg-input);
+  color: var(--gg-text);
+  padding: 0.45rem 0.6rem;
+  font-size: 0.95rem;
+}
+
+.gg-wind-field:focus-visible {
+  outline: 2px solid var(--gg-accent-2);
+  outline-offset: 1px;
+}
+
+.gg-wind-command {
+  height: 2.75rem;
+  text-align: center;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.gg-wind-command[data-wrong] {
+  border-color: #ef4444;
+  animation: gg-wind-shake-a 0.25s;
+}
+
+.gg-wind-command[data-wrong="0"] {
+  animation-name: gg-wind-shake-b;
+}
+
+@keyframes gg-wind-shake-a {
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}
+
+@keyframes gg-wind-shake-b {
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}
+
+.gg-wind-target {
+  display: flex;
+  min-height: 1.4rem;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.75rem;
+  overflow: hidden;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+/* Nền tối cố định để chữ trắng (chưa gõ) đọc được cả ở giao diện sáng */
+.gg-wind-mask {
+  border-radius: var(--gg-radius);
+  background: #0c1119;
+  padding: 0 0.5rem;
+  color: #fff;
+  font-family: "JetBrains Mono", monospace;
+  font-weight: 800;
+  white-space: pre;
+}
+
+.gg-wind-mask [data-typed="true"] {
+  color: #3ee8c8;
+}
+
+.gg-wind-canvas {
+  cursor: crosshair;
+  user-select: none;
+}
+
+.gg-wind-bar {
+  position: relative;
+  height: 1.05rem;
+  flex: 1;
+  overflow: hidden;
+  border: 1px solid var(--gg-border);
+  border-radius: var(--gg-radius);
+  background: var(--gg-input);
+}
+
+.gg-wind-bar span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: #16a34a;
+  transition: width 0.15s;
+}
+
+.gg-wind-bar[data-tone="rage"] span {
+  background: #ea580c;
+}
+
+.gg-wind-bar b {
+  position: relative;
+  display: block;
+  color: #fff;
+  font-size: 0.68rem;
+  line-height: 0.95rem;
+  text-align: center;
+  text-shadow: 0 0 3px #000, 0 0 3px #000;
+}
+
+.gg-wind-skill {
+  position: relative;
+  display: flex;
+  width: 3.25rem;
+  height: 3.25rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  overflow: hidden;
+  line-height: 1;
+}
+
+.gg-wind-skill[data-ready="true"] {
+  border-color: var(--gg-accent-2);
+}
+
+.gg-wind-skill[data-ready="false"] {
+  opacity: 0.6;
+}
+
+.gg-wind-skill small {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  color: var(--gg-muted);
+  font-size: 0.55rem;
+}
+
+.gg-wind-skill__cooldown {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(0 0 0 / 0.66);
+  color: #fff;
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+
+.gg-wind-skill__stacks {
+  position: absolute;
+  bottom: 1px;
+  left: 3px;
+  color: var(--gg-muted);
+  font-size: 0.55rem;
+}
+
+/* Chân dung tướng: nền tối cố định để hình nổi ở cả giao diện sáng */
+.gg-wind-portrait {
+  display: flex;
+  width: 6rem;
+  height: 6rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--gg-radius);
+  background: radial-gradient(closest-side, #1f6f66, #0c1119);
+  padding: 0.25rem;
+}
+
+.gg-wind-portrait img {
+  max-height: 100%;
+}
+
+.gg-wind-choice,
+.gg-wind-item {
+  display: flex;
+  height: 100%;
+  width: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 0.2rem;
+  padding: 0.7rem 0.8rem;
+  text-align: left;
+}
+
+.gg-wind-item {
+  align-items: center;
+  text-align: center;
+}
+
+.gg-wind-banner {
+  position: absolute;
+  top: 12%;
+  left: 50%;
+  z-index: 10;
+  width: max-content;
+  max-width: 92%;
+  translate: -50% 0;
+  color: #e0f2fe;
+  font-family: var(--gg-font-display);
+  font-size: clamp(1.5rem, 5vw, 3rem);
+  font-weight: 800;
+  text-align: center;
+  text-shadow: 0 3px 0 #000, 0 0 24px rgb(0 0 0 / 0.9);
+  pointer-events: none;
+  animation: gg-wind-banner 1.7s ease-out both;
+}
+
+.gg-wind-banner[data-tone="gold"] {
+  color: #fcd34d;
+}
+
+.gg-wind-banner[data-tone="danger"] {
+  color: #fca5a5;
+}
+
+@keyframes gg-wind-banner {
+  0% { opacity: 0; scale: 1.5; }
+  12% { opacity: 1; scale: 1; }
+  80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gg-wind-banner,
+  .gg-wind-command[data-wrong] {
+    animation: none;
+  }
+}

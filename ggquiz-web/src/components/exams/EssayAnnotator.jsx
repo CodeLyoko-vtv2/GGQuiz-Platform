@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MessageSquarePlus, X } from "lucide-react";
 import useClickOutside from "../../hooks/useClickOutside";
+import { t } from "../../i18n";
 
 function renderParts(text, comments) {
   const marks = [...(comments || [])]
@@ -114,14 +115,14 @@ function EssayAnnotator({
             )
           )
         ) : (
-          <span className="text-slate-400">Thí sinh chưa viết nội dung.</span>
+          <span className="text-slate-400">{t("Thí sinh chưa viết nội dung.")}</span>
         )}
       </div>
 
       {draft && !readOnly ? (
         <div
           ref={popoverRef}
-          className="gg-pop-in absolute z-20 rounded-xl border border-slate-200 bg-white p-2 shadow-xl"
+          className="gg-pop-in absolute z-20 gg-menu p-2"
           style={{ top: draft.top, left: draft.left }}
         >
           {openForm ? (
@@ -132,7 +133,7 @@ function EssayAnnotator({
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 rows={3}
-                placeholder="Gõ lỗi sai / nhận xét cho đoạn này..."
+                placeholder={t("Gõ lỗi sai / nhận xét cho đoạn này...")}
                 className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
               />
               <div className="mt-2 flex justify-end gap-2">
@@ -141,7 +142,7 @@ function EssayAnnotator({
                   onClick={() => closeDraft()}
                   className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-500 hover:bg-slate-100"
                 >
-                  Hủy
+                  {t("Hủy")}
                 </button>
                 <button
                   type="button"
@@ -159,7 +160,7 @@ function EssayAnnotator({
                   }}
                   className="rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-indigo-700"
                 >
-                  Lưu nhận xét
+                  {t("Lưu nhận xét")}
                 </button>
               </div>
             </div>
@@ -170,7 +171,7 @@ function EssayAnnotator({
               className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-50"
             >
               <MessageSquarePlus className="h-3.5 w-3.5" />
-              Thêm nhận xét
+              {t("Thêm nhận xét")}
             </button>
           )}
         </div>
@@ -190,7 +191,7 @@ function EssayAnnotator({
                     type="button"
                     onClick={() => onRemove?.(item.id)}
                     className="rounded p-1 text-amber-700 hover:bg-amber-100"
-                    aria-label="Xóa nhận xét"
+                    aria-label={t("Xóa nhận xét")}
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { Play } from "lucide-react";
+import { t } from "../../i18n";
 
 /**
  * Nội dung một thẻ sự kiện trên lịch. Trên lưới giờ, thẻ còn tự đặt vị trí
@@ -7,9 +8,12 @@ import { Play } from "lucide-react";
  */
 function PlannerEventCard({ arg, onStart }) {
   const rootRef = useRef(null);
-  const { attachment, layout } = arg.event.extendedProps;
+  const { attachment, layout, color } = arg.event.extendedProps;
 
   useLayoutEffect(() => {
+    // Màu lịch cho CSS: nền pha nhạt và thanh dọc cạnh trái (styles/planner.css)
+    rootRef.current?.closest(".fc-event")?.style.setProperty("--gg-cal", color);
+
     // Bản xem trước khi đang kéo thả giữ nguyên vị trí của FullCalendar
     const harness = rootRef.current?.closest(".fc-timegrid-event-harness");
     if (!harness || arg.isMirror) return;
@@ -33,14 +37,15 @@ function PlannerEventCard({ arg, onStart }) {
       {attachment ? (
         <button
           type="button"
-          className="fc-gg-event__start"
+          className="fc-gg-event__start gg-btn-primary"
+          aria-label={t("Bắt đầu học")}
           onMouseDown={(e) => e.stopPropagation()}
           // Không để Enter / Space trên nút này mở khung chi tiết của thẻ
           onKeyDown={(e) => e.stopPropagation()}
           onClick={(e) => onStart(attachment, e)}
         >
           <Play className="h-3 w-3 shrink-0" />
-          <span className="truncate">Bắt đầu học</span>
+          <span className="truncate">{t("Bắt đầu học")}</span>
         </button>
       ) : null}
     </div>

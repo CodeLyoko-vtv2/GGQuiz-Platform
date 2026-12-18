@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { convertTenToPoints } from "../../domain/examScoringEngine";
 import { parseTenInput } from "../../domain/gradingSheet";
 import { formatPoints } from "../../utils/scoreFormat";
+import { t } from "../../i18n";
 
 const asText = (value) => (value === null || value === undefined ? "" : String(value));
 
@@ -24,7 +25,7 @@ function ScoreInput({ value, maxPoints, disabled = false, onChange }) {
   return (
     <div>
       <label htmlFor={id} className="mb-1.5 block text-sm font-bold">
-        Điểm chấm (thang 10)
+        {t("Điểm chấm (thang 10)")}
       </label>
       <div className="flex flex-wrap items-center gap-3">
         <input
@@ -43,12 +44,12 @@ function ScoreInput({ value, maxPoints, disabled = false, onChange }) {
           className="w-24 border-2 border-indigo-200 px-2 py-2 text-center text-2xl font-black outline-none focus:border-indigo-500 disabled:opacity-60 dark:border-indigo-500/40"
         />
         <p className="text-sm font-bold" aria-live="polite">
-          → {converted === null ? "—" : formatPoints(converted)} / {formatPoints(maxPoints)} điểm
+          → {converted === null ? "—" : formatPoints(converted)}{" "}{t("/ {formatPoints} điểm", { formatPoints: formatPoints(maxPoints) })}
         </p>
       </div>
       {outOfRange ? (
         <p role="alert" className="mt-1 text-xs font-semibold text-rose-600">
-          Điểm chấm nằm trong khoảng 0 đến 10.
+          {t("Điểm chấm nằm trong khoảng 0 đến 10.")}
         </p>
       ) : null}
     </div>

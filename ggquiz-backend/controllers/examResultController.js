@@ -20,10 +20,10 @@ const getResult = async (req, res) => {
 
 const requestReview = async (req, res) => {
   try {
-    const payload = await results.createReviewRequest(req.params, req.user.id, req.body);
+    const payload = await results.submitReviewBatch(req.params, req.user.id, req.body);
     return res.status(201).json(payload);
   } catch (error) {
-    return sendError(res, error, "Không thể gửi yêu cầu phúc khảo", "Create review request error");
+    return sendError(res, error, "Không thể gửi đơn phúc khảo", "Create review request error");
   }
 };
 

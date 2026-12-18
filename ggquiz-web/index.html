@@ -3,24 +3,34 @@
   <head>
     <meta charset="UTF-8" />
     <script>
+      // Đặt trước khi vẽ để không nhấp nháy: data-theme (sáng/tối) và data-style (valorant/fantasy)
+      var root = document.documentElement;
+      var theme = "light";
+      var style = "valorant";
       try {
-        var prefs = JSON.parse(localStorage.getItem("ggquiz-appearance") || "{}");
-        var theme = prefs.theme || "dark";
-        document.documentElement.classList.toggle("dark", theme === "dark");
-      } catch (e) {
-        document.documentElement.classList.add("dark");
-      }
+        theme = JSON.parse(localStorage.getItem("ggquiz-appearance") || "{}").theme || "light";
+        // Giữ khớp danh sách với shared/uiStyles.js
+        var saved = localStorage.getItem("ggquiz_ui_style");
+        if (["valorant", "fantasy"].indexOf(saved) >= 0) style = saved;
+      } catch (e) {}
+      root.classList.toggle("dark", theme === "dark");
+      root.dataset.theme = theme === "dark" ? "dark" : "light";
+      root.dataset.style = style;
     </script>
-    <link rel="icon" type="image/png" href="/logo-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/logo-icon.png" />
+    <meta name="description" content="GGQuiz: nền tảng học ngoại ngữ và luyện thi đa tiện ích cho mọi người học, có thẻ bài từ vựng, bí kíp luyện đề, sách tương tác và Siêu thú hộ mệnh AI." />
+    <meta property="og:title" content="GGQuiz - Nền tảng học ngoại ngữ đa tiện ích" />
+    <meta property="og:description" content="Thẻ bài từ vựng, bí kíp luyện đề, phòng thi trực tuyến và Siêu thú hộ mệnh AI trên cùng một nền tảng." />
+    <meta property="og:type" content="website" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Rajdhani:wght@500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Philosopher:wght@400;700&display=swap"
       rel="stylesheet"
     />
-    <title>GGQuiz - Nền tảng học tập ngoại ngữ đa tiện ích</title>
+    <title>GGQuiz - Nền tảng học ngoại ngữ đa tiện ích</title>
   </head>
   <body>
     <div id="root"></div>

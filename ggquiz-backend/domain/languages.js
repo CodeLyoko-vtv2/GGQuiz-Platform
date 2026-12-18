@@ -34,4 +34,18 @@ const LANG_NAMES = {
 
 const languageName = (code) => LANG_NAMES[String(code || "").split("-")[0]] || code;
 
-module.exports = { LANG_NAMES, languageName };
+const LANG_NAME_MAP = { auto: "tự nhận diện", ...LANG_NAMES };
+
+function resolveLangCode(raw, fallback = "auto") {
+  const code = String(raw || fallback).trim().toLowerCase();
+  if (!code) return fallback;
+  if (code === "auto" || code === "detect") return "auto";
+  return code.split("-")[0];
+}
+
+function langDisplayName(code) {
+  const normalized = resolveLangCode(code, "auto");
+  return LANG_NAME_MAP[normalized] || normalized;
+}
+
+module.exports = { LANG_NAMES, languageName, resolveLangCode, langDisplayName };

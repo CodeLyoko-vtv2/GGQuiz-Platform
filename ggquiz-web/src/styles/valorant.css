@@ -1,0 +1,237 @@
+/*
+ * VALORANT — bảng điều khiển chiến thuật.
+ * Góc vuông 90°; vát chéo chỉ ở banner, thẻ nổi bật và nút hành động chính.
+ * Lưới HUD mảnh, dấu tọa độ "+", thanh nhấn đỏ, Radianite Cyan cho tiêu điểm và khi rê chuột.
+ */
+
+/* —— Chữ —— */
+[data-style="valorant"] .font-display {
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+/* Nằm trong layer base để normal-case / capitalize vẫn thắng */
+@layer base {
+  [data-style="valorant"] :is(h1, h2) {
+    text-transform: uppercase;
+    font-weight: 700;
+  }
+}
+
+/* Tiêu đề trang: khối đỏ đứng trước, vạch cyan ngắn dưới chân */
+[data-style="valorant"] .gg-main h1:not(.gg-no-mark)::before {
+  content: "";
+  display: inline-block;
+  width: 0.2em;
+  height: 0.78em;
+  margin-right: 0.4em;
+  vertical-align: -0.02em;
+  background: var(--gg-accent);
+  box-shadow: 0 0.2em 0 -0.06em var(--gg-accent-2);
+  flex-shrink: 0;
+}
+
+/* —— Nền trang: lưới HUD mảnh có dấu "+" ở giao điểm thưa —— */
+[data-style="valorant"] .gg-main > * {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='192' height='192' fill='none' stroke='%23808c99' stroke-opacity='.34'%3E%3Cpath d='M91 96h10M96 91v10'/%3E%3C/svg%3E"),
+    linear-gradient(to right, var(--gg-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--gg-line) 1px, transparent 1px);
+  background-size: 192px 192px, 48px 48px, 48px 48px;
+  background-attachment: fixed;
+}
+
+/* —— Thẻ: vuông cạnh, dấu "+" ở hai góc đối, thanh đỏ khi rê chuột —— */
+[data-style="valorant"] .gg-card::after {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--gg-mark), var(--gg-mark)) right 0 top 3px / 7px 1px no-repeat,
+    linear-gradient(var(--gg-mark), var(--gg-mark)) right 3px top 0 / 1px 7px no-repeat,
+    linear-gradient(var(--gg-mark), var(--gg-mark)) left 0 bottom 3px / 7px 1px no-repeat,
+    linear-gradient(var(--gg-mark), var(--gg-mark)) left 3px bottom 0 / 1px 7px no-repeat;
+}
+
+[data-style="valorant"] .gg-card:is(a, button):hover,
+[data-style="valorant"] .gg-card:has(> a:hover) {
+  box-shadow: inset 3px 0 0 var(--gg-accent);
+}
+
+/* Thẻ nổi bật: vát hai góc chéo */
+[data-style="valorant"] .gg-card.gg-card--featured {
+  clip-path: var(--gg-cut);
+}
+
+/* —— Nút: hành động chính vát góc; rê chuột thì quét màu từ trái sang —— */
+[data-style="valorant"] .gg-btn-primary {
+  clip-path: var(--gg-cut-sm);
+}
+
+[data-style="valorant"] :is(.gg-btn, .gg-btn-primary)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--gg-accent);
+  transform: translateX(-101%);
+  transition: transform 0.28s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+[data-style="valorant"] .gg-btn-primary::before {
+  background: color-mix(in srgb, var(--gg-accent) 62%, #fff);
+}
+
+[data-style="valorant"] .gg-btn:where(:hover, :focus-visible):not(:disabled) {
+  background: transparent;
+  color: var(--gg-on-accent);
+}
+
+[data-style="valorant"] :is(.gg-btn, .gg-btn-primary):where(:hover, :focus-visible):not(:disabled)::before {
+  transform: translateX(0);
+}
+
+[data-style="valorant"] .gg-btn-primary:hover {
+  filter: none;
+}
+
+/* Vát góc sẽ cắt mất viền ngoài nên vòng tiêu điểm vẽ vào trong */
+[data-style="valorant"] :is(.gg-btn, .gg-btn-primary, .gg-nav, .gg-cut-sm):focus-visible {
+  outline: 2px solid var(--gg-accent-2);
+  outline-offset: -3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-style="valorant"] :is(.gg-btn, .gg-btn-primary)::before {
+    transition: none;
+  }
+}
+
+[data-style="valorant"] :is(input, textarea, select):not(.bg-transparent):focus-visible {
+  outline: 1px solid var(--gg-accent-2);
+  outline-offset: 0;
+}
+
+/* Nút dạng viên thuốc của mã cũ thành nút vuông; ảnh đại diện vẫn tròn */
+@layer utilities {
+  [data-style="valorant"] :is(button, a).rounded-full:not(.gg-avatar):not(.gg-keep-round) {
+    border-radius: 0;
+  }
+}
+
+/* —— Banner: lưới kỹ thuật, vạch chéo đỏ, dấu "+" ở góc, thanh nhấn trái —— */
+[data-style="valorant"] .gg-hero {
+  border-left: 4px solid var(--gg-accent);
+}
+
+[data-style="valorant"] .gg-hero::before {
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--gg-hero-text) 8%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--gg-hero-text) 8%, transparent) 1px, transparent 1px);
+  background-size: 32px 32px;
+  -webkit-mask-image: linear-gradient(120deg, #000 0%, transparent 78%);
+  mask-image: linear-gradient(120deg, #000 0%, transparent 78%);
+}
+
+[data-style="valorant"] .gg-hero::after {
+  --tick: var(--gg-accent-2);
+  --c: var(--gg-accent);
+  background:
+    linear-gradient(var(--c), var(--c)) right top / 22px 2px no-repeat,
+    linear-gradient(var(--c), var(--c)) right top / 2px 22px no-repeat,
+    linear-gradient(var(--c), var(--c)) right bottom / 22px 2px no-repeat,
+    linear-gradient(var(--c), var(--c)) right bottom / 2px 22px no-repeat,
+    repeating-linear-gradient(-45deg, color-mix(in srgb, var(--gg-hero-text) 9%, transparent) 0 2px, transparent 2px 9px) right bottom / 34% 46% no-repeat,
+    linear-gradient(115deg, transparent 0 66%, color-mix(in srgb, var(--gg-accent) 70%, transparent) 66% calc(66% + 1px), transparent calc(66% + 1px) 100%),
+    linear-gradient(115deg, transparent 0 68%, color-mix(in srgb, var(--gg-accent) 14%, transparent) 68% calc(68% + 28px), transparent calc(68% + 28px) 100%),
+    linear-gradient(var(--tick), var(--tick)) right 12px top 18px / 14px 2px no-repeat,
+    linear-gradient(var(--tick), var(--tick)) right 18px top 12px / 2px 14px no-repeat,
+    linear-gradient(var(--tick), var(--tick)) left 12px bottom 18px / 14px 2px no-repeat,
+    linear-gradient(var(--tick), var(--tick)) left 18px bottom 12px / 2px 14px no-repeat;
+}
+
+/* —— Hộp thoại và menu nổi: vạch đỏ trên đỉnh, nối sang cyan —— */
+[data-style="valorant"] :is(.gg-dialog, .gg-menu) {
+  background-image:
+    linear-gradient(to right, var(--gg-accent) 0 72px, var(--gg-accent-2) 72px 96px, transparent 96px);
+  background-repeat: no-repeat;
+  background-size: 100% 3px;
+}
+
+/* Hộp thoại thêm chốt góc ⌜ ⌝ ⌞ ⌟; vẽ bằng nền nên không che nút bấm ở góc */
+[data-style="valorant"] .gg-dialog {
+  --c: var(--gg-accent);
+  background-image:
+    linear-gradient(to right, var(--gg-accent) 0 72px, var(--gg-accent-2) 72px 96px, transparent 96px),
+    linear-gradient(var(--c), var(--c)), linear-gradient(var(--c), var(--c)),
+    linear-gradient(var(--c), var(--c)), linear-gradient(var(--c), var(--c)),
+    linear-gradient(var(--c), var(--c)), linear-gradient(var(--c), var(--c)),
+    linear-gradient(var(--c), var(--c));
+  background-position: left top, right top, right top, left bottom, left bottom, right bottom, right bottom;
+  background-size: 100% 3px, 18px 2px, 2px 18px, 18px 2px, 2px 18px, 18px 2px, 2px 18px;
+}
+
+[data-style="valorant"] .gg-dialog {
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.4);
+}
+
+/* —— Trạng thái trống: khung ngắm bốn góc —— */
+[data-style="valorant"] .gg-empty::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  pointer-events: none;
+  --c: var(--gg-accent);
+  background:
+    linear-gradient(var(--c), var(--c)) left top / 16px 2px no-repeat,
+    linear-gradient(var(--c), var(--c)) left top / 2px 16px no-repeat,
+    linear-gradient(var(--c), var(--c)) right top / 16px 2px no-repeat,
+    linear-gradient(var(--c), var(--c)) right top / 2px 16px no-repeat,
+    linear-gradient(var(--c), var(--c)) left bottom / 16px 2px no-repeat,
+    linear-gradient(var(--c), var(--c)) left bottom / 2px 16px no-repeat,
+    linear-gradient(var(--c), var(--c)) right bottom / 16px 2px no-repeat,
+    linear-gradient(var(--c), var(--c)) right bottom / 2px 16px no-repeat;
+}
+
+/* —— Thanh trên cùng và thanh điều hướng —— */
+[data-style="valorant"] .gg-topbar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: 96px;
+  height: 2px;
+  background: linear-gradient(to right, var(--gg-accent) 0 72px, var(--gg-accent-2) 72px);
+}
+
+[data-style="valorant"] .gg-nav-title::before {
+  content: "//";
+  margin-right: 0.4em;
+  color: var(--gg-accent-text);
+}
+
+/* —— Siêu thú hộ mệnh —— */
+[data-style="valorant"] .gg-ai__header {
+  border-bottom: 2px solid var(--gg-accent);
+}
+
+[data-style="valorant"] .gg-bubble--bot {
+  border: 1px solid var(--gg-border);
+  border-left: 3px solid var(--gg-accent-2);
+}
+
+[data-style="valorant"] .gg-bubble--user {
+  clip-path: var(--gg-cut-sm);
+}
+
+[data-style="valorant"] .gg-composer {
+  border: 1px solid var(--gg-border);
+  border-bottom: 2px solid var(--gg-accent);
+}
+
+[data-style="valorant"] .gg-composer:focus-within {
+  border-color: var(--gg-accent-2);
+  border-bottom-color: var(--gg-accent-2);
+}

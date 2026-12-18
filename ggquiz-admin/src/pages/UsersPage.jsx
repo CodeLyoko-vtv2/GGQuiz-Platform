@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
-import { Avatar, Button, Card, Input, Select, Space, Table, Tag, Typography, message } from "antd";
+import { Button, Card, Input, Select, Space, Table, Tag, Typography, message } from "antd";
 import dayjs from "dayjs";
 import api, { getApiErrorMessage } from "../api/client";
+import AgentAvatar from "../components/AgentAvatar";
+import GiftModal from "../components/GiftModal";
+import { ROLE_OPTIONS } from "../domain/roles";
+import { rankLabel } from "../utils/rankLabels";
 
 export default function UsersPage() {
   const [rows, setRows] = useState([]);
@@ -12,6 +16,7 @@ export default function UsersPage() {
   const [role, setRole] = useState();
   const [status, setStatus] = useState();
   const [loading, setLoading] = useState(false);
+  const [gifting, setGifting] = useState(null);
 
   async function load() {
     setLoading(true);
@@ -30,8 +35,10 @@ export default function UsersPage() {
 
   const [searchKey, setSearchKey] = useState(0);
 
+  // Cố ý không phụ thuộc `q` và `load`: ô tìm kiếm chỉ chạy khi bấm Enter / nút tìm (searchKey), không gọi API mỗi phím gõ
   useEffect(() => {
     load();
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [page, pageSize, role, status, searchKey]);
 
   async function patch(id, body) {
@@ -54,7 +61,7 @@ export default function UsersPage() {
           <Input.Search
             allowClear
             placeholder="Tìm tên hiển thị, @username, email"
-            style={{ width: 320 }}
+            style={{ width: "min(320px, 70vw)" }}
             onSearch={() => {
               setPage(1);
               setSearchKey((value) => value + 1);
@@ -65,11 +72,7 @@ export default function UsersPage() {
             allowClear
             placeholder="Vai trò"
             style={{ width: 160 }}
-            options={[
-              { value: "ADMIN", label: "Admin" },
-              { value: "TEACHER", label: "Giáo viên" },
-              { value: "STUDENT", label: "Học sinh" },
-            ]}
+            options={ROLE_OPTIONS}
             onChange={(value) => {
               setPage(1);
               setRole(value);
@@ -91,7 +94,7 @@ export default function UsersPage() {
         </Space>
         <Table
           rowKey="id"
-          scroll={{ x: 950 }}
+          scroll={{ x: 1330 }}
           loading={loading}
           dataSource={rows}
           pagination={{
@@ -110,7 +113,7 @@ export default function UsersPage() {
               title: "Tên hiển thị",
               render: (_, row) => (
                 <Space>
-                  <Avatar src={row.avatar || undefined}>{Array.from(row.displayName || "")[0]}</Avatar>
+                  <AgentAvatar user={row} />
                   <div>
                     <div>{row.displayName}</div>
                     <Typography.Text type="secondary">{row.email}</Typography.Text>
@@ -125,21 +128,33 @@ export default function UsersPage() {
               render: (value) => <Typography.Text copyable={{ text: value }}>@{value}</Typography.Text>,
             },
             {
-              title: "Role",
+              title: "Vai trò",
               dataIndex: "role",
               width: 170,
               render: (value, row) => (
                 <Select
                   value={value}
                   style={{ width: 140 }}
-                  options={[
-                    { value: "ADMIN", label: "Admin" },
-                    { value: "TEACHER", label: "Giáo viên" },
-                    { value: "STUDENT", label: "Học sinh" },
-                  ]}
+                  options={ROLE_OPTIONS}
                   onChange={(roleValue) => patch(row.id, { role: roleValue })}
                 />
               ),
+            },
+            {
+              title: "Hạng",
+              width: 150,
+              render: (_, row) => (
+                <div>
+                  <div>{rankLabel(row.rankTier)}</div>
+                  <Typography.Text type="secondary">{(row.xp || 0).toLocaleString("vi-VN")} XP</Typography.Text>
+                </div>
+              ),
+            },
+            {
+              title: "GGCoin",
+              dataIndex: "ggCoin",
+              width: 100,
+              render: (value) => (value || 0).toLocaleString("vi-VN"),
             },
             {
               title: "Ngày đăng ký",
@@ -159,21 +174,34 @@ export default function UsersPage() {
             },
             {
               title: "",
-              width: 100,
+              width: 230,
               render: (_, row) => (
-                <Button
-                  danger={row.status !== "banned"}
-                  onClick={() =>
-                    patch(row.id, { status: row.status === "banned" ? "active" : "banned" })
-                  }
-                >
-                  {row.status === "banned" ? "Mở khóa" : "Khóa"}
-                </Button>
+                <Space>
+                  <Button onClick={() => setGifting(row)}>Tặng GGCoin</Button>
+                  <Button
+                    danger={row.status !== "banned"}
+                    onClick={() =>
+                      patch(row.id, { status: row.status === "banned" ? "active" : "banned" })
+                    }
+                  >
+                    {row.status === "banned" ? "Mở khóa" : "Khóa"}
+                  </Button>
+                </Space>
               ),
             },
           ]}
         />
       </Card>
+      {gifting ? (
+        <GiftModal
+          user={gifting}
+          onClose={() => setGifting(null)}
+          onDone={() => {
+            setGifting(null);
+            load();
+          }}
+        />
+      ) : null}
     </div>
   );
 }

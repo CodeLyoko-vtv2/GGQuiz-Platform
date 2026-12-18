@@ -1,0 +1,105 @@
+/*
+ * Phòng thi thật (hooks/useExamProctorGuard.js gắn lớp .gg-proctored lên <html>): không bôi đen được đề,
+ * nên tiện ích không bật được thanh công cụ nổi "Sao chép / Dịch / Hỏi AI". Ô trả lời vẫn gõ và chọn chữ được.
+ */
+html.gg-proctored,
+html.gg-proctored body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+html.gg-proctored :is(input, textarea, [contenteditable="true"], [contenteditable=""]) {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+html.gg-proctored :is(img, a, audio) {
+  -webkit-user-drag: none;
+}
+
+/* In trang (kể cả lưu PDF) ra giấy trắng */
+@media print {
+  html.gg-proctored body {
+    display: none !important;
+  }
+}
+
+/* Đề bị khóa: mờ hẳn để không đọc được, lớp phủ cảnh báo nằm trên */
+.gg-proctor-sheet[data-locked] {
+  filter: blur(14px) saturate(0.6);
+  pointer-events: none;
+}
+
+.gg-proctor-lock {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: color-mix(in srgb, var(--gg-bg) 55%, transparent);
+  backdrop-filter: blur(10px);
+}
+
+.gg-proctor-lock__panel {
+  width: 100%;
+  max-width: 34rem;
+  padding: 2rem;
+  text-align: center;
+  border: 1px solid color-mix(in srgb, var(--gg-danger-text) 55%, var(--gg-border));
+  box-shadow: 0 24px 60px -20px color-mix(in srgb, var(--gg-danger-text) 45%, transparent);
+}
+
+.gg-proctor-lock__icon {
+  margin: 0 auto;
+  color: var(--gg-danger-text);
+  animation: gg-proctor-pulse 1.6s ease-in-out infinite;
+}
+
+.gg-proctor-lock__title {
+  margin-top: 1rem;
+  font-family: var(--gg-font-display);
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--gg-danger-text);
+}
+
+[data-style="valorant"] .gg-proctor-lock__title {
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.gg-proctor-lock__steps {
+  margin-top: 1rem;
+  text-align: left;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--gg-text);
+}
+
+.gg-proctor-lock__count {
+  display: inline-flex;
+  margin-top: 1.25rem;
+  padding: 0.35rem 0.85rem;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--gg-danger-text);
+  background: color-mix(in srgb, var(--gg-danger-text) 12%, transparent);
+  border-radius: 999px;
+}
+
+@keyframes gg-proctor-pulse {
+  50% {
+    transform: scale(1.08);
+    opacity: 0.75;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gg-proctor-lock__icon {
+    animation: none;
+  }
+}

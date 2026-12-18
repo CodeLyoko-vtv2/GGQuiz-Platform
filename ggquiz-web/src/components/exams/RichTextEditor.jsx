@@ -1,10 +1,11 @@
 import { useEffect, useRef } from "react";
 import { Bold, Italic, Underline } from "lucide-react";
+import { t } from "../../i18n";
 
 function RichTextEditor({
   value,
   onChange,
-  placeholder = "Nhập nội dung...",
+  placeholder = t("Nhập nội dung..."),
   minHeight = "140px",
   className = "",
   readOnly = false,
@@ -30,9 +31,9 @@ function RichTextEditor({
       {readOnly ? null : (
       <div className="flex items-center gap-1 border-b border-gray-100 bg-gray-50 px-2 py-1.5">
         {[
-          { cmd: "bold", icon: Bold, label: "In đậm" },
-          { cmd: "italic", icon: Italic, label: "In nghiêng" },
-          { cmd: "underline", icon: Underline, label: "Gạch chân" },
+          { cmd: "bold", icon: Bold, label: t("In đậm") },
+          { cmd: "italic", icon: Italic, label: t("In nghiêng") },
+          { cmd: "underline", icon: Underline, label: t("Gạch chân") },
         ].map((item) => {
           const Icon = item.icon;
           return (

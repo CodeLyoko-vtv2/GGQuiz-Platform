@@ -1,8 +1,12 @@
-/** Hằng số và hàm thuần túy cho trang biên soạn giáo trình. Luật kiểm tra thật nằm ở máy chủ. */
+/** Hằng số và hàm thuần túy cho trang biên soạn sách. Luật kiểm tra thật nằm ở máy chủ. */
 
-export const BOOK_TYPES = ["Sách học sinh", "Sách bài tập", "Tài liệu"];
-export const GRADES = [...Array.from({ length: 12 }, (_, index) => `Lớp ${index + 1}`), "Khác"];
-export const SUBJECTS = ["Tiếng Anh", "Toán", "Ngữ văn", "Vật lí", "Hóa học", "Sinh học", "Lịch sử", "Địa lí"];
+// Gợi ý của các ô combobox trong form sách (vẫn gõ được giá trị khác). Loại sách khớp backend domain/bookTypes.js.
+export const BOOK_TYPES = ["Sách giáo khoa", "Sách bài tập", "Sách tham khảo", "Sách giáo viên", "Sách tự học", "Sách hướng dẫn"];
+export const SUBJECTS = ["Tiếng Việt", "Tiếng Anh", "Tiếng Hàn", "Tiếng Nhật", "Tiếng Trung"];
+
+// Tên loại sách cũ: hiện theo tên mới, lưu lại thì máy chủ đổi luôn
+const LEGACY_BOOK_TYPES = { "Sách học sinh": "Sách giáo khoa", "Tài liệu": "Sách tham khảo" };
+export const bookTypeOf = (subtitle) => LEGACY_BOOK_TYPES[subtitle] || subtitle || BOOK_TYPES[0];
 
 export const SECTION_TAGS = [
   "GETTING STARTED",

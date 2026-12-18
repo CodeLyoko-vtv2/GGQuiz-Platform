@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import api, { getApiErrorMessage } from "../../api/client";
+import { t } from "../../i18n";
+import ThematicLoader from "../../components/common/ThematicLoader";
 
 /**
  * Liên kết kiểu cũ không có mã đề (đã gửi trong thông báo): hỏi máy chủ đợt thi thuộc đề nào
@@ -38,11 +40,11 @@ function LegacyExamRedirect({ section }) {
         <>
           <p className="font-semibold text-rose-600">{error}</p>
           <Link to="/practice-tests" className="gg-btn mt-4 px-4 py-2 text-sm">
-            Về trang Đề thi
+            {t("Về trang Bí kíp luyện rồng")}
           </Link>
         </>
       ) : (
-        <p>Đang chuyển trang...</p>
+        <ThematicLoader label={t("Đang chuyển trang...")} />
       )}
     </div>
   );
