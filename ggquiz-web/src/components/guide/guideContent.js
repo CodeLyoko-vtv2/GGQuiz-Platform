@@ -15,7 +15,7 @@ export function guideSections() {
       title: t("Bắt đầu nhanh"),
       intro: t("GGQuiz là nền tảng học ngoại ngữ và luyện thi đa tiện ích dành cho mọi người học: học liệu là thẻ bài, đề là bí kíp, lộ trình là hành trang, và luôn có Siêu thú hộ mệnh bên cạnh."),
       items: [
-        item(t("Tài khoản và mã OTP"), t("Đăng ký bằng email thật. GGQuiz gửi một mã gồm 6 chữ số (có hiệu lực 24 giờ): nhập mã ở trang Xác nhận email để kích hoạt tài khoản. Chưa nhận được thư thì kiểm tra mục Spam hoặc bấm Gửi lại.")),
+        item(t("Tài khoản và mã OTP"), t("Đăng ký bằng email thật. GGQuiz gửi thư xác nhận gồm mã 6 chữ số và một liên kết (hiệu lực 24 giờ): nhập mã ở trang Xác nhận email hoặc bấm liên kết để kích hoạt tài khoản. Chưa nhận được thư thì kiểm tra mục Thư rác/Spam hoặc bấm Gửi lại.")),
         item(t("Thanh đầu trang"), t("Ô tìm kiếm, Nạp GGCoin, số dư, Cửa hàng, nút la bàn mở hướng dẫn, rồi cụm nút nhanh: Âm thanh, Sáng / Tối và Phong cách. Nút Phong cách chuyển lần lượt qua mọi phong cách rồi quay lại phong cách đầu.")),
         item(t("Âm thanh"), t("Nút loa mở bảng âm thanh: tắt / bật tất cả trong một chạm, hoặc chỉnh riêng tiếng hiệu ứng, giọng Siêu thú hộ mệnh và nhạc nền.")),
         item(t("Chế tạo nhanh"), t("Từ thanh bên, tạo bộ thẻ, bí kíp hay hành trang mới. Cả ba đều có thể tự soạn hoặc nhờ Siêu thú hộ mệnh tạo tự động từ chủ đề hay tài liệu.")),

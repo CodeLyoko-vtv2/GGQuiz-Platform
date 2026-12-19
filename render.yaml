@@ -7,7 +7,7 @@ services:
     name: ggquiz-backend
     runtime: node
     plan: starter # gói free ngủ sau 15 phút không có request, webhook SePay có thể bị trễ
-    branch: feat/sepay-topup
+    branch: main
     buildCommand: cd ggquiz-backend && npm ci && npx prisma generate
     startCommand: cd ggquiz-backend && node server.js
     healthCheckPath: /

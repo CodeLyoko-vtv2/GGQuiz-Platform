@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { Button, Card, Input, Select, Space, Table, Tag, Typography, message } from "antd";
+import { Button, Card, Input, Popconfirm, Select, Space, Table, Tag, Typography, message } from "antd";
 import dayjs from "dayjs";
 import api, { getApiErrorMessage } from "../api/client";
 import AgentAvatar from "../components/AgentAvatar";
 import GiftModal from "../components/GiftModal";
 import { ROLE_OPTIONS } from "../domain/roles";
 import { rankLabel } from "../utils/rankLabels";
+import { ACCOUNT_STATES, ACCOUNT_STATE_OPTIONS, accountStateOf } from "../domain/accountState";
 
 export default function UsersPage() {
   const [rows, setRows] = useState([]);
@@ -41,15 +42,20 @@ export default function UsersPage() {
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [page, pageSize, role, status, searchKey]);
 
-  async function patch(id, body) {
+  // Tải lại cả khi lỗi: trạng thái tài khoản có thể đã đổi ở nơi khác (người dùng vừa tự xác minh)
+  async function write(request, successText) {
     try {
-      await api.patch(`/admin/users/${id}`, body);
-      message.success("Đã cập nhật người dùng");
-      load();
+      await request();
+      message.success(successText);
     } catch (error) {
       message.error(getApiErrorMessage(error));
     }
+    await load();
   }
+
+  const patch = (id, body) => write(() => api.patch(`/admin/users/${id}`, body), "Đã cập nhật người dùng");
+  const verifyEmail = (id) => write(() => api.post(`/admin/users/${id}/verify-email`), "Đã xác minh email");
+  const deleteUnverified = (id) => write(() => api.delete(`/admin/users/${id}/unverified`), "Đã xóa tài khoản");
 
   return (
     <div>
@@ -82,10 +88,7 @@ export default function UsersPage() {
             allowClear
             placeholder="Trạng thái"
             style={{ width: 160 }}
-            options={[
-              { value: "active", label: "Hoạt động" },
-              { value: "banned", label: "Đã khóa" },
-            ]}
+            options={ACCOUNT_STATE_OPTIONS}
             onChange={(value) => {
               setPage(1);
               setStatus(value);
@@ -94,7 +97,7 @@ export default function UsersPage() {
         </Space>
         <Table
           rowKey="id"
-          scroll={{ x: 1330 }}
+          scroll={{ x: 1440 }}
           loading={loading}
           dataSource={rows}
           pagination={{
@@ -126,6 +129,14 @@ export default function UsersPage() {
               dataIndex: "username",
               width: 190,
               render: (value) => <Typography.Text copyable={{ text: value }}>@{value}</Typography.Text>,
+            },
+            {
+              title: "Trạng thái",
+              width: 130,
+              render: (_, row) => {
+                const state = ACCOUNT_STATES[accountStateOf(row)];
+                return <Tag color={state.color}>{state.label}</Tag>;
+              },
             },
             {
               title: "Vai trò",
@@ -163,20 +174,34 @@ export default function UsersPage() {
               render: (value) => dayjs(value).format("DD/MM/YYYY"),
             },
             {
-              title: "Trạng thái",
-              dataIndex: "status",
-              width: 110,
-              render: (value) => (
-                <Tag color={value === "banned" ? "red" : "green"}>
-                  {value === "banned" ? "Đã khóa" : "Hoạt động"}
-                </Tag>
-              ),
-            },
-            {
               title: "",
-              width: 230,
+              width: 260,
+              fixed: "right",
               render: (_, row) => (
-                <Space>
+                <Space wrap>
+                  {row.emailPending ? (
+                    <>
+                      <Popconfirm
+                        title={`Xác minh email của @${row.username}?`}
+                        description="Chỉ làm khi chắc chắn người này là chủ địa chỉ email."
+                        okText="Xác minh"
+                        cancelText="Hủy"
+                        onConfirm={() => verifyEmail(row.id)}
+                      >
+                        <Button type="primary">Xác minh thủ công</Button>
+                      </Popconfirm>
+                      <Popconfirm
+                        title={`Xóa tài khoản chưa xác minh @${row.username}?`}
+                        description="Xóa hẳn, không khôi phục được. Email và username dùng lại được."
+                        okText="Xóa"
+                        cancelText="Hủy"
+                        okButtonProps={{ danger: true }}
+                        onConfirm={() => deleteUnverified(row.id)}
+                      >
+                        <Button danger>Xóa</Button>
+                      </Popconfirm>
+                    </>
+                  ) : null}
                   <Button onClick={() => setGifting(row)}>Tặng GGCoin</Button>
                   <Button
                     danger={row.status !== "banned"}

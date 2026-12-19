@@ -29,7 +29,8 @@ const SECTIONS = [
     key: "/users",
     title: "Người dùng",
     points: [
-      "Tìm theo tên hiển thị, @username hoặc email; lọc theo vai trò và trạng thái.",
+      "Tìm theo tên hiển thị, @username hoặc email; lọc theo vai trò và trạng thái (Hoạt động, Chờ xác minh, Đã khóa).",
+      "\"Chờ xác minh\": đã đăng ký nhưng chưa nhập mã hay bấm liên kết trong thư, nên chưa đăng nhập được. \"Xác minh thủ công\" chỉ dùng khi chắc chắn người đó là chủ email; \"Xóa\" bỏ hẳn đăng ký để email và username dùng lại được.",
       "Đổi vai trò (Quản trị viên / Người dùng), khóa hoặc mở khóa tài khoản. Không thể tự hạ quyền hay tự khóa, và luôn phải còn một Quản trị viên hoạt động.",
       "\"Tặng GGCoin\" gửi GGCoin, Chìa khóa (mở trò chơi) hoặc rương kèm lý do người nhận sẽ thấy; mọi lần tặng đều vào Nhật ký hoạt động.",
     ],

@@ -6,14 +6,14 @@ import ForgotPasswordModal from "../components/auth/ForgotPasswordModal";
 import AuthShell from "../components/auth/AuthShell";
 import PasswordInput from "../components/auth/PasswordInput";
 import { useUserSettings } from "../context/UserSettingsContext";
-import { authError, inputClass, safeNextPath } from "../utils/authForm";
+import { AUTH_REQUEST, authError, inputClass, safeNextPath } from "../utils/authForm";
 import { t } from "../i18n";
 import ThematicLoader from "../components/common/ThematicLoader";
 
 const VERIFY_MESSAGES = {
   get invalid() { return t("Liên kết xác nhận không hợp lệ hoặc đã được dùng."); },
   get missing() { return t("Liên kết xác nhận không hợp lệ."); },
-  get expired() { return t("Liên kết xác nhận đã quá 24 giờ. Hãy đăng nhập rồi bấm gửi lại email."); },
+  get expired() { return t("Liên kết xác nhận đã quá 24 giờ. Hãy đăng nhập rồi mở trang xác nhận để gửi lại thư."); },
   get banned() { return t("Tài khoản đã bị khóa."); },
   get error() { return t("Có lỗi khi xác nhận email. Vui lòng thử lại."); },
 };
@@ -58,7 +58,7 @@ function Login() {
       const { data } = await api.post(
         "/auth/login",
         { email: form.email.trim(), password: form.password },
-        { skipAuthHandler: true }
+        AUTH_REQUEST
       );
 
       saveAuthSession({ token: data.token, user: data.user });
@@ -131,7 +131,7 @@ function Login() {
                   state={{ email: pendingEmail }}
                   className="mt-1 block font-semibold text-gg-accent underline"
                 >
-                  {t("Gửi lại email xác nhận")}
+                  {t("Nhập mã hoặc gửi lại thư xác nhận")}
                 </Link>
               ) : null}
             </div>

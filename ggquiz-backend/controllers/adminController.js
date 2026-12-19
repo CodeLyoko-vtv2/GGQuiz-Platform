@@ -4,8 +4,8 @@ const adminAuth = require("../services/adminAuthService");
 const activity = require("../services/adminActivityService");
 const { adminChangeError } = require("../domain/adminAccess");
 const adminStats = require("../services/adminStatsService");
-const { IDENTITY_SELECT } = require("../services/users");
-const { normalizeRole, readRole, roleWhere } = require("../domain/roles");
+const adminUsers = require("../services/adminUserService");
+const { readRole, roleWhere } = require("../domain/roles");
 
 const prisma = new PrismaClient();
 
@@ -63,7 +63,7 @@ exports.listUsers = async (req, res) => {
     const roleFilter = roleWhere(role);
     // Danh sách người học không kèm Quản trị viên (họ ở trang Quản trị viên); vẫn lọc riêng được role=ADMIN
     where.role = roleFilter ?? LEARNER_WHERE.role;
-    if (["active", "banned"].includes(status)) where.status = status;
+    Object.assign(where, adminUsers.statusWhere(status));
 
     const [total, users] = await Promise.all([
       prisma.user.count({ where }),
@@ -72,20 +72,12 @@ exports.listUsers = async (req, res) => {
         orderBy: { createdAt: "desc" },
         skip: (page - 1) * pageSize,
         take: pageSize,
-        select: {
-          ...IDENTITY_SELECT,
-          email: true,
-          role: true,
-          status: true,
-          xp: true,
-          ggCoin: true,
-          createdAt: true,
-        },
+        select: adminUsers.ADMIN_USER_SELECT,
       }),
     ]);
 
     return res.json({
-      users: users.map((user) => ({ ...user, role: normalizeRole(user.role) })),
+      users: users.map(adminUsers.presentAdminUser),
       total,
       page,
       pageSize,
@@ -131,19 +123,28 @@ exports.updateUser = async (req, res) => {
     const user = await prisma.user.update({
       where: { id },
       data,
-      select: {
-        ...IDENTITY_SELECT,
-        email: true,
-        role: true,
-        status: true,
-        xp: true,
-        ggCoin: true,
-        createdAt: true,
-      },
+      select: adminUsers.ADMIN_USER_SELECT,
     });
-    return res.json({ user: { ...user, role: normalizeRole(user.role) } });
+    return res.json({ user: adminUsers.presentAdminUser(user) });
   } catch (error) {
     console.error("Admin update user error:", error);
     return res.status(500).json({ message: "Không thể cập nhật người dùng" });
+  }
+};
+
+exports.verifyUserEmail = async (req, res) => {
+  try {
+    return res.json({ user: await adminUsers.verifyEmailManually(parseId(req.params.id)) });
+  } catch (error) {
+    return sendError(res, error, "Không thể xác minh tài khoản", "Admin verify user email error");
+  }
+};
+
+exports.deleteUnverifiedUser = async (req, res) => {
+  try {
+    await adminUsers.deletePendingUser(parseId(req.params.id));
+    return res.json({ message: "Đã xóa tài khoản chưa xác minh" });
+  } catch (error) {
+    return sendError(res, error, "Không thể xóa tài khoản", "Admin delete unverified user error");
   }
 };

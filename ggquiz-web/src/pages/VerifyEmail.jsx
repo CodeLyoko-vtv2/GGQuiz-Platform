@@ -5,17 +5,20 @@ import toast from "react-hot-toast";
 import api, { saveAuthSession } from "../api/client";
 import AuthShell from "../components/auth/AuthShell";
 import useCountdown from "../components/auth/useCountdown";
-import { authError, emailError, inputClass } from "../utils/authForm";
+import { AUTH_REQUEST, authError, emailError, inputClass, isTimeout, mailRequestError } from "../utils/authForm";
 import { t } from "../i18n";
 
 function VerifyEmail() {
   const location = useLocation();
   const sentTo = location.state?.email || "";
+  const justSent = Boolean(location.state?.justSent);
+  // Đăng ký xong nhưng máy chủ chưa rõ thư đã đi hay chưa
+  const sendUnconfirmed = Boolean(location.state?.sendUnconfirmed);
   const [email, setEmail] = useState(sentTo);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [wait, setWait] = useCountdown(location.state?.justSent ? 60 : 0);
+  const [wait, setWait] = useCountdown(justSent || sendUnconfirmed ? 60 : 0);
   const navigate = useNavigate();
   const [code, setCode] = useState("");
   const [codeError, setCodeError] = useState("");
@@ -37,7 +40,7 @@ function VerifyEmail() {
     setChecking(true);
     setCodeError("");
     try {
-      const { data } = await api.post("/auth/verify-code", { email: email.trim(), code }, { skipAuthHandler: true });
+      const { data } = await api.post("/auth/verify-code", { email: email.trim(), code }, AUTH_REQUEST);
       saveAuthSession({ token: data.token, user: data.user });
       toast.success(t("Email đã xác nhận! Chào mừng bạn đến GGQuiz."));
       navigate("/", { replace: true });
@@ -66,15 +69,36 @@ function VerifyEmail() {
     setError("");
     setNotice("");
     try {
-      const { data } = await api.post("/auth/resend-verification", { email: email.trim() }, { skipAuthHandler: true });
-      setNotice(data.message);
+      const { data } = await api.post("/auth/resend-verification", { email: email.trim() }, AUTH_REQUEST);
+      setNotice(
+        data.mailUnconfirmed
+          ? t("Chưa rõ thư đã được gửi hay chưa. Hãy kiểm tra hộp thư (cả mục Thư rác/Spam) trước khi gửi lại.")
+          : t("Nếu tài khoản đang chờ xác nhận, thư mới đã được gửi. Hãy kiểm tra cả mục Thư rác/Spam và nhập mã trong thư mới nhất.")
+      );
       setWait(60);
     } catch (err) {
-      setError(authError(err));
-      if (err.response?.data?.retryAfter) setWait(err.response.data.retryAfter);
+      setError(mailRequestError(err));
+      if (isTimeout(err)) setWait(60);
+      else if (err.response?.data?.retryAfter) setWait(err.response.data.retryAfter);
     } finally {
       setBusy(false);
     }
+  };
+
+  const instructions = () => {
+    const address = <strong className="text-gg-text">{sentTo}</strong>;
+    if (justSent) {
+      return t("Chúng tôi đã gửi mã 6 số và liên kết xác nhận đến {email}. Hãy mở hộp thư (kiểm tra cả mục Thư rác/Spam), nhập mã bên dưới hoặc bấm {action} trong thư.", {
+        email: address,
+        action: <strong>{t("Xác nhận email")}</strong>,
+      });
+    }
+    if (sendUnconfirmed) {
+      return t("Tài khoản đã được tạo nhưng chưa rõ thư gửi đến {email} đã đi hay chưa. Hãy kiểm tra hộp thư (cả mục Thư rác/Spam); nếu không thấy thì gửi lại bên dưới.", {
+        email: address,
+      });
+    }
+    return t("Thư xác nhận gồm mã 6 số và một liên kết: nhập mã hoặc bấm liên kết để kích hoạt tài khoản. Chưa thấy thư (kiểm tra cả mục Thư rác/Spam) hoặc mã đã hết hạn thì gửi lại bên dưới.");
   };
 
   return (
@@ -82,18 +106,7 @@ function VerifyEmail() {
       <div className="text-center">
         <Mail className="mx-auto h-10 w-10 text-gg-accent" />
         <h1 className="mt-4 font-display text-2xl font-bold tracking-wide text-gg-text uppercase">{t("Xác nhận email")}</h1>
-        <p className="mt-3 text-sm leading-relaxed text-gg-muted">
-          {location.state?.justSent ? (
-            <>
-              {t("Chúng tôi đã gửi mã 6 số và liên kết xác nhận đến {email}. Hãy mở hộp thư (kiểm tra cả mục Spam), nhập mã bên dưới hoặc bấm {action} trong thư.", {
-                email: <strong className="text-gg-text">{sentTo}</strong>,
-                action: <strong>{t("Xác nhận email")}</strong>,
-              })}
-            </>
-          ) : (
-            t("Nhập mã 6 số hoặc bấm liên kết trong thư xác nhận để kích hoạt tài khoản. Chưa thấy thư hoặc mã đã hết hạn thì gửi lại bên dưới.")
-          )}
-        </p>
+        <p className="mt-3 text-sm leading-relaxed text-gg-muted">{instructions()}</p>
 
         <div className="mt-5">
           <input
@@ -153,7 +166,7 @@ function VerifyEmail() {
             </p>
           ) : null}
           <button type="submit" disabled={busy || wait > 0} className="gg-btn w-full px-4 py-3 text-sm disabled:opacity-60">
-            {busy ? t("Đang gửi...") : wait > 0 ? t("Gửi lại sau {wait}s", { wait }) : t("Gửi lại email xác nhận")}
+            {busy ? t("Đang gửi...") : wait > 0 ? t("Gửi lại sau {wait}s", { wait }) : t("Gửi lại thư xác nhận")}
           </button>
         </form>
 
