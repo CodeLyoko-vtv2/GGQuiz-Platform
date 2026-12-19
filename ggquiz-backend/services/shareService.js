@@ -60,10 +60,8 @@ async function shareByEmail(userId, body = {}) {
   const sent = emails.filter((_, index) => results[index].status === "fulfilled");
   const failed = emails.filter((_, index) => results[index].status === "rejected");
 
-  if (failed.length) {
-    refund(failed.length);
-    console.error("Gửi email chia sẻ thất bại:", results.find((result) => result.status === "rejected").reason?.message);
-  }
+  // Lý do thất bại của từng thư đã được services/mail ghi log
+  if (failed.length) refund(failed.length);
   if (!sent.length) throw new HttpError(502, "Không gửi được email. Hãy thử lại sau ít phút.");
   return { sent, failed };
 }

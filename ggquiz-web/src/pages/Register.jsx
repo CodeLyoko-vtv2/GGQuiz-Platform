@@ -7,7 +7,7 @@ import UsernameField from "../components/profile/UsernameField";
 import DobFields from "../components/profile/DobFields";
 import { DISPLAY_NAME_MAX, slugifyUsername, usernameFormatError } from "../domain/username";
 import useUsernameAvailability from "../hooks/useUsernameAvailability";
-import { authError, emailError, inputClass, passwordError } from "../utils/authForm";
+import { AUTH_REQUEST, emailError, inputClass, isTimeout, mailRequestError, passwordError } from "../utils/authForm";
 import { t } from "../i18n";
 import ThematicLoader from "../components/common/ThematicLoader";
 
@@ -100,12 +100,15 @@ function Register() {
           dateOfBirth: form.dateOfBirth,
           isDobPublic: form.isDobPublic,
         },
-        { skipAuthHandler: true }
+        AUTH_REQUEST
       );
-      navigate("/verify-email", { state: { email: data.email, justSent: true } });
+      const sendUnconfirmed = Boolean(data.mailUnconfirmed);
+      navigate("/verify-email", { state: { email: data.email, justSent: !sendUnconfirmed, sendUnconfirmed } });
     } catch (err) {
-      setError(authError(err));
-      if (err.response?.data?.requiresVerification) setPendingEmail(err.response.data.email);
+      setError(mailRequestError(err));
+      // Quá thời hạn thì tài khoản có thể đã được tạo: cho đường sang trang xác nhận
+      if (isTimeout(err)) setPendingEmail(form.email.trim());
+      else if (err.response?.data?.requiresVerification) setPendingEmail(err.response.data.email);
     } finally {
       setLoading(false);
     }
@@ -202,7 +205,7 @@ function Register() {
               {error}
               {pendingEmail ? (
                 <Link to="/verify-email" state={{ email: pendingEmail }} className="mt-1 block font-semibold text-gg-accent underline">
-                  {t("Gửi lại email xác nhận")}
+                  {t("Nhập mã hoặc gửi lại thư xác nhận")}
                 </Link>
               ) : null}
             </div>

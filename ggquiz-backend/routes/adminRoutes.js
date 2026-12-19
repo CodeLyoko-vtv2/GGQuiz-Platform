@@ -71,6 +71,9 @@ router.delete("/lesson-exercises/:id", ...admins, curriculum.deleteExercise);
 
 router.get("/users", ...admins, admin.listUsers);
 router.patch("/users/:id", ...admins, admin.updateUser);
+// Hỗ trợ tài khoản chờ xác minh email (services/adminUserService.js)
+router.post("/users/:id/verify-email", ...admins, admin.verifyUserEmail);
+router.delete("/users/:id/unverified", ...admins, admin.deleteUnverifiedUser);
 
 // Báo cáo vi phạm, phản hồi & góp ý và ảnh minh chứng của chúng
 router.get("/reports", ...admins, support.listReports);

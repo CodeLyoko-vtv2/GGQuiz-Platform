@@ -2,13 +2,12 @@ import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../../api/client";
-import { authError, emailError, inputClass, passwordError } from "../../utils/authForm";
+import { AUTH_REQUEST, authError, emailError, inputClass, isTimeout, mailRequestError, passwordError } from "../../utils/authForm";
 import PasswordInput from "./PasswordInput";
 import useCountdown from "./useCountdown";
 import { t } from "../../i18n";
 import ThematicLoader from "../common/ThematicLoader";
 
-const options = { skipAuthHandler: true };
 const labelClass = "mb-1.5 block text-sm font-medium text-gg-muted";
 
 /** Hai bước: nhập email → nhập mã OTP và mật khẩu mới. */
@@ -35,12 +34,17 @@ function ForgotPasswordModal({ initialEmail = "", onClose, onDone }) {
     setBusy(true);
     setError("");
     try {
-      const { data } = await api.post("/auth/forgot-password", { email: email.trim() }, options);
+      const { data } = await api.post("/auth/forgot-password", { email: email.trim() }, AUTH_REQUEST);
       setNotice(data.message);
       setWait(data.retryAfter || 60);
       setStep("reset");
     } catch (err) {
-      setError(authError(err));
+      if (isTimeout(err)) {
+        // Mã có thể đã được gửi: vẫn mở bước nhập mã
+        setNotice(mailRequestError(err));
+        setWait(60);
+        setStep("reset");
+      } else setError(mailRequestError(err));
     } finally {
       setBusy(false);
     }
@@ -53,7 +57,7 @@ function ForgotPasswordModal({ initialEmail = "", onClose, onDone }) {
     setBusy(true);
     setError("");
     try {
-      const { data } = await api.post("/auth/reset-password", { email: email.trim(), code, password }, options);
+      const { data } = await api.post("/auth/reset-password", { email: email.trim(), code, password }, AUTH_REQUEST);
       toast.success(data.message);
       onDone(data.email || email.trim());
     } catch (err) {

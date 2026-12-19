@@ -8,6 +8,8 @@
 //            chỉ liệt kê, người vận hành tự quyết.
 // Không bao giờ tự xóa: script chỉ xóa đúng các id được truyền vào sau khi người vận hành đã đọc báo cáo.
 
+const { isPendingVerification } = require("./accountState");
+
 const EMAIL_PATTERN = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i;
 
 // RFC 2606 / 6761 và các tên miền hay dùng để thử
@@ -77,7 +79,7 @@ function classifyAccount(user, { keepEmails = new Set(), now = new Date() } = {}
   const problem = emailProblem(email);
   if (problem) reasons.push(problem);
 
-  const pending = !user.isVerified && Boolean(user.verificationToken);
+  const pending = isPendingVerification(user);
   if (pending) {
     const ageHours = (now.getTime() - new Date(user.createdAt).getTime()) / 3600000;
     reasons.push(ageHours > VERIFY_HOURS ? "pending_expired" : "pending_active");

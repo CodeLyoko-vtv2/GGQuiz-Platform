@@ -1,11 +1,11 @@
-const crypto = require("crypto");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { PrismaClient } = require("@prisma/client");
-const { isMailConfigured, sendVerificationEmail } = require("../services/mailer");
 const passwordReset = require("../services/passwordResetService");
 const { findUserByEmail } = require("../services/users");
-const { isPendingVerification, createPendingUser } = require("../services/authService");
+const emailVerification = require("../services/emailVerificationService");
+const { secondsToWait, codeMatches } = require("../services/emailCodeService");
+const { isPendingVerification } = require("../domain/accountState");
 const { sendError, HttpError } = require("../services/httpError");
 const { formatUser } = require("../domain/userProfile");
 const accountDeletion = require("../services/accountDeletionService");
@@ -13,16 +13,11 @@ const accountDeletion = require("../services/accountDeletionService");
 const prisma = new PrismaClient();
 
 const FRONTEND_URL = process.env.FRONTEND_URL || "http://localhost:5173";
-const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:5000";
 
-const VERIFY_HOURS = 24;
 const VERIFY_MAX_ATTEMPTS = 5;
-const RESEND_SECONDS = 60;
 
 const DATABASE_UNAVAILABLE_MESSAGE =
   "Không kết nối được cơ sở dữ liệu. Vui lòng thử lại sau.";
-const MAIL_NOT_CONFIGURED = "Máy chủ chưa cấu hình gửi email (SMTP_EMAIL / SMTP_PASSWORD).";
-const MAIL_FAILED = "Không gửi được email. Hãy kiểm tra địa chỉ email rồi thử lại sau.";
 const BAD_CODE = passwordReset.BAD_CODE;
 
 function isDatabaseUnavailable(error) {
@@ -55,11 +50,7 @@ function emailError(email) {
   return valid ? "" : "Email không hợp lệ. Ví dụ đúng: ten@gmail.com";
 }
 
-const { passwordError, secondsToWait, hashCode, newCode, codeMatches } = passwordReset;
-
-const expiresIn = (ms) => new Date(Date.now() + ms);
-
-const verifyUrlFor = (token) => `${BACKEND_URL}/api/auth/verify?token=${token}`;
+const { passwordError } = passwordReset;
 
 function signAuthToken(user) {
   return jwt.sign(
@@ -87,37 +78,23 @@ exports.register = async (req, res) => {
     }
     const invalid = emailError(email) || passwordError(password);
     if (invalid) return res.status(400).json({ message: invalid });
-    if (!isMailConfigured()) return res.status(503).json({ message: MAIL_NOT_CONFIGURED });
 
-    const user = await createPendingUser({
+    const { email: registered, mailUnconfirmed } = await emailVerification.register({
       displayName,
       username,
       email,
       password,
       dateOfBirth: asText(req.body.dateOfBirth),
       isDobPublic: req.body.isDobPublic === true,
-      verifyExpiresAt: expiresIn(VERIFY_HOURS * 3600 * 1000),
     });
-
-    // Mã OTP 6 số (băm theo id tài khoản nên chỉ ghi được sau khi tạo) đi kèm liên kết trong cùng một thư
-    const code = newCode();
-    await prisma.authCode.update({
-      where: { userId_purpose: { userId: user.id, purpose: "verify" } },
-      data: { codeHash: hashCode(user.id, code), attempts: 0 },
-    });
-
-    try {
-      await sendVerificationEmail(user.email, user.displayName, verifyUrlFor(user.verificationToken), code);
-    } catch (mailError) {
-      console.error("Send verification email error:", mailError);
-      await prisma.user.delete({ where: { id: user.id } });
-      return res.status(502).json({ message: MAIL_FAILED });
-    }
 
     return res.status(201).json({
-      message: "Đăng ký thành công. Nhập mã xác nhận gồm 6 chữ số đã gửi tới email của bạn để kích hoạt tài khoản.",
-      email: user.email,
+      message: mailUnconfirmed
+        ? "Đã tạo tài khoản nhưng chưa xác nhận được thư đã gửi đi. Hãy kiểm tra hộp thư (cả mục Thư rác) hoặc gửi lại thư."
+        : "Đăng ký thành công. Nhập mã 6 số trong thư xác nhận (hoặc bấm liên kết trong thư) để kích hoạt tài khoản.",
+      email: registered,
       requiresVerification: true,
+      mailUnconfirmed,
     });
   } catch (error) {
     if (isDatabaseUnavailable(error)) return handleError(res, error, "Register error");
@@ -130,45 +107,17 @@ exports.resendVerification = async (req, res) => {
     const email = asText(req.body.email).trim();
     const invalid = emailError(email);
     if (invalid) return res.status(400).json({ message: invalid });
-    if (!isMailConfigured()) return res.status(503).json({ message: MAIL_NOT_CONFIGURED });
 
-    const done = { message: "Nếu tài khoản đang chờ xác nhận, email mới đã được gửi." };
-    const user = await findUserByEmail(prisma, email);
-    if (!user || !isPendingVerification(user) || user.status === "banned") return res.json(done);
-
-    const where = { userId_purpose: { userId: user.id, purpose: "verify" } };
-    const wait = secondsToWait(await prisma.authCode.findUnique({ where }));
-    if (wait > 0) {
-      return res.status(429).json({ message: `Vui lòng đợi ${wait} giây rồi gửi lại.`, retryAfter: wait });
-    }
-
-    const verificationToken = crypto.randomBytes(32).toString("hex");
-    const code = newCode();
-    const record = {
-      codeHash: hashCode(user.id, code),
-      attempts: 0,
-      expiresAt: expiresIn(VERIFY_HOURS * 3600 * 1000),
-      createdAt: new Date(),
-    };
-    await prisma.$transaction([
-      prisma.user.update({ where: { id: user.id }, data: { verificationToken } }),
-      prisma.authCode.upsert({
-        where,
-        update: record,
-        create: { userId: user.id, purpose: "verify", ...record },
-      }),
-    ]);
-
-    try {
-      await sendVerificationEmail(user.email, user.displayName, verifyUrlFor(verificationToken), code);
-    } catch (mailError) {
-      console.error("Resend verification email error:", mailError);
-      await prisma.authCode.deleteMany({ where: { userId: user.id, purpose: "verify" } });
-      return res.status(502).json({ message: MAIL_FAILED });
-    }
-    return res.json(done);
+    const { mailUnconfirmed } = await emailVerification.resend(email);
+    return res.json({
+      message: mailUnconfirmed
+        ? "Chưa xác nhận được thư đã gửi đi. Hãy kiểm tra hộp thư (cả mục Thư rác) trước khi gửi lại."
+        : "Nếu tài khoản đang chờ xác nhận, thư mới đã được gửi. Hãy kiểm tra cả mục Thư rác.",
+      mailUnconfirmed,
+    });
   } catch (error) {
-    return handleError(res, error, "Resend verification error");
+    if (isDatabaseUnavailable(error)) return handleError(res, error, "Resend verification error");
+    return sendError(res, error, "Lỗi máy chủ. Vui lòng thử lại.", "Resend verification error");
   }
 };
 
@@ -190,14 +139,14 @@ exports.verifyCode = async (req, res) => {
       where: { userId_purpose: { userId: user.id, purpose: "verify" } },
     });
     if (!record || !record.codeHash || record.expiresAt < new Date()) {
-      return res.status(400).json({ message: "Mã xác nhận đã hết hạn. Hãy gửi lại email xác nhận để nhận mã mới." });
+      return res.status(400).json({ message: "Mã xác nhận đã hết hạn. Hãy gửi lại thư xác nhận để nhận mã mới." });
     }
     const counted = await prisma.authCode.updateMany({
       where: { id: record.id, attempts: { lt: VERIFY_MAX_ATTEMPTS } },
       data: { attempts: { increment: 1 } },
     });
     if (!counted.count) {
-      return res.status(429).json({ message: "Bạn đã nhập sai quá nhiều lần. Hãy gửi lại email xác nhận để nhận mã mới." });
+      return res.status(429).json({ message: "Bạn đã nhập sai quá nhiều lần. Hãy gửi lại thư xác nhận để nhận mã mới." });
     }
     if (!codeMatches(record, user.id, code)) return res.status(400).json({ message: BAD_CODE });
 
@@ -289,7 +238,7 @@ exports.login = async (req, res) => {
     // Chỉ chặn tài khoản đang chờ xác nhận; tài khoản cũ không có mã xác nhận vẫn vào được
     if (isPendingVerification(user)) {
       return res.status(403).json({
-        message: "Email chưa được xác nhận. Vui lòng kiểm tra hộp thư của bạn.",
+        message: "Email chưa được xác nhận. Hãy nhập mã 6 số trong thư xác nhận hoặc bấm liên kết trong thư (kiểm tra cả mục Thư rác).",
         requiresVerification: true,
         email: user.email,
       });

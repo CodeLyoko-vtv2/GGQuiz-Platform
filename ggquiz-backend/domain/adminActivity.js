@@ -29,6 +29,8 @@ const ROUTE_ACTIONS = {
   "DELETE /lesson-exercises/:id": { action: "exercise.delete", target: "exercise", summary: "Xóa bài tập" },
   "PATCH /users/:id": { action: "user.update", target: "user", summary: "Cập nhật người dùng" },
   "POST /users/:id/gift": { action: "user.gift", target: "user", summary: "Tặng quà cho người dùng" },
+  "POST /users/:id/verify-email": { action: "user.verify", target: "user", summary: "Xác minh email thủ công" },
+  "DELETE /users/:id/unverified": { action: "user.delete", target: "user", summary: "Xóa tài khoản chưa xác minh" },
   "PATCH /reports/:id": { action: "report.update", target: "report", summary: "Xử lý báo cáo vi phạm" },
   "PATCH /feedback/:id": { action: "feedback.update", target: "feedback", summary: "Xử lý phản hồi" },
   "POST /top-ups/:id/approve": { action: "topup.approve", target: "topup", summary: "Duyệt yêu cầu nạp GGCoin" },

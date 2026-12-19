@@ -8,8 +8,7 @@ const { USERNAME_TAKEN, isUsernameConflict } = require("./userService");
 const rules = require("../domain/usernameValidator");
 const { readDateOfBirth } = require("../domain/userProfile");
 const { STARTER_SPECIES } = require("../domain/companions");
-
-const isPendingVerification = (user) => !user.isVerified && Boolean(user.verificationToken);
+const { isPendingVerification } = require("../domain/accountState");
 
 /**
  * Kiểm tra dữ liệu đăng ký (email, mật khẩu đã được controller kiểm tra định dạng) rồi tạo
@@ -41,7 +40,7 @@ async function createPendingUser({
     throw new HttpError(
       409,
       pending
-        ? "Email này đã đăng ký nhưng chưa xác nhận. Hãy mở hộp thư hoặc gửi lại email xác nhận."
+        ? "Email này đã đăng ký nhưng chưa xác nhận. Hãy mở hộp thư hoặc gửi lại thư xác nhận."
         : "Email đã được sử dụng",
       { requiresVerification: pending, email: existing.email }
     );
@@ -73,4 +72,4 @@ async function createPendingUser({
   }
 }
 
-module.exports = { isPendingVerification, createPendingUser };
+module.exports = { createPendingUser };

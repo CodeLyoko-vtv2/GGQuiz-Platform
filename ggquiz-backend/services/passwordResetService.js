@@ -1,40 +1,23 @@
 // Đặt lại mật khẩu bằng mã 6 chữ số gửi qua email, dùng chung cho người học (/api/auth) và Quản trị viên (/api/admin).
-// Mã được lưu dạng HMAC trong AuthCode; mỗi mục đích (`purpose`) có một dòng riêng cho mỗi tài khoản.
-const crypto = require("crypto");
 const bcrypt = require("bcryptjs");
 const prisma = require("./prisma");
 const { HttpError } = require("./httpError");
 const { findUserByEmail } = require("./users");
-const { isMailConfigured, sendResetCode } = require("./mailer");
+const { MailDeliveryError } = require("./mail");
+const { MAIL_NOT_CONFIGURED, isMailConfigured, sendResetCode } = require("./mailer");
+const { RESEND_SECONDS, secondsToWait, codeMatches, issueCode } = require("./emailCodeService");
 
 const RESET_MINUTES = 10;
 const RESET_MAX_ATTEMPTS = 5;
-const RESEND_SECONDS = 60;
 
-const MAIL_NOT_CONFIGURED = "Máy chủ chưa cấu hình gửi email (SMTP_EMAIL / SMTP_PASSWORD).";
 const MAIL_FAILED = "Không gửi được email. Hãy kiểm tra địa chỉ email rồi thử lại sau.";
 const BAD_CODE = "Mã xác nhận không đúng hoặc đã quá thời hạn.";
-
-const hashCode = (userId, code) =>
-  crypto.createHmac("sha256", process.env.JWT_SECRET).update(`${userId}:${code}`).digest("hex");
-
-const newCode = () => String(crypto.randomInt(0, 1000000)).padStart(6, "0");
-
-const secondsToWait = (record) =>
-  record ? Math.ceil(RESEND_SECONDS - (Date.now() - record.createdAt.getTime()) / 1000) : 0;
 
 function passwordError(password) {
   if (password.length < 6) return "Mật khẩu phải có ít nhất 6 ký tự.";
   // bcrypt chỉ dùng 72 byte đầu
   if (Buffer.byteLength(password, "utf8") > 72) return "Mật khẩu quá dài (tối đa 72 ký tự).";
   return "";
-}
-
-/** So mã với bản băm trong thời gian không đổi. */
-function codeMatches(record, userId, code) {
-  const expected = Buffer.from(record.codeHash || "", "hex");
-  const actual = Buffer.from(hashCode(userId, code), "hex");
-  return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
 }
 
 /**
@@ -47,7 +30,7 @@ async function requestReset({ email, purpose = "reset", eligible = () => true, c
   if (!mailReady && !consoleFallback) throw new HttpError(503, MAIL_NOT_CONFIGURED);
 
   const done = {
-    message: "Nếu email này có tài khoản phù hợp, mã xác nhận đã được gửi. Hãy kiểm tra cả mục Spam.",
+    message: "Nếu email này có tài khoản phù hợp, mã xác nhận đã được gửi. Hãy kiểm tra cả mục Thư rác (Spam).",
     retryAfter: RESEND_SECONDS,
   };
   const user = await findUserByEmail(prisma, email);
@@ -56,25 +39,15 @@ async function requestReset({ email, purpose = "reset", eligible = () => true, c
   const where = { userId_purpose: { userId: user.id, purpose } };
   if (secondsToWait(await prisma.authCode.findUnique({ where })) > 0) return done;
 
-  const code = newCode();
-  const record = {
-    codeHash: hashCode(user.id, code),
-    attempts: 0,
-    expiresAt: new Date(Date.now() + RESET_MINUTES * 60 * 1000),
-    createdAt: new Date(),
-  };
-  await prisma.authCode.upsert({ where, update: record, create: { userId: user.id, purpose, ...record } });
-
-  if (!mailReady) {
-    console.warn(`[GGQuiz] SMTP chưa cấu hình. Mã đặt lại mật khẩu (${purpose}) cho ${user.email}: ${code} (hết hạn sau ${RESET_MINUTES} phút)`);
-    return done;
-  }
+  const send = mailReady
+    ? (code) => sendResetCode(user.email, user.displayName, code, RESET_MINUTES)
+    : async (code) =>
+        console.warn(`[GGQuiz] SMTP chưa cấu hình. Mã đặt lại mật khẩu (${purpose}) cho ${user.email}: ${code} (hết hạn sau ${RESET_MINUTES} phút)`);
   try {
-    await sendResetCode(user.email, user.displayName, code, RESET_MINUTES);
-  } catch (mailError) {
-    console.error("Send reset code error:", mailError);
-    await prisma.authCode.deleteMany({ where: { userId: user.id, purpose } });
-    throw new HttpError(502, MAIL_FAILED);
+    await issueCode(prisma, { userId: user.id, purpose, ttlMs: RESET_MINUTES * 60 * 1000, send });
+  } catch (error) {
+    if (error instanceof MailDeliveryError) throw new HttpError(502, MAIL_FAILED);
+    throw error;
   }
   return done;
 }
@@ -112,17 +85,4 @@ async function resetWithCode({ email, code, password, purpose = "reset", eligibl
   return user;
 }
 
-module.exports = {
-  RESET_MINUTES,
-  RESEND_SECONDS,
-  MAIL_NOT_CONFIGURED,
-  MAIL_FAILED,
-  BAD_CODE,
-  hashCode,
-  newCode,
-  codeMatches,
-  secondsToWait,
-  passwordError,
-  requestReset,
-  resetWithCode,
-};
+module.exports = { BAD_CODE, passwordError, requestReset, resetWithCode };
